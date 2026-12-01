@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_WAVES,
+  gerstnerHeightAt,
   gerstnerUniform,
   prepareGerstner,
   sampleGerstner,
@@ -137,6 +138,50 @@ describe('sampleGerstner', () => {
     expect(() => gerstnerUniform({ waves: Array.from({ length: 9 }, () => wave) })).toThrow(/at most 8/);
     expect(() => sampleGerstner({ waves: [{ ...wave, direction: [0, 0] }] }, 0, 0, 0)).toThrow(/direction/);
     expect(() => sampleGerstner({ waves: [{ ...wave, wavelength: 0 }] }, 0, 0, 0)).toThrow(/wavelength/);
+  });
+});
+
+describe('gerstnerHeightAt', () => {
+  it('returns the height of the surface at a world point that lies on it (default waves)', () => {
+    const prepared = prepareGerstner({ waves: DEFAULT_WAVES });
+    let maxHeight = 0;
+    let checked = 0;
+    for (const time of sampleTimes) {
+      for (let i = -5; i <= 5; i++) {
+        for (let j = -5; j <= 5; j++) {
+          const { position } = sampleGerstnerPrepared(prepared, i * 3.7, j * 3.1, time);
+          const height = gerstnerHeightAt(prepared, position[0], position[2], time);
+          expect(Math.abs(height - position[1])).toBeLessThan(1e-3);
+          maxHeight = Math.max(maxHeight, Math.abs(position[1]));
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(sampleTimes.length * 121);
+    // Guard against a vacuous pass: the surface really is off the plane.
+    expect(maxHeight).toBeGreaterThan(0.5);
+  });
+
+  it('is not the height at the rest position: the naive lookup is off where the sea is steep', () => {
+    const prepared = prepareGerstner({ waves: DEFAULT_WAVES });
+    let naiveError = 0;
+    for (let i = -5; i <= 5; i++) {
+      const { position } = sampleGerstnerPrepared(prepared, i * 3.7, 2, 1.5);
+      const naive = sampleGerstnerPrepared(prepared, position[0], position[2], 1.5).position[1];
+      naiveError = Math.max(naiveError, Math.abs(naive - position[1]));
+    }
+    expect(naiveError).toBeGreaterThan(0.05);
+  });
+
+  it('equals the height at the point itself on a flat sea, and honours the iteration count', () => {
+    const flat = prepareGerstner({ waves: DEFAULT_WAVES.map((wave) => ({ ...wave, steepness: 0 })) });
+    expect(gerstnerHeightAt(flat, 3, 4, 1)).toBeCloseTo(0, 12);
+    const prepared = prepareGerstner({ waves: DEFAULT_WAVES });
+    const { position } = sampleGerstnerPrepared(prepared, 7.3, -2.2, 0.37);
+    const one = Math.abs(gerstnerHeightAt(prepared, position[0], position[2], 0.37, 0) - position[1]);
+    const many = Math.abs(gerstnerHeightAt(prepared, position[0], position[2], 0.37, 12) - position[1]);
+    expect(many).toBeLessThan(one);
+    expect(many).toBeLessThan(1e-6);
   });
 });
 

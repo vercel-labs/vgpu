@@ -150,6 +150,33 @@ export function sampleGerstnerPrepared(
   };
 }
 
+/**
+ * Water height at the world point `(x, z)` at `time` seconds, for the waves prepared once.
+ *
+ * `sampleGerstner` takes a rest position and returns a displaced one, so its `position[1]` is not
+ * the height at a world point. This solves for the rest position that lands on `(x, z)`: start at
+ * the world point and repeat `rest -= position.xz(rest) - world`, then read the height there.
+ * Each iteration shrinks the error by roughly 0.4 for `DEFAULT_WAVES` (steepness sum 0.8), more for
+ * a gentler sea and less for a steeper one. The default of 8 keeps the height within 1e-3 (about
+ * 2e-4 measured) for the default waves; 4 leaves up to 7e-3. Pass more for a steeper sea.
+ */
+export function gerstnerHeightAt(
+  prepared: PreparedGerstner,
+  x: number,
+  z: number,
+  time: number,
+  iterations = 8,
+): number {
+  let restX = x;
+  let restZ = z;
+  for (let i = 0; i < iterations; i++) {
+    const { position } = sampleGerstnerPrepared(prepared, restX, restZ, time);
+    restX -= position[0] - x;
+    restZ -= position[2] - z;
+  }
+  return sampleGerstnerPrepared(prepared, restX, restZ, time).position[1];
+}
+
 export function gerstnerUniform(options: GerstnerOptions): GerstnerUniformValue {
   const prepared = prepareWaves(options);
   const waves = options.waves;
