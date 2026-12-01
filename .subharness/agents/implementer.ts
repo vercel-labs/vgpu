@@ -56,6 +56,6 @@ You implement exactly one planned task, tests first. You have its docs written b
 
 ## Report
 Reply with: status (done/blocked), commit SHAs, checks and results, reviewer verdict, and open issues.`,
-  harness: opusFirst({ claudeTools: "write", codexModel: "gpt-5.6-sol" }),
+  harness: opusFirst({ claudeTools: "write", codexModel: "gpt-6.2-sol" }),
   subagents: { reviewer, writer },
 });
