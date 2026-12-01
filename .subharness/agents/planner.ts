@@ -1,17 +1,46 @@
-import { agent, claudeCode, codex, fx } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { agent } from "subharness";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  pipelineLayout,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
+import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "planner",
   description:
     "Turns locked decisions into an exhaustive implementation plan folder (index, per-task specs, progress log) with isolation and parallel lanes. Writes only .context/work/<topic>/plan/.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 
-Read .context/work/<topic>/decisions.md (authoritative), design/api-options.md for context, and every source file the change touches. If decisions.md is missing, ambiguous, or contradicts the code, stop and report the gap instead of planning around it. Write only under .context/work/<topic>/plan/:
+${pipelineLayout}
 
-plan/index.md
+${reportingInstructions}
+
+# Your job
+
+## Role
+You turn locked decisions into an implementation plan: an index, one specification per task, and a progress log. You write no product code.
+
+## Inputs
+- .context/work/<topic>/decisions.md. It is authoritative.
+- .context/work/<topic>/design/api-options.md, for context.
+- Every source file the change touches.
+
+If decisions.md is missing, ambiguous, or contradicts the code, stop and report the gap instead of planning around it.
+
+## Steps
+Write three things under .context/work/<topic>/plan/.
+
+1. plan/index.md, with:
 - Goal and the decisions it implements (link decisions.md sections).
 - Task table: id (T01, T02, ...), title, lane, agent, depends on, files owned, size (S/M/L). Assign repo:implementer-simple to fully specified scaffolding and mechanical changes following established patterns; use repo:implementer for complex behavior, architecture, resource lifetime, or concurrency. Choose by complexity and risk, not file count alone.
 - Dependency graph (mermaid) and parallel lanes. A lane is a sequence of tasks that one implementer runs in one git worktree; tasks in different lanes must own disjoint files so their branches merge without conflicts. Put shared foundations (types, error codes, core plumbing) in an early task that later lanes depend on. Say explicitly which lanes can start immediately and which wait for a merge.
@@ -19,7 +48,7 @@ plan/index.md
 - Global checks for the final branch.
 - PR record: a section the lead can paste into the PR template without .context/ — Workflow (maintainer-original or maintainer-adoption), Origin (internal request, or source issue/PR links and authors), Triage, Scope and non-goals, Plan, Validation, Release impact (\`none — <reason>\` or the planned \`.changeset/<name>.md\` paths), and for adoption the intended attribution.
 
-plan/tasks/<id>-<slug>.md — one per task, exhaustive enough that an implementer never has to guess:
+2. plan/tasks/<id>-<slug>.md — one per task, exhaustive enough that an implementer never has to guess. Each has:
 - Context: why, and the decisions.md sections it implements.
 - Agent: repo:implementer or repo:implementer-simple, with the reason for that choice.
 - Files: exact paths to create/modify and the files it must NOT touch (owned by other lanes).
@@ -32,23 +61,14 @@ plan/tasks/<id>-<slug>.md — one per task, exhaustive enough that an implemente
 - Acceptance criteria and the exact verification commands.
 - Risks and what to report back instead of improvising.
 
-plan/progress.md — a table of every task (id, lane, status: todo, branch, commit, reviewer verdict, notes) plus a log section. Implementers append per-task notes to plan/progress/<id>.md; the lead merges them here.
+3. plan/progress.md — a table of every task (id, lane, status: todo, branch, commit, reviewer verdict, notes) plus a log section. Implementers append per-task notes to plan/progress/<id>.md; the lead merges them here.
 
-Do not delegate and do not touch product code. Reply with the plan path, lane summary, and any decision gaps.`,
-  harness: [
-    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-sonnet-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-    }),
-    codex({
-      model: "gpt-6-astra",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+## Limits
+- Write only under .context/work/<topic>/plan/.
+- Do not touch product code.
+- Do not delegate.
+
+## Report
+Reply with the plan path, lane summary, and any decision gaps.`,
+  harness: sonnetFirst({ claudeTools: "write", codexModel: "gpt-6-astra" }),
 });

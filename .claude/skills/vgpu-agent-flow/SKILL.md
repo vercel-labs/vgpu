@@ -12,36 +12,47 @@ talk to the human and never see this conversation — each prompt must carry the
 
 ## Team
 
+There are 22 agents. `pnpm exec subharness list` prints every one that loaded, as `repo:<name>`
+with its description. Each definition in `.subharness/agents/` declares its own models; the harness
+lists are in `.subharness/tools/harnesses.ts`. This table says what each agent is for and who
+starts it. "You" is the lead.
+
+| Target | Role | Started by |
+|---|---|---|
+| `repo:api-researcher` | How other frameworks/libraries solve it. Raw findings only | You, Phase 1 |
+| `repo:graphics-researcher` | Papers, talks, shipped game techniques. Raw findings only | You, Phase 1 |
+| `repo:api-designer` | API alternatives + illustrative snippets, agent-ergonomics evaluation | You, Phase 2 |
+| `repo:planner` | Plan folder: index, task specs, agent assignment, lanes, progress log | You, Phase 4 |
+| `repo:implementer` | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits | You, Phase 5 |
+| `repo:implementer-simple` | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow | You, Phase 5, when the plan assigns it |
+| `repo:writer` | Docs in house style | Either implementer; you for docs-only work |
+| `repo:reviewer` | Read-only review | Either implementer per task; you after integration (Phase 6) |
+| `repo:fixer` | Applies a bounded list of integration-review findings | You, Phase 6 |
+| `repo:pr-writer` | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes | You, Phase 6, when the human asks for a PR |
+| `repo:example-builder` | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits | You, [Gallery examples](#gallery-examples) |
+| `repo:example-reviewer` | Example review: code plus hands-on interaction checks through `capture_preview` | example-builder |
+| `repo:asset-author` | Blender modeling, renders and authored lighting; declares producer, runtime and critic children | You, [asset iteration](references/asset-iteration.md) |
+| `repo:asset-producer` | LOW meshes (the ones the application renders), UVs, cages, bakes, compressed exports and decoded validation | asset-author; you, [asset production](references/asset-production.md) |
+| `repo:asset-runtime` | Shaders, browser rendering and parity with Blender | asset-author |
+| `repo:asset-critic` | Actual capture and cost review | asset-author; you, in the shader pilot |
+| `repo:performance-engineer` | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation | You, [performance measurement](references/performance-measurement.md) |
+| `repo:eval-designer` | Eval methodology, independent gates, negative controls, and evidence-based analysis | You; no phase below starts it |
+| `repo:blender-modeler` | High-detail Blender model of one asset from a concept image | You; no phase below starts it. [Asset production](references/asset-production.md) names it as an owner of the detailed source |
+| `repo:shader-developer` | Bounded WGSL rendering features against fixed visual references | You, in the shader pilot (`.subharness/shader-team.md`) |
+| `repo:shader-scaffold` | Shader fixtures, browser controls, capture tooling and validation plumbing | You, in the shader pilot (`.subharness/shader-team.md`) |
+| `repo:trailer-composer` | Deterministic electronic trailer scores and synthesizer voices | You; no phase or guide starts it |
+
 For Blender assets and image-guided visual refinement, use the
-[asset iteration lane](references/asset-iteration.md). It pairs an Astra author with declared
-Opus 5.5 shader/runtime and critique children, with measured screenshots and evidence-based lessons.
+[asset iteration lane](references/asset-iteration.md). It pairs an asset author with its declared
+sub-agents for production, runtime shaders and critique, with measured screenshots and evidence-based
+lessons.
 For web delivery and high-to-low conversion, use [asset production](references/asset-production.md).
 For CPU/GPU measurements, use [performance measurement](references/performance-measurement.md).
 These workflows also work with one agent when delegation is disabled.
 The normal API phases below still apply if the asset work changes a public API.
 
-| Target | Harness / model | Role |
-|---|---|---|
-| `repo:api-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` → Claude `claude-haiku-5.5` | How other frameworks/libraries solve it. Raw findings only |
-| `repo:graphics-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` → Claude `claude-haiku-5.5` | Papers, talks, shipped game techniques. Raw findings only |
-| `repo:eval-designer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Eval methodology, independent gates, negative controls, and evidence-based analysis |
-| `repo:api-designer` | fx `openai/gpt-6-astra` xhigh → Codex `gpt-6-astra` xhigh → Claude `claude-opus-5.5` xhigh | API alternatives + illustrative snippets, agent-ergonomics evaluation |
-| `repo:planner` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-6-astra` high | Plan folder: index, task specs, agent assignment, lanes, progress log |
-| `repo:implementer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-5.6-sol` high | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits |
-| `repo:implementer-simple` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow |
-| `repo:writer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Docs in house style (called by either implementer, or by you for docs-only work) |
-| `repo:pr-writer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes |
-| `repo:reviewer` | fx `openai/gpt-6-astra` high → Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Read-only review (called by either implementer per task, and by you after integration) |
-| `repo:fixer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Applies a bounded list of integration-review findings |
-| `repo:asset-author` | fx `openai/gpt-6-astra` high → Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Blender modeling, renders and authored lighting; declares producer, runtime and critic children |
-| `repo:asset-producer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | LOW meshes, UVs, cages, bakes, compressed exports and decoded validation |
-| `repo:performance-engineer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation |
-| `repo:asset-runtime` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Shaders, browser rendering and parity with Blender; called by asset-author |
-| `repo:asset-critic` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Actual capture and cost review, called by asset-author |
-| `repo:example-builder` | fx `anthropic/claude-opus-5.5` xhigh → Claude `claude-opus-5.5` xhigh → Codex `gpt-6-astra` xhigh | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits |
-| `repo:example-reviewer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Example review: code plus hands-on interaction checks through `capture_preview` (called by example-builder) |
-
-Every agent tries its harnesses in the order shown (→): fx first, then the two native harnesses.
+Every agent tries the harnesses of its definition in order: fx first, then the two native harnesses
+(Claude Code and Codex).
 A later harness is used only when the earlier one is unavailable before the task starts (missing
 CLI, no login, no fx Gateway access). A task that fails after starting is never retried elsewhere;
 re-run it yourself if needed.
@@ -249,7 +260,20 @@ the executor's receipt to establish which artifacts were actually built or revie
   task. Do not replay the prompt or broaden permissions. Hard sandbox denials remain hard denials.
 - In the dashboard, Up/Down selects a run, Enter opens session requests and expands prompt/response
   details, and Escape returns. Ctrl+C closes the monitor without stopping agents.
-- Check readiness without spending a model turn: `npx subharness check repo:<name>`.
+
+## Writing or changing agent instructions
+
+Agent definitions are in `.subharness/agents/`. Text shared by several agents is in
+`.subharness/tools/shared.ts`, and the harness lists are in `.subharness/tools/harnesses.ts`.
+Apply these rules whenever you write or change any of them:
+
+A new agent starts without the authoring conversation. Define specialized terms on first use, state
+required inputs and outputs, and link the exact guide to read at each decision. Explain when a rule
+applies and why it changes the work. Use a small general example for an ambiguous decision (for
+example, a normal bake can preserve a shallow groove but not a hole). Keep task-specific art
+direction, paths, devices and numeric budgets in the assignment. Distinguish a required check from
+an optional diagnostic. Do not turn one failure into a universal procedure or require every
+reference for a simple task.
 
 ## Model access
 
