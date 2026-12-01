@@ -10,7 +10,7 @@ import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "shader-scaffold",
-  description: "Sonnet builds bounded shader fixtures, browser controls, capture tooling and validation plumbing.",
+  description: "Builds bounded shader fixtures, browser controls, capture tooling and validation plumbing.",
   instructions: `${coreInstructions}\n\n${gpuRules}\n\n${docsAndReleaseRules}\n\n${workspaceInstructions}\n\n${reportingInstructions}
 
 Read the caller's brief and contract. Own only the assigned files. Implement fully specified infrastructure, asset serialization, controls, reproducible captures and mechanical checks. Leave shading mathematics, rendering architecture and unresolved resource-lifetime decisions to the lead/shader developer. Report contract gaps instead of silently changing the interface.

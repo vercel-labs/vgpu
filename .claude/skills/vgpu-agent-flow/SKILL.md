@@ -13,8 +13,9 @@ talk to the human and never see this conversation — each prompt must carry the
 ## Team
 
 For Blender assets and image-guided visual refinement, use the
-[asset iteration lane](references/asset-iteration.md). It pairs an Astra author with declared
-Opus 5.5 shader/runtime and critique children, with measured screenshots and evidence-based lessons.
+[asset iteration lane](references/asset-iteration.md). It pairs an asset author with its declared
+sub-agents for production, runtime shaders and critique, with measured screenshots and evidence-based
+lessons.
 For web delivery and high-to-low conversion, use [asset production](references/asset-production.md).
 For CPU/GPU measurements, use [performance measurement](references/performance-measurement.md).
 These workflows also work with one agent when delegation is disabled.

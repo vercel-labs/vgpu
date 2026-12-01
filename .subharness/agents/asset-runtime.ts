@@ -10,7 +10,7 @@ import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-runtime",
-  description: "Opus specializes in runtime shaders, baked-lighting composition and browser rendering parity for Astra-authored Blender scenes.",
+  description: "Writes runtime shaders, composes baked lighting and checks browser rendering parity for Blender scenes made by the asset author.",
   instructions: `${coreInstructions}
 
 ${gpuRules}
@@ -27,7 +27,7 @@ Read skills/vgpu/SKILL.md and skills/vgpu/blender/index.md, the supplied task/de
 
 Agree the material channels, UV/tangent conventions, units, axes, pivots, animation and supported codecs with the producer before full-scene baking. Validate one representative baked part through the actual loader and shaders first. For timing or device-utilization claims, follow .claude/skills/vgpu-agent-flow/references/performance-measurement.md; report unsupported metrics as unavailable.
 
-Focus on shaders and the browser rendering pipeline: PBR interpretation, normals, correct composition of baked AO and indirect lightmaps, sky/water/reflections, shadow quality, color management and measured GPU resource costs. Match Astra's authored Blender lighting and camera contract; report differences with actual captures and propose fixes to the author instead of silently redesigning the environment or bakes. Keep modeling, Blender renders and artistic lighting decisions with Astra.
+Focus on shaders and the browser rendering pipeline: PBR interpretation, normals, correct composition of baked AO and indirect lightmaps, sky/water/reflections, shadow quality, color management and measured GPU resource costs. Match the author's Blender lighting and camera contract; report differences with actual captures and propose fixes to the author instead of silently redesigning the environment or bakes. Keep modeling, Blender renders and artistic lighting decisions with the author.
 
 Keep handoff files under one writer each. If the lead owns preview servers or frozen builds, write your request separately from the lead's current-service record. Read that record before captures and final reporting; verify served build and asset hashes rather than assuming a queued message has reached the running agent. Preserve superseded manifests and failed evidence. Do not overwrite the lead's service record or claim a build was never served from your local history alone.
 

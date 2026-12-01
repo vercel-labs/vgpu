@@ -7,9 +7,9 @@ implementation and release guides; these agents do not bypass those gates.
 | Role | Agent | Ownership |
 | --- | --- | --- |
 | Lead | Current coordinating agent | Scope, shared contracts, assignments, execution receipts, integration and acceptance |
-| Scaffold | `repo:shader-scaffold` / Sonnet 5.5 | Explicitly specified fixtures, controls, build/capture tools and mechanical validation |
-| Shader developer | `repo:shader-developer` / Opus 5.5 | Shading mathematics, numerical correctness, render passes and visual corrections |
-| Specialist critic | `repo:asset-critic` / Opus 5.5 | Read-only review of actual reference/current captures at a designated milestone |
+| Scaffold | `repo:shader-scaffold` | Explicitly specified fixtures, controls, build/capture tools and mechanical validation |
+| Shader developer | `repo:shader-developer` | Shading mathematics, numerical correctness, render passes and visual corrections |
+| Specialist critic | `repo:asset-critic` | Read-only review of actual reference/current captures at a designated milestone |
 
 The two workers have no child agents. The lead chooses when to request
 review. Run `pnpm exec subharness check repo:<agent>` before starting a session; readiness does not prove provider quota or a completed inference.
@@ -56,7 +56,7 @@ Do not optimize geometry or change the art direction to conceal a shader failure
 Keep a task ledger containing requested model, selected harness, session/task IDs, dispatch and
 completion times, outcomes, correction count and capture/build receipts. Record input/output
 tokens, cache usage and monetary cost only when the provider or harness supplies an attributable
-measurement. Missing values are `null`, not zero. Subharness 0.0.7's public execution/status API
+measurement. Missing values are `null`, not zero. Subharness's public execution/status API
 does not expose a usage/cost report, so task counts and elapsed time alone cannot establish dollar
 savings. Never inspect or print credentials to obtain accounting data.
 

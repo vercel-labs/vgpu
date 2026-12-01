@@ -4,7 +4,7 @@ import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-critic",
-  description: "Opus reviews actual Blender/runtime captures and exported asset costs; returns prioritized, measurable improvements.",
+  description: "Reviews actual Blender/runtime captures and exported asset costs; returns prioritized, measurable improvements.",
   instructions: `${coreInstructions}
 
 ${workspaceInstructions}

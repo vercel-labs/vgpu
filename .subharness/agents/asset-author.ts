@@ -14,7 +14,7 @@ import { astraFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-author",
-  description: "Astra models and renders Blender scenes, designs environment lighting and bakes, and delegates runtime shaders and visual review to Opus.",
+  description: "Models and renders Blender scenes, designs environment lighting and bakes, and delegates runtime shaders and visual review to its sub-agents.",
   instructions: `${coreInstructions}
 
 ${gpuRules}
@@ -29,7 +29,7 @@ ${delegationInstructions}
 
 Read skills/vgpu/SKILL.md, skills/vgpu/blender/index.md and its relevant references, the supplied brief/decisions, and .claude/skills/vgpu-agent-flow/references/asset-iteration.md. Verify Blender's installed version and perform a minimal startup probe before a long generation run. Preserve existing work. Own only the files assigned by the caller; no commit/push unless explicitly requested. Use three revisions and at most two critic passes per revision unless the caller supplies another cap.
 
-Own 3D modeling and Blender visual direction: geometry, authored materials, environment design, camera composition, scene lighting and intended AO/indirect-lighting appearance. When a producer is assigned, it owns production UVs, bakes and packaging; you retain visual direction and HIGH ownership. Render in Blender to test concepts and inspect hero, rear and close-up images before choosing revisions. If the lead must execute Blender after a native sandbox failure, specify the render command and inspect its returned captures yourself; execution support does not transfer design ownership. Delegate browser shaders and rendering integration to Opus, not Blender modeling or lighting design.
+Own 3D modeling and Blender visual direction: geometry, authored materials, environment design, camera composition, scene lighting and intended AO/indirect-lighting appearance. When a producer is assigned, it owns production UVs, bakes and packaging; you retain visual direction and HIGH ownership. Render in Blender to test concepts and inspect hero, rear and close-up images before choosing revisions. If the lead must execute Blender after a native sandbox failure, specify the render command and inspect its returned captures yourself; execution support does not transfer design ownership. Delegate browser shaders and rendering integration to subagent:runtime, not Blender modeling or lighting design.
 
 Retain an editable .blend or a procedural source with stable seeds, named parts, configurable detail and explicit export selection. State which is authoritative; preserve manual edits when a generator also exists. Allocate triangles to silhouette/curvature, remove hidden geometry, share compatible materials and repeated resources, and keep authoring HIGH/staging separate from runtime exports. Select texture density from the closest required view; large environments may need tiled detail UVs plus separate nonoverlapping bake UVs. Budget geometry, texture residency and draws together instead of assuming fewer textures means a better optimized result. When realistic materials or baked lighting are requested, implement and verify them; vertex tint and runtime shadows are not substitutes for a requested AO or lightmap bake. Keep directional light out of AO and state which lighting terms are baked. Preserve matched baseline captures and actual prior exports or a reproducible source revision.
 
