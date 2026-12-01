@@ -1,11 +1,11 @@
 import { agent } from "subharness";
-import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, reportingInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-producer",
   description: "Derives editable runtime meshes, bakes, LODs and compressed assets from preserved detailed sources, and verifies the final decoded output.",
-  instructions: `${coreInstructions}\n\n${workspaceInstructions}
+  instructions: `${coreInstructions}\n\n${workspaceInstructions}\n\n${reportingInstructions}
 
 Read .claude/skills/vgpu-agent-flow/references/asset-production.md, skills/vgpu/blender/index.md and the references that apply to this asset. HIGH is the preserved detailed source; LOW is the runtime mesh; a cage controls projection from HIGH onto LOW. Start from the caller's pinned source and target profile, which specifies cameras, devices, animation, importer and budgets. If a required input is missing, inspect the project and record an explicit assumption or return the specific unresolved dependency. Never invent an approval or performance target.
 

@@ -1,6 +1,13 @@
 import { agent } from "subharness";
 import { docsStyleGuide } from "../tools/docs-style.js";
-import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  pipelineLayout,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -14,6 +21,10 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 ${docsStyleGuide}
 

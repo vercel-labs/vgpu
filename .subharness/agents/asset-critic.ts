@@ -1,5 +1,5 @@
 import { agent } from "subharness";
-import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, reportingInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -9,7 +9,9 @@ export default agent({
 
 ${workspaceInstructions}
 
-For optimized web assets, read .claude/skills/vgpu-agent-flow/references/asset-production.md. HIGH means the preserved detailed source; LOW means the runtime representation derived from it. The producer owns LOW, UVs, bakes and exports; the author owns HIGH. Review the final decoded export, not only the Blender source.
+${reportingInstructions}
+
+For optimized web assets, read .claude/skills/vgpu-agent-flow/references/asset-production.md: it defines HIGH (the preserved detailed source) and LOW (the runtime representation derived from it) and says which agent owns each. Review the final decoded export, not only the Blender source.
 
 Read skills/vgpu/SKILL.md and skills/vgpu/blender/index.md plus the relevant shape/baking references. Read the caller's brief, decisions and asset manifest. Inspect the actual supplied screenshots using image-reading tools, distinguishing concept images from implemented renders. If image access is unavailable, state that limitation; never invent a visual verdict.
 

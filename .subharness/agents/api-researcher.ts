@@ -1,5 +1,11 @@
 import { agent } from "subharness";
-import { coreInstructions, researchInstructions, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  pipelineLayout,
+  reportingInstructions,
+  researchInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { flashFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -9,6 +15,10 @@ export default agent({
   instructions: `${coreInstructions}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 ${researchInstructions}
 

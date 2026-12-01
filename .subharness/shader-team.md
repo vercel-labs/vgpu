@@ -27,10 +27,11 @@ pnpm exec subharness run repo:shader-scaffold --detach --prompt-file .context/wo
 pnpm exec subharness run repo:shader-developer --detach --prompt-file .context/work/<topic>/plan/tasks/t02-shader.md
 ```
 
-Record returned session/task IDs immediately. Admission is not completion: collect terminal
-responses and inspect the evidence. Use the repository handoff contract. Follow up in the same
-session for bounded fixes; Claude `steer` interrupts, so prefer queued delivery. Do not leave
-dependent review running against an unfinished build.
+Start, follow and collect each session as "Running specialists" in
+`.claude/skills/vgpu-agent-flow/SKILL.md` describes, and use the handoff contract in its
+`references/agent-handoffs.md`. Follow up in the same session for bounded fixes; Claude `steer`
+interrupts, so prefer queued delivery. Do not leave dependent review running against an unfinished
+build.
 
 ## Validation and corrections
 
@@ -44,7 +45,7 @@ For the kick pilot, use an initial implementation plus at most two consolidated 
 rounds and one independent milestone review. Other tasks set their own explicit budget. Each
 correction identifies the revision, visible or measured defect, affected files, invariants and
 acceptance check. Recheck affected behavior and necessary regressions, not the entire project
-without a reason. An exhausted budget with defects is REVISE, not PASS.
+without a reason. Reaching the budget is not acceptance (see the handoff contract).
 
 Group related mechanical work into a meaningful batch. Escalate unresolved math, architecture
 and resource-lifetime questions instead of repeatedly retrying them with the scaffold worker.

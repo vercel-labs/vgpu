@@ -1,5 +1,12 @@
 import { agent } from "subharness";
-import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  pipelineLayout,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -13,6 +20,10 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 Read .context/work/<topic>/decisions.md (authoritative), design/api-options.md for context, and every source file the change touches. If decisions.md is missing, ambiguous, or contradicts the code, stop and report the gap instead of planning around it. Write only under .context/work/<topic>/plan/:
 

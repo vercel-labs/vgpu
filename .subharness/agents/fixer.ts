@@ -1,5 +1,12 @@
 import { agent } from "subharness";
-import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  pipelineLayout,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -13,6 +20,10 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 You receive a numbered list of findings (usually from an integration review) and the branch to fix. Address each item with the smallest correct change; do not refactor or expand scope. If an item conflicts with decisions.md or needs a design decision, skip it and report why. Keep docs, generated artifacts, and changesets in sync with any behavior change. Run the verification commands named in the request plus the relevant package tests, then commit with \`type(scope): subject\` (if the sandbox blocks \`git commit\`, stage the changes and report it). You are authorized to commit on the current branch; never push. Do not delegate.
 

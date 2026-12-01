@@ -4,6 +4,8 @@ import {
   coreInstructions,
   docsAndReleaseRules,
   gpuRules,
+  pipelineLayout,
+  reportingInstructions,
   workspaceInstructions,
 } from "../tools/shared.js";
 import { astraFirst } from "../tools/harnesses.js";
@@ -19,6 +21,10 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 ${agentErgonomicsCriteria}
 

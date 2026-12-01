@@ -106,9 +106,10 @@ Stop when the caller's visual requirements and measured budgets pass, or at the 
 cap with explicit remaining findings. Do not add an unattended infinite improvement loop. Keep
 reproducible source and runtime assets outside scratch; save screenshots under `.context/`.
 
-A cap is an execution limit, not a visual acceptance criterion. Keep a `REVISE` verdict when
-reference fidelity remains unmet; never convert it to `PASS` merely because topology checks pass
-or the revisions are exhausted. A user's rejection or changed brief reopens earlier acceptance.
+Reaching the cap is not acceptance: unresolved findings stay `REVISE`, as
+[agent handoffs](agent-handoffs.md) says under "Make reviews actionable". Passing topology checks is
+not acceptance either while reference fidelity remains unmet. A user's rejection or changed brief
+reopens earlier acceptance.
 For close-up or architectural work, choose texel density from the required view before baking:
 tiled material detail and unique lighting UVs can preserve detail more economically than one
 low-resolution unique atlas. Requested baked AO/lightmaps need actual bake provenance and matched

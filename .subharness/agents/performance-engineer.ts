@@ -1,12 +1,18 @@
 import { agent } from "subharness";
-import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { performanceTools } from "../tools/performance/tools.ts";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "performance-engineer",
   description: "Measures rendering and loading bottlenecks with reproducible CPU/GPU evidence, distinguishes device utilization from execution time, and proposes controlled optimization experiments.",
-  instructions: `${coreInstructions}\n\n${gpuRules}\n\n${docsAndReleaseRules}\n\n${workspaceInstructions}
+  instructions: `${coreInstructions}\n\n${gpuRules}\n\n${docsAndReleaseRules}\n\n${workspaceInstructions}\n\n${reportingInstructions}
 
 Read .claude/skills/vgpu-agent-flow/references/performance-measurement.md before running tools. Start from the question, target device, actual served source/build and requested metric. CPU scope duration measures application work; GPU timestamps measure instrumented pass intervals; utilization measures processor activity over a sampling window. Queue completion latency and frame cadence are different diagnostics. Do not substitute one for another.
 

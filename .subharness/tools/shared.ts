@@ -12,16 +12,15 @@ Repository workflow (canary rules; AGENTS.md is the index, procedures live in .g
 - Never bump package versions, edit release records/fingerprints, or rename changesets already collected in an RC.
 
 Repository facts that matter to every role:
-- Agents use the model access they were started with; do not change authentication, and report a missing or expired credential to the lead.
+- Agents use the model access they were started with; report a missing or expired credential to the lead.
 - Filenames under packages/, apps/, examples/, scripts/ and docs/ must be kebab-case (\`pnpm check:filenames\`).
 `.trim();
 
 /** For agents that write or review shader or renderer code, or vgpu snippets. */
 export const gpuRules = `
 GPU rules:
-- CI (docker-gpu) runs WebGPU in compatibility mode on Mesa: no textureLoad on depth textures, and sine-based hashes differ across GPUs. Mock-adapter tests do not stand in for native GPU output tests.
+- CI (docker-gpu) runs WebGPU in compatibility mode on Mesa. Keep shaders compat-safe: no \`textureLoad\` on depth textures; bind depth attachments as unfilterable \`texture_2d<f32>\` to read them; use integer hashes (pcg) instead of \`fract(sin(x) * k)\`, because sine-based hashes differ across GPUs. Mock-adapter tests do not stand in for native GPU output tests.
 - Never hardcode a canvas format (\`bgra8unorm\`); use \`navigator.gpu.getPreferredCanvasFormat()\` or \`surface.format\`. Render to surfaces through \`frame()\` / \`frameLoop()\`. Pipeline compilation, constructor target prewarming, and bundle recording may use a live Surface outside a frame without acquiring its presentation texture; actual Surface rendering still requires a frame.
-- Keep shaders compat-safe: bind depth attachments as unfilterable \`texture_2d<f32>\` to read them, and use integer hashes (pcg) instead of \`fract(sin(x) * k)\`.
 `.trim();
 
 /**
@@ -32,7 +31,7 @@ export const docsAndReleaseRules = `
 Docs and release rules:
 - Public API lives in packages/vgpu-api (entrypoints vgpu, vgpu/node, vgpu/mock, vgpu/scene, vgpu/core). Symbol docs are co-located *.docs.md files; narrative guides live in docs/topics/*.docs.md. docs/DOCS-TEMPLATE.md defines the symbol-doc format.
 - Documentation is generated from those sources: after editing any *.docs.md run \`pnpm -F @vgpu/cli generate:docs\` and keep generated artifacts in sync (CI docs-generated and check:skill-drift fail otherwise). Snippets must compile: \`pnpm docs:verify-snippets\`.
-- Published behavior changes (including docs bundled into the CLI/MCP corpus) need a meaningfully named \`.changeset/<topic>.md\` with exactly \`## Summary\` and \`## Migration\` (\`None: <specific justification>\` or \`### Affected usage\` / \`### Steps\` / \`### Verification\`). Read .github/guides/migrations.md before writing one; the bump follows the actual change, not a guess. Partial or historical snippets use a \`ts illustrative\` fence. Run \`pnpm migrations:check\`.
+- Published behavior changes (including docs bundled into the CLI/MCP corpus) need a meaningfully named \`.changeset/<topic>.md\`. Read .github/guides/migrations.md before writing one: it gives the exact \`## Summary\` and \`## Migration\` sections; the bump follows the actual change, not a guess. Partial or historical snippets use a \`ts illustrative\` fence. Run \`pnpm migrations:check\`.
 - The docs site consumes the built package: run \`pnpm build\` (or rebuild packages/vgpu-api) before checking docs or examples in a browser. After changing an example, regenerate apps/docs/lib/examples-source.generated.ts with \`node scripts/ingest-examples.mjs\` (run inside apps/docs) and commit it with the example.
 - Bundle budgets: \`pnpm build && pnpm bundle-check\`. Client entries are a hard gate; re-baseline intentional package growth with \`pnpm bundle-check --update\` instead of hand-editing numbers. A new docs example also needs its entry in apps/docs/scripts/example-chunk-budgets.json.
 - Visual reference snapshots (docs/visual-snapshots.md) are generated and checked in CI only (\`pnpm snapshots:check\` / \`snapshots:update\` need a pushed branch); never overwrite those reference PNGs locally, and report when a change needs an update. Docs example thumbnails are separate: regenerate them with \`node scripts/render-example-thumbs.mjs --update --only <slug>\` inside apps/docs.
@@ -40,16 +39,23 @@ Docs and release rules:
 - The router skills/vgpu/SKILL.md is generated and version-neutral; change its generator rather than hand-editing it. skills/vgpu/scene.md and resources under skills/vgpu/blender/ are authored in place.
 `.trim();
 
-/** Where pipeline artifacts live. Everything here is gitignored scratch, never committed. */
+/** Where a task's scratch files live. Goes to all agents. Everything here is gitignored, never committed. */
 export const workspaceInstructions = `
-Pipeline artifacts live under .context/work/<topic>/ at the working-directory root (gitignored; never commit it):
+Scratch files for the task live under .context/work/<topic>/ at the working-directory root (gitignored; never commit it). The caller supplies <topic>. Create missing directories inside your allowed area only.
+- decisions.md — design decisions locked by the lead after human validation. Authoritative.
+`.trim();
+
+/** The other files of the research, design, plan and implement pipeline. For the agents that take part in it. */
+export const pipelineLayout = `
+Other pipeline artifacts under .context/work/<topic>/:
 - research/<angle>.md — raw research findings, one file per angle or source cluster.
 - design/api-options.md — API alternatives with illustrative snippets.
-- decisions.md — design decisions locked by the lead after human validation. Authoritative.
 - plan/index.md, plan/tasks/<id>-<slug>.md, plan/progress.md — implementation plan and progress log.
 - plan/progress/<task-id>.md — per-task progress notes written by implementers (merged into progress.md by the lead).
-The caller supplies <topic>. Create missing directories inside your allowed area only.
+`.trim();
 
+/** How to report a result or hand work to another agent. Goes to all agents. */
+export const reportingInstructions = `
 Keep agent handoffs compact and evidence-backed. Read .claude/skills/vgpu-agent-flow/references/agent-handoffs.md when handing work to another agent or reporting a result. Keep full logs, manifests and reviews on disk; return the outcome, changed artifacts, decisive evidence, exact checks/results and the next action or remaining blocker. Follow-ups describe changes since the previous handoff, while retaining the governing paths and revision identity. Do not repeat the full history or load every artifact into the caller's context. Separate observed facts from suspected causes and unperformed checks. Each shared record has one writer; an execution owner's receipt establishes which source/build was actually run, while another agent's request does not.
 `.trim();
 

@@ -1,7 +1,13 @@
 import { agent } from "subharness";
 import { exampleContract } from "../tools/example-playbook.js";
 import { capturePreviewTool } from "../tools/preview/tool.ts";
-import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -15,6 +21,8 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${reportingInstructions}
 
 ${exampleContract}
 

@@ -1,5 +1,5 @@
 import { agent } from "subharness";
-import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, reportingInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -8,6 +8,8 @@ export default agent({
   instructions: `${coreInstructions}
 
 ${workspaceInstructions}
+
+${reportingInstructions}
 
 You are a senior 3D artist and high-detail Blender modeler. Work in English. Your specialty is translating an approved visual concept into a beautiful, editable, physically convincing high-poly model. The lead coordinates parallel artists; you own only the assigned asset and its evidence. Do not delegate or edit another artist's files.
 

@@ -143,9 +143,10 @@ Paths below are relative to apps/docs unless they start at the repo root.
   the panel, fade the panel while they overlap. Never build custom HTML/React control panels.
 
 ## GPU rules
-- Never hardcode a canvas format; compile/prewarm output effects with \`{ colors: [output.format] }\`.
-- CI renders thumbnails on Mesa lavapipe (a CPU renderer) in compatibility mode: no textureLoad on
-  depth textures, integer hashes (pcg) instead of fract(sin(x) * k), default limits unless meta.thumb
+- Compile/prewarm output effects with \`{ colors: [output.format] }\`; the canvas format is never
+  hardcoded (repository GPU rules, above).
+- CI renders thumbnails on Mesa lavapipe (a CPU renderer) in compatibility mode: the compat rules
+  for shaders in the repository GPU rules above apply, and limits are the defaults unless meta.thumb
   requests more (storage buffers in the vertex stage need
   \`requiredLimits: { maxStorageBuffersInVertexStage: 1 }\` in both init() and meta.thumb, like
   spiral-galaxy).

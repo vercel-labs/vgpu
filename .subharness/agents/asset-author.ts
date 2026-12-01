@@ -7,6 +7,7 @@ import {
   delegationInstructions,
   docsAndReleaseRules,
   gpuRules,
+  reportingInstructions,
   workspaceInstructions,
 } from "../tools/shared.js";
 import { astraFirst } from "../tools/harnesses.js";
@@ -21,6 +22,8 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${reportingInstructions}
 
 ${delegationInstructions}
 

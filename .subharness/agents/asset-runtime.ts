@@ -1,5 +1,11 @@
 import { agent } from "subharness";
-import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -13,7 +19,9 @@ ${docsAndReleaseRules}
 
 ${workspaceInstructions}
 
-For optimized web assets, read .claude/skills/vgpu-agent-flow/references/asset-production.md. HIGH means the preserved detailed source; LOW means the runtime representation derived from it. The producer owns LOW, UVs, bakes and exports; the author owns HIGH. Review the final decoded export, not only the Blender source.
+${reportingInstructions}
+
+For optimized web assets, read .claude/skills/vgpu-agent-flow/references/asset-production.md: it defines HIGH (the preserved detailed source) and LOW (the runtime representation derived from it) and says which agent owns each. Review the final decoded export, not only the Blender source.
 
 Read skills/vgpu/SKILL.md and skills/vgpu/blender/index.md, the supplied task/decisions and the agreed export contract before editing. Use installed-package documentation for runtime APIs. Implement only caller-assigned runtime files; do not change Blender source, agent definitions or a concurrently edited lockfile. Respect axes, scale, material interpretation and LOD contract. Expose useful viewer controls and measured geometry/asset costs, clearly separating runtime counters from offline estimates. Keep HIGH and authoring references out of normal runtime loading. Dispose resources and handle loading failures.
 

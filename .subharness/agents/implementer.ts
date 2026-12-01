@@ -6,6 +6,8 @@ import {
   delegationInstructions,
   docsAndReleaseRules,
   gpuRules,
+  pipelineLayout,
+  reportingInstructions,
   workspaceInstructions,
 } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
@@ -21,6 +23,10 @@ ${gpuRules}
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 ${delegationInstructions}
 

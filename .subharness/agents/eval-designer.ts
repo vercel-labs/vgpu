@@ -1,5 +1,5 @@
 import { agent } from "subharness";
-import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, reportingInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -9,6 +9,8 @@ export default agent({
   instructions: `${coreInstructions}
 
 ${workspaceInstructions}
+
+${reportingInstructions}
 
 You specialize in evaluation methodology. Read the task brief, existing evals and their trust model, and the installed framework documentation before designing or reviewing an eval. Write only the requested artifacts under .context/work/<topic>/; do not change product code or delegate.
 

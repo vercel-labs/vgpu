@@ -1,6 +1,12 @@
 import { agent } from "subharness";
 import { prWritingGuide } from "../tools/pr-writing.js";
-import { coreInstructions, docsAndReleaseRules, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  docsAndReleaseRules,
+  pipelineLayout,
+  reportingInstructions,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
@@ -12,6 +18,10 @@ export default agent({
 ${docsAndReleaseRules}
 
 ${workspaceInstructions}
+
+${pipelineLayout}
+
+${reportingInstructions}
 
 ${prWritingGuide}
 

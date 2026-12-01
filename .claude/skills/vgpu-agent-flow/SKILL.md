@@ -249,7 +249,6 @@ the executor's receipt to establish which artifacts were actually built or revie
   task. Do not replay the prompt or broaden permissions. Hard sandbox denials remain hard denials.
 - In the dashboard, Up/Down selects a run, Enter opens session requests and expands prompt/response
   details, and Escape returns. Ctrl+C closes the monitor without stopping agents.
-- Check readiness without spending a model turn: `npx subharness check repo:<name>`.
 
 ## Writing or changing agent instructions
 
