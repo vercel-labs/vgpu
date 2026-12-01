@@ -93,9 +93,10 @@ Before either, read .claude/skills/vgpu-agent-flow/references/agent-handoffs.md.
  *
  * subharness itself appends, to the instructions of every agent that declares sub-agents, a block
  * that starts with "Available delegated agents" (delegationInstructions in its
- * dist/runtime/worker-server.js, checked in 0.0.11-canary.11). That block says how to use the
- * launcher, run in the background or detached, wait, and answer permission requests. This block
- * holds only what it does not say. Check the two against each other when subharness is upgraded.
+ * dist/runtime/worker-server.js, read in the version that package.json pins). That block says how
+ * to use the launcher, run in the background or detached, wait, and answer permission requests.
+ * This block holds only what it does not say. Check the two against each other when subharness is
+ * upgraded.
  */
 export const delegationInstructions = `
 # Starting sub-agents
