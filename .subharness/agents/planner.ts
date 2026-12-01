@@ -70,5 +70,5 @@ Write three things under .context/work/<topic>/plan/.
 
 ## Report
 Reply with the plan path, lane summary, and any decision gaps.`,
-  harness: sonnetFirst({ claudeTools: "write", codexModel: "gpt-6-astra" }),
+  harness: sonnetFirst({ claudeTools: "write", codexModel: "gpt-6.2-astra" }),
 });

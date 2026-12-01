@@ -57,24 +57,24 @@ const claudeHarness = (model: string, tools: keyof typeof claudeToolSets, effort
 const codexHarness = (model: string, sandbox: keyof typeof codexSandboxes, effort?: Effort) =>
   codex({ model, ...(effort ? { effort } : {}), ...codexSandboxes[sandbox] });
 
-/** fx Claude Opus, then Claude Code Opus, then Codex (gpt-6-astra unless overridden). */
-export const opusFirst = ({ effort = "high", claudeTools, codexSandbox = "write", codexModel = "gpt-6-astra" }: Options) => [
+/** fx Claude Opus, then Claude Code Opus, then Codex (gpt-6.2-astra unless overridden). */
+export const opusFirst = ({ effort = "high", claudeTools, codexSandbox = "write", codexModel = "gpt-6.2-astra" }: Options) => [
   fxHarness("anthropic/claude-opus-5.5", effort),
   claudeHarness("claude-opus-5.5", claudeTools, effort),
   codexHarness(codexModel, codexSandbox, effort),
 ];
 
-/** fx Claude Sonnet, then Claude Code Sonnet, then Codex (gpt-5.6-sol unless overridden). */
-export const sonnetFirst = ({ effort = "high", claudeTools, codexSandbox = "write", codexModel = "gpt-5.6-sol" }: Options) => [
+/** fx Claude Sonnet, then Claude Code Sonnet, then Codex (gpt-6.2-sol unless overridden). */
+export const sonnetFirst = ({ effort = "high", claudeTools, codexSandbox = "write", codexModel = "gpt-6.2-sol" }: Options) => [
   fxHarness("anthropic/claude-sonnet-5.5", effort),
   claudeHarness("claude-sonnet-5.5", claudeTools, effort),
   codexHarness(codexModel, codexSandbox, effort),
 ];
 
-/** fx gpt-6-astra, then Codex gpt-6-astra, then Claude Code Opus. */
+/** fx gpt-6.2-astra, then Codex gpt-6.2-astra, then Claude Code Opus. */
 export const astraFirst = ({ effort = "high", claudeTools, codexSandbox = "write" }: Omit<Options, "codexModel">) => [
-  fxHarness("openai/gpt-6-astra", effort),
-  codexHarness("gpt-6-astra", codexSandbox, effort),
+  fxHarness("openai/gpt-6.2-astra", effort),
+  codexHarness("gpt-6.2-astra", codexSandbox, effort),
   claudeHarness("claude-opus-5.5", claudeTools, effort),
 ];
 
