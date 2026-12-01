@@ -1,8 +1,9 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import critic from "./asset-critic.js";
 import runtime from "./asset-runtime.js";
 import producer from "./asset-producer.js";
 import { delegationInstructions, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { astraFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-author",
@@ -40,21 +41,6 @@ The lead owns image generation in this lane. Write .context/work/<topic>/iterati
 If a Blender startup probe or browser capture is blocked by native permissions, report the log and exact command in iteration-status.md and stop retrying the unchanged failure. The lead may execute it within its existing authorization and return evidence; never broaden your sandbox. For Blender scripts use --python-exit-code 1, inspect logs, and check expected artifact paths and measurements rather than trusting process exit alone.
 
 Record iterations with screenshot paths, changes, measured budgets, critic outcome and limitations. Compare implemented silhouette, material detail and close-up construction with the reference, not just with the previous revision. Passing topology checks or exhausting revisions does not establish visual acceptance. If the user rejects a result or changes the brief, reopen its quality verdict and record the new scope before continuing. Write evidence-backed reusable lesson candidates to .context/work/<topic>/lessons.md; do not rewrite your own instructions automatically. Finish at the agreed quality/budget bar or report the remaining concrete gap at the iteration cap. Return sources, exports, actual captures, metrics, verification and child task/session outcomes.`,
-  harness: [
-    fx({ model: "openai/gpt-6-astra", effort: "high", permissionMode: "auto" }),
-    codex({
-      model: "gpt-6-astra",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-    claudeCode({
-      model: "claude-opus-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
-    }),
-  ],
+  harness: astraFirst({ claudeTools: "writeAndWeb" }),
   subagents: { producer, runtime, critic },
 });

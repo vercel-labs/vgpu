@@ -1,5 +1,6 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import implementer from "./implementer.js";
+import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   ...implementer,
@@ -13,20 +14,5 @@ Scope for implementer-simple:
 - If the task needs architectural decisions, new public behavior, or reasoning about resource lifetime or concurrency, report the gap to the lead for reassignment to repo:implementer.
 - For mechanical changes with no behavior change, use the task's existing checks instead of adding tests that merely mirror the implementation. For behavior changes within the assigned scope, retain the test-first workflow.
 - Keep the inherited writer and reviewer handoffs, review budget, verification, and progress record requirements.`,
-  harness: [
-    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-sonnet-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-    }),
-    codex({
-      model: "gpt-5.6-sol",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+  harness: sonnetFirst({ claudeTools: "write" }),
 });

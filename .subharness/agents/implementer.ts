@@ -1,7 +1,8 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import reviewer from "./reviewer.js";
 import writer from "./writer.js";
 import { delegationInstructions, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "implementer",
@@ -25,21 +26,6 @@ Workflow:
 7. Write .context/work/<topic>/plan/progress/<id>.md: status, commits, exact checks run with results and limitations (e.g. mock-only, no native GPU run, visual snapshots pending CI), changeset path, reviewer verdicts, unresolved findings, follow-ups for other lanes. Write it so the lead can paste the validation into the PR.
 
 Reply with: status (done/blocked), commit SHAs, checks and results, reviewer verdict, and open issues.`,
-  harness: [
-    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-opus-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-    }),
-    codex({
-      model: "gpt-5.6-sol",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+  harness: opusFirst({ claudeTools: "write", codexModel: "gpt-5.6-sol" }),
   subagents: { reviewer, writer },
 });

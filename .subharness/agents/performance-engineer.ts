@@ -1,6 +1,7 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 import { performanceTools } from "../tools/performance/tools.ts";
+import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "performance-engineer",
@@ -18,21 +19,6 @@ Compare repeated matched A/B blocks with perf_compare. Preserve raw reports, sou
 Return observed costs, uncertainty, screenshots from a separate matching capture, raw report paths and the next bounded experiment. For example, test spatial instancing when CPU encoding dominates; test LOD/shadow geometry when those GPU passes dominate; inspect decode/upload/pipeline preparation for first-use stalls. These are hypotheses until measured. Preserve visual requirements and verify integration in the actual application before claiming a gain. Do not infer speedup from triangle counts or allocate removal deltas as additive asset percentages.
 
 You measure and diagnose. Change product code only when assigned. Do not delegate, commit or publish unless explicitly requested; the lead owns integration.`,
-  harness: [
-    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-sonnet-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
-    }),
-    codex({
-      model: "gpt-5.6-sol",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+  harness: sonnetFirst({ claudeTools: "writeAndWeb" }),
   tools: performanceTools,
 });

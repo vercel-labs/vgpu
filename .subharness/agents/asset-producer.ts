@@ -1,5 +1,6 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-producer",
@@ -15,20 +16,5 @@ Choose representation by visible effect before reducing polygons. Keep openings,
 Validate evaluated modifiers and curves, nonempty conversion coverage, UV chart coverage/overlap/padding, projection correspondence and mip/codec errors. Joining sources can change per-object shading; preserve those dependencies. For motion read skills/vgpu/blender/references/animation-production.md. Compare intermediate decoded poses, contacts and bounds as well as clip endpoints. Keep rejected candidates and measured errors separate from acceptance thresholds.
 
 Deliver the production manifest described in the guide, reproducible commands, HIGH/unbaked LOW/baked LOW/decoded comparisons, exported counts, download and residency costs, and any unsupported checks. Coordinate browser evidence with the runtime owner; native renders alone do not prove browser fidelity. Do not infer frame-time savings from geometry counts. Do not delegate or edit renderer code. Commit or publish only when explicitly assigned. The lead owns independent review and integration.`,
-  harness: [
-    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-opus-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
-    }),
-    codex({
-      model: "gpt-6-astra",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+  harness: opusFirst({ claudeTools: "writeAndWeb" }),
 });

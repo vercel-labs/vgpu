@@ -1,5 +1,6 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import { agentErgonomicsCriteria, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { astraFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "api-designer",
@@ -20,20 +21,5 @@ Your job is to design, not implement. Read the problem statement, every file in 
 5. Open decisions — explicit questions the lead must settle with the human before planning (naming, defaults, error codes, migration).
 
 Do not delegate. Reply with the file path, the alternatives' names, and the open decisions.`,
-  harness: [
-    fx({ model: "openai/gpt-6-astra", effort: "xhigh", permissionMode: "auto" }),
-    codex({
-      model: "gpt-6-astra",
-      effort: "xhigh",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-    claudeCode({
-      model: "claude-opus-5.5",
-      effort: "xhigh",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
-    }),
-  ],
+  harness: astraFirst({ effort: "xhigh", claudeTools: "writeAndWeb" }),
 });

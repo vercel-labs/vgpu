@@ -1,5 +1,6 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-runtime",
@@ -21,20 +22,5 @@ Keep handoff files under one writer each. If the lead owns preview servers or fr
 Use the shared handoff contract: report the runtime delta, tested build/asset identity, decisive capture paths, measured costs, failed or unperformed checks and the next action. Keep complete logs and capture manifests on disk. For a mismatch with Blender, send one bounded finding with matched evidence and an acceptance condition rather than repeated speculative requests to the author.
 
 Run relevant build/type checks. Capture the actual browser through an available approved browser tool or agent-browser CLI via Bash, recording the actual backend (WebGPU or fallback), camera, viewport, console errors and controls exercised. Save screenshots under the caller's .context topic. If unavailable, explicitly report browser capture: not performed, with the reason and exact server/capture steps for the lead; the lead owns this validation until returned evidence exists. Do not delegate, commit, push, publish or claim a rendering result without evidence. Return changed files, commands/results, screenshot paths, metrics and remaining issues.`,
-  harness: [
-    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-opus-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
-    }),
-    codex({
-      model: "gpt-6-astra",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+  harness: opusFirst({ claudeTools: "writeAndWeb" }),
 });

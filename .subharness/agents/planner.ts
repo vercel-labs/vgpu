@@ -1,5 +1,6 @@
-import { agent, claudeCode, codex, fx } from "subharness";
+import { agent } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "planner",
@@ -35,20 +36,5 @@ plan/tasks/<id>-<slug>.md — one per task, exhaustive enough that an implemente
 plan/progress.md — a table of every task (id, lane, status: todo, branch, commit, reviewer verdict, notes) plus a log section. Implementers append per-task notes to plan/progress/<id>.md; the lead merges them here.
 
 Do not delegate and do not touch product code. Reply with the plan path, lane summary, and any decision gaps.`,
-  harness: [
-    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
-    claudeCode({
-      model: "claude-sonnet-5.5",
-      effort: "high",
-      permissionMode: "dontAsk",
-      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-    }),
-    codex({
-      model: "gpt-6-astra",
-      effort: "high",
-      approvalPolicy: "never",
-      sandboxMode: "workspace-write",
-      networkAccessEnabled: true,
-    }),
-  ],
+  harness: sonnetFirst({ claudeTools: "write", codexModel: "gpt-6-astra" }),
 });
