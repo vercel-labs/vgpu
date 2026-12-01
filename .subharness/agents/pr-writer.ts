@@ -1,4 +1,4 @@
-import { agent, claudeCode } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { prWritingGuide } from "../tools/pr-writing.js";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
@@ -13,10 +13,20 @@ ${workspaceInstructions}
 ${prWritingGuide}
 
 Do not delegate. Write only under the PR artifact directory supplied by the lead (default .context/work/<topic>/pr/). Never edit repository source, docs, tests, agent definitions, generated artifacts or release records. Do not stage, commit, upload attachments, create/edit a GitHub PR or comment, push, merge, or change authentication. The lead reviews and publishes the result within the user's authorization. Read-only GitHub queries are allowed when needed. Do not rerun expensive implementation suites to compose a description; use revision-specific evidence and report gaps.`,
-  harness: claudeCode({
-    model: "claude-sonnet-5.5",
-    effort: "high",
-    permissionMode: "dontAsk",
-    allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-  }),
+  harness: [
+    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
+    claudeCode({
+      model: "claude-sonnet-5.5",
+      effort: "high",
+      permissionMode: "dontAsk",
+      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
+    }),
+    codex({
+      model: "gpt-5.6-sol",
+      effort: "high",
+      approvalPolicy: "never",
+      sandboxMode: "workspace-write",
+      networkAccessEnabled: true,
+    }),
+  ],
 });

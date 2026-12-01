@@ -1,4 +1,4 @@
-import { agent, claudeCode } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -23,10 +23,20 @@ Use the shared handoff contract and stable finding IDs. Attach each visual findi
 For terrain meeting water, inspect the actual water-plane intersection from elevated and shoreline views. A closed mesh can still contain unintended submerged pockets, and unchanged height-function samples do not prove that the triangulated surface supports a wall or preserves the coast. Distinguish actual mesh contact/footprint measurements from source-function assertions. Compare concept material hue and contrast under matched lighting; do not turn brightness differences caused by a different concept light into universal numeric material targets.
 
 Do not edit product files or delegate. Write reviews at the caller's designated scratch path and lesson candidates in .context/work/<topic>/lessons.md only when assigned ownership of that file; otherwise return them to the author. Report PASS, REVISE or BLOCKED with the limits of your evidence. PASS requires the caller's visual and engineering requirements; reaching an iteration cap leaves unresolved visual findings as REVISE, not a bounded PASS. Reopen any previous verdict when the user rejects it or changes the brief. Lessons must cite a demonstrated symptom and outcome, never claim model training or generalize this asset's numeric budgets to every project.`,
-  harness: claudeCode({
-    model: "claude-opus-5.5",
-    effort: "high",
-    permissionMode: "dontAsk",
-    allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-  }),
+  harness: [
+    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
+    claudeCode({
+      model: "claude-opus-5.5",
+      effort: "high",
+      permissionMode: "dontAsk",
+      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
+    }),
+    codex({
+      model: "gpt-6-astra",
+      effort: "high",
+      approvalPolicy: "never",
+      sandboxMode: "workspace-write",
+      networkAccessEnabled: true,
+    }),
+  ],
 });

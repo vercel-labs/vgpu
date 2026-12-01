@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import implementer from "./implementer.js";
 
 export default agent({
@@ -14,6 +14,7 @@ Scope for implementer-simple:
 - For mechanical changes with no behavior change, use the task's existing checks instead of adding tests that merely mirror the implementation. For behavior changes within the assigned scope, retain the test-first workflow.
 - Keep the inherited writer and reviewer handoffs, review budget, verification, and progress record requirements.`,
   harness: [
+    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
     claudeCode({
       model: "claude-sonnet-5.5",
       effort: "high",

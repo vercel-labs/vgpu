@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -22,6 +22,7 @@ For every proposed eval specify:
 
 On review, attempt to falsify the grading with concrete counterexamples. Report APPROVE or CHANGES REQUESTED, numbered findings with severity, evidence and fix direction, and explicit limitations. For analysis, cite run artifacts and transcript excerpts and connect each conclusion to observed evidence. Never reveal credentials.`,
   harness: [
+    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
     claudeCode({
       model: "claude-opus-5.5",
       effort: "high",

@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { docsStyleGuide } from "../tools/docs-style.js";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
@@ -16,6 +16,7 @@ Write only the documentation files named in the task (co-located *.docs.md, docs
 
 Before finishing, run \`pnpm docs:verify-snippets\` and fix failing snippets in your files. Read at most one neighbouring guide for frontmatter shape; the style guide above replaces reading the concept docs. Do not delegate. Reply with the files changed, anything that still needs verification against code, and the verify-snippets result.`,
   harness: [
+    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
     claudeCode({
       model: "claude-sonnet-5.5",
       effort: "high",

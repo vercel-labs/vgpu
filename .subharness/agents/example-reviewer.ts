@@ -1,4 +1,4 @@
-import { agent, claudeCode } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { examplePlaybook } from "../tools/example-playbook.js";
 import { capturePreviewTool } from "../tools/preview/tool.ts";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
@@ -24,11 +24,20 @@ You review one example; you never write or edit files (capture_preview's screens
 6. Visual quality against the brief: name what looks unfinished, broken, or off-brief, with the frame that shows it.
 
 Report: verdict (APPROVE or CHANGES REQUESTED), then numbered findings, each with file:line or screenshot path, severity (blocker/major/minor), the concrete failure scenario, and the fix direction. List preferences separately under "Optional". Do not delegate.`,
-  harness: claudeCode({
-    model: "claude-opus-5.5",
-    effort: "high",
-    permissionMode: "dontAsk",
-    allowedTools: ["Read", "Glob", "Grep", "Bash"],
-  }),
+  harness: [
+    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
+    claudeCode({
+      model: "claude-opus-5.5",
+      effort: "high",
+      permissionMode: "dontAsk",
+      allowedTools: ["Read", "Glob", "Grep", "Bash"],
+    }),
+    codex({
+      model: "gpt-6-astra",
+      effort: "high",
+      approvalPolicy: "never",
+      sandboxMode: "read-only",
+    }),
+  ],
   tools: { capture_preview: capturePreviewTool },
 });

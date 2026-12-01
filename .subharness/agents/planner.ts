@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -36,6 +36,7 @@ plan/progress.md — a table of every task (id, lane, status: todo, branch, comm
 
 Do not delegate and do not touch product code. Reply with the plan path, lane summary, and any decision gaps.`,
   harness: [
+    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
     claudeCode({
       model: "claude-sonnet-5.5",
       effort: "high",

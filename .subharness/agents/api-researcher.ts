@@ -1,4 +1,4 @@
-import { agent, codex, fx } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { repositoryInstructions, researchInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -19,6 +19,11 @@ Research focus: how other libraries expose the capability in the question. Defau
       approvalPolicy: "never",
       sandboxMode: "workspace-write",
       networkAccessEnabled: true,
+    }),
+    claudeCode({
+      model: "claude-haiku-5.5",
+      permissionMode: "dontAsk",
+      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "WebFetch", "WebSearch"],
     }),
   ],
 });

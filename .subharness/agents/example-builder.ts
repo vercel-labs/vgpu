@@ -1,4 +1,4 @@
-import { agent, claudeCode } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import exampleReviewer from "./example-reviewer.js";
 import { bundleReportTool } from "../tools/example/bundle-tool.ts";
 import { renderThumbnailTool } from "../tools/example/thumbnail-tool.ts";
@@ -35,12 +35,22 @@ Workflow (this order avoids redoing thumbnails and builds after review fixes):
 9. Write .context/work/<topic>/<slug>/report.md and reply with it: status, commits, files, checks with results, screenshot paths of the final state (idle + key interactions), perf at dpr 2, reviewer verdict, known limitations, and a short retrospective — where time went, what context or tooling you lacked, and which playbook statements were wrong or missing.
 
 If something in the brief is infeasible or conflicts with repository rules, choose the closest faithful alternative, and say so in the report instead of stopping.`,
-  harness: claudeCode({
-    model: "claude-opus-5.5",
-    effort: "xhigh",
-    permissionMode: "dontAsk",
-    allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
-  }),
+  harness: [
+    fx({ model: "anthropic/claude-opus-5.5", effort: "xhigh", permissionMode: "auto" }),
+    claudeCode({
+      model: "claude-opus-5.5",
+      effort: "xhigh",
+      permissionMode: "dontAsk",
+      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "WebFetch", "WebSearch"],
+    }),
+    codex({
+      model: "gpt-6-astra",
+      effort: "xhigh",
+      approvalPolicy: "never",
+      sandboxMode: "workspace-write",
+      networkAccessEnabled: true,
+    }),
+  ],
   tools: {
     capture_preview: capturePreviewTool,
     render_thumbnail: renderThumbnailTool,

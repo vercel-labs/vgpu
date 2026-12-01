@@ -22,26 +22,27 @@ The normal API phases below still apply if the asset work changes a public API.
 
 | Target | Harness / model | Role |
 |---|---|---|
-| `repo:api-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` | How other frameworks/libraries solve it. Raw findings only |
-| `repo:graphics-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` | Papers, talks, shipped game techniques. Raw findings only |
-| `repo:eval-designer` | Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Eval methodology, independent gates, negative controls, and evidence-based analysis |
-| `repo:api-designer` | Codex `gpt-6-astra` xhigh → Claude `claude-opus-5.5` xhigh | API alternatives + illustrative snippets, agent-ergonomics evaluation |
-| `repo:planner` | Claude `claude-sonnet-5.5` high → Codex `gpt-6-astra` high | Plan folder: index, task specs, agent assignment, lanes, progress log |
-| `repo:implementer` | Claude `claude-opus-5.5` high → Codex `gpt-5.6-sol` high | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits |
-| `repo:implementer-simple` | Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow |
-| `repo:writer` | Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Docs in house style (called by either implementer, or by you for docs-only work) |
-| `repo:pr-writer` | Claude `claude-sonnet-5.5` high (no fallback) | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes |
-| `repo:reviewer` | Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Read-only review (called by either implementer per task, and by you after integration) |
-| `repo:fixer` | Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Applies a bounded list of integration-review findings |
-| `repo:asset-author` | Codex `gpt-6-astra` high (no fallback) | Blender modeling, renders and authored lighting; declares producer, runtime and critic children |
-| `repo:asset-producer` | Claude `claude-opus-5.5` high (no fallback) | LOW meshes, UVs, cages, bakes, compressed exports and decoded validation |
-| `repo:performance-engineer` | Claude `claude-sonnet-5.5` high (no fallback) | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation |
-| `repo:asset-runtime` | Claude `claude-opus-5.5` high (no fallback) | Shaders, browser rendering and parity with Blender; called by asset-author |
-| `repo:asset-critic` | Claude `claude-opus-5.5` high (no fallback) | Actual capture and cost review, called by asset-author |
-| `repo:example-builder` | Claude `claude-opus-5.5` xhigh | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits |
-| `repo:example-reviewer` | Claude `claude-opus-5.5` high | Example review: code plus hands-on interaction checks through `capture_preview` (called by example-builder) |
+| `repo:api-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` → Claude `claude-haiku-5.5` | How other frameworks/libraries solve it. Raw findings only |
+| `repo:graphics-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` → Claude `claude-haiku-5.5` | Papers, talks, shipped game techniques. Raw findings only |
+| `repo:eval-designer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Eval methodology, independent gates, negative controls, and evidence-based analysis |
+| `repo:api-designer` | fx `openai/gpt-6-astra` xhigh → Codex `gpt-6-astra` xhigh → Claude `claude-opus-5.5` xhigh | API alternatives + illustrative snippets, agent-ergonomics evaluation |
+| `repo:planner` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-6-astra` high | Plan folder: index, task specs, agent assignment, lanes, progress log |
+| `repo:implementer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-5.6-sol` high | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits |
+| `repo:implementer-simple` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow |
+| `repo:writer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Docs in house style (called by either implementer, or by you for docs-only work) |
+| `repo:pr-writer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes |
+| `repo:reviewer` | fx `openai/gpt-6-astra` high → Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Read-only review (called by either implementer per task, and by you after integration) |
+| `repo:fixer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Applies a bounded list of integration-review findings |
+| `repo:asset-author` | fx `openai/gpt-6-astra` high → Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Blender modeling, renders and authored lighting; declares producer, runtime and critic children |
+| `repo:asset-producer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | LOW meshes, UVs, cages, bakes, compressed exports and decoded validation |
+| `repo:performance-engineer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation |
+| `repo:asset-runtime` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Shaders, browser rendering and parity with Blender; called by asset-author |
+| `repo:asset-critic` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Actual capture and cost review, called by asset-author |
+| `repo:example-builder` | fx `anthropic/claude-opus-5.5` xhigh → Claude `claude-opus-5.5` xhigh → Codex `gpt-6-astra` xhigh | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits |
+| `repo:example-reviewer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Example review: code plus hands-on interaction checks through `capture_preview` (called by example-builder) |
 
-Fallback (→) only happens when the first harness is unavailable before the task starts (missing
+Every agent tries its harnesses in the order shown (→): fx first, then the two native harnesses.
+A later harness is used only when the earlier one is unavailable before the task starts (missing
 CLI, no login, no fx Gateway access). A task that fails after starting is never retried elsewhere;
 re-run it yourself if needed.
 

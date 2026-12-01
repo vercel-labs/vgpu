@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { agentErgonomicsCriteria, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -22,6 +22,7 @@ Run the task's verification commands when feasible and report their results.
 
 Report: verdict (APPROVE or CHANGES REQUESTED), then numbered findings, each with file:line, severity (blocker/major/minor), the concrete failure scenario, and the fix direction. Separate reproducible defects from preferences, and list preferences under "Optional". If there are no actionable findings, say so plainly. Do not delegate.`,
   harness: [
+    fx({ model: "openai/gpt-6-astra", effort: "high", permissionMode: "auto" }),
     codex({
       model: "gpt-6-astra",
       effort: "high",
