@@ -5,9 +5,10 @@ export class Queue {
   constructor(gpu: GPUQueue);
   constructor(readonly gpu: GPUQueue, guard: (where: string) => void = () => undefined) { this.guard = guard; }
 
-  writeBuffer(buffer: GPUBuffer, offset: number, data: BufferWriteData): void {
+  writeBuffer(buffer: GPUBuffer, offset: number, data: BufferWriteData, dataOffset?: number, size?: number): void {
     this.guard("Queue.writeBuffer");
-    this.gpu.writeBuffer(buffer, offset, data);
+    if (dataOffset === undefined && size === undefined) this.gpu.writeBuffer(buffer, offset, data);
+    else this.gpu.writeBuffer(buffer, offset, data, dataOffset, size);
   }
 
   async flush(): Promise<void> {
