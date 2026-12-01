@@ -60,9 +60,9 @@ export const docsAndReleaseRules = `
 export const workspaceInstructions = `
 # Scratch files
 
-- Scratch files for the task live under .context/work/<topic>/ at the working-directory root. <topic> is the name of the piece of work; the caller supplies it. The folder is gitignored: never commit it.
+- The task's scratch files live under .context/work/<topic>/ at the working-directory root. The caller supplies <topic>, the name of the piece of work. The folder is gitignored: never commit it.
 - Create missing directories inside your allowed area only.
-- decisions.md in that folder holds the design decisions locked by the lead after human validation. It is authoritative.
+- decisions.md there holds the design decisions locked by the lead after human validation. It is authoritative.
 `.trim();
 
 /** The other files of the research, design, plan and implement pipeline. For the agents that take part in it. */
@@ -78,14 +78,14 @@ Other pipeline files under .context/work/<topic>/:
 export const reportingInstructions = `
 # Reporting a result or handing off work
 
-Keep the message compact and backed by evidence. Before you report a result or hand work to another agent, read .claude/skills/vgpu-agent-flow/references/agent-handoffs.md.
+Before either, read .claude/skills/vgpu-agent-flow/references/agent-handoffs.md. Keep the message compact and backed by evidence.
 
-- Your message has: the outcome; the artifacts you changed; the evidence that decides the outcome; each check you ran, with its exact result; the next action, or the blocker that remains.
-- Full logs, manifests and reviews stay on disk. Do not load every artifact into the caller's context.
-- A follow-up message describes what changed since your previous message. Repeat the paths of the task and decisions files and the revision (commit or file hashes) you worked on. Do not repeat the full history.
-- Separate three kinds of statement: facts you observed, causes you suspect, and checks you did not run.
-- Each shared record (a status, a request, a record of a run) has one agent that writes it.
-- A receipt is the record written by the agent that ran a build, a render or a server. Only the receipt establishes which source and which build actually ran. A request for a run, written by another agent, does not.
+- Return the outcome, the changed artifacts, the decisive evidence, each check with its exact result, and the next action or remaining blocker.
+- Keep full logs, manifests and reviews on disk. Do not load every artifact into the caller's context.
+- A follow-up describes what changed since the previous handoff. Repeat the governing paths (the task and decisions files) and the revision you worked on, not the full history.
+- Separate observed facts from suspected causes and from checks you did not run.
+- Each shared record (a status, a request, a record of a run) has one writer.
+- Only a receipt establishes which source and build actually ran. A receipt is the record written by the agent that ran it; another agent's request for a run is not one.
 `.trim();
 
 /**
