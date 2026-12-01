@@ -22,26 +22,27 @@ The normal API phases below still apply if the asset work changes a public API.
 
 | Target | Harness / model | Role |
 |---|---|---|
-| `repo:api-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` | How other frameworks/libraries solve it. Raw findings only |
-| `repo:graphics-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` | Papers, talks, shipped game techniques. Raw findings only |
-| `repo:eval-designer` | Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Eval methodology, independent gates, negative controls, and evidence-based analysis |
-| `repo:api-designer` | Codex `gpt-6-astra` xhigh → Claude `claude-opus-5.5` xhigh | API alternatives + illustrative snippets, agent-ergonomics evaluation |
-| `repo:planner` | Claude `claude-sonnet-5.5` high → Codex `gpt-6-astra` high | Plan folder: index, task specs, agent assignment, lanes, progress log |
-| `repo:implementer` | Claude `claude-opus-5.5` high → Codex `gpt-5.6-sol` high | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits |
-| `repo:implementer-simple` | Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow |
-| `repo:writer` | Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Docs in house style (called by either implementer, or by you for docs-only work) |
-| `repo:pr-writer` | Claude `claude-sonnet-5.5` high (no fallback) | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes |
-| `repo:reviewer` | Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Read-only review (called by either implementer per task, and by you after integration) |
-| `repo:fixer` | Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Applies a bounded list of integration-review findings |
-| `repo:asset-author` | Codex `gpt-6-astra` high (no fallback) | Blender modeling, renders and authored lighting; declares producer, runtime and critic children |
-| `repo:asset-producer` | Claude `claude-opus-5.5` high (no fallback) | LOW meshes, UVs, cages, bakes, compressed exports and decoded validation |
-| `repo:performance-engineer` | Claude `claude-sonnet-5.5` high (no fallback) | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation |
-| `repo:asset-runtime` | Claude `claude-opus-5.5` high (no fallback) | Shaders, browser rendering and parity with Blender; called by asset-author |
-| `repo:asset-critic` | Claude `claude-opus-5.5` high (no fallback) | Actual capture and cost review, called by asset-author |
-| `repo:example-builder` | Claude `claude-opus-5.5` xhigh | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits |
-| `repo:example-reviewer` | Claude `claude-opus-5.5` high | Example review: code plus hands-on interaction checks through `capture_preview` (called by example-builder) |
+| `repo:api-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` → Claude `claude-haiku-5.5` | How other frameworks/libraries solve it. Raw findings only |
+| `repo:graphics-researcher` | fx `google/gemini-3.8-flash` → Codex `gpt-5.6-luna` → Claude `claude-haiku-5.5` | Papers, talks, shipped game techniques. Raw findings only |
+| `repo:eval-designer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Eval methodology, independent gates, negative controls, and evidence-based analysis |
+| `repo:api-designer` | fx `openai/gpt-6-astra` xhigh → Codex `gpt-6-astra` xhigh → Claude `claude-opus-5.5` xhigh | API alternatives + illustrative snippets, agent-ergonomics evaluation |
+| `repo:planner` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-6-astra` high | Plan folder: index, task specs, agent assignment, lanes, progress log |
+| `repo:implementer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-5.6-sol` high | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits |
+| `repo:implementer-simple` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow |
+| `repo:writer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Docs in house style (called by either implementer, or by you for docs-only work) |
+| `repo:pr-writer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes |
+| `repo:reviewer` | fx `openai/gpt-6-astra` high → Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Read-only review (called by either implementer per task, and by you after integration) |
+| `repo:fixer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Applies a bounded list of integration-review findings |
+| `repo:asset-author` | fx `openai/gpt-6-astra` high → Codex `gpt-6-astra` high → Claude `claude-opus-5.5` high | Blender modeling, renders and authored lighting; declares producer, runtime and critic children |
+| `repo:asset-producer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | LOW meshes, UVs, cages, bakes, compressed exports and decoded validation |
+| `repo:performance-engineer` | fx `anthropic/claude-sonnet-5.5` high → Claude `claude-sonnet-5.5` high → Codex `gpt-5.6-sol` high | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation |
+| `repo:asset-runtime` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Shaders, browser rendering and parity with Blender; called by asset-author |
+| `repo:asset-critic` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Actual capture and cost review, called by asset-author |
+| `repo:example-builder` | fx `anthropic/claude-opus-5.5` xhigh → Claude `claude-opus-5.5` xhigh → Codex `gpt-6-astra` xhigh | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits |
+| `repo:example-reviewer` | fx `anthropic/claude-opus-5.5` high → Claude `claude-opus-5.5` high → Codex `gpt-6-astra` high | Example review: code plus hands-on interaction checks through `capture_preview` (called by example-builder) |
 
-Fallback (→) only happens when the first harness is unavailable before the task starts (missing
+Every agent tries its harnesses in the order shown (→): fx first, then the two native harnesses.
+A later harness is used only when the earlier one is unavailable before the task starts (missing
 CLI, no login, no fx Gateway access). A task that fails after starting is never retried elsewhere;
 re-run it yourself if needed.
 
@@ -242,7 +243,7 @@ the executor's receipt to establish which artifacts were actually built or revie
 - Exit code 0 means a response arrived, not that the goal was met — read the response. A response
   with `State: waiting` means the specialist paused for a child; follow it with
   `subharness wait <task-id> --after <response-id>` until `completed`.
-- Version 0.0.5 returns `approval_required` for supported native permission requests. Inspect
+- Subharness returns `approval_required` for supported native permission requests. Inspect
   the actual operation, existing user authorization and returned schema; answer only an authorized,
   offered choice with `subharness respond <request-id> --content-file <path>`, then observe the same
   task. Do not replay the prompt or broaden permissions. Hard sandbox denials remain hard denials.
@@ -250,43 +251,9 @@ the executor's receipt to establish which artifacts were actually built or revie
   details, and Escape returns. Ctrl+C closes the monitor without stopping agents.
 - Check readiness without spending a model turn: `npx subharness check repo:<name>`.
 
-## Personal access (per user, not committed)
+## Model access
 
-All vgpu specialists, including Codex/Claude implementations and child writers/reviewers, must use
-Vercel project OIDC through AI Gateway so repository work is attributed to the project. Do not
-fall back to native subscriptions, direct provider keys, or an unrelated Gateway key. Use the OIDC token of
-the `vercel-labs/vgpu` project, configured once in the **main checkout** (worktrees read it from
-there):
-
-```sh
-cd <main-checkout>
-vercel link --yes --project vgpu --scope vercel-labs   # writes .vercel/project.json
-vercel env pull .env.local --yes                       # writes VERCEL_OIDC_TOKEN
-```
-
-`vercel link` may append `.vercel` / `.env*.local` to `.gitignore`; revert that and add them to
-`.git/info/exclude` instead. Then create `<main-checkout>/.subharness/agents.local.json`
-(auto-excluded from Git):
-
-```json
-{
-  "access": {
-    "codex": [{ "type": "vercel-oidc", "project": ".", "envFile": ".env.local" }],
-    "claudeCode": [{ "type": "vercel-oidc", "project": ".", "envFile": ".env.local" }],
-    "fx": [{ "type": "vercel-oidc", "project": ".", "envFile": ".env.local" }]
-  }
-}
-```
-
-Verify every role with `pnpm exec subharness check repo:<name>`, including implementation, writer,
-reviewer, and both researchers. A readiness check validates startup, not provider quota or a paid
-inference result. Never print tokens or commit `.env.local`/`agents.local.json`.
-
-The OIDC token expires after about 12 hours. The lead may renew it for this established project
-through the existing authenticated Vercel CLI, following Subharness's `sdk/access-config.md`;
-children report failures instead of racing to change shared credentials. Do not switch billing
-routes when renewal fails. Credential changes apply only to new native sessions: checkpoint and
-close older sessions, then start new sessions from those artifacts. A follow-up to an existing
-session retains its original credentials. Record which sessions were restarted and the verified
-project/expiry, without exposing credentials. The main-checkout access file covers linked worktrees;
-a worktree-local copy is not an override.
+Model access is not configured in this repository; it comes from the access configuration of the person or tool that starts the agent.
+Check a role without spending a model turn with `pnpm exec subharness check repo:<name>`.
+A readiness check validates startup, not provider quota or a paid inference result.
+Never commit credentials or a local access file.

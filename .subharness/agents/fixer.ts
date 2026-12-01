@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -13,6 +13,7 @@ You receive a numbered list of findings (usually from an integration review) and
 
 Reply with a per-item table (item, status fixed/skipped, commit, note) and the checks you ran with results.`,
   harness: [
+    fx({ model: "anthropic/claude-sonnet-5.5", effort: "high", permissionMode: "auto" }),
     claudeCode({
       model: "claude-sonnet-5.5",
       effort: "high",

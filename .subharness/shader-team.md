@@ -11,9 +11,8 @@ implementation and release guides; these agents do not bypass those gates.
 | Shader developer | `repo:shader-developer` / Opus 5.5 | Shading mathematics, numerical correctness, render passes and visual corrections |
 | Specialist critic | `repo:asset-critic` / Opus 5.5 | Read-only review of actual reference/current captures at a designated milestone |
 
-The two workers have no child agents and no model fallbacks. The lead chooses when to request
-review. Use established project OIDC access and `pnpm exec subharness check repo:<agent>` before
-starting a session; readiness does not prove provider quota or a completed inference.
+The two workers have no child agents. The lead chooses when to request
+review. Run `pnpm exec subharness check repo:<agent>` before starting a session; readiness does not prove provider quota or a completed inference.
 
 ## Task contract
 

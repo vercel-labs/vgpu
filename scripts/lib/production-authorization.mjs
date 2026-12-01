@@ -34,7 +34,7 @@ export const CI_REQUIRED_JOBS = Object.freeze([
   "docs-generated",
   "examples-api-generated",
   "examples-windows-online",
-  "wgsl-cachekey-determinism (macos-14)",
+  "wgsl-cachekey-determinism (macos-15)",
   "wgsl-cachekey-determinism (ubuntu-24.04)",
   "wgsl-cachekey-determinism (ubuntu-24.04-arm)",
   "wgsl-loader-bundler-tests",

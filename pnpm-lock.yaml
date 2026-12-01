@@ -66,8 +66,8 @@ importers:
         specifier: 0.13.0
         version: 0.13.0
       subharness:
-        specifier: 0.0.7
-        version: 0.0.7(@anthropic-ai/sdk@0.128.0(zod@4.4.3))
+        specifier: 0.0.11-canary.11
+        version: 0.0.11-canary.11(@anthropic-ai/sdk@0.128.0(zod@4.4.3))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -6647,8 +6647,8 @@ packages:
   stylis@4.4.0:
     resolution: {integrity: sha512-5Z9ZpRzfuH6l/UAvCPAPUo3665Nk2wLaZU3x+TLHKVzIz33+sbJqbtrYoC3KD4/uVOr2Zp+L0LySezP9OHV9yA==}
 
-  subharness@0.0.7:
-    resolution: {integrity: sha512-MI7Wpt96s136e/sMj0nd18bpDr/eL+CbkMLb4y74OvwRieg2+SUg8NXnGnbKbzfCVSc1eg/LnipNmTeGVrxGYw==}
+  subharness@0.0.11-canary.11:
+    resolution: {integrity: sha512-LbqQo7IRugh4KSgQkScSlzPGdO8LFEfknahnfhytB8C8eKyHaJzT98E4LCKcI1/zhmb72uDFy6/VSEghjIOm3g==}
     engines: {node: '>=22.18.0'}
     hasBin: true
 
@@ -13986,7 +13986,7 @@ snapshots:
 
   stylis@4.4.0: {}
 
-  subharness@0.0.7(@anthropic-ai/sdk@0.128.0(zod@4.4.3)):
+  subharness@0.0.11-canary.11(@anthropic-ai/sdk@0.128.0(zod@4.4.3)):
     dependencies:
       '@anthropic-ai/claude-agent-sdk': 0.3.278(@anthropic-ai/sdk@0.128.0(zod@4.4.3))(@modelcontextprotocol/sdk@1.30.1(zod@4.4.3))(zod@4.6.5)
       '@cursor/sdk': 1.0.32

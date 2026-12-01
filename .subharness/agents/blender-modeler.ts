@@ -1,4 +1,4 @@
-import { agent, claudeCode } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -25,10 +25,20 @@ If native execution is blocked, do not retry an unchanged denial or alter permis
 A background render launch is not task completion. Retain its native task/process identity and observe it through completion using available task-output tools or bounded Bash log/process checks. Then inspect every required image and finish the manifest/status before returning. Never end a turn with a promise to inspect or report back later while required rendering or verification remains unfinished; report a concrete execution blocker if you cannot continue.
 
 Use the caller's iteration cap (default three revisions). Retain previous revisions, source hashes, render settings, actual output paths, inspection findings, chosen changes and terminal verification results. Keep result messages compact: outcome, source/.blend and decisive image paths, exact checks, remaining gaps and the next action. Do not commit, push, publish or touch runtime/product code.`,
-  harness: claudeCode({
-    model: "claude-opus-5.5",
-    effort: "high",
-    permissionMode: "dontAsk",
-    allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
-  }),
+  harness: [
+    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
+    claudeCode({
+      model: "claude-opus-5.5",
+      effort: "high",
+      permissionMode: "dontAsk",
+      allowedTools: ["Read", "Glob", "Grep", "Bash", "Write", "Edit"],
+    }),
+    codex({
+      model: "gpt-6-astra",
+      effort: "high",
+      approvalPolicy: "never",
+      sandboxMode: "workspace-write",
+      networkAccessEnabled: true,
+    }),
+  ],
 });

@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import reviewer from "./reviewer.js";
 import writer from "./writer.js";
 import { delegationInstructions, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
@@ -26,6 +26,7 @@ Workflow:
 
 Reply with: status (done/blocked), commit SHAs, checks and results, reviewer verdict, and open issues.`,
   harness: [
+    fx({ model: "anthropic/claude-opus-5.5", effort: "high", permissionMode: "auto" }),
     claudeCode({
       model: "claude-opus-5.5",
       effort: "high",

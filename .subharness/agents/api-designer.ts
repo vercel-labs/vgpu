@@ -1,4 +1,4 @@
-import { agent, claudeCode, codex } from "subharness";
+import { agent, claudeCode, codex, fx } from "subharness";
 import { agentErgonomicsCriteria, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
 
 export default agent({
@@ -21,6 +21,7 @@ Your job is to design, not implement. Read the problem statement, every file in 
 
 Do not delegate. Reply with the file path, the alternatives' names, and the open decisions.`,
   harness: [
+    fx({ model: "openai/gpt-6-astra", effort: "xhigh", permissionMode: "auto" }),
     codex({
       model: "gpt-6-astra",
       effort: "xhigh",
