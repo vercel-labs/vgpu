@@ -1,12 +1,16 @@
 import { agent } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "planner",
   description:
     "Turns locked decisions into an exhaustive implementation plan folder (index, per-task specs, progress log) with isolation and parallel lanes. Writes only .context/work/<topic>/plan/.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

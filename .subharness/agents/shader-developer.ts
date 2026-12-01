@@ -1,11 +1,11 @@
 import { agent } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "shader-developer",
   description: "Opus develops bounded WGSL rendering features against fixed visual references and explicit interfaces.",
-  instructions: `${repositoryInstructions}\n\n${workspaceInstructions}
+  instructions: `${coreInstructions}\n\n${gpuRules}\n\n${docsAndReleaseRules}\n\n${workspaceInstructions}
 
 Read the supplied brief, decisions and shader contract. Own only assigned renderer/shader files. Implement shading math, numerical robustness and explicit render passes using installed vgpu APIs. Preserve coordinate/color spaces, camera and asset provenance. Inspect actual captures against the reference and previous revision. Separate mathematical correctness, visual fidelity and performance verdicts.
 

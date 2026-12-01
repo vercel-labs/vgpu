@@ -251,6 +251,20 @@ the executor's receipt to establish which artifacts were actually built or revie
   details, and Escape returns. Ctrl+C closes the monitor without stopping agents.
 - Check readiness without spending a model turn: `npx subharness check repo:<name>`.
 
+## Writing or changing agent instructions
+
+Agent definitions are in `.subharness/agents/`. Text shared by several agents is in
+`.subharness/tools/shared.ts`, and the harness lists are in `.subharness/tools/harnesses.ts`.
+Apply these rules whenever you write or change any of them:
+
+A new agent starts without the authoring conversation. Define specialized terms on first use, state
+required inputs and outputs, and link the exact guide to read at each decision. Explain when a rule
+applies and why it changes the work. Use a small general example for an ambiguous decision (for
+example, a normal bake can preserve a shallow groove but not a hole). Keep task-specific art
+direction, paths, devices and numeric budgets in the assignment. Distinguish a required check from
+an optional diagnostic. Do not turn one failure into a universal procedure or require every
+reference for a simple task.
+
 ## Model access
 
 Model access is not configured in this repository; it comes from the access configuration of the person or tool that starts the agent.

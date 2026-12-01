@@ -5,14 +5,24 @@ import { renderThumbnailTool } from "../tools/example/thumbnail-tool.ts";
 import { verifyExampleTool } from "../tools/example/verify-tool.ts";
 import { examplePlaybook } from "../tools/example-playbook.js";
 import { capturePreviewTool } from "../tools/preview/tool.ts";
-import { delegationInstructions, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  delegationInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "example-builder",
   description:
     "Builds one complete apps/docs gallery example end to end from a brief — concept, GPU pipeline, Motion/DOM integration, visual iteration in real WebGPU Chrome, tests, registration, thumbnails, verification — gets it reviewed, and commits it.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

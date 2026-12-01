@@ -1,11 +1,11 @@
 import { agent } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "blender-modeler",
   description: "Opus 5.5 high-detail Blender modeler: reconstructs concepts as carefully assembled high-poly assets, lights and renders them, and iterates against actual image comparisons.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
 
 ${workspaceInstructions}
 

@@ -1,12 +1,12 @@
 import { agent } from "subharness";
-import { repositoryInstructions, researchInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, researchInstructions, workspaceInstructions } from "../tools/shared.js";
 import { flashFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "api-researcher",
   description:
     "Fast, cheap evidence collector for API design: records how other graphics frameworks and libraries solve a problem. Writes raw findings to .context/work/<topic>/research/, never conclusions.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
 
 ${workspaceInstructions}
 

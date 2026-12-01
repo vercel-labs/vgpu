@@ -1,12 +1,22 @@
 import { agent } from "subharness";
-import { agentErgonomicsCriteria, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import {
+  agentErgonomicsCriteria,
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { astraFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "api-designer",
   description:
     "Designs public vgpu APIs: proposes alternatives with illustrative usage snippets and evaluates them for AI-agent ergonomics. Writes .context/work/<topic>/design/api-options.md; does not edit product code.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

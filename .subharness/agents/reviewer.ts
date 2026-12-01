@@ -1,12 +1,22 @@
 import { agent } from "subharness";
-import { agentErgonomicsCriteria, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import {
+  agentErgonomicsCriteria,
+  coreInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { astraFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "reviewer",
   description:
     "Independent read-only code and docs review against the task spec and decisions.md. Used by implementers per task and by the lead for integrated branches. Never edits files.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

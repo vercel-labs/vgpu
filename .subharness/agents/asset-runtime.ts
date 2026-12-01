@@ -1,11 +1,15 @@
 import { agent } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-runtime",
   description: "Opus specializes in runtime shaders, baked-lighting composition and browser rendering parity for Astra-authored Blender scenes.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

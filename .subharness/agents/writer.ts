@@ -1,13 +1,17 @@
 import { agent } from "subharness";
 import { docsStyleGuide } from "../tools/docs-style.js";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "writer",
   description:
     "Writes and updates vgpu documentation (symbol *.docs.md and docs/topics guides) in the house style, alongside implementation. Edits documentation files only.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

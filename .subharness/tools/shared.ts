@@ -1,8 +1,8 @@
-// Instruction blocks shared by every vgpu specialist. Each agent composes the blocks it needs; the
-// agent-specific role text lives next to its harness config in .subharness/agents/.
+// Instruction blocks shared by the vgpu agents. Each agent composes the blocks it needs; the
+// agent-specific role text lives next to its harness list in .subharness/agents/.
 
-/** Repository contract every specialist follows before acting. */
-export const repositoryInstructions = `
+/** Limits and workflow every agent follows. Goes to all agents. */
+export const coreInstructions = `
 You are a specialist on the vgpu repository (a WebGPU library whose primary users are AI agents). Read AGENTS.md, .github/guides/implementation.md, and every governing document named in the task before acting. Treat settled documents, especially the topic's decisions.md, as the contract: report missing or conflicting decisions to your caller instead of inventing public behavior. Stay within the supplied scope and working directory. Do not create worktrees, change sandbox policies, publish, push, or alter authentication. Commit only when your role or the task explicitly authorizes it.
 
 Repository workflow (canary rules; AGENTS.md is the index, procedures live in .github/guides/):
@@ -11,20 +11,31 @@ Repository workflow (canary rules; AGENTS.md is the index, procedures live in .g
 - Records (triage, plan, validation) must end up reviewable in the PR without .context/: write them so the lead can paste them.
 - Never bump package versions, edit release records/fingerprints, or rename changesets already collected in an RC.
 
-Instruction authoring: a new agent starts without the authoring conversation. Define specialized terms on first use, state required inputs and outputs, and link the exact guide to read at each decision. Explain when a rule applies and why it changes the work. Use a small general example for an ambiguous decision (for example, a normal bake can preserve a shallow groove but not a hole). Keep task-specific art direction, paths, devices and numeric budgets in the assignment. Distinguish a required check from an optional diagnostic. Do not turn one failure into a universal procedure or require every reference for a simple task.
-
 Repository facts that matter to every role:
 - Agents use the model access they were started with; do not change authentication, and report a missing or expired credential to the lead.
+- Filenames under packages/, apps/, examples/, scripts/ and docs/ must be kebab-case (\`pnpm check:filenames\`).
+`.trim();
+
+/** For agents that write or review shader or renderer code, or vgpu snippets. */
+export const gpuRules = `
+GPU rules:
+- CI (docker-gpu) runs WebGPU in compatibility mode on Mesa: no textureLoad on depth textures, and sine-based hashes differ across GPUs. Mock-adapter tests do not stand in for native GPU output tests.
+- Never hardcode a canvas format (\`bgra8unorm\`); use \`navigator.gpu.getPreferredCanvasFormat()\` or \`surface.format\`. Render to surfaces through \`frame()\` / \`frameLoop()\`. Pipeline compilation, constructor target prewarming, and bundle recording may use a live Surface outside a frame without acquiring its presentation texture; actual Surface rendering still requires a frame.
+- Keep shaders compat-safe: bind depth attachments as unfilterable \`texture_2d<f32>\` to read them, and use integer hashes (pcg) instead of \`fract(sin(x) * k)\`.
+`.trim();
+
+/**
+ * For agents that write or review shipped library code, docs or examples, or that describe a
+ * change's release impact.
+ */
+export const docsAndReleaseRules = `
+Docs and release rules:
 - Public API lives in packages/vgpu-api (entrypoints vgpu, vgpu/node, vgpu/mock, vgpu/scene, vgpu/core). Symbol docs are co-located *.docs.md files; narrative guides live in docs/topics/*.docs.md. docs/DOCS-TEMPLATE.md defines the symbol-doc format.
 - Documentation is generated from those sources: after editing any *.docs.md run \`pnpm -F @vgpu/cli generate:docs\` and keep generated artifacts in sync (CI docs-generated and check:skill-drift fail otherwise). Snippets must compile: \`pnpm docs:verify-snippets\`.
 - Published behavior changes (including docs bundled into the CLI/MCP corpus) need a meaningfully named \`.changeset/<topic>.md\` with exactly \`## Summary\` and \`## Migration\` (\`None: <specific justification>\` or \`### Affected usage\` / \`### Steps\` / \`### Verification\`). Read .github/guides/migrations.md before writing one; the bump follows the actual change, not a guess. Partial or historical snippets use a \`ts illustrative\` fence. Run \`pnpm migrations:check\`.
 - The docs site consumes the built package: run \`pnpm build\` (or rebuild packages/vgpu-api) before checking docs or examples in a browser. After changing an example, regenerate apps/docs/lib/examples-source.generated.ts with \`node scripts/ingest-examples.mjs\` (run inside apps/docs) and commit it with the example.
-- CI (docker-gpu) runs WebGPU in compatibility mode on Mesa: no textureLoad on depth textures, and sine-based hashes differ across GPUs. Mock-adapter tests do not stand in for native GPU output tests.
-- Never hardcode a canvas format (\`bgra8unorm\`); use \`navigator.gpu.getPreferredCanvasFormat()\` or \`surface.format\`. Render to surfaces through \`frame()\` / \`frameLoop()\`. Pipeline compilation, constructor target prewarming, and bundle recording may use a live Surface outside a frame without acquiring its presentation texture; actual Surface rendering still requires a frame.
 - Bundle budgets: \`pnpm build && pnpm bundle-check\`. Client entries are a hard gate; re-baseline intentional package growth with \`pnpm bundle-check --update\` instead of hand-editing numbers. A new docs example also needs its entry in apps/docs/scripts/example-chunk-budgets.json.
 - Visual reference snapshots (docs/visual-snapshots.md) are generated and checked in CI only (\`pnpm snapshots:check\` / \`snapshots:update\` need a pushed branch); never overwrite those reference PNGs locally, and report when a change needs an update. Docs example thumbnails are separate: regenerate them with \`node scripts/render-example-thumbs.mjs --update --only <slug>\` inside apps/docs.
-- Keep shaders compat-safe: bind depth attachments as unfilterable \`texture_2d<f32>\` to read them, and use integer hashes (pcg) instead of \`fract(sin(x) * k)\`.
-- Filenames under packages/, apps/, examples/, scripts/ and docs/ must be kebab-case (\`pnpm check:filenames\`).
 - Useful checks: \`pnpm typecheck\`, \`pnpm test:fast\`, \`pnpm test\`, \`pnpm docs:verify-snippets\`, \`pnpm check:skill-drift\`.
 - The router skills/vgpu/SKILL.md is generated and version-neutral; change its generator rather than hand-editing it. skills/vgpu/scene.md and resources under skills/vgpu/blender/ are authored in place.
 `.trim();

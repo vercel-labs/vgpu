@@ -1,11 +1,11 @@
 import { agent } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-critic",
   description: "Opus reviews actual Blender/runtime captures and exported asset costs; returns prioritized, measurable improvements.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
 
 ${workspaceInstructions}
 

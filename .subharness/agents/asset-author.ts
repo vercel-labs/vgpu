@@ -2,13 +2,23 @@ import { agent } from "subharness";
 import critic from "./asset-critic.js";
 import runtime from "./asset-runtime.js";
 import producer from "./asset-producer.js";
-import { delegationInstructions, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  delegationInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { astraFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "asset-author",
   description: "Astra models and renders Blender scenes, designs environment lighting and bakes, and delegates runtime shaders and visual review to Opus.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

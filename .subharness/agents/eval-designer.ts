@@ -1,12 +1,12 @@
 import { agent } from "subharness";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "eval-designer",
   description:
     "Designs and audits agent evaluations: realistic prompts, independent outcome verification, negative controls, reproducibility, and evidence-based conclusions. Does not implement product code.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
 
 ${workspaceInstructions}
 

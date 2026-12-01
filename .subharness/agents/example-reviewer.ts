@@ -1,14 +1,18 @@
 import { agent } from "subharness";
 import { examplePlaybook } from "../tools/example-playbook.js";
 import { capturePreviewTool } from "../tools/preview/tool.ts";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "example-reviewer",
   description:
     "Independent review of one docs gallery example: the code against its brief and the example playbook, plus hands-on checks of every interaction in real WebGPU Chrome through capture_preview. Never edits repository files.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

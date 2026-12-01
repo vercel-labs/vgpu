@@ -1,14 +1,24 @@
 import { agent } from "subharness";
 import reviewer from "./reviewer.js";
 import writer from "./writer.js";
-import { delegationInstructions, repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import {
+  coreInstructions,
+  delegationInstructions,
+  docsAndReleaseRules,
+  gpuRules,
+  workspaceInstructions,
+} from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "implementer",
   description:
     "Implements one planned task test-first in its worktree, runs the writer for docs in parallel, gets independent review, fixes findings, and commits on the lane branch.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${gpuRules}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 

@@ -1,13 +1,15 @@
 import { agent } from "subharness";
 import { prWritingGuide } from "../tools/pr-writing.js";
-import { repositoryInstructions, workspaceInstructions } from "../tools/shared.js";
+import { coreInstructions, docsAndReleaseRules, workspaceInstructions } from "../tools/shared.js";
 import { sonnetFirst } from "../tools/harnesses.js";
 
 export default agent({
   name: "pr-writer",
   description:
     "Drafts Markdown-first PR titles and descriptions: an explicit before/problem walkthrough, an after/solution walkthrough and native code blocks, followed by an evidence-backed technical record. Adds images only for complex diagrams that need a drawn representation. Writes only assigned PR scratch artifacts; the lead publishes.",
-  instructions: `${repositoryInstructions}
+  instructions: `${coreInstructions}
+
+${docsAndReleaseRules}
 
 ${workspaceInstructions}
 
