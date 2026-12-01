@@ -242,7 +242,7 @@ the executor's receipt to establish which artifacts were actually built or revie
 - Exit code 0 means a response arrived, not that the goal was met — read the response. A response
   with `State: waiting` means the specialist paused for a child; follow it with
   `subharness wait <task-id> --after <response-id>` until `completed`.
-- Version 0.0.5 returns `approval_required` for supported native permission requests. Inspect
+- Subharness returns `approval_required` for supported native permission requests. Inspect
   the actual operation, existing user authorization and returned schema; answer only an authorized,
   offered choice with `subharness respond <request-id> --content-file <path>`, then observe the same
   task. Do not replay the prompt or broaden permissions. Hard sandbox denials remain hard denials.
@@ -250,43 +250,9 @@ the executor's receipt to establish which artifacts were actually built or revie
   details, and Escape returns. Ctrl+C closes the monitor without stopping agents.
 - Check readiness without spending a model turn: `npx subharness check repo:<name>`.
 
-## Personal access (per user, not committed)
+## Model access
 
-All vgpu specialists, including Codex/Claude implementations and child writers/reviewers, must use
-Vercel project OIDC through AI Gateway so repository work is attributed to the project. Do not
-fall back to native subscriptions, direct provider keys, or an unrelated Gateway key. Use the OIDC token of
-the `vercel-labs/vgpu` project, configured once in the **main checkout** (worktrees read it from
-there):
-
-```sh
-cd <main-checkout>
-vercel link --yes --project vgpu --scope vercel-labs   # writes .vercel/project.json
-vercel env pull .env.local --yes                       # writes VERCEL_OIDC_TOKEN
-```
-
-`vercel link` may append `.vercel` / `.env*.local` to `.gitignore`; revert that and add them to
-`.git/info/exclude` instead. Then create `<main-checkout>/.subharness/agents.local.json`
-(auto-excluded from Git):
-
-```json
-{
-  "access": {
-    "codex": [{ "type": "vercel-oidc", "project": ".", "envFile": ".env.local" }],
-    "claudeCode": [{ "type": "vercel-oidc", "project": ".", "envFile": ".env.local" }],
-    "fx": [{ "type": "vercel-oidc", "project": ".", "envFile": ".env.local" }]
-  }
-}
-```
-
-Verify every role with `pnpm exec subharness check repo:<name>`, including implementation, writer,
-reviewer, and both researchers. A readiness check validates startup, not provider quota or a paid
-inference result. Never print tokens or commit `.env.local`/`agents.local.json`.
-
-The OIDC token expires after about 12 hours. The lead may renew it for this established project
-through the existing authenticated Vercel CLI, following Subharness's `sdk/access-config.md`;
-children report failures instead of racing to change shared credentials. Do not switch billing
-routes when renewal fails. Credential changes apply only to new native sessions: checkpoint and
-close older sessions, then start new sessions from those artifacts. A follow-up to an existing
-session retains its original credentials. Record which sessions were restarted and the verified
-project/expiry, without exposing credentials. The main-checkout access file covers linked worktrees;
-a worktree-local copy is not an override.
+Model access is not configured in this repository; it comes from the access configuration of the person or tool that starts the agent.
+Check a role without spending a model turn with `pnpm exec subharness check repo:<name>`.
+A readiness check validates startup, not provider quota or a paid inference result.
+Never commit credentials or a local access file.

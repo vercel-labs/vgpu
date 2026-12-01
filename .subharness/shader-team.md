@@ -12,8 +12,7 @@ implementation and release guides; these agents do not bypass those gates.
 | Specialist critic | `repo:asset-critic` / Opus 5.5 | Read-only review of actual reference/current captures at a designated milestone |
 
 The two workers have no child agents and no model fallbacks. The lead chooses when to request
-review. Use established project OIDC access and `pnpm exec subharness check repo:<agent>` before
-starting a session; readiness does not prove provider quota or a completed inference.
+review. Run `pnpm exec subharness check repo:<agent>` before starting a session; readiness does not prove provider quota or a completed inference.
 
 ## Task contract
 
