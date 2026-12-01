@@ -115,17 +115,9 @@ tiled material detail and unique lighting UVs can preserve detail more economica
 low-resolution unique atlas. Requested baked AO/lightmaps need actual bake provenance and matched
 runtime captures with each contribution disabled independently.
 
-For atlas repairs, compare the full matched views as well as the original defect crops. A new
-layout may repair one edge while making another exposed face black. Minimum chart-box width,
-positive triangle area and zero overlaps do not establish adequate raster coverage of visible
-subregions. Use AO-off comparisons to locate candidates, then inspect the actual texture and
-surface visibility to distinguish a bad bake from legitimate contact occlusion. Keep the
-candidate out of delivery while confirmed regressions remain.
-
-When changing terrain beside water, verify actual mesh contacts and its intersection with the
-water plane. Manifold closure and source height samples are useful structural checks, but can
-pass while the rendered coast contains unintended submerged pockets. Inspect elevated and
-shoreline views and measure the resulting footprint before regenerating a shoreline field.
+For atlas repairs and for terrain beside water, read "UV coverage and AO repairs" and "Terrain
+meeting water" in [asset checks](asset-checks.md). That file holds the checks that were written
+after single past assets; the author and the critic read its sections when the situation arises.
 
 ## Improve the team from observed results
 
