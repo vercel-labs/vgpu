@@ -33,23 +33,22 @@ Normal development targets `canary`. The linked production/release workflows def
 
 ## Agent team
 
-Repository specialists (researchers, API designer, planner, implementer, implementer-simple, writer,
-PR writer, reviewer, fixer) are defined in `.subharness/agents/` and run through the `subharness` CLI. The lead workflow —
-research, API design, human-validated decisions, planning, parallel implementation, integration —
-is in `.claude/skills/vgpu-agent-flow/SKILL.md`. Pipeline artifacts live in the gitignored
-`.context/work/<topic>/`.
+The repository's agents are defined in `.subharness/agents/` and run through the `subharness` CLI;
+`pnpm exec subharness list` prints them. The lead workflow — research, API design, human-validated
+decisions, planning, parallel implementation, integration — is in
+`.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all agents: what each is for and who
+starts it. Pipeline artifacts live in the gitignored `.context/work/<topic>/`.
 
 When the user asks to explain a problem, issue, PR, or feature as an infographic, use
 [visual-explainer](.claude/skills/visual-explainer/SKILL.md). It defines the shared narrative and
 visual style for personal PDF explanations and PR descriptions composed of Markdown and small
 SVGs. The PR writer also reads this skill; it owns PR-specific structure, while the lead publishes.
 
-For Blender assets, `asset-author` (Astra) can delegate runtime production, integration and visual critique to
-`asset-producer`, `asset-runtime` and `asset-critic` (Opus 5.5), according to the assigned scope. Follow the
-[asset iteration lane](.claude/skills/vgpu-agent-flow/references/asset-iteration.md) for concept
-handoffs, actual render comparisons, measured budgets, and evidence-based workflow improvements.
+Read before the matching work:
 
-For web asset delivery, read [asset production](.claude/skills/vgpu-agent-flow/references/asset-production.md).
-`asset-producer` owns LOW meshes, bakes and packaging independently of HIGH authoring. For rendering
-performance or device utilization, read [performance measurement](.claude/skills/vgpu-agent-flow/references/performance-measurement.md);
-`performance-engineer` uses bounded tools and reports CPU/GPU timing separately from utilization.
+- Blender assets: the [asset iteration lane](.claude/skills/vgpu-agent-flow/references/asset-iteration.md),
+  for concept handoffs, actual render comparisons, measured budgets, and evidence-based workflow
+  improvements.
+- Web asset delivery: [asset production](.claude/skills/vgpu-agent-flow/references/asset-production.md).
+- Rendering performance or device utilization:
+  [performance measurement](.claude/skills/vgpu-agent-flow/references/performance-measurement.md).

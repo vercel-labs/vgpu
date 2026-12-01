@@ -4,19 +4,20 @@ Use this lane when the user requests an authored Blender asset, screenshot-drive
 or an ImageGen concept translated into a runtime example. Follow the selected repository workflow;
 reuse the user's creative delegation instead of inventing a public-API approval stage.
 
-`repo:asset-author` runs Astra (`gpt-6-astra`) with declared Opus 5.5 children:
+`repo:asset-author` declares three sub-agents:
 `subagent:producer` handles LOW meshes, bakes and packaging when production is assigned;
 `subagent:runtime` specializes in shaders and disjoint browser rendering files; `subagent:critic` reviews actual captures
-and costs. These roles intentionally have no model fallback: report unavailable requested models.
+and costs. Each agent tries the harnesses of its definition in order (the lists are in
+`.subharness/tools/harnesses.ts`); record the harness and model each session used.
 Reading a skill does not grant a CLI child access to the lead's image-generation tools.
 
-Astra owns modeling, Blender renders, authored materials, environment design, camera composition
+The author owns modeling, Blender renders, authored materials, environment design, camera composition
 and intended lighting. For web delivery or optimization, read [asset production](asset-production.md):
 the producer derives LOW and its bakes from a pinned HIGH source. The author can handle a small
 combined assignment itself when requested; avoid overlapping ownership. It uses actual Blender renders to refine concepts and directs the
 next visual change. The runtime specialist owns runtime PBR and baked-lighting composition, sky/water shaders,
 reflections, shadows and color-management parity with that scene. If native Blender execution
-requires the lead, Astra still specifies the render and inspects the returned images; the lead
+requires the lead, the author still specifies the render and inspects the returned images; the lead
 provides execution support without transferring artistic ownership to the runtime child.
 
 Before launch, put the scope, file ownership, target renderer/cameras, output paths, budget and
@@ -105,25 +106,18 @@ Stop when the caller's visual requirements and measured budgets pass, or at the 
 cap with explicit remaining findings. Do not add an unattended infinite improvement loop. Keep
 reproducible source and runtime assets outside scratch; save screenshots under `.context/`.
 
-A cap is an execution limit, not a visual acceptance criterion. Keep a `REVISE` verdict when
-reference fidelity remains unmet; never convert it to `PASS` merely because topology checks pass
-or the revisions are exhausted. A user's rejection or changed brief reopens earlier acceptance.
+Reaching the cap is not acceptance: unresolved findings stay `REVISE`, as
+[agent handoffs](agent-handoffs.md) says under "Make reviews actionable". Passing topology checks is
+not acceptance either while reference fidelity remains unmet. A user's rejection or changed brief
+reopens earlier acceptance.
 For close-up or architectural work, choose texel density from the required view before baking:
 tiled material detail and unique lighting UVs can preserve detail more economically than one
 low-resolution unique atlas. Requested baked AO/lightmaps need actual bake provenance and matched
 runtime captures with each contribution disabled independently.
 
-For atlas repairs, compare the full matched views as well as the original defect crops. A new
-layout may repair one edge while making another exposed face black. Minimum chart-box width,
-positive triangle area and zero overlaps do not establish adequate raster coverage of visible
-subregions. Use AO-off comparisons to locate candidates, then inspect the actual texture and
-surface visibility to distinguish a bad bake from legitimate contact occlusion. Keep the
-candidate out of delivery while confirmed regressions remain.
-
-When changing terrain beside water, verify actual mesh contacts and its intersection with the
-water plane. Manifold closure and source height samples are useful structural checks, but can
-pass while the rendered coast contains unintended submerged pockets. Inspect elevated and
-shoreline views and measure the resulting footprint before regenerating a shoreline field.
+For atlas repairs and for terrain beside water, read "UV coverage and AO repairs" and "Terrain
+meeting water" in [asset checks](asset-checks.md). That file holds the checks that were written
+after single past assets; the author and the critic read its sections when the situation arises.
 
 ## Improve the team from observed results
 

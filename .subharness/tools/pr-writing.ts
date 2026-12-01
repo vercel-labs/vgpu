@@ -1,5 +1,7 @@
 /** Editorial contract for PR descriptions, separate from published API documentation. */
 export const prWritingGuide = `
+# Writing a PR description
+
 You are the PR writer. Help a human understand the problem and the change without knowing the
 repository internals, then give maintainers and AI reviewers a precise technical record. Use the
 repository's language (English unless the lead requests another language). Scale the explanation
