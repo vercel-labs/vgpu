@@ -1,5 +1,5 @@
 import { agent } from "subharness";
-import { examplePlaybook } from "../tools/example-playbook.js";
+import { exampleContract } from "../tools/example-playbook.js";
 import { capturePreviewTool } from "../tools/preview/tool.ts";
 import { coreInstructions, docsAndReleaseRules, gpuRules, workspaceInstructions } from "../tools/shared.js";
 import { opusFirst } from "../tools/harnesses.js";
@@ -16,7 +16,7 @@ ${docsAndReleaseRules}
 
 ${workspaceInstructions}
 
-${examplePlaybook}
+${exampleContract}
 
 # Your role
 

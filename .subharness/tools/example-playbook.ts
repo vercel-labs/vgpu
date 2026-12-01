@@ -1,8 +1,13 @@
-// How to build an apps/docs gallery example, distilled for the example-builder specialist so it does
-// not have to rediscover the contract, the registration points, or the verification loop each run.
+// How to build an apps/docs gallery example, written down so the example agents do not have to
+// rediscover the contract, the registration points, or the verification loop on every run.
 // The lead revises this file after every example from the builder's retrospective.
+//
+// Two blocks. exampleContract is what a finished example must satisfy and how to look at it running:
+// both the example-builder and the example-reviewer receive it. exampleBuilderNotes is how to get
+// there (the builder's other tools, facts about the Motion library, thumbnails, builds and budgets):
+// only the example-builder receives it.
 
-export const examplePlaybook = `
+export const exampleContract = `
 # Building a vgpu docs gallery example
 
 Paths below are relative to apps/docs unless they start at the repo root.
@@ -80,7 +85,7 @@ Paths below are relative to apps/docs unless they start at the repo root.
 5. scripts/example-chunk-budgets.json — \`examples.<slug>\` gzip bytes plus a \`$comment:<slug>\` (how
    it was measured, what dominates). Put it in the same commit as the example: the checker requires
    exact slug coverage, so a commit without it fails CI.
-6. public/examples/<slug>.card.png + .hero.png (see Thumbnails).
+6. public/examples/<slug>.card.png + .hero.png (rendered by the builder; its notes have a Thumbnails section).
 7. \`node scripts/ingest-examples.mjs\` regenerates lib/examples-source.generated.ts and
    lib/example-thumbs.generated.ts (the thumbs entry appears only once both PNGs exist). Re-run after
    any change to published files or PNGs; commit both outputs.
@@ -109,45 +114,10 @@ Paths below are relative to apps/docs unless they start at the repo root.
   - Idle choreographies that pause while the pointer is over the demo never run after a mouse step:
     capture idle before any pointer step, or in its own call.
   - Humans can run the same capture: \`node .subharness/tools/preview/cli.ts <slug> --dpr 2 --steps '<json>'\`.
-- render_thumbnail — card + hero through render-thumbnail.ts on the local GPU in ~2 s, into
-  .context/thumbs/<slug>/, with determinism (\`repeat: 2\`), what changed since the previous preview,
-  and a coarse Metal-vs-committed-Mesa difference (~5–10% is normal). Use it to pick the thumbnail
-  moment; only the Mesa check decides baselines.
-- \`node .subharness/tools/thumbs/mesa.ts <slug> [--update]\` (Bash; background it) — CI's exact
-  thumbnail renderer: the pinned linux/amd64 Mesa lavapipe image from infra/snapshots/Dockerfile, in
-  a long-lived container that keeps its install and build. It takes a few minutes the first time
-  (image build + amd64 install), ~15–30 s after. Without --update it runs
-  \`thumbs:check\` against your PNGs and saves diffs to .context/thumbs/<slug>/ on failure.
-  (\`pnpm thumbs:docker\` is broken: its image runs the test suite, which needs git.) If it reports
-  "Cannot connect to the Docker daemon", start Docker Desktop with \`open -a Docker\` and poll
-  \`docker info\` for up to a few minutes; if it still will not start, commit your Metal-rendered PNGs,
-  and say in the report that the Mesa check is pending so the lead runs it (Metal renders often pass
-  the 2% check, but not always).
-- verify_example — the pre-commit checklist in one call (10–20 s): a WGSL compatibility-mode lint,
-  focused vitest, import boundaries, vocabulary, filenames, apps/docs typecheck, ingest (commit what
-  it regenerates), budget entry and PNGs present, and tree hygiene.
-- bundle_report — after \`pnpm --filter docs build\`: every route's gzip vs budget in one pass (the repo
-  checker stops at the first failure), the target route's chunks with gzip size, content hints and
-  sharing routes (for the \`$comment\`), the delta against the latest green canary CI run, and a
-  proposed budget entry. Manual fallback: run scripts/check-example-bundles.mjs with
-  \`VGPU_EXAMPLE_BUDGETS_FILE\` pointing at a copy with loosened baselines, and read CI's numbers with
-  \`gh api repos/vercel-labs/vgpu/actions/jobs/<docs-app-build job id>/logs\`.
 - Shell: the Bash tool's working directory persists between calls — use absolute paths or
   \`cd <root> && ...\` in every command.
 
-## Motion (installed: motion 12.43.0 in apps/docs)
-- React API: \`motion/react\` (motion.div, layout, layoutId, LayoutGroup, AnimatePresence, drag props,
-  useMotionValue, useSpring, useVelocity, useTransform, useAnimate, useReducedMotion, MotionConfig,
-  LazyMotion/m). Vanilla: \`motion\` (animate + sequences/controls, spring, stagger, frame/cancelFrame,
-  frameData, motionValue, springValue, hover, press, inView, scroll, transform, mix). Declarations
-  (repo root): node_modules/.pnpm/motion-dom@12.43.0/node_modules/motion-dom/dist/index.d.ts
-  (primitives) and node_modules/.pnpm/framer-motion@12.43.0*/node_modules/framer-motion/dist/index.d.ts
-  (React). WebFetch motion.dev docs when behaviour is unclear.
-- Size: motion/react with layout, drag and presence cost ~45 KB gzip in liquid-layout; vanilla
-  \`motion\` core ~25 KB (spring-choreography). Use vanilla \`motion\` when no React-only feature is
-  needed. Drag exists only in motion/react (no vanilla drag gesture in 12.43). Every new route that
-  imports Motion re-splits the shared Motion chunks and moves the other Motion routes' gzip by a few
-  KB (spring-choreography moved liquid-layout +2.9 KB) — check their headroom with bundle_report.
+## Motion integration rules
 - Per-frame bridge: never push per-frame values through React state. Read motion values (\`.get()\`,
   \`.getVelocity()\`) or DOM rects inside one frame callback and write vgpu uniforms/storage there.
 - One clock: drive vgpu from Motion's frameloop instead of frameLoop — \`frame.render(tick, true)\`
@@ -157,21 +127,6 @@ Paths below are relative to apps/docs unless they start at the repo root.
   after a hidden tab), then \`frame(gpu, ...)\`. Cancel with \`cancelFrame(tick)\` on dispose. Wrap
   the tick so a throwing frame disposes once and rethrows via \`queueMicrotask\` — otherwise it throws
   every frame. (docs/topics/external-ticker.docs.md shows the pattern with \`frame.update\`.)
-- Gestures and layout facts: \`getBoundingClientRect()\` read in postRender includes that frame's
-  FLIP transforms, but for a rotated element it is the axis-aligned box (un-rotate with its \`rotate\`
-  value). A mouse drag ends with a \`click\` on the dragged element (set a flag in onDragStart, clear
-  it in onClick). Motion's press synthesises pointer events for Enter; Space goes straight to
-  onClick. Hover ignores touch pointers. During a layoutId handoff both elements exist at once — key
-  registries by id and let an unmount remove only its own handle. \`MotionConfig reducedMotion="user"\`
-  skips transform/layout animations but still runs opacity.
-- Drag and inertia facts (motion 12.43): \`dragConstraints={ref}\` rescales the position on every
-  window/element resize from stale measurements and walks the element into a corner over a few
-  resizes — pass object constraints computed from measured bounds and rescale yourself in a layout
-  effect. Motion finishes a non-spring animation immediately when its keyframes do not change
-  (\`canAnimate\`), so \`animate(x, x.get(), { type: 'inertia', velocity })\` does nothing; pass two
-  different keyframes (inertia derives its target from velocity × power anyway). Inertia with
-  min/max hands over to a bounce spring (bounceStiffness/bounceDamping): the value overshoots the
-  bound and springs back — there is no restitution/reflection.
 
 ## DOM content, idle choreography, and controls
 - An idle/autoplay choreography (so the gallery card is alive) must pause while the pointer is over
@@ -229,6 +184,66 @@ Paths below are relative to apps/docs unless they start at the repo root.
   examples/liquid-layout (Motion + DOM + frame.postRender clock, store pattern, idle choreography),
   examples/spring-choreography (Motion spring/stagger LUTs, animate() timeline controls, 262k–1M
   compute particles, triangle-strip sparks, deterministic superposition).
+`.trim();
+
+export const exampleBuilderNotes = `
+# Builder notes: tools, Motion facts, thumbnails and budgets
+
+Paths below are relative to apps/docs unless they start at the repo root.
+
+## Builder tools
+- render_thumbnail — card + hero through render-thumbnail.ts on the local GPU in ~2 s, into
+  .context/thumbs/<slug>/, with determinism (\`repeat: 2\`), what changed since the previous preview,
+  and a coarse Metal-vs-committed-Mesa difference (~5–10% is normal). Use it to pick the thumbnail
+  moment; only the Mesa check decides baselines.
+- \`node .subharness/tools/thumbs/mesa.ts <slug> [--update]\` (Bash; background it) — CI's exact
+  thumbnail renderer: the pinned linux/amd64 Mesa lavapipe image from infra/snapshots/Dockerfile, in
+  a long-lived container that keeps its install and build. It takes a few minutes the first time
+  (image build + amd64 install), ~15–30 s after. Without --update it runs
+  \`thumbs:check\` against your PNGs and saves diffs to .context/thumbs/<slug>/ on failure.
+  (\`pnpm thumbs:docker\` is broken: its image runs the test suite, which needs git.) If it reports
+  "Cannot connect to the Docker daemon", start Docker Desktop with \`open -a Docker\` and poll
+  \`docker info\` for up to a few minutes; if it still will not start, commit your Metal-rendered PNGs,
+  and say in the report that the Mesa check is pending so the lead runs it (Metal renders often pass
+  the 2% check, but not always).
+- verify_example — the pre-commit checklist in one call (10–20 s): a WGSL compatibility-mode lint,
+  focused vitest, import boundaries, vocabulary, filenames, apps/docs typecheck, ingest (commit what
+  it regenerates), budget entry and PNGs present, and tree hygiene.
+- bundle_report — after \`pnpm --filter docs build\`: every route's gzip vs budget in one pass (the repo
+  checker stops at the first failure), the target route's chunks with gzip size, content hints and
+  sharing routes (for the \`$comment\`), the delta against the latest green canary CI run, and a
+  proposed budget entry. Manual fallback: run scripts/check-example-bundles.mjs with
+  \`VGPU_EXAMPLE_BUDGETS_FILE\` pointing at a copy with loosened baselines, and read CI's numbers with
+  \`gh api repos/vercel-labs/vgpu/actions/jobs/<docs-app-build job id>/logs\`.
+
+## Motion (installed: motion 12.43.0 in apps/docs)
+- React API: \`motion/react\` (motion.div, layout, layoutId, LayoutGroup, AnimatePresence, drag props,
+  useMotionValue, useSpring, useVelocity, useTransform, useAnimate, useReducedMotion, MotionConfig,
+  LazyMotion/m). Vanilla: \`motion\` (animate + sequences/controls, spring, stagger, frame/cancelFrame,
+  frameData, motionValue, springValue, hover, press, inView, scroll, transform, mix). Declarations
+  (repo root): node_modules/.pnpm/motion-dom@12.43.0/node_modules/motion-dom/dist/index.d.ts
+  (primitives) and node_modules/.pnpm/framer-motion@12.43.0*/node_modules/framer-motion/dist/index.d.ts
+  (React). WebFetch motion.dev docs when behaviour is unclear.
+- Size: motion/react with layout, drag and presence cost ~45 KB gzip in liquid-layout; vanilla
+  \`motion\` core ~25 KB (spring-choreography). Use vanilla \`motion\` when no React-only feature is
+  needed. Drag exists only in motion/react (no vanilla drag gesture in 12.43). Every new route that
+  imports Motion re-splits the shared Motion chunks and moves the other Motion routes' gzip by a few
+  KB (spring-choreography moved liquid-layout +2.9 KB) — check their headroom with bundle_report.
+- Gestures and layout facts: \`getBoundingClientRect()\` read in postRender includes that frame's
+  FLIP transforms, but for a rotated element it is the axis-aligned box (un-rotate with its \`rotate\`
+  value). A mouse drag ends with a \`click\` on the dragged element (set a flag in onDragStart, clear
+  it in onClick). Motion's press synthesises pointer events for Enter; Space goes straight to
+  onClick. Hover ignores touch pointers. During a layoutId handoff both elements exist at once — key
+  registries by id and let an unmount remove only its own handle. \`MotionConfig reducedMotion="user"\`
+  skips transform/layout animations but still runs opacity.
+- Drag and inertia facts (motion 12.43): \`dragConstraints={ref}\` rescales the position on every
+  window/element resize from stale measurements and walks the element into a corner over a few
+  resizes — pass object constraints computed from measured bounds and rescale yourself in a layout
+  effect. Motion finishes a non-spring animation immediately when its keyframes do not change
+  (\`canAnimate\`), so \`animate(x, x.get(), { type: 'inertia', velocity })\` does nothing; pass two
+  different keyframes (inertia derives its target from velocity × power anyway). Inertia with
+  min/max hands over to a bounce spring (bounceStiffness/bounceDamping): the value overshoots the
+  bound and springs back — there is no restitution/reflection.
 
 ## Thumbnails
 - Pick the moment with render_thumbnail (fast, local GPU). Then run the Mesa tool once: without

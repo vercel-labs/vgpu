@@ -3,7 +3,7 @@ import exampleReviewer from "./example-reviewer.js";
 import { bundleReportTool } from "../tools/example/bundle-tool.ts";
 import { renderThumbnailTool } from "../tools/example/thumbnail-tool.ts";
 import { verifyExampleTool } from "../tools/example/verify-tool.ts";
-import { examplePlaybook } from "../tools/example-playbook.js";
+import { exampleBuilderNotes, exampleContract } from "../tools/example-playbook.js";
 import { capturePreviewTool } from "../tools/preview/tool.ts";
 import {
   coreInstructions,
@@ -28,7 +28,9 @@ ${workspaceInstructions}
 
 ${delegationInstructions}
 
-${examplePlaybook}
+${exampleContract}
+
+${exampleBuilderNotes}
 
 # Your role
 
