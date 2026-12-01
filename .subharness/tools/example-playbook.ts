@@ -142,11 +142,11 @@ Paths below are relative to apps/docs unless they start at the repo root.
   fires for folders (compare its argument with the root). If a moving subject (an orb) can rest under
   the panel, fade the panel while they overlap. Never build custom HTML/React control panels.
 
-## GPU rules
+## GPU rules for examples
 - Compile/prewarm output effects with \`{ colors: [output.format] }\`; the canvas format is never
-  hardcoded (repository GPU rules, above).
+  hardcoded ("GPU rules for all vgpu code", above).
 - CI renders thumbnails on Mesa lavapipe (a CPU renderer) in compatibility mode: the compat rules
-  for shaders in the repository GPU rules above apply, and limits are the defaults unless meta.thumb
+  for shaders in "GPU rules for all vgpu code", above, apply, and limits are the defaults unless meta.thumb
   requests more (storage buffers in the vertex stage need
   \`requiredLimits: { maxStorageBuffersInVertexStage: 1 }\` in both init() and meta.thumb, like
   spiral-galaxy).
