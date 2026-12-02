@@ -633,6 +633,15 @@ export function clockDeltaInvalidError(received: unknown): VGPUError {
   });
 }
 
+export function scaledByDprInvalidError(reason: string, fix: string): VGPUError {
+  return new VGPUError({
+    code: "VGPU-SCALED-BY-DPR-INVALID",
+    message: `scaledByDpr(): ${reason}`,
+    fix,
+    where: "scaledByDpr",
+  });
+}
+
 export function asyncFrameCallbackError(where: "frame" | "frameLoop"): VGPUError {
   return new VGPUError({
     code: "VGPU-ASYNC-FRAME-CALLBACK",
