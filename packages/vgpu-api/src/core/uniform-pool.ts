@@ -63,7 +63,7 @@ export class UniformPool {
 
   endFrame(): void {
     this.#assertUsable("UniformPool.endFrame");
-    if (this.#hasUnflushedPushes) this.device.gpu.queue.writeBuffer(this.gpu, 0, this.cpuMirror, 0, this.#head);
+    if (this.#hasUnflushedPushes) this.device.queue.writeBuffer(this.gpu, 0, this.cpuMirror, 0, this.#head);
     this.#hasUnflushedPushes = false;
   }
 
