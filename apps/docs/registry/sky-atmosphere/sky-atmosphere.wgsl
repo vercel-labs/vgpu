@@ -1,0 +1,311 @@
+// Physically based clear sky: S. Hillaire, "A Scalable and Production Ready Sky and Atmosphere
+// Rendering Technique", EGSR 2020. Extracted from apps/docs/examples/atmosphere/ (MIT), reduced to
+// the transmittance, multi-scattering and sky-view tables.
+//
+// Pure module: no bindings, no entry points. Inside it distances are kilometres with the planet
+// centre at the origin and y up; the observer stands at (0, observerHeight, 0). Directions are unit
+// vectors; `direction` points from the observer out into the sky and `sunDirection` towards the sun.
+// Radiance is relative to `sunIlluminance`; every output is linear.
+
+export const SKY_ATMOSPHERE_PI: f32 = 3.14159265358979;
+// Samples of the planet-shadow test start this far (km) above the sample point.
+export const SKY_ATMOSPHERE_PLANET_RADIUS_OFFSET: f32 = 0.01;
+export const SKY_ATMOSPHERE_MULTI_SCATTER_SIZE: f32 = 32.0;
+export const SKY_ATMOSPHERE_SKY_VIEW_WIDTH: f32 = 192.0;
+export const SKY_ATMOSPHERE_SKY_VIEW_HEIGHT: f32 = 108.0;
+
+// 128 bytes, eight rows of vec3f + f32. The caller's uniform; `skyAtmosphereUniform(sky)` fills it.
+export struct SkyAtmosphere {
+  rayleighScattering: vec3f, rayleighScaleHeight: f32,
+  mieScattering: vec3f, mieScaleHeight: f32,
+  mieAbsorption: vec3f, mieG: f32,
+  ozoneAbsorption: vec3f, ozoneCenter: f32,
+  groundAlbedo: vec3f, ozoneWidth: f32,
+  sunIlluminance: vec3f, groundRadius: f32,
+  sunDirection: vec3f, atmosphereRadius: f32,
+  // Km from the planet centre: groundRadius + altitude / 1000.
+  observerHeight: f32, sunAngularRadius: f32, _pad0: f32, _pad1: f32,
+}
+
+// Scattering and extinction coefficients (per km) at one point.
+export struct SkyAtmosphereMediumSample { scattering: vec3f, extinction: vec3f, mie: vec3f, rayleigh: vec3f }
+// Result of one integration along a ray: in-scattered luminance, transmittance to the ray's end, and
+// the fraction of light scattered once (the ratio of the multiple-scattering series).
+export struct SkyAtmosphereIntegration { luminance: vec3f, transmittance: vec3f, scatteredFraction: vec3f }
+export struct SkyAtmosphereSkyViewParams { viewZenithCos: f32, lightViewCos: f32 }
+export struct SkyAtmosphereTransmittanceParams { viewHeight: f32, viewZenithCos: f32 }
+
+// ---------------------------------------------------------------------------------------------
+// What an experience calls.
+
+// Radiance of the sky seen along unit world `direction`, without the sun disc. Below the horizon
+// only the air between the observer and the ground: cover it, or clamp direction.y to 0 first.
+export fn skyAtmosphereLuminance(sky: SkyAtmosphere, skyView: texture_2d<f32>, samp: sampler, direction: vec3f) -> vec3f {
+  let origin = vec3f(0.0, sky.observerHeight, 0.0);
+  let hitsGround = skyAtmosphereRaySphere(origin, direction, sky.groundRadius) >= 0.0;
+  let lightViewCos = skyAtmosphereHorizontalCos(direction, sky.sunDirection);
+  let uv = skyAtmosphereSkyViewUv(sky, sky.observerHeight, direction.y, lightViewCos, hitsGround);
+  return textureSampleLevel(skyView, samp, uv, 0.0).rgb;
+}
+
+// Radiance of the sun disc along `direction`: sunIlluminance * T / solidAngle inside the disc,
+// smoothed over the outer 10% of its radius, 0 outside and 0 below the horizon. Not clamped.
+export fn skyAtmosphereSunDisc(sky: SkyAtmosphere, transmittance: texture_2d<f32>, samp: sampler, direction: vec3f) -> vec3f {
+  let origin = vec3f(0.0, sky.observerHeight, 0.0);
+  if (skyAtmosphereRaySphere(origin, direction, sky.groundRadius) >= 0.0) { return vec3f(0.0); }
+  let a = sky.sunAngularRadius;
+  let edge = smoothstep(cos(a), cos(0.9 * a), dot(direction, sky.sunDirection));
+  // 2 pi (1 - cos a), written as 4 pi sin^2(a / 2): 1 - cos a loses most of its f32 digits.
+  let halfSin = sin(0.5 * a);
+  let solidAngle = 4.0 * SKY_ATMOSPHERE_PI * halfSin * halfSin;
+  let t = skyAtmosphereTransmittance(sky, transmittance, samp, sky.observerHeight, direction.y);
+  return sky.sunIlluminance * t * (edge / solidAngle);
+}
+
+// Sunlight reaching the observer, per unit area facing the sun. Fades out as the disc sets: half
+// when its centre is on the horizon, 0 once the whole disc is below it.
+export fn skyAtmosphereSunLight(sky: SkyAtmosphere, transmittance: texture_2d<f32>, samp: sampler) -> vec3f {
+  let r0 = sky.observerHeight;
+  let rg = sky.groundRadius;
+  // Cosine of the horizon's zenith angle.
+  let muH = -sqrt(max(0.0, (r0 - rg) * (r0 + rg))) / r0;
+  let a = sky.sunAngularRadius;
+  let visible = smoothstep(muH - a, muH + a, sky.sunDirection.y);
+  let t = skyAtmosphereTransmittance(sky, transmittance, samp, r0, max(sky.sunDirection.y, muH));
+  return sky.sunIlluminance * t * visible;
+}
+
+// Mean sky radiance of five directions (the zenith and four 30 degrees above the horizon, every
+// 90 degrees of azimuth from the sun's): the sky irradiance on a horizontal surface over pi, without
+// the sun. Five lookups: call it per vertex or once per frame.
+export fn skyAtmosphereAmbient(sky: SkyAtmosphere, skyView: texture_2d<f32>, samp: sampler) -> vec3f {
+  let horizontal = vec2f(sky.sunDirection.x, sky.sunDirection.z);
+  let lengthSquared = dot(horizontal, horizontal);
+  var forward = vec2f(1.0, 0.0);
+  if (lengthSquared >= 1e-12) { forward = horizontal / sqrt(lengthSquared); }
+  let side = vec2f(-forward.y, forward.x);
+  let c = 0.8660254037844386; // cos 30 degrees
+  let s = 0.5;                // sin 30 degrees
+  var sum = skyAtmosphereLuminance(sky, skyView, samp, vec3f(0.0, 1.0, 0.0));
+  sum += skyAtmosphereLuminance(sky, skyView, samp, vec3f(c * forward.x, s, c * forward.y));
+  sum += skyAtmosphereLuminance(sky, skyView, samp, vec3f(c * side.x, s, c * side.y));
+  sum += skyAtmosphereLuminance(sky, skyView, samp, vec3f(-c * forward.x, s, -c * forward.y));
+  sum += skyAtmosphereLuminance(sky, skyView, samp, vec3f(-c * side.x, s, -c * side.y));
+  return sum * 0.2;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the passes use.
+
+// Cosine between the horizontal parts of `a` and `b`; 1 when either has (almost) none.
+export fn skyAtmosphereHorizontalCos(a: vec3f, b: vec3f) -> f32 {
+  let ha = vec2f(a.x, a.z);
+  let hb = vec2f(b.x, b.z);
+  let la = dot(ha, ha);
+  let lb = dot(hb, hb);
+  if (la < 1e-12 || lb < 1e-12) { return 1.0; }
+  return clamp(dot(ha, hb) / sqrt(la * lb), -1.0, 1.0);
+}
+
+// Nearest non-negative distance along unit `dir` from `origin` to the sphere of `radius` centred at
+// the origin, or -1 when the ray misses it. Written to keep its digits in f32: c = (r - R)(r + R)
+// instead of r^2 - R^2 (both about 4e7 here), and the near root as c / q instead of -b - sqrt(...).
+export fn skyAtmosphereRaySphere(origin: vec3f, dir: vec3f, radius: f32) -> f32 {
+  let r = length(origin);
+  let b = dot(dir, origin);
+  let c = (r - radius) * (r + radius);
+  let delta = b * b - c;
+  if (delta < 0.0) { return -1.0; }
+  let root = sqrt(delta);
+  let q = -(b + select(-root, root, b >= 0.0));
+  if (q == 0.0) { return 0.0; }
+  let sol0 = q;
+  let sol1 = c / q;
+  if (sol0 < 0.0 && sol1 < 0.0) { return -1.0; }
+  if (sol0 < 0.0) { return max(0.0, sol1); }
+  if (sol1 < 0.0) { return max(0.0, sol0); }
+  return max(0.0, min(sol0, sol1));
+}
+
+export fn skyAtmosphereMedium(sky: SkyAtmosphere, position: vec3f) -> SkyAtmosphereMediumSample {
+  let h = max(0.0, length(position) - sky.groundRadius);
+  let rayleighDensity = exp(-h / sky.rayleighScaleHeight);
+  let mieDensity = exp(-h / sky.mieScaleHeight);
+  let ozoneDensity = max(0.0, 1.0 - abs(h - sky.ozoneCenter) / sky.ozoneWidth);
+  var medium: SkyAtmosphereMediumSample;
+  medium.mie = sky.mieScattering * mieDensity;
+  medium.rayleigh = sky.rayleighScattering * rayleighDensity;
+  medium.scattering = medium.mie + medium.rayleigh;
+  medium.extinction = medium.scattering + sky.mieAbsorption * mieDensity + sky.ozoneAbsorption * ozoneDensity;
+  return medium;
+}
+
+// cosTheta = dot(dir, sunDir): 1 looking straight at the sun.
+export fn skyAtmosphereRayleighPhase(cosTheta: f32) -> f32 {
+  return 3.0 / (16.0 * SKY_ATMOSPHERE_PI) * (1.0 + cosTheta * cosTheta);
+}
+
+// Cornette-Shanks; forward scattering peaks at cosTheta = 1.
+export fn skyAtmosphereMiePhase(g: f32, cosTheta: f32) -> f32 {
+  let g2 = g * g;
+  let denom = 1.0 + g2 - 2.0 * g * cosTheta;
+  return 3.0 / (8.0 * SKY_ATMOSPHERE_PI) * ((1.0 - g2) * (1.0 + cosTheta * cosTheta)) / ((2.0 + g2) * denom * sqrt(denom));
+}
+
+// Unit coordinate in [0, 1] to a coordinate that lands on the first and last texel centres.
+export fn skyAtmosphereToSubUv(u: f32, resolution: f32) -> f32 { return (u + 0.5 / resolution) * (resolution / (resolution + 1.0)); }
+export fn skyAtmosphereFromSubUv(u: f32, resolution: f32) -> f32 { return (u - 0.5 / resolution) * (resolution / (resolution - 1.0)); }
+
+// Bruneton's parametrisation: u = distance to the top boundary, v = height. Used as is (no
+// half-texel correction); u = 1 is the ray that grazes the ground.
+export fn skyAtmosphereTransmittanceUv(sky: SkyAtmosphere, viewHeight: f32, viewZenithCos: f32) -> vec2f {
+  let rg = sky.groundRadius;
+  let rt = sky.atmosphereRadius;
+  let h = sqrt(max(0.0, (rt - rg) * (rt + rg)));
+  let rho = sqrt(max(0.0, (viewHeight - rg) * (viewHeight + rg)));
+  let discriminant = viewHeight * viewHeight * (viewZenithCos * viewZenithCos - 1.0) + rt * rt;
+  let d = max(0.0, -viewHeight * viewZenithCos + sqrt(max(0.0, discriminant)));
+  let dMin = rt - viewHeight;
+  let dMax = rho + h;
+  return vec2f((d - dMin) / (dMax - dMin), rho / h);
+}
+
+// Inverse of skyAtmosphereTransmittanceUv, for the texel at `uv`.
+export fn skyAtmosphereTransmittanceParams(sky: SkyAtmosphere, uv: vec2f) -> SkyAtmosphereTransmittanceParams {
+  let rg = sky.groundRadius;
+  let rt = sky.atmosphereRadius;
+  let h = sqrt((rt - rg) * (rt + rg));
+  let rho = h * uv.y;
+  let viewHeight = sqrt(rho * rho + rg * rg);
+  let dMin = rt - viewHeight;
+  let dMax = rho + h;
+  let d = dMin + uv.x * (dMax - dMin);
+  var viewZenithCos = 1.0;
+  if (d > 0.0) { viewZenithCos = (h * h - rho * rho - d * d) / (2.0 * viewHeight * d); }
+  return SkyAtmosphereTransmittanceParams(viewHeight, clamp(viewZenithCos, -1.0, 1.0));
+}
+
+// Transmittance from height `viewHeight` (km from the centre) to the top of the atmosphere along
+// the direction with zenith cosine `viewZenithCos`. Below the horizon it clamps to the grazing ray.
+export fn skyAtmosphereTransmittance(sky: SkyAtmosphere, transmittance: texture_2d<f32>, samp: sampler, viewHeight: f32, viewZenithCos: f32) -> vec3f {
+  return textureSampleLevel(transmittance, samp, skyAtmosphereTransmittanceUv(sky, viewHeight, viewZenithCos), 0.0).rgb;
+}
+
+// Psi(r, muS): multiple-scattering luminance for a unit sun. The published mapping (saturate then
+// sub-uv), which is not the exact inverse of the table's texel mapping; kept on purpose.
+export fn skyAtmosphereMultiScatter(sky: SkyAtmosphere, multiScatter: texture_2d<f32>, samp: sampler, viewHeight: f32, sunZenithCos: f32) -> vec3f {
+  let uv = saturate(vec2f(sunZenithCos * 0.5 + 0.5, (viewHeight - sky.groundRadius) / (sky.atmosphereRadius - sky.groundRadius)));
+  let sub = vec2f(
+    skyAtmosphereToSubUv(uv.x, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE),
+    skyAtmosphereToSubUv(uv.y, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE),
+  );
+  return textureSampleLevel(multiScatter, samp, sub, 0.0).rgb;
+}
+
+// Sky-view table lookup: latitude folded at the horizon (v = 0.5) so the horizon keeps most texels;
+// u = 0 towards the sun's azimuth, u = 1 away from it.
+export fn skyAtmosphereSkyViewUv(sky: SkyAtmosphere, viewHeight: f32, viewZenithCos: f32, lightViewCos: f32, hitsGround: bool) -> vec2f {
+  let rg = sky.groundRadius;
+  let vHorizon = sqrt(max(0.0, (viewHeight - rg) * (viewHeight + rg)));
+  let beta = acos(clamp(vHorizon / viewHeight, -1.0, 1.0));
+  let zenithHorizon = SKY_ATMOSPHERE_PI - beta;
+  let viewZenith = acos(clamp(viewZenithCos, -1.0, 1.0));
+  var v = 0.0;
+  if (!hitsGround) {
+    v = 0.5 * (1.0 - sqrt(saturate(1.0 - viewZenith / zenithHorizon)));
+  } else {
+    v = 0.5 + 0.5 * sqrt(saturate((viewZenith - zenithHorizon) / beta));
+  }
+  let u = sqrt(saturate(0.5 - 0.5 * lightViewCos));
+  return vec2f(skyAtmosphereToSubUv(u, SKY_ATMOSPHERE_SKY_VIEW_WIDTH), skyAtmosphereToSubUv(v, SKY_ATMOSPHERE_SKY_VIEW_HEIGHT));
+}
+
+// Inverse of skyAtmosphereSkyViewUv, for the texel at `uv`.
+export fn skyAtmosphereSkyViewParams(sky: SkyAtmosphere, viewHeight: f32, uvIn: vec2f) -> SkyAtmosphereSkyViewParams {
+  let uv = vec2f(
+    skyAtmosphereFromSubUv(uvIn.x, SKY_ATMOSPHERE_SKY_VIEW_WIDTH),
+    skyAtmosphereFromSubUv(uvIn.y, SKY_ATMOSPHERE_SKY_VIEW_HEIGHT),
+  );
+  let rg = sky.groundRadius;
+  let vHorizon = sqrt(max(0.0, (viewHeight - rg) * (viewHeight + rg)));
+  // Angle from straight down to the horizon.
+  let beta = acos(clamp(vHorizon / viewHeight, -1.0, 1.0));
+  let zenithHorizon = SKY_ATMOSPHERE_PI - beta;
+  var viewZenithCos = 0.0;
+  if (uv.y < 0.5) {
+    let coord = 1.0 - 2.0 * uv.y;
+    viewZenithCos = cos(zenithHorizon * (1.0 - coord * coord));
+  } else {
+    let coord = uv.y * 2.0 - 1.0;
+    viewZenithCos = cos(zenithHorizon + beta * coord * coord);
+  }
+  let lightViewCos = 1.0 - 2.0 * uv.x * uv.x;
+  return SkyAtmosphereSkyViewParams(viewZenithCos, lightViewCos);
+}
+
+// One pass of Hillaire's integrator along the ray from `origin` (km) in unit `dir` to the nearest of
+// the ground and the top of the atmosphere. `phases`: Rayleigh + Mie phases, else isotropic.
+// `ground`: add the sunlit ground where the ray ends on it. `multi`: add the multi-scatter term read
+// from `multiScatter` (any texture may be passed when false). Scales with sky.sunIlluminance.
+export fn skyAtmosphereIntegrate(
+  sky: SkyAtmosphere, origin: vec3f, dir: vec3f, sunDir: vec3f, sampleCount: u32,
+  phases: bool, ground: bool, multi: bool,
+  transmittance: texture_2d<f32>, multiScatter: texture_2d<f32>, samp: sampler,
+) -> SkyAtmosphereIntegration {
+  var result = SkyAtmosphereIntegration(vec3f(0.0), vec3f(1.0), vec3f(0.0));
+  let tBottom = skyAtmosphereRaySphere(origin, dir, sky.groundRadius);
+  let tTop = skyAtmosphereRaySphere(origin, dir, sky.atmosphereRadius);
+  var tMax = 0.0;
+  if (tBottom < 0.0) {
+    if (tTop < 0.0) { return result; }
+    tMax = tTop;
+  } else {
+    tMax = tBottom;
+    if (tTop > 0.0) { tMax = min(tTop, tBottom); }
+  }
+  let hitsGround = tBottom >= 0.0 && tMax >= tBottom;
+
+  let cosTheta = dot(dir, sunDir);
+  let phaseMie = skyAtmosphereMiePhase(sky.mieG, cosTheta);
+  let phaseRayleigh = skyAtmosphereRayleighPhase(cosTheta);
+  let isotropic = 1.0 / (4.0 * SKY_ATMOSPHERE_PI);
+
+  let dt = tMax / f32(sampleCount);
+  var throughput = vec3f(1.0);
+  var luminance = vec3f(0.0);
+  var scatteredFraction = vec3f(0.0);
+  for (var i = 0u; i < sampleCount; i++) {
+    let t = (f32(i) + 0.3) * dt;
+    let position = origin + t * dir;
+    let medium = skyAtmosphereMedium(sky, position);
+    let viewHeight = length(position);
+    let up = position / viewHeight;
+    let sunZenithCos = dot(sunDir, up);
+    let sunTransmittance = skyAtmosphereTransmittance(sky, transmittance, samp, viewHeight, sunZenithCos);
+    let planetShadow = select(1.0, 0.0, skyAtmosphereRaySphere(position + up * SKY_ATMOSPHERE_PLANET_RADIUS_OFFSET, sunDir, sky.groundRadius) >= 0.0);
+    var multiScattered = vec3f(0.0);
+    if (multi) { multiScattered = skyAtmosphereMultiScatter(sky, multiScatter, samp, viewHeight, sunZenithCos); }
+    var phaseTimesScattering = medium.scattering * isotropic;
+    if (phases) { phaseTimesScattering = medium.mie * phaseMie + medium.rayleigh * phaseRayleigh; }
+    let scattered = sky.sunIlluminance * (planetShadow * sunTransmittance * phaseTimesScattering + multiScattered * medium.scattering);
+    let extinction = max(medium.extinction, vec3f(1e-7));
+    let stepTransmittance = exp(-extinction * dt);
+    // Energy-conserving step: integral of scattered * transmittance over the segment.
+    luminance += throughput * (scattered - scattered * stepTransmittance) / extinction;
+    scatteredFraction += throughput * (medium.scattering - medium.scattering * stepTransmittance) / extinction;
+    throughput *= stepTransmittance;
+  }
+
+  if (ground && hitsGround) {
+    let position = origin + tBottom * dir;
+    let up = normalize(position);
+    let sunZenithCos = dot(sunDir, up);
+    let sunTransmittance = skyAtmosphereTransmittance(sky, transmittance, samp, sky.groundRadius, sunZenithCos);
+    luminance += sky.sunIlluminance * sunTransmittance * throughput * max(sunZenithCos, 0.0) * sky.groundAlbedo / SKY_ATMOSPHERE_PI;
+  }
+
+  result.luminance = luminance;
+  result.transmittance = throughput;
+  result.scatteredFraction = scatteredFraction;
+  return result;
+}
