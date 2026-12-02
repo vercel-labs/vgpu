@@ -16,7 +16,9 @@ code that uses it only runs it inside its own frame.
    advances the clock, never presents, and never submits on its own. It exposes
    `encode(frame, ...)`, which adds its passes where the caller calls it.
 4. **Time is an argument, in seconds.** The result for a given time does not depend on earlier
-   calls.
+   calls. An item whose purpose is to accumulate over frames (foam that fades) is the
+   exception: it takes the seconds since its previous call, says so in its README, and exposes
+   `reset()`.
 5. **The item owns its internal resources and nothing else.** It exposes `dispose()`, and
    `resize(size)` when something it owns depends on the output size. It does not modify its
    inputs.
