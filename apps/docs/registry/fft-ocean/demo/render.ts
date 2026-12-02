@@ -23,6 +23,19 @@
  * The time is wall-clock milliseconds from encoding the frame to the GPU finishing it
  * (`gpu.settled()`), so it includes submit latency; it is not a GPU timestamp.
  *
+ * Then the cascades (`createFftOceanCascades`, drawn by `cascades-surface.wgsl`), 640 x 720 each, the single
+ * field on the left and the three cascades on the right, with the same camera, mesh, light and foam
+ * threshold, joined in one 1280 x 720 PNG with a 2 pixel dark line between them:
+ *
+ *   ocean-cascades-3m.png    the camera 3 m above the mean water level, looking at the horizon
+ *   ocean-cascades-60m.png   the camera 60 m above it, looking at the horizon
+ *
+ * and prints the median time of one `encode` (a frame that only encodes, then `gpu.settled()`, 120 frames
+ * after 10 warm-up frames), for the single field and for the cascades, measured the same way:
+ *
+ *   median encode ms, single field: <n>
+ *   median encode ms, cascades: <n>
+ *
  * `fft-ocean.ts` imports its shaders as `.wgsl` modules, which Node cannot load, so the demo bundles
  * it with esbuild and the repository's WGSL transform first (the same transform the docs app uses)
  * and imports the result from `node_modules/.cache`.
@@ -35,6 +48,7 @@ import { PNG } from 'pngjs';
 import { prepareShader } from '@vgpu/wgsl/prepare';
 import { resolveShader } from '@vgpu/wgsl/runtime';
 import { draw, frame, init, target } from 'vgpu/node';
+import type { Frame } from 'vgpu';
 
 // Node loads `.ts` files by their real name; the docs tsconfig does not allow that spelling in a
 // static import, so load sibling modules dynamically and keep their types.
@@ -53,6 +67,9 @@ const BUOY_FRAME = 95;
 const BUOY_TIME = BUOY_FRAME / 60;
 const BUOY_SPACING = 20;
 const BUOY_HALF_SIZE = 0.2;
+const HALF_WIDTH = WIDTH / 2;
+const DIVIDER = 2;
+const CASCADES_TIME = 1.5;
 const HEIGHT_SCALE = 34;
 const EYE: Vec3 = [0, 22, 120];
 // Linear colour of the empty background (the demo has no sky); the sRGB target encodes it on write.
@@ -66,10 +83,8 @@ if (!outputDir) {
   process.exit(2);
 }
 
-/** Column-major view-projection for eye (0, 22, 120) looking at the origin, 45 degree vertical fov. */
-function viewProjection(aspect: number): Float32Array {
-  const eye: Vec3 = EYE;
-  const centre: Vec3 = [0, 0, 0];
+/** Column-major view-projection for `eye` looking at `centre` (default: eye (0, 22, 120) looking at the origin), 45 degree vertical fov. */
+function viewProjection(aspect: number, eye: Vec3 = EYE, centre: Vec3 = [0, 0, 0]): Float32Array {
   const up: Vec3 = [0, 1, 0];
   const near = 0.5;
   const far = 1000;
@@ -156,13 +171,32 @@ async function loadFftOcean(): Promise<typeof import('../fft-ocean')> {
   }
 }
 
-const { createFftOcean, createFftOceanReader, fftOceanSurfaceUniform } = await loadFftOcean();
+const { createFftOcean, createFftOceanCascades, createFftOceanReader, fftOceanCascadesUniform, fftOceanSurfaceUniform } = await loadFftOcean();
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const surfaceEntry = fileURLToPath(new URL('./surface.wgsl', import.meta.url));
 const surfaceShader = prepareShader(await resolveShader({ entry: surfaceEntry }), surfaceEntry);
 const buoysEntry = fileURLToPath(new URL('./buoys.wgsl', import.meta.url));
 const buoysShader = prepareShader(await resolveShader({ entry: buoysEntry }), buoysEntry);
+const cascadesEntry = fileURLToPath(new URL('./cascades-surface.wgsl', import.meta.url));
+const cascadesShader = prepareShader(await resolveShader({ entry: cascadesEntry }), cascadesEntry);
+
+interface CascadesView {
+  file: string;
+  eye: Vec3;
+  centre: Vec3;
+  /** Side of the square grid of the view, metres, and its centre in the xz plane. */
+  extent: number;
+  gridCentre: [number, number];
+  cells: number;
+}
+
+// The grid reaches the horizon: 1.56 m cells at most, so a cell is not much larger than a texel of the
+// 265 m field (1.04 m); `cascades-surface.wgsl` fades each field out of the vertices by the cell size.
+const CASCADES_VIEWS: CascadesView[] = [
+  { file: 'ocean-cascades-3m.png', eye: [0, 3, 0], centre: [0, 1.5, -100], extent: 800, gridCentre: [0, -350], cells: 1024 },
+  { file: 'ocean-cascades-60m.png', eye: [0, 60, 0], centre: [0, 58, -300], extent: 2400, gridCentre: [0, -1100], cells: 1536 },
+];
 
 const gpu = await init();
 try {
@@ -284,6 +318,84 @@ try {
   writeFileSync(buoyFile, PNG.sync.write(buoyPng));
   console.log(`wrote ${buoyFile}`);
   reader.dispose();
+
+  // The cascades next to the single field. The single field goes through the same shader, bound to all
+  // three inputs with weights (1, 0, 0) and no fade: its result is `fftOceanSample` of that field.
+  const sea = await createFftOceanCascades(gpu);
+  const halfSize: [number, number] = [HALF_WIDTH, HEIGHT];
+  const left = target(gpu, { size: halfSize, format: 'rgba8unorm-srgb', depth: true, clearColor: BACKGROUND, label: 'fft-ocean-demo-single' });
+  const right = target(gpu, { size: halfSize, format: 'rgba8unorm-srgb', depth: true, clearColor: BACKGROUND, label: 'fft-ocean-demo-cascades' });
+  for (const view of CASCADES_VIEWS) {
+    const scene = {
+      viewProjection: viewProjection(HALF_WIDTH / HEIGHT, view.eye, view.centre),
+      cameraPosition: view.eye,
+      foamThreshold: FOAM_THRESHOLD,
+      gridExtent: view.extent,
+      gridCentre: view.gridCentre,
+      gridCells: view.cells,
+    };
+    const single = draw(gpu, {
+      shader: cascadesShader,
+      vertices: 6 * view.cells * view.cells,
+      cull: 'none',
+      label: 'fft-ocean-demo-cascades-single',
+      set: {
+        sea: { patchSizes: [ocean.patchSize, ocean.patchSize, ocean.patchSize], heightScale: HEIGHT_SCALE, weights: [1, 0, 0], choppyScale: 14 },
+        field0: ocean.texture,
+        field1: ocean.texture,
+        field2: ocean.texture,
+        fieldSampler: ocean.sampler,
+        scene: { ...scene, shadeWeights: [1, 0, 0], fade: 0 },
+      },
+    });
+    const cascades = draw(gpu, {
+      shader: cascadesShader,
+      vertices: 6 * view.cells * view.cells,
+      cull: 'none',
+      label: 'fft-ocean-demo-cascades-three',
+      set: {
+        sea: fftOceanCascadesUniform(sea, { height: HEIGHT_SCALE }),
+        field0: sea.cascades[0].texture,
+        field1: sea.cascades[1].texture,
+        field2: sea.cascades[2].texture,
+        fieldSampler: sea.sampler,
+        scene: { ...scene, shadeWeights: [1, 1, 1], fade: 1 },
+      },
+    });
+    // One frame: both seas at the same time, each drawn into its own half.
+    frame(gpu, (current) => {
+      ocean.encode(current, CASCADES_TIME);
+      sea.encode(current, CASCADES_TIME);
+      current.pass(left, single);
+      current.pass(right, cascades);
+    });
+    const pixels = [await left.color.read({ mipLevel: 0, region: 'all' }), await right.color.read({ mipLevel: 0, region: 'all' })];
+    const png = new PNG({ width: WIDTH, height: HEIGHT });
+    for (let row = 0; row < HEIGHT; row++) {
+      for (const [side, half] of pixels.entries()) {
+        png.data.set(half.subarray(row * HALF_WIDTH * 4, (row + 1) * HALF_WIDTH * 4), (row * WIDTH + side * HALF_WIDTH) * 4);
+      }
+      for (let column = HALF_WIDTH - DIVIDER / 2; column < HALF_WIDTH + DIVIDER / 2; column++) png.data.set([8, 8, 8, 255], (row * WIDTH + column) * 4);
+    }
+    const file = path.join(outputDir, view.file);
+    writeFileSync(file, PNG.sync.write(png));
+    console.log(`wrote ${file}`);
+  }
+
+  // The cost of one `encode`: a frame that does nothing else, then wait for the GPU. Same method for both.
+  const encodeTimes = async (encode: (current: Frame, time: number) => void): Promise<number> => {
+    const samples: number[] = [];
+    for (let index = 0; index < WARMUP_FRAMES + FRAMES; index++) {
+      const start = performance.now();
+      frame(gpu, (current) => encode(current, index / 60));
+      await gpu.settled();
+      if (index >= WARMUP_FRAMES) samples.push(performance.now() - start);
+    }
+    return median(samples);
+  };
+  console.log(`median encode ms, single field: ${(await encodeTimes((current, time) => ocean.encode(current, time))).toFixed(3)}`);
+  console.log(`median encode ms, cascades: ${(await encodeTimes((current, time) => sea.encode(current, time))).toFixed(3)}`);
+  sea.dispose();
   ocean.dispose();
 } finally {
   gpu.dispose();

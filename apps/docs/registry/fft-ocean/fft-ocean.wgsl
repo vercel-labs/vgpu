@@ -82,3 +82,99 @@ export fn fftOceanSample(field: texture_2d<f32>, samp: sampler, surface: FftOcea
   s.foam = (1.0 + dDxdx) * (1.0 + dDzdz) - dDxdz * dDzdx;
   return s;
 }
+
+// --- Cascades -----------------------------------------------------------------------------------
+// Three fields of different patch sizes (largest first), each carrying its own band of wave
+// numbers (`createFftOceanCascades` in fft-ocean.ts), added together. Field i is sampled at
+// uv = p / patchSizes[i] with the same signs as `fftOceanDisplacement`. All three patch sizes must
+// be positive, also for a cascade whose weight is 0 (0 times a NaN sample is NaN).
+//
+// Normal and foam: each cascade's derivatives come from forward differences one of its own texels
+// apart, d_i = patchSizes[i] / 256, and the derivatives are added:
+//   tangentX = (1, 0, 0) + sum_i w_i (D_i(p + (d_i, 0)) - D_i(p)) / d_i
+//   tangentZ = (0, 0, 1) + sum_i w_i (D_i(p + (0, d_i)) - D_i(p)) / d_i
+//   normal   = normalize(cross(tangentZ, tangentX)), flipped to y >= 0
+//   foam     = tangentX.x * tangentZ.z - tangentX.z * tangentZ.x
+// With weights (1, 0, 0) this is `fftOceanSample` of field 0 divided through by d_0 (same normal
+// and foam up to rounding). 9 texture samples per call, all `textureSampleLevel(..., 0.0)`, so the
+// functions also run in a vertex shader.
+
+// Fill with `fftOceanCascadesUniform(sea, { height, choppy, weights })` from fft-ocean.ts.
+export struct FftOceanCascades {
+  // Patch side of each field, metres, largest first.
+  patchSizes: vec3f,
+  // Multiplier of the height Y (34 in the example).
+  heightScale: f32,
+  // Weight of each field in `fftOceanCascadesDisplacement`: 1 = the cascade counts fully, 0 = not
+  // at all. Default (1, 1, 0): the smallest field is too fine for a mesh.
+  weights: vec3f,
+  // Multiplier of the horizontal displacement, applied as -X, -Z (14 by default).
+  choppyScale: f32,
+}
+
+fn fftOceanCascadeScaled(field: texture_2d<f32>, samp: sampler, sea: FftOceanCascades, uv: vec2f) -> vec3f {
+  let d = textureSampleLevel(field, samp, uv, 0.0).xyz;
+  return vec3f(-d.x * sea.choppyScale, d.y * sea.heightScale, -d.z * sea.choppyScale);
+}
+
+// Sum of the scaled displacements at the rest position `p` (metres, xz plane), weighted by
+// `sea.weights`.
+export fn fftOceanCascadesDisplacement(
+  field0: texture_2d<f32>, field1: texture_2d<f32>, field2: texture_2d<f32>,
+  samp: sampler, sea: FftOceanCascades, p: vec2f) -> vec3f {
+  return sea.weights.x * fftOceanCascadeScaled(field0, samp, sea, p / sea.patchSizes.x)
+       + sea.weights.y * fftOceanCascadeScaled(field1, samp, sea, p / sea.patchSizes.y)
+       + sea.weights.z * fftOceanCascadeScaled(field2, samp, sea, p / sea.patchSizes.z);
+}
+
+// One cascade's contribution: weighted displacement at p and its weighted forward-difference
+// derivatives along x and z (per metre), from three samples.
+struct FftOceanCascadeTerm {
+  c: vec3f,
+  ddx: vec3f,
+  ddz: vec3f,
+}
+
+fn fftOceanCascadeTerm(field: texture_2d<f32>, samp: sampler, sea: FftOceanCascades, patchSize: f32, w: f32, p: vec2f) -> FftOceanCascadeTerm {
+  let uv = p / patchSize;
+  let e = 1.0 / FFT_OCEAN_N;
+  let d = patchSize / FFT_OCEAN_N;
+  let dC = fftOceanCascadeScaled(field, samp, sea, uv);
+  let dX = fftOceanCascadeScaled(field, samp, sea, uv + vec2f(e, 0.0));
+  let dZ = fftOceanCascadeScaled(field, samp, sea, uv + vec2f(0.0, e));
+  var t: FftOceanCascadeTerm;
+  t.c = w * dC;
+  t.ddx = w * ((dX - dC) / d);
+  t.ddz = w * ((dZ - dC) / d);
+  return t;
+}
+
+// Displaced position, normal and foam at the rest position `p` (metres, xz plane), from the three
+// fields weighted by the `weights` argument; `sea.weights` is not used here, so a fragment shader
+// can shade with other weights (for instance faded by `fftOceanCascadesFade`) than the vertex
+// shader displaces with.
+export fn fftOceanCascadesSample(
+  field0: texture_2d<f32>, field1: texture_2d<f32>, field2: texture_2d<f32>,
+  samp: sampler, sea: FftOceanCascades, weights: vec3f, p: vec2f) -> FftOceanSample {
+  let t0 = fftOceanCascadeTerm(field0, samp, sea, sea.patchSizes.x, weights.x, p);
+  let t1 = fftOceanCascadeTerm(field1, samp, sea, sea.patchSizes.y, weights.y, p);
+  let t2 = fftOceanCascadeTerm(field2, samp, sea, sea.patchSizes.z, weights.z, p);
+
+  let tX = vec3f(1.0, 0.0, 0.0) + t0.ddx + t1.ddx + t2.ddx;
+  let tZ = vec3f(0.0, 0.0, 1.0) + t0.ddz + t1.ddz + t2.ddz;
+  var n = normalize(cross(tZ, tX));
+  if (n.y < 0.0) { n = -n; }
+
+  var s: FftOceanSample;
+  s.position = vec3f(p.x, 0.0, p.y) + t0.c + t1.c + t2.c;
+  s.normal = n;
+  s.foam = tX.x * tZ.z - tX.z * tZ.x;
+  return s;
+}
+
+// Weight factor per cascade for a pixel (or mesh cell) that covers `footprint` metres of water:
+// 1 while it covers less than one texel of the field (patchSizes[i] / 256), 0 from three texels,
+// smoothstep between. Multiply the weights by it to drop fields too fine to be resolved.
+export fn fftOceanCascadesFade(sea: FftOceanCascades, footprint: f32) -> vec3f {
+  return vec3f(1.0) - smoothstep(vec3f(1.0), vec3f(3.0), vec3f(footprint) / (sea.patchSizes / FFT_OCEAN_N));
+}

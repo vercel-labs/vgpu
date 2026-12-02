@@ -42,6 +42,28 @@ export interface FftOceanOptions {
   amplitude?: number;
   /** Side of the square patch of sea the field covers, in metres. The field repeats. Default 265. */
   patchSize?: number;
+  /**
+   * The waves this field carries, as `[kMin, kMax]` in radians per metre (a wave of length L has
+   * k = 2 pi / L): a cell whose |k| is outside `kMin <= |k| < kMax` has no energy. Default
+   * `[0, Infinity]`, every wave the grid holds. Throws `RangeError` unless `0 <= kMin < kMax` and
+   * `kMin` is finite. A band wholly above the grid (`kMin > 181 * 2 pi / patchSize`) or between two
+   * rings of cells gives a flat field, with no error. A cell whose |k| is within a relative 3e-5 of an
+   * edge may fall on either side.
+   */
+  band?: readonly [number, number];
+  /**
+   * Metres. Waves fade out as `exp(-|k|^2 l^2)` with `l` this value: a wave `2 pi l` long keeps
+   * 37% of its energy, one half that long 2%. While it has never been given, `l` is
+   * `patchSize / 2000` and follows `set({ patchSize })`; once given (finite, 0 or more) the value
+   * is used until `set` gives another, and there is no way back to the default.
+   */
+  smallWaveCutoff?: number;
+  /**
+   * Integer from 0 to 4294967295 that picks the random numbers of the spectrum. Default 0. Two fields
+   * with the same options and different seeds are different seas; seed 0 is, up to rounding, the
+   * sea of every version before this option existed.
+   */
+  seed?: number;
 }
 
 export interface FftOcean {
@@ -88,6 +110,9 @@ const DEFAULT_AMPLITUDE = 4;
 const DEFAULT_PATCH_SIZE = 265;
 const DEFAULT_HEIGHT_SCALE = 34;
 const DEFAULT_CHOPPY_SCALE = 14;
+const DEFAULT_BAND: readonly [number, number] = [0, Number.POSITIVE_INFINITY];
+/** What the shader gets for a band that has no upper edge. */
+const BAND_INFINITY = 1e30;
 
 const N = FFT_OCEAN_RESOLUTION;
 /** One complex number per cell: vec2f. */
@@ -115,9 +140,15 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
   let windSpeed = options.windSpeed ?? DEFAULT_WIND_SPEED;
   let amplitude = options.amplitude ?? DEFAULT_AMPLITUDE;
   let patchSize = options.patchSize ?? DEFAULT_PATCH_SIZE;
+  let band = options.band === undefined ? DEFAULT_BAND : checkBand(options.band);
+  /** `undefined` until the caller gives one: the shader then uses `patchSize / 2000` itself. */
+  let smallWaveCutoff = options.smallWaveCutoff;
+  let seed = options.seed ?? 0;
   assertPositive('windSpeed', windSpeed);
   assertNonNegative('amplitude', amplitude);
   assertPositive('patchSize', patchSize);
+  if (smallWaveCutoff !== undefined) assertCutoff(smallWaveCutoff);
+  assertSeed(seed);
 
   const buffers: StorageBuffer[] = [];
   const kernels: Compute[] = [];
@@ -199,7 +230,11 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       amplitude,
       patchSize,
       time,
-      _pad: [0, 0],
+      // The shader has no infinity to compare with: a very large number does the same.
+      band: [band[0], Number.isFinite(band[1]) ? band[1] : BAND_INFINITY],
+      // -1 tells the shader to compute `patchSize / 2000` itself.
+      smallWaveCutoff: smallWaveCutoff ?? -1,
+      seed,
     };
   }
 
@@ -230,6 +265,9 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       if (values.windSpeed !== undefined) assertPositive('windSpeed', values.windSpeed);
       if (values.amplitude !== undefined) assertNonNegative('amplitude', values.amplitude);
       if (values.patchSize !== undefined) assertPositive('patchSize', values.patchSize);
+      const nextBand = values.band === undefined ? undefined : checkBand(values.band);
+      if (values.smallWaveCutoff !== undefined) assertCutoff(values.smallWaveCutoff);
+      if (values.seed !== undefined) assertSeed(values.seed);
       let changed = false;
       if (nextDirection && (nextDirection[0] !== windDirection[0] || nextDirection[1] !== windDirection[1])) {
         windDirection = nextDirection;
@@ -248,6 +286,21 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       }
       if (values.patchSize !== undefined && values.patchSize !== patchSize) {
         patchSize = values.patchSize;
+        spectrumStale = true;
+        changed = true;
+      }
+      if (nextBand && (nextBand[0] !== band[0] || nextBand[1] !== band[1])) {
+        band = nextBand;
+        spectrumStale = true;
+        changed = true;
+      }
+      if (values.smallWaveCutoff !== undefined && values.smallWaveCutoff !== smallWaveCutoff) {
+        smallWaveCutoff = values.smallWaveCutoff;
+        spectrumStale = true;
+        changed = true;
+      }
+      if (values.seed !== undefined && values.seed !== seed) {
+        seed = values.seed;
         spectrumStale = true;
         changed = true;
       }
@@ -286,6 +339,233 @@ export function fftOceanSurfaceUniform(
     choppyScale: scale.choppy ?? DEFAULT_CHOPPY_SCALE,
     _pad: 0,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cascades: three fields of different patch size, each carrying one band of wave numbers.
+//
+// Design of this item, not Tessendorf's (section 4.3 gives one field; the splitting of the spectrum
+// into bands and the `1 / patchSize^2` factor below are ours): the energy of a wave is P(k) times the
+// area of a cell of wave numbers, (2 pi / patchSize)^2, and `spectrum-init.wgsl` has no such factor,
+// so `amplitude_i = amplitude * (265 / patchSizes[i])^2` puts it there (265 m is the default patch,
+// so `amplitude` means "as a 265 m field"). Patch i starts at waves 6.5 cells of its own long
+// (`b_i = 13 pi / patchSizes[i]`, no cell on the edge) and the bands do not overlap. Seed i makes
+// the three fields independent.
+// ---------------------------------------------------------------------------------------------
+
+const DEFAULT_PATCH_SIZES: readonly [number, number, number] = [265, 43, 7];
+/** `amplitude` means the sea of a field this wide. */
+const REFERENCE_PATCH_SIZE = DEFAULT_PATCH_SIZE;
+const DEFAULT_CASCADE_WEIGHTS: readonly [number, number, number] = [1, 1, 0];
+
+export interface FftOceanCascadesOptions {
+  /**
+   * Metres, largest first, exactly three. Default [265, 43, 7]. Each ratio between neighbours is
+   * from 2 to 9. After `set({ patchSizes })`, set your `FftOceanCascades` uniform again.
+   */
+  patchSizes?: readonly [number, number, number];
+  /** As `createFftOcean`. */
+  windDirection?: readonly [number, number];
+  /** As `createFftOcean`. */
+  windSpeed?: number;
+  /** As `createFftOcean`, for a 265 m field: the same value gives the same waves for any `patchSizes`. */
+  amplitude?: number;
+  /**
+   * Metres, one value for the three fields. Default `patchSizes[2] / 400`, which follows
+   * `set({ patchSizes })` until a value has been given.
+   */
+  smallWaveCutoff?: number;
+}
+
+export interface FftOceanCascades {
+  /**
+   * Encodes the three fields, 3 compute passes and 3 bake passes, into `frame`. Once per frame,
+   * before the pass that reads the textures. Throws for a `time` that is not finite, before
+   * encoding anything. Time is a 32-bit float in the shader: the fastest wave of a 7 m field turns
+   * at 39.9 rad/s, so keep it under about ten minutes.
+   */
+  encode(frame: Frame, time: number): void;
+  /** Takes effect at the next `encode`. Changes nothing when it throws. */
+  set(values: FftOceanCascadesOptions): void;
+  /** Releases the three fields. Calling it again does nothing. */
+  dispose(): void;
+  /**
+   * The three fields, largest patch first. Read `texture` and `patchSize` only: calling `set`,
+   * `encode` or `dispose` on one of them is not supported and is not detected.
+   */
+  readonly cascades: readonly [FftOcean, FftOcean, FftOcean];
+  /** Linear filtering, repeat in both directions. */
+  readonly sampler: GPUSampler;
+  readonly patchSizes: readonly [number, number, number];
+}
+
+/** The value for a uniform of type `FftOceanCascades` (see `fft-ocean.wgsl`). */
+export interface FftOceanCascadesValue {
+  patchSizes: [number, number, number];
+  heightScale: number;
+  weights: [number, number, number];
+  choppyScale: number;
+}
+
+/** What each of the three fields is created with, and given again by `set`. */
+function cascadeOptions(
+  patchSizes: readonly [number, number, number],
+  amplitude: number,
+  cutoff: number,
+): { patchSize: number; amplitude: number; band: [number, number]; smallWaveCutoff: number }[] {
+  const edges = [0, 13 * Math.PI / patchSizes[1], 13 * Math.PI / patchSizes[2], Number.POSITIVE_INFINITY];
+  return patchSizes.map((patchSize, index) => ({
+    patchSize,
+    amplitude: amplitude * (REFERENCE_PATCH_SIZE / patchSize) ** 2,
+    band: [edges[index]!, edges[index + 1]!] as [number, number],
+    smallWaveCutoff: cutoff,
+  }));
+}
+
+/**
+ * Creates three fields of different patch size, each with its own band of waves, and adds them in the
+ * shader (`fftOceanCascadesDisplacement`, `fftOceanCascadesSample`). Resolves once the twelve compute
+ * pipelines are compiled; if one field fails, the others are disposed and it rejects with the first error.
+ */
+export async function createFftOceanCascades(gpu: Gpu, options: FftOceanCascadesOptions = {}): Promise<FftOceanCascades> {
+  let patchSizes = checkPatchSizes(options.patchSizes ?? DEFAULT_PATCH_SIZES);
+  const windSpeed = options.windSpeed ?? DEFAULT_WIND_SPEED;
+  const amplitude = options.amplitude ?? DEFAULT_AMPLITUDE;
+  let currentAmplitude = amplitude;
+  assertPositive('windSpeed', windSpeed);
+  assertNonNegative('amplitude', amplitude);
+  if (options.windDirection !== undefined) normalizeDirection(options.windDirection);
+  /** `undefined` until the caller gives one: the default follows the smallest patch. */
+  let givenCutoff = options.smallWaveCutoff;
+  if (givenCutoff !== undefined) assertCutoff(givenCutoff);
+  const cutoff = givenCutoff ?? patchSizes[2] / 400;
+  const plan = cascadeOptions(patchSizes, amplitude, cutoff);
+  assertFiniteAmplitudes(plan);
+
+  const settled = await Promise.allSettled(
+    plan.map((cascade, index) =>
+      createFftOcean(gpu, {
+        ...cascade,
+        windSpeed,
+        seed: index,
+        ...(options.windDirection === undefined ? {} : { windDirection: options.windDirection }),
+      }),
+    ),
+  );
+  const created = settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+  if (failed) {
+    for (const field of created) {
+      try {
+        field.dispose();
+      } catch {
+        // Cleanup must not replace the construction error.
+      }
+    }
+    throw failed.reason;
+  }
+  const cascades = created as unknown as readonly [FftOcean, FftOcean, FftOcean];
+
+  let disposed = false;
+  function live(where: string): void {
+    if (disposed) throw new Error(`fft-ocean: ${where} called after dispose().`);
+  }
+
+  return {
+    encode(frame, time) {
+      live('encode');
+      if (!Number.isFinite(time)) throw new Error(`fft-ocean: time must be a finite number of seconds, got ${time}.`);
+      for (const field of cascades) field.encode(frame, time);
+    },
+    set(values) {
+      live('set');
+      // Validate everything before applying anything, so a bad value changes nothing.
+      const nextPatchSizes = values.patchSizes === undefined ? undefined : checkPatchSizes(values.patchSizes);
+      if (values.windDirection !== undefined) normalizeDirection(values.windDirection);
+      if (values.windSpeed !== undefined) assertPositive('windSpeed', values.windSpeed);
+      if (values.amplitude !== undefined) assertNonNegative('amplitude', values.amplitude);
+      if (values.smallWaveCutoff !== undefined) assertCutoff(values.smallWaveCutoff);
+      const sizes = nextPatchSizes ?? patchSizes;
+      const nextAmplitude = values.amplitude ?? currentAmplitude;
+      const nextGiven = values.smallWaveCutoff ?? givenCutoff;
+      const next = cascadeOptions(sizes, nextAmplitude, nextGiven ?? sizes[2] / 400);
+      assertFiniteAmplitudes(next);
+
+      // Hand each field only what the caller changed and what depends on it: a field's own `set`
+      // ignores equal values, but a direction normalized twice may differ in the last bit.
+      const sizesChanged = nextPatchSizes !== undefined;
+      cascades.forEach((field, index) => {
+        const change: FftOceanOptions = {};
+        if (values.windDirection !== undefined) change.windDirection = values.windDirection;
+        if (values.windSpeed !== undefined) change.windSpeed = values.windSpeed;
+        if (values.amplitude !== undefined || sizesChanged) change.amplitude = next[index]!.amplitude;
+        if (sizesChanged) {
+          change.patchSize = next[index]!.patchSize;
+          change.band = next[index]!.band;
+        }
+        if (values.smallWaveCutoff !== undefined || (sizesChanged && givenCutoff === undefined)) {
+          change.smallWaveCutoff = next[index]!.smallWaveCutoff;
+        }
+        field.set(change);
+      });
+      patchSizes = sizes;
+      currentAmplitude = nextAmplitude;
+      givenCutoff = nextGiven;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const field of cascades) field.dispose();
+    },
+    cascades,
+    sampler: cascades[0].sampler,
+    get patchSizes() {
+      return patchSizes;
+    },
+  };
+}
+
+/**
+ * The value `set()` accepts for a uniform of type `FftOceanCascades`: the three patch sizes, the
+ * scales applied to the unscaled fields, and how much each field counts (1 fully, 0 not at all,
+ * above 1 exaggerates it). Defaults: height 34, choppy 14, weights [1, 1, 0]: the smallest field is
+ * too fine for a mesh, so the vertex shader leaves it out and the fragment shader adds it.
+ */
+export function fftOceanCascadesUniform(
+  sea: FftOceanCascades,
+  scale: { height?: number; choppy?: number; weights?: readonly [number, number, number] } = {},
+): FftOceanCascadesValue {
+  const weights = scale.weights ?? DEFAULT_CASCADE_WEIGHTS;
+  if (!Array.isArray(weights) || weights.length !== 3 || weights.some((weight) => typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0)) {
+    throw new RangeError(`fft-ocean: weights must be three finite numbers of at least 0, got ${JSON.stringify(weights)}.`);
+  }
+  return {
+    patchSizes: [...sea.patchSizes],
+    heightScale: scale.height ?? DEFAULT_HEIGHT_SCALE,
+    weights: [weights[0]!, weights[1]!, weights[2]!],
+    choppyScale: scale.choppy ?? DEFAULT_CHOPPY_SCALE,
+  };
+}
+
+/** A copy of `sizes`, or a `RangeError` unless they are three decreasing sizes with neighbouring ratios from 2 to 9. */
+function checkPatchSizes(sizes: readonly number[]): [number, number, number] {
+  const fail = (why: string): never => {
+    throw new RangeError(`fft-ocean: patchSizes ${why}, got ${JSON.stringify(sizes)}.`);
+  };
+  if (!Array.isArray(sizes) || sizes.length !== 3) return fail('must be exactly three numbers');
+  if (sizes.some((size) => typeof size !== 'number' || !Number.isFinite(size) || size <= 0)) return fail('must be finite numbers above 0');
+  for (const index of [0, 1]) {
+    const ratio = sizes[index]! / sizes[index + 1]!;
+    if (!(ratio > 1)) return fail('must be strictly decreasing, largest first');
+    if (ratio < 2 || ratio > 9) return fail('must have a ratio from 2 to 9 between neighbours');
+  }
+  return [sizes[0]!, sizes[1]!, sizes[2]!];
+}
+
+function assertFiniteAmplitudes(plan: readonly { amplitude: number }[]): void {
+  if (plan.some((cascade) => !Number.isFinite(cascade.amplitude))) {
+    throw new RangeError('fft-ocean: amplitude is too large for the smallest patch size: a field\'s amplitude is not finite.');
+  }
 }
 
 export interface FftOceanReaderOptions {
@@ -665,6 +945,27 @@ function normalizeDirection(direction: readonly [number, number]): [number, numb
 function assertPositive(name: string, value: number): void {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(`fft-ocean: ${name} must be a finite number above 0, got ${value}.`);
+  }
+}
+
+/** A copy of `band`, or a `RangeError` unless `0 <= kMin < kMax` and `kMin` is finite. */
+function checkBand(band: readonly [number, number]): readonly [number, number] {
+  const [kMin, kMax] = Array.isArray(band) ? band : [Number.NaN, Number.NaN];
+  if (typeof kMin !== 'number' || typeof kMax !== 'number' || !Number.isFinite(kMin) || !(kMin >= 0) || !(kMin < kMax)) {
+    throw new RangeError(`fft-ocean: band must be [kMin, kMax] with 0 <= kMin < kMax and kMin finite, got [${String(kMin)}, ${String(kMax)}].`);
+  }
+  return [kMin, kMax];
+}
+
+function assertCutoff(value: number): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`fft-ocean: smallWaveCutoff must be a finite number of metres of at least 0, got ${String(value)}.`);
+  }
+}
+
+function assertSeed(value: number): void {
+  if (!Number.isInteger(value) || value < 0 || value > 4294967295) {
+    throw new RangeError(`fft-ocean: seed must be an integer from 0 to 4294967295, got ${String(value)}.`);
   }
 }
 

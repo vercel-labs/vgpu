@@ -5,7 +5,7 @@ export const meta = {
   kind: 'util',
   category: 'water',
   description:
-    'A 256 x 256 ocean displacement field from a Phillips spectrum and an inverse FFT, computed in the experience\'s own frame and baked to an rgba16float texture that repeats. WGSL functions that sample the field for displaced position, normal and foam with no bindings, internal compute and bake passes, and TypeScript that creates the buffers, encodes the passes and, on request, reads the field to the CPU at a low rate so TypeScript can ask for the water height and normal at a world point.',
+    'A 256 x 256 ocean displacement field from a Phillips spectrum and an inverse FFT, computed in the experience\'s own frame and baked to an rgba16float texture that repeats; or three such fields of different patch size (wave cascades), each carrying one band of wave numbers, added in the shader for short waves near the camera. WGSL functions that sample the field for displaced position, normal and foam with no bindings, internal compute and bake passes, and TypeScript that creates the buffers, encodes the passes and, on request, reads the field to the CPU at a low rate so TypeScript can ask for the water height and normal at a world point.',
   files: {
     wgsl: 'fft-ocean.wgsl',
     passes: [
@@ -18,8 +18,8 @@ export const meta = {
       'passes/bake.wgsl',
     ],
     typescript: 'fft-ocean.ts',
-    demo: ['demo/surface.wgsl', 'demo/buoys.wgsl', 'demo/render.ts', 'demo/readback-cost.ts'],
-    tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'sample-probe.wgsl'],
+    demo: ['demo/surface.wgsl', 'demo/cascades-surface.wgsl', 'demo/buoys.wgsl', 'demo/render.ts', 'demo/readback-cost.ts'],
+    tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
   },
   paper: {
     title: 'Simulating Ocean Water',
@@ -39,12 +39,17 @@ export const meta = {
       'specY = h; specX = -i h k.x / |k|; specZ = -i h k.z / |k|',
       'f(x, z) = (-1)^(x + z) Re( 1 / N^2 * sum over (a, b) of spec(a, b) e^(2 pi i (a x + b z) / N) ), by 256-point FFTs along rows, then columns',
       'displaced point = (p.x + choppy * X, height * Y, p.z + choppy * Z); normal from finite differences one texel apart; foam = Jacobian of the horizontal displacement',
+      // Wave cascades (this item's design; Tessendorf section 4.3 gives equations 36, 40 and 41 for one field only).
+      'band: P(k) = 0 unless kMin <= |k| < kMax; smallWaveCutoff l replaces patchSize / 2000; seed s adds s * 0x9e3779b9 (wrapping) to the hash input',
+      'cascade i of three (patchSizes largest first): patchSize_i, amplitude_i = amplitude * (265 / patchSize_i)^2, seed i, band [b_i, b_(i+1)) with b_0 = 0, b_i = 13 pi / patchSize_i for i = 1, 2 and b_3 = infinity, one smallWaveCutoff (default patchSizes[2] / 400)',
+      'energy per unit area of wave numbers of cascade i: D_i(k) = amplitude_i * P_1(k) * (patchSize_i / (2 pi))^2, P_1 the formula above for amplitude 1; D_i and D_(i+1) are equal at b_(i+1)',
+      'cascade displacement = sum over i of weight_i * (-X_i choppy, Y_i height, -Z_i choppy) of field i at p / patchSize_i; normal and Jacobian from the sum of each field\'s own forward differences, step patchSize_i / 256; fade_i = 1 - smoothstep(1, 3, footprint / (patchSize_i / 256))',
     ],
-    note: 'Cells with |k| < 1e-4 carry no energy, so the field has a mean of zero. The field repeats every patchSize metres. Random numbers come from an integer hash, so the field is the same up to float rounding for the same options. The waves travel along `windDirection` (the spectrum is given the negated direction), and a positive choppy scale pulls points together on the crests. `passes/bake.wgsl` reads a storage buffer in a fragment shader and was not run in WebGPU compatibility mode.',
+    note: 'Cells with |k| < 1e-4 carry no energy, so the field has a mean of zero. The field repeats every patchSize metres. Random numbers come from an integer hash, so the field is the same up to float rounding for the same options. Cascades: splitting the spectrum into bands and the `1 / patchSize^2` factor (equation 42 has no factor for the area of a cell of wave numbers; here it sits in `amplitude_i`) are this item\'s design, and so are the 0.07 against the wind and `patchSize / 2000`, which come from the example and not from the paper; the cascades add the short waves near the camera and do not remove the repeat of the swell seen from far away, which needs a larger `patchSizes[0]`. The three fields use seeds 0, 1 and 2 so that they are independent, and the 7 m field\'s fastest wave turns at 39.9 rad/s against 6.49 for the 265 m field, so the time it is given needs about ten minutes of float precision instead of an hour. The waves travel along `windDirection` (the spectrum is given the negated direction), and a positive choppy scale pulls points together on the crests. `passes/bake.wgsl` reads a storage buffer in a fragment shader and was not run in WebGPU compatibility mode.',
   },
   licence: 'MIT',
   provenance:
-    'Extracted from apps/docs/examples/fft-ocean-surface (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract.',
+    'Extracted from apps/docs/examples/fft-ocean-surface (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract. `passes/params.wgsl` and `passes/spectrum-init.wgsl` no longer match the example\'s: `SimParams` carries `band`, `smallWaveCutoff` and `seed`, and the initial spectrum applies them (with the defaults the field is equal to the example\'s up to rounding: at most one half-float step in under 1% of texels, because the compiler rounds a few texels differently when the seed and the cutoff come from a uniform). The other passes are unchanged copies. The wave cascades were added afterwards in the same lane.',
   // Median of 120 frames at 1280 x 720 (`demo/render.ts`), wall-clock around encode and
   // `gpu.settled()`, Apple M5 Max (Metal), measured 2026-12-02.
   frameMs: 0.328 as number | null,

@@ -1,7 +1,9 @@
 /**
  * Field tests of the FFT ocean on the native adapter: the 256 x 256 field read back from `texture`
- * is compared with a CPU reference written from `decisions.md` D2 (not from the WGSL), and
+ * is compared with a CPU reference written from the contract (`reference.ts`, not from the WGSL), and
  * `fftOceanSample` is run through `sample-probe.wgsl` and compared with the same field on the CPU.
+ * The wave cascades (`createFftOceanCascades`, band, small-wave cutoff and seed) are checked the same
+ * way, and `cascades-probe.wgsl` runs the three cascade functions of `fft-ocean.wgsl`.
  * Skipped with a message when no native adapter can be acquired.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,13 +11,38 @@ import { effect, frame, init, target } from 'vgpu/node';
 
 import {
   createFftOcean,
+  createFftOceanCascades,
   createFftOceanReader,
+  fftOceanCascadesUniform,
   fftOceanSurfaceUniform,
   halfToFloat,
   type FftOcean,
+  type FftOceanCascades,
+  type FftOceanCascadesOptions,
   type FftOceanOptions,
   type FftOceanReader,
 } from './fft-ocean';
+import cascadesProbeShader from './cascades-probe.wgsl';
+import todayInitShader from './fixtures/spectrum-init-today.wgsl';
+import {
+  N,
+  cascadePlan,
+  cascadesDisplacement,
+  cascadesFade,
+  cascadesSample,
+  edgeMargin,
+  forwardSpectrum,
+  gauss,
+  phillips,
+  random,
+  reference,
+  referenceMeanSquareHeight,
+  referenceSpectrum,
+  waveVector,
+  type CascadeInput,
+  type ReferenceOptions,
+  type SeaValues,
+} from './reference';
 import probeShader from './sample-probe.wgsl';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
@@ -50,140 +77,9 @@ function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout?: n
   }, timeout);
 }
 
-const N = 256;
-const GRAVITY = 9.81;
 const DEFAULTS = { windDirection: [Math.cos((18 * Math.PI) / 180), Math.sin((18 * Math.PI) / 180)] as [number, number], windSpeed: 24, amplitude: 4, patchSize: 265 };
-type Parameters = typeof DEFAULTS;
 
-// --- CPU reference, written from decisions.md D2 only (not from the WGSL). float64. ---
-
-/** Integer hash of D2, 32-bit unsigned. */
-function uhash(input: number): number {
-  let v = input >>> 0;
-  v = (v ^ (v >>> 16)) >>> 0;
-  v = Math.imul(v, 0x7feb352d) >>> 0;
-  v = (v ^ (v >>> 15)) >>> 0;
-  v = Math.imul(v, 0x846ca68b) >>> 0;
-  v = (v ^ (v >>> 16)) >>> 0;
-  return v;
-}
-
-const random = (x: number, z: number, salt: number): number => uhash(x * 1973 + z * 9277 + salt * 26699 + 1) / 2 ** 32;
-
-/** The pair of independent normal numbers of cell (x, z). */
-function gauss(x: number, z: number): [number, number] {
-  const u1 = Math.max(random(x, z, 0), 1e-6);
-  const u2 = random(x, z, 1);
-  const r = Math.sqrt(-2 * Math.log(u1));
-  return [r * Math.cos(2 * Math.PI * u2), r * Math.sin(2 * Math.PI * u2)];
-}
-
-function phillips(kx: number, kz: number, p: Parameters): number {
-  const k2 = kx * kx + kz * kz;
-  const k = Math.sqrt(k2);
-  if (k < 1e-4) return 0;
-  // `sim.windDir` as the wiring sends it: the negated, normalized `windDirection` (waves travel with the wind).
-  const length = Math.hypot(p.windDirection[0], p.windDirection[1]);
-  const windDir = [-p.windDirection[0] / length, -p.windDirection[1] / length] as const;
-  const c = (kx / k) * windDir[0] + (kz / k) * windDir[1];
-  const L = (p.windSpeed * p.windSpeed) / GRAVITY;
-  const s = p.patchSize / 2000;
-  const value = (p.amplitude * Math.exp(-1 / (k2 * L * L))) / (k2 * k2) * c * c * Math.exp(-k2 * s * s);
-  return c < 0 ? value * 0.07 : value;
-}
-
-/**
- * The field at `time`: N * N * 3 values (X, Y, Z), unscaled and unrounded. The inverse transform is
- * a separable direct sum, f(x, z) = 1 / N^2 * sum_b ( sum_a spec(a, b) e^(+2 pi i a x / N) ) e^(+2 pi i b z / N),
- * evaluated from a table of the N-th roots of unity.
- */
-function referenceField(options: Parameters, time: number): Float64Array {
-  const re = [new Float64Array(N * N), new Float64Array(N * N), new Float64Array(N * N)]; // X, Y, Z
-  const im = [new Float64Array(N * N), new Float64Array(N * N), new Float64Array(N * N)];
-  for (let z = 0; z < N; z++) {
-    for (let x = 0; x < N; x++) {
-      const kx = (2 * Math.PI * (x - N / 2)) / options.patchSize;
-      const kz = (2 * Math.PI * (z - N / 2)) / options.patchSize;
-      const k = Math.hypot(kx, kz);
-      // h0(k) and h0m(k) = conj(h0(-k)) with the Gaussian of the mirrored cell.
-      const g = gauss(x, z);
-      const amplitude = Math.sqrt(phillips(kx, kz, options) / 2);
-      const h0 = [amplitude * g[0], amplitude * g[1]] as const;
-      const gm = gauss((N - x) % N, (N - z) % N);
-      const amplitudeMirrored = Math.sqrt(phillips(-kx, -kz, options) / 2);
-      const h0m = [amplitudeMirrored * gm[0], -amplitudeMirrored * gm[1]] as const;
-      const phase = Math.sqrt(GRAVITY * k) * time;
-      const c = Math.cos(phase);
-      const s = Math.sin(phase);
-      // h = h0 e^(i w t) + h0m e^(-i w t)
-      const hRe = h0[0] * c - h0[1] * s + (h0m[0] * c + h0m[1] * s);
-      const hIm = h0[0] * s + h0[1] * c + (h0m[1] * c - h0m[0] * s);
-      const index = z * N + x;
-      re[1]![index] = hRe;
-      im[1]![index] = hIm;
-      if (k > 1e-6) {
-        // -i h kx / |k|: (a + bi)(-i) = b - ai
-        re[0]![index] = (hIm * kx) / k;
-        im[0]![index] = (-hRe * kx) / k;
-        re[2]![index] = (hIm * kz) / k;
-        im[2]![index] = (-hRe * kz) / k;
-      }
-    }
-  }
-  const cosTable = new Float64Array(N);
-  const sinTable = new Float64Array(N);
-  for (let m = 0; m < N; m++) {
-    cosTable[m] = Math.cos((2 * Math.PI * m) / N);
-    sinTable[m] = Math.sin((2 * Math.PI * m) / N);
-  }
-  const out = new Float64Array(N * N * 3);
-  for (let channel = 0; channel < 3; channel++) {
-    const specRe = re[channel]!;
-    const specIm = im[channel]!;
-    // Sum over a (the x index of the spectrum) for every row b and output x.
-    const rowRe = new Float64Array(N * N);
-    const rowIm = new Float64Array(N * N);
-    for (let b = 0; b < N; b++) {
-      for (let x = 0; x < N; x++) {
-        let sumRe = 0;
-        let sumIm = 0;
-        for (let a = 0; a < N; a++) {
-          const m = (a * x) & (N - 1);
-          const sr = specRe[b * N + a]!;
-          const si = specIm[b * N + a]!;
-          sumRe += sr * cosTable[m]! - si * sinTable[m]!;
-          sumIm += sr * sinTable[m]! + si * cosTable[m]!;
-        }
-        rowRe[b * N + x] = sumRe;
-        rowIm[b * N + x] = sumIm;
-      }
-    }
-    // Sum over b for every column x and output z; only the real part is stored.
-    for (let x = 0; x < N; x++) {
-      for (let z = 0; z < N; z++) {
-        let sum = 0;
-        for (let b = 0; b < N; b++) {
-          const m = (b * z) & (N - 1);
-          sum += rowRe[b * N + x]! * cosTable[m]! - rowIm[b * N + x]! * sinTable[m]!;
-        }
-        const sign = (x + z) % 2 === 0 ? 1 : -1;
-        out[(z * N + x) * 3 + channel] = (sign * sum) / (N * N);
-      }
-    }
-  }
-  return out;
-}
-
-const referenceCache = new Map<string, Float64Array>();
-function reference(options: Parameters, time: number): Float64Array {
-  const key = JSON.stringify([options, time]);
-  let cached = referenceCache.get(key);
-  if (!cached) {
-    cached = referenceField(options, time);
-    referenceCache.set(key, cached);
-  }
-  return cached;
-}
+// The CPU reference lives in `reference.ts` (float64, written from the contract, not from the WGSL).
 
 // --- Reading the field and comparing ---
 
@@ -236,6 +132,12 @@ interface Comparison {
 //    the one-unit truncation above puts it.
 const RELATIVE_TOLERANCE = 2 ** -9;
 const PEAK_FLOOR = 2e-5;
+/**
+ * Half floats below 2^-14 are subnormal and 2^-24 apart, so a stored value near zero is off by up to a
+ * whole step (a truncating GPU) whatever the arithmetic did. A field with a small peak (the 27 m cascade
+ * peaks near 0.003, where 2e-5 of the peak is 6e-8, one step) gets this as its floor: two steps.
+ */
+const SUBNORMAL_FLOOR = 2 ** -23;
 /** The same, summed over the whole field: rms error relative to the rms of the field. */
 const RMS_TOLERANCE = 1e-3;
 
@@ -251,7 +153,7 @@ function compare(field: Float32Array, expected: Float64Array): Comparison {
     for (let c = 0; c < 3; c++) {
       const want = expected[cell * 3 + c]!;
       const error = Math.abs(field[cell * 4 + c]! - want);
-      const bound = RELATIVE_TOLERANCE * Math.abs(want) + PEAK_FLOOR * peak;
+      const bound = RELATIVE_TOLERANCE * Math.abs(want) + Math.max(PEAK_FLOOR * peak, SUBNORMAL_FLOOR);
       worstRatio = Math.max(worstRatio, error / bound);
       maxAbs = Math.max(maxAbs, error);
       errorSquares += error * error;
@@ -1034,4 +936,586 @@ describe('the CPU reader against the surface the shader draws', () => {
       }
     },
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// band, smallWaveCutoff and seed of a single field (contract section 3)
+// ---------------------------------------------------------------------------------------------
+
+/** `createFftOcean` of this checkout, but with `fixtures/spectrum-init-today.wgsl`: the spectrum shader as it was before band, cutoff and seed. */
+let todayModule: Promise<typeof import('./fft-ocean')> | undefined;
+function createToday(g: NodeGpu, options: FftOceanOptions): Promise<FftOcean> {
+  todayModule ??= (async () => {
+    // A second instance of `fft-ocean.ts` (the `?today` query is another module id), whose import of the
+    // spectrum shader is the old one. Everything else it imports is shared with the instance under test.
+    vi.doMock('./passes/spectrum-init.wgsl', () => ({ default: todayInitShader }));
+    try {
+      const specifier = './fft-ocean.ts?today';
+      return (await import(/* @vite-ignore */ specifier)) as typeof import('./fft-ocean');
+    } finally {
+      vi.doUnmock('./passes/spectrum-init.wgsl');
+    }
+  })();
+  return todayModule.then((module) => module.createFftOcean(g, options));
+}
+
+async function todayAt(g: NodeGpu, options: FftOceanOptions, time: number, change?: FftOceanOptions): Promise<Float32Array> {
+  const ocean = await createToday(g, options);
+  try {
+    if (change) ocean.set(change);
+    return await fieldAt(g, ocean, time);
+  } finally {
+    ocean.dispose();
+  }
+}
+
+function rms(values: ArrayLike<number>, stride: number, channel: number): number {
+  let sum = 0;
+  for (let cell = 0; cell < N * N; cell++) sum += values[cell * stride + channel]! ** 2;
+  return Math.sqrt(sum / (N * N));
+}
+
+/** Distance between two neighbouring half floats around `value` (a decoded half): 2^-24 below 2^-14, else 2^(exponent - 10). */
+function halfStep(value: number): number {
+  const magnitude = Math.abs(value);
+  return magnitude < 2 ** -14 ? 2 ** -24 : 2 ** (Math.floor(Math.log2(magnitude)) - 10);
+}
+
+/**
+ * How two read-back fields differ: the share of texels with any channel different, and the largest difference in
+ * half-float steps (of the larger of the two values, so a neighbour across a power of two counts as one).
+ */
+function compareFields(a: Float32Array, b: Float32Array): { differing: number; share: number; worstSteps: number } {
+  let differing = 0;
+  let worstSteps = 0;
+  for (let texel = 0; texel < N * N; texel++) {
+    let differs = false;
+    for (let c = 0; c < 4; c++) {
+      const x = a[texel * 4 + c]!;
+      const y = b[texel * 4 + c]!;
+      if (x === y) continue;
+      differs = true;
+      worstSteps = Math.max(worstSteps, Math.abs(x - y) / halfStep(Math.max(Math.abs(x), Math.abs(y))));
+    }
+    if (differs) differing++;
+  }
+  return { differing, share: differing / (N * N), worstSteps };
+}
+
+/** rms(a - b) / rms(a) of the Y channels of two read-back fields. */
+function relativeDifferenceY(a: Float32Array, b: Float32Array): number {
+  let diff = 0;
+  let norm = 0;
+  for (let cell = 0; cell < N * N; cell++) {
+    diff += (a[cell * 4 + 1]! - b[cell * 4 + 1]!) ** 2;
+    norm += a[cell * 4 + 1]! ** 2;
+  }
+  return Math.sqrt(diff / norm);
+}
+
+/**
+ * Smallest relative distance between the |k| of a cell and a band edge that the tests accept. The GPU computes |k| in
+ * f32 (relative error of a few parts in 10^7), the reference in f64: a cell this far from the edge is on the same side
+ * in both. The default [265, 43, 7] has its nearest cells 2.0e-4 away (patch 265, edge 13 pi / 43) and 9.1e-5 away
+ * (patch 43, edge 13 pi / 7), the band [0.5, 2] of 265 m 3.3e-4 and 9.0e-5 (all measured): 3 times this number or more.
+ */
+const EDGE_MARGIN = 3e-5;
+
+function expectMatchesReference(label: string, field: Float32Array, options: ReferenceOptions, time: number, minimumPeak = 0.01): void {
+  const result = compare(field, reference(options, time));
+  console.info(`fft-ocean ${label}: peak ${result.peak.toFixed(5)}, max abs error ${result.maxAbs.toExponential(2)}, rms relative ${result.relativeRms.toExponential(2)}, worst/tolerance ${result.worstRatio.toFixed(2)}`);
+  expect(result.peak, `${label}: the reference is not trivially zero`).toBeGreaterThan(minimumPeak);
+  expect(result.worstRatio, `${label}: worst error over its tolerance`).toBeLessThanOrEqual(1);
+  expect(result.relativeRms, `${label}: rms error`).toBeLessThan(RMS_TOLERANCE);
+  expect(result.maxW).toBe(0);
+}
+
+describe('band, small-wave cutoff and seed of one field', () => {
+  mathTest('band [0.5, 2]: the cells outside it carry nothing and the field equals the reference', async (g) => {
+    const band: [number, number] = [0.5, 2];
+    const options = { ...DEFAULTS, band };
+    // The GPU tests |k| in f32 and the reference in f64: no cell may lie near an edge (see `EDGE_MARGIN`).
+    expect(edgeMargin(DEFAULTS.patchSize, band[0])).toBeGreaterThan(EDGE_MARGIN);
+    expect(edgeMargin(DEFAULTS.patchSize, band[1])).toBeGreaterThan(EDGE_MARGIN);
+    const time = 5.5;
+    const field = await fresh(g, options, time);
+    expectMatchesReference('band [0.5, 2]', field, options, time);
+
+    // The spectrum of the stored field (forward transform of (-1)^(x+z) Y) against the reference spectrum:
+    // inside the band the cells are the reference's, outside they are zero up to the rounding of the storage.
+    const got = forwardSpectrum(field, 4, 1);
+    const want = referenceSpectrum(options, time);
+    const unbanded = referenceSpectrum(DEFAULTS, time);
+    let inside = 0;
+    let outside = 0;
+    let insideError = 0;
+    let unbandedOutside = 0;
+    let cellsInside = 0;
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        const [kx, kz] = waveVector(x, z, DEFAULTS.patchSize);
+        const k = Math.hypot(kx, kz);
+        const cell = z * N + x;
+        const energy = got.re[cell]! ** 2 + got.im[cell]! ** 2;
+        if (k >= band[0] && k < band[1]) {
+          cellsInside++;
+          inside += energy;
+          insideError += (got.re[cell]! - want.re[1][cell]!) ** 2 + (got.im[cell]! - want.im[1][cell]!) ** 2;
+        } else {
+          outside += energy;
+          unbandedOutside += unbanded.re[1][cell]! ** 2 + unbanded.im[1][cell]! ** 2;
+        }
+      }
+    }
+    console.info(`fft-ocean band [0.5, 2]: ${cellsInside} cells inside; energy outside / inside ${(outside / inside).toExponential(2)} (the unbanded spectrum has ${(unbandedOutside / inside).toExponential(2)} outside the band); rms error of the cells inside ${Math.sqrt(insideError / inside).toExponential(2)}`);
+    expect(cellsInside).toBeGreaterThan(10_000);
+    expect(unbandedOutside / inside, 'the test would pass on a field that ignores the band').toBeGreaterThan(0.01);
+    expect(outside / inside).toBeLessThan(1e-5);
+    expect(Math.sqrt(insideError / inside)).toBeLessThan(2e-3);
+  });
+
+  mathTest('a band between two rings of cells, or above the grid, gives a flat field without an error', async (g) => {
+    // |k| of the cells of a 265 m patch: 2 pi / 265 * sqrt(a^2 + b^2); no integer sum of two squares is 0.30 .. 0.99, so [0.30, 0.99] cells...
+    // Cells are 0.02371 rad/m apart: the band [0.0240, 0.0245] lies between the rings of 1 cell (0.02371) and sqrt(2) cells (0.03353).
+    const between = await fresh(g, { band: [0.0240, 0.0245] }, 3);
+    const above = await fresh(g, { band: [(182 * 2 * Math.PI) / 265, Infinity] }, 3);
+    for (const [name, field] of [['between two rings', between], ['above the grid', above]] as const) {
+      let peak = 0;
+      for (let cell = 0; cell < N * N; cell++) for (let c = 0; c < 4; c++) peak = Math.max(peak, Math.abs(field[cell * 4 + c]!));
+      expect(peak, name).toBe(0);
+    }
+  });
+
+  const todayCases: { name: string; options: FftOceanOptions; time: number; change?: FftOceanOptions }[] = [
+    { name: 'default options, t = 7.3 s', options: {}, time: 7.3 },
+    { name: 'other wind, amplitude and patch (wind [0.3, -1], 15 m/s, amplitude 2, patch 120 m), t = 3.1 s', options: { windDirection: [0.3, -1], windSpeed: 15, amplitude: 2, patchSize: 120 }, time: 3.1 },
+    { name: 'band [0, Infinity] and seed 0 given explicitly, t = 2 s', options: { band: [0, Infinity], seed: 0 }, time: 2 },
+    { name: 'default cutoff follows set({ patchSize: 180 }), t = 1.5 s', options: {}, time: 1.5, change: { patchSize: 180 } },
+  ];
+  for (const { name, options, time, change } of todayCases) {
+    mathTest(`with the defaults the field equals the field before cascades up to rounding (within one half-float step, under 1% of texels differ): ${name}`, async (g) => {
+      // `options` goes to both; the old spectrum shader ignores band, cutoff and seed, so what it gets is the field before cascades.
+      // Reading the seed and the cutoff from the uniform changes the compiler's rounding of a few texels (about 90 of 65,536 texels measured).
+      const today = await todayAt(g, options, time, change);
+      const ocean = await createFftOcean(g, options);
+      try {
+        if (change) ocean.set(change);
+        const now = await fieldAt(g, ocean, time);
+        expect(rms(today, 4, 1), 'the field before cascades is not trivially zero').toBeGreaterThan(1e-3);
+        const { differing, share, worstSteps } = compareFields(now, today);
+        console.info(`fft-ocean defaults against the field before cascades (${name}): ${differing} of ${N * N} texels differ (${(share * 100).toFixed(3)}%), by at most ${worstSteps} half-float steps`);
+        expect(worstSteps, 'the largest difference, in half-float steps').toBeLessThanOrEqual(1);
+        expect(share, 'the share of texels that differ at all').toBeLessThan(0.01);
+      } finally {
+        ocean.dispose();
+      }
+    });
+  }
+
+  mathTest('the fixture is the old spectrum shader: it ignores band, cutoff and seed that the new one honours', async (g) => {
+    const plain = await todayAt(g, {}, 4);
+    const given = await todayAt(g, { band: [0.5, 2], smallWaveCutoff: 3, seed: 7 }, 4);
+    expect(firstDifference(plain, given)).toBe(-1);
+    const now = await fresh(g, { band: [0.5, 2], smallWaveCutoff: 3, seed: 7 }, 4);
+    expect(relativeDifferenceY(plain, now)).toBeGreaterThan(0.5);
+  });
+
+  mathTest('seeds 0 and 1 with otherwise equal options give different fields, each equal to the reference for its seed', async (g) => {
+    const time = 4;
+    const seed0 = await fresh(g, { seed: 0 }, time);
+    const seed1 = await fresh(g, { seed: 1 }, time);
+    const last = await fresh(g, { seed: 4294967295 }, time);
+    const difference = relativeDifferenceY(seed0, seed1);
+    console.info(`fft-ocean seeds 0 and 1: relative difference of Y ${difference.toFixed(2)}; rms Y ${rms(seed0, 4, 1).toFixed(4)} and ${rms(seed1, 4, 1).toFixed(4)}`);
+    expect(difference).toBeGreaterThan(0.5);
+    expect(firstDifference(seed0, await fresh(g, {}, time))).toBe(-1);
+    expectMatchesReference('seed 0', seed0, { ...DEFAULTS, seed: 0 }, time);
+    expectMatchesReference('seed 1', seed1, { ...DEFAULTS, seed: 1 }, time);
+    expectMatchesReference('seed 4294967295', last, { ...DEFAULTS, seed: 4294967295 }, time);
+  });
+
+  mathTest('smallWaveCutoff replaces patchSize / 2000, stays after set({ patchSize }) and changes with set({ smallWaveCutoff })', async (g) => {
+    const time = 2.2;
+    const given = { ...DEFAULTS, smallWaveCutoff: 3 };
+    // The cutoff has to matter, or the comparisons below prove nothing.
+    const cpuDifference = (() => {
+      const a = reference(DEFAULTS, time);
+      const b = reference(given, time);
+      let diff = 0;
+      let norm = 0;
+      for (let i = 0; i < a.length; i++) {
+        diff += (a[i]! - b[i]!) ** 2;
+        norm += a[i]! ** 2;
+      }
+      return Math.sqrt(diff / norm);
+    })();
+    expect(cpuDifference, 'the cutoff changes the field by far more than the comparison tolerance').toBeGreaterThan(0.02);
+    const ocean = await createFftOcean(g, { smallWaveCutoff: 3 });
+    try {
+      expectMatchesReference('smallWaveCutoff 3', await fieldAt(g, ocean, time), given, time);
+      ocean.set({ patchSize: 120 });
+      expectMatchesReference('smallWaveCutoff 3 after set({ patchSize: 120 })', await fieldAt(g, ocean, time), { ...given, patchSize: 120 }, time);
+      ocean.set({ smallWaveCutoff: 1.5 });
+      expectMatchesReference('set({ smallWaveCutoff: 1.5 })', await fieldAt(g, ocean, time), { ...given, patchSize: 120, smallWaveCutoff: 1.5 }, time);
+    } finally {
+      ocean.dispose();
+    }
+    // Never given: set({ smallWaveCutoff }) starts it, and a later set({ patchSize }) keeps it.
+    const late = await createFftOcean(g);
+    try {
+      late.set({ smallWaveCutoff: 2 });
+      late.set({ patchSize: 150 });
+      expectMatchesReference('cutoff given late, then patch 150', await fieldAt(g, late, time), { ...DEFAULTS, patchSize: 150, smallWaveCutoff: 2 }, time);
+    } finally {
+      late.dispose();
+    }
+  });
+
+  mathTest('set({ band, seed }) rebuilds the spectrum: the field is the reference for the new options', async (g) => {
+    const time = 3.3;
+    const ocean = await createFftOcean(g);
+    try {
+      await fieldAt(g, ocean, time);
+      ocean.set({ band: [0.5, 2], seed: 5 });
+      expectMatchesReference('set({ band: [0.5, 2], seed: 5 })', await fieldAt(g, ocean, time), { ...DEFAULTS, band: [0.5, 2], seed: 5 }, time);
+    } finally {
+      ocean.dispose();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The cascades (contract sections 4 and 5)
+// ---------------------------------------------------------------------------------------------
+
+const CASCADES_DEFAULT: CascadeInput = { patchSizes: [265, 43, 7], windDirection: DEFAULTS.windDirection, windSpeed: 24, amplitude: 4 };
+/**
+ * Other options. Patches of 243, 81 and 27 m (ratio 3, 3): a point `(243 / 512) * (2 m + 1)` metres from the
+ * origin is the centre of a texel in all three fields, so the filter returns stored texels there.
+ */
+const CASCADES_OTHER: CascadeInput = { patchSizes: [243, 81, 27], windDirection: [0.3, -1], windSpeed: 15, amplitude: 2, smallWaveCutoff: 0.05 };
+
+/** The three fields must not have a cell on a band edge, or the f32 band test of the GPU and the f64 one of the reference may disagree. */
+function expectEdgesClear(input: CascadeInput): void {
+  for (const options of cascadePlan(input)) {
+    for (const edge of options.band!) if (Number.isFinite(edge) && edge > 0) expect(edgeMargin(options.patchSize, edge), `a cell of patch ${options.patchSize} lies on the band edge ${edge}`).toBeGreaterThan(EDGE_MARGIN);
+  }
+}
+
+/** Encodes the three cascades at `time` in one frame and reads the three textures. */
+async function cascadeFields(g: NodeGpu, sea: FftOceanCascades, time: number): Promise<Float32Array[]> {
+  frame(g, (current) => sea.encode(current, time));
+  return Promise.all(sea.cascades.map((field) => field.texture.color.readFloats({ mipLevel: 0, region: 'all' })));
+}
+
+async function freshCascades(g: NodeGpu, input: FftOceanCascadesOptions, time: number): Promise<Float32Array[]> {
+  const sea = await createFftOceanCascades(g, input);
+  try {
+    return await cascadeFields(g, sea, time);
+  } finally {
+    sea.dispose();
+  }
+}
+
+/** Energy of the stored field against Parseval on the reference spectrum: mean of Y^2 = sum |h|^2 / N^4. */
+const ENERGY_TOLERANCE = 1e-3;
+
+describe('the cascades against the CPU reference', () => {
+  const cases = [
+    { name: 'default options, t = 3.7 s', input: CASCADES_DEFAULT, time: 3.7 },
+    { name: 'patches 243, 81, 27 m, other wind, amplitude and cutoff, t = 1.9 s', input: CASCADES_OTHER, time: 1.9 },
+  ];
+  for (const { name, input, time } of cases) {
+    mathTest(`each cascade's field equals the reference for its options, and its energy is the reference's: ${name}`, async (g) => {
+      expectEdgesClear(input);
+      const plan = cascadePlan(input);
+      const fields = await freshCascades(g, input, time);
+      for (const [i, options] of plan.entries()) {
+        expectMatchesReference(`cascade ${i} (patch ${options.patchSize} m, band [${options.band!.map((v) => v.toPrecision(5)).join(', ')}), seed ${options.seed})`, fields[i]!, options, time, 1e-3);
+        const meanSquare = rms(fields[i]!, 4, 1) ** 2;
+        const want = referenceMeanSquareHeight(options, time);
+        console.info(`fft-ocean cascade ${i} energy: mean Y^2 ${meanSquare.toExponential(4)} against ${want.toExponential(4)} (${(((meanSquare - want) / want) * 100).toFixed(4)} %)`);
+        expect(Math.abs(meanSquare - want) / want, `cascade ${i} mean Y^2`).toBeLessThan(ENERGY_TOLERANCE);
+      }
+    });
+  }
+
+  mathTest('each cascade holds only its band: the spectrum of its field is zero outside it', async (g) => {
+    const time = 2.4;
+    const plan = cascadePlan(CASCADES_DEFAULT);
+    const fields = await freshCascades(g, CASCADES_DEFAULT, time);
+    for (const [i, options] of plan.entries()) {
+      const [kMin, kMax] = options.band!;
+      const got = forwardSpectrum(fields[i]!, 4, 1);
+      let inside = 0;
+      let outside = 0;
+      for (let z = 0; z < N; z++) {
+        for (let x = 0; x < N; x++) {
+          // The Nyquist row and column are not Hermitian: their transform is half of the cell and its mirror.
+          if (x === 0 || z === 0) continue;
+          const [kx, kz] = waveVector(x, z, options.patchSize);
+          const k = Math.hypot(kx, kz);
+          const energy = got.re[z * N + x]! ** 2 + got.im[z * N + x]! ** 2;
+          if (k >= kMin && k < kMax) inside += energy;
+          else outside += energy;
+        }
+      }
+      console.info(`fft-ocean cascade ${i}: energy outside its band / inside ${(outside / inside).toExponential(2)}`);
+      expect(inside).toBeGreaterThan(0);
+      expect(outside / inside, `cascade ${i}`).toBeLessThan(1e-5);
+    }
+  });
+
+  mathTest('the three fields are independent: seed i, not the same random numbers', async (g) => {
+    const time = 3.7;
+    const plan = cascadePlan(CASCADES_DEFAULT);
+    const fields = await freshCascades(g, CASCADES_DEFAULT, time);
+    // Cascade 1 given seed 0 would be a different sea: the reference for that is far from what the GPU holds.
+    for (const i of [1, 2]) {
+      const sameSeed = reference({ ...plan[i]!, seed: 0 }, time);
+      const result = compare(fields[i]!, sameSeed);
+      expect(result.relativeRms, `cascade ${i} with seed 0`).toBeGreaterThan(0.5);
+    }
+  });
+
+  mathTest('set() reaches the three fields: after set(...) each cascade is the reference for the new options and equals a fresh sea texel for texel', async (g) => {
+    const time = 2.8;
+    expectEdgesClear(CASCADES_OTHER);
+    const sea = await createFftOceanCascades(g, CASCADES_DEFAULT);
+    try {
+      await cascadeFields(g, sea, time);
+      sea.set({ ...CASCADES_OTHER });
+      expect(sea.patchSizes).toEqual([243, 81, 27]);
+      const fields = await cascadeFields(g, sea, time);
+      const plan = cascadePlan(CASCADES_OTHER);
+      for (const [i, options] of plan.entries()) expectMatchesReference(`after set, cascade ${i}`, fields[i]!, options, time, 1e-3);
+      const freshFields = await freshCascades(g, CASCADES_OTHER, time);
+      for (let i = 0; i < 3; i++) expect(firstDifference(fields[i]!, freshFields[i]!), `cascade ${i} against a fresh sea`).toBe(-1);
+
+      // One option at a time: the wind direction alone must reach the three fields.
+      sea.set({ windDirection: [-0.5, 1] });
+      const turned = await cascadeFields(g, sea, time);
+      const turnedPlan = cascadePlan({ ...CASCADES_OTHER, windDirection: [-0.5, 1] });
+      for (const [i, options] of turnedPlan.entries()) expectMatchesReference(`after set({ windDirection }), cascade ${i}`, turned[i]!, options, time, 1e-3);
+    } finally {
+      sea.dispose();
+    }
+  });
+});
+
+// --- The WGSL of section 5, through cascades-probe.wgsl ---
+
+const CASCADE_PROBE_MODES = { position: 0, normal: 1, foam: 2, displacement: 3, fade: 4, singlePosition: 5, singleNormal: 6, singleFoam: 7 };
+const PROBE_COUNT = 64;
+
+/** Runs `cascades-probe.wgsl` on the three textures of `sea`, which must have been encoded. */
+function cascadesProbe(g: NodeGpu, sea: FftOceanCascades, scale: { height: number; choppy: number; weights: [number, number, number] }) {
+  const output = target(g, { size: [8, 8], format: 'rgba32float' });
+  const probe = effect(g, cascadesProbeShader, { label: 'fft-ocean-cascades-probe' });
+  probe.set({
+    sea: fftOceanCascadesUniform(sea, scale),
+    field0: sea.cascades[0].texture,
+    field1: sea.cascades[1].texture,
+    field2: sea.cascades[2].texture,
+    fieldSampler: sea.sampler,
+  });
+  return {
+    /** The 64 texels as `[x, y, z]`, one per point. */
+    async run(mode: number, weights: [number, number, number], points: [number, number, number][]): Promise<Vec3[]> {
+      probe.set({ probe: { weights, mode, points: points.map(([x, z, footprint]) => [x, z, footprint, 0]) } });
+      frame(g, (current) => current.pass(output, probe));
+      const floats = await output.color.readFloats({ mipLevel: 0, region: 'all' });
+      return points.map((_, i) => [floats[i * 4]!, floats[i * 4 + 1]!, floats[i * 4 + 2]!] as Vec3);
+    },
+    dispose: () => probe.dispose(),
+  };
+}
+
+/** 64 points in -60 .. 60 m (negative values use the wrap), the same every run; z of each is the footprint. */
+function probePoints(salt: number): [number, number, number][] {
+  return Array.from({ length: PROBE_COUNT }, (_, i) => [
+    Math.fround((random(i, 0, 300 + salt) * 2 - 1) * 60),
+    Math.fround((random(i, 1, 300 + salt) * 2 - 1) * 60),
+    0.1,
+  ]);
+}
+
+/** Points at the centre of a texel of all three fields of `CASCADES_OTHER`: `(243 / 512) * (2 m + 1)`, m in -60 .. 59. */
+function centrePoints(): [number, number, number][] {
+  const spot = (i: number, salt: number) => Math.fround((243 / 512) * (2 * (Math.floor(random(i, salt, 400) * 120) - 60) + 1));
+  return Array.from({ length: PROBE_COUNT }, (_, i) => [spot(i, 0), spot(i, 1), 0.1]);
+}
+
+const seaOf = (sea: FftOceanCascades, scale: { height: number; choppy: number; weights: [number, number, number] }): SeaValues => ({
+  patchSizes: sea.patchSizes,
+  heightScale: scale.height,
+  weights: scale.weights,
+  choppyScale: scale.choppy,
+});
+
+/** Largest `|scaled displacement|` of a field, over its texels: the scale of the filter's rounding. */
+function peakScaledOf(field: Float32Array, scale: { height: number; choppy: number }): number {
+  let peak = 0;
+  for (let cell = 0; cell < N * N; cell++) {
+    peak = Math.max(peak, Math.abs(field[cell * 4]!) * scale.choppy, Math.abs(field[cell * 4 + 1]!) * scale.height, Math.abs(field[cell * 4 + 2]!) * scale.choppy);
+  }
+  return peak;
+}
+
+const worstDifference = (got: Vec3[], want: Vec3[]): number => Math.max(...got.flatMap((v, i) => v.map((c, k) => Math.abs(c - want[i]![k]!))));
+
+describe('the cascade functions of fft-ocean.wgsl', () => {
+  const SCALE = { height: 34, choppy: 14 };
+  const encodeTime = 6.4;
+  // At texel centres of all three fields nothing is filtered: the f32 arithmetic of the sum is all that is left (measured
+  // 5e-6 m for the position, 3e-7 for the normal and the Jacobian), so these bounds are 4 and 300 times that.
+  const EXACT_POSITION_TOLERANCE = 2e-5;
+  const EXACT_DERIVATIVE_TOLERANCE = 1e-4;
+
+  mathTest('with weights (1, 0, 0) fftOceanCascadesSample is within 1e-5 of fftOceanSample of field 0, whatever sea.weights says', async (g) => {
+    const sea = await createFftOceanCascades(g, CASCADES_DEFAULT);
+    // `sea.weights` is not used by the sample: it is set to something else on purpose.
+    const probe = cascadesProbe(g, sea, { ...SCALE, weights: [0.3, 0.6, 0.9] });
+    try {
+      await cascadeFields(g, sea, encodeTime);
+      const points = probePoints(1);
+      const weights: [number, number, number] = [1, 0, 0];
+      const cascade = {
+        position: await probe.run(CASCADE_PROBE_MODES.position, weights, points),
+        normal: await probe.run(CASCADE_PROBE_MODES.normal, weights, points),
+        foam: await probe.run(CASCADE_PROBE_MODES.foam, weights, points),
+      };
+      const single = {
+        position: await probe.run(CASCADE_PROBE_MODES.singlePosition, weights, points),
+        normal: await probe.run(CASCADE_PROBE_MODES.singleNormal, weights, points),
+        foam: await probe.run(CASCADE_PROBE_MODES.singleFoam, weights, points),
+      };
+      const position = worstDifference(cascade.position, single.position);
+      const normal = worstDifference(cascade.normal, single.normal);
+      const foam = Math.max(...cascade.foam.map((v, i) => Math.abs(v[0] - single.foam[i]![0])));
+      console.info(`fft-ocean cascades (1, 0, 0) vs fftOceanSample: position ${position.toExponential(2)}, normal ${normal.toExponential(2)}, foam ${foam.toExponential(2)}`);
+      // The sample is not trivial: the sea moves points and tilts normals.
+      expect(Math.max(...single.position.map((v, i) => Math.abs(v[1])))).toBeGreaterThan(0.5);
+      expect(Math.min(...single.foam.map((v) => v[0]))).toBeLessThan(1.0);
+      expect(position).toBeLessThan(1e-5);
+      expect(normal).toBeLessThan(1e-5);
+      expect(foam).toBeLessThan(1e-5);
+    } finally {
+      probe.dispose();
+      sea.dispose();
+    }
+  });
+
+  // Tolerances. At texel centres of every field the filter returns the stored texel: only f32 arithmetic is left. Elsewhere the GPU
+  // interpolates in reduced precision (see `FILTER_TOLERANCE` above); the derivatives take differences of two filtered values one
+  // texel apart, so the normal and the Jacobian get the bounds of the single-field test (`NORMAL_TOLERANCE`, `FOAM_FILTER_TOLERANCE`).
+  const sampleCases: { name: string; input: CascadeInput; points: () => [number, number, number][]; exact: boolean; weights: [number, number, number]; seaWeights: [number, number, number] }[] = [
+    { name: 'texel centres of all three fields, weights (1, 1, 1)', input: CASCADES_OTHER, points: centrePoints, exact: true, weights: [1, 1, 1], seaWeights: [1, 1, 0] },
+    { name: 'texel centres of all three fields, weights (1, 0.6, 0.25), sea.weights (0.2, 0.9, 0.1)', input: CASCADES_OTHER, points: centrePoints, exact: true, weights: [1, 0.6, 0.25], seaWeights: [0.2, 0.9, 0.1] },
+    { name: 'between texels, default options, weights (1, 1, 1)', input: CASCADES_DEFAULT, points: () => probePoints(2), exact: false, weights: [1, 1, 1], seaWeights: [1, 1, 0] },
+    { name: 'between texels, default options, weights (1, 0.6, 0.25)', input: CASCADES_DEFAULT, points: () => probePoints(3), exact: false, weights: [1, 0.6, 0.25], seaWeights: [0.5, 1, 0.25] },
+  ];
+  for (const { name, input, points: makePoints, exact, weights, seaWeights } of sampleCases) {
+    mathTest(`position, normal and Jacobian of fftOceanCascadesSample equal the reference at 64 points: ${name}`, async (g) => {
+      const sea = await createFftOceanCascades(g, input);
+      const scale = { ...SCALE, weights: seaWeights };
+      const probe = cascadesProbe(g, sea, scale);
+      try {
+        const fields = await cascadeFields(g, sea, encodeTime);
+        const values = seaOf(sea, scale);
+        const points = makePoints();
+        const got = {
+          position: await probe.run(CASCADE_PROBE_MODES.position, weights, points),
+          normal: await probe.run(CASCADE_PROBE_MODES.normal, weights, points),
+          foam: await probe.run(CASCADE_PROBE_MODES.foam, weights, points),
+        };
+        const filterBound = fields.reduce((sum, field, i) => sum + weights[i]! * peakScaledOf(field, SCALE), 0) * FILTER_TOLERANCE;
+        const positionBound = exact ? EXACT_POSITION_TOLERANCE : POSITION_TOLERANCE + filterBound;
+        let worstPosition = 0;
+        let worstNormal = 0;
+        let worstFoam = 0;
+        let height = 0;
+        const foamRange: [number, number] = [Infinity, -Infinity];
+        let tiltRange = 0;
+        points.forEach(([x, z], i) => {
+          const want = cascadesSample(fields, values, weights, [x, z]);
+          for (let c = 0; c < 3; c++) {
+            worstPosition = Math.max(worstPosition, Math.abs(got.position[i]![c]! - want.position[c]!));
+            worstNormal = Math.max(worstNormal, Math.abs(got.normal[i]![c]! - want.normal[c]!));
+          }
+          worstFoam = Math.max(worstFoam, Math.abs(got.foam[i]![0] - want.foam));
+          height = Math.max(height, Math.abs(want.position[1]));
+          foamRange[0] = Math.min(foamRange[0], want.foam);
+          foamRange[1] = Math.max(foamRange[1], want.foam);
+          tiltRange = Math.max(tiltRange, Math.hypot(want.normal[0], want.normal[2]));
+        });
+        const normalBound = exact ? EXACT_DERIVATIVE_TOLERANCE : NORMAL_TOLERANCE;
+        const foamBound = exact ? EXACT_DERIVATIVE_TOLERANCE : FOAM_FILTER_TOLERANCE;
+        console.info(
+          `fft-ocean cascades sample, ${name}: position ${worstPosition.toExponential(2)} (bound ${positionBound.toExponential(2)}), normal ${worstNormal.toExponential(2)} (${normalBound}), foam ${worstFoam.toExponential(2)} (${foamBound}); height up to ${height.toFixed(2)}, foam in [${foamRange[0].toFixed(2)}, ${foamRange[1].toFixed(2)}], tilt up to ${tiltRange.toFixed(2)}`,
+        );
+        // Not trivial: the sea is high, tilted, and the horizontal map folds somewhere.
+        expect(height).toBeGreaterThan(0.5);
+        expect(tiltRange).toBeGreaterThan(0.05);
+        expect(foamRange[1] - foamRange[0]).toBeGreaterThan(0.15);
+        expect(worstPosition).toBeLessThanOrEqual(positionBound);
+        expect(worstNormal).toBeLessThan(normalBound);
+        expect(worstFoam).toBeLessThan(foamBound);
+      } finally {
+        probe.dispose();
+        sea.dispose();
+      }
+    });
+  }
+
+  mathTest('fftOceanCascadesDisplacement adds the three scaled displacements with sea.weights, each field at p / patchSizes[i]', async (g) => {
+    for (const [input, makePoints, exact] of [
+      [CASCADES_OTHER, centrePoints, true],
+      [CASCADES_DEFAULT, () => probePoints(4), false],
+    ] as const) {
+      const sea = await createFftOceanCascades(g, input);
+      // Three different weights, none 1: a field whose weight is ignored must show.
+      const scale = { ...SCALE, weights: [0.5, 0.7, 0.25] as [number, number, number] };
+      const probe = cascadesProbe(g, sea, scale);
+      try {
+        const fields = await cascadeFields(g, sea, encodeTime);
+        const values = seaOf(sea, scale);
+        const points = makePoints();
+        // The argument weights of the probe are not what a displacement uses.
+        const got = await probe.run(CASCADE_PROBE_MODES.displacement, [1, 1, 1], points);
+        const want = points.map(([x, z]) => cascadesDisplacement(fields, values, [x, z]));
+        const worst = worstDifference(got, want);
+        const filterBound = fields.reduce((sum, field, i) => sum + scale.weights[i]! * peakScaledOf(field, SCALE), 0) * FILTER_TOLERANCE;
+        const bound = exact ? EXACT_POSITION_TOLERANCE : POSITION_TOLERANCE + filterBound;
+        console.info(`fft-ocean cascades displacement (${input.patchSizes.join(', ')}): worst ${worst.toExponential(2)} (bound ${bound.toExponential(2)})`);
+        expect(Math.max(...want.map((v) => Math.abs(v[1])))).toBeGreaterThan(0.5);
+        expect(worst).toBeLessThanOrEqual(bound);
+      } finally {
+        probe.dispose();
+        sea.dispose();
+      }
+    }
+  });
+
+  mathTest('fftOceanCascadesFade is 1 - smoothstep(1, 3, footprint / texel) per cascade', async (g) => {
+    const sea = await createFftOceanCascades(g, CASCADES_DEFAULT);
+    const probe = cascadesProbe(g, sea, { ...SCALE, weights: [1, 1, 0] });
+    try {
+      await cascadeFields(g, sea, encodeTime);
+      // Footprints from 1 mm to 5 m, evenly in the logarithm.
+      const points = Array.from({ length: PROBE_COUNT }, (_, i): [number, number, number] => [0, 0, Math.fround(10 ** (-3 + (i / (PROBE_COUNT - 1)) * (Math.log10(5) + 3)))]);
+      const got = await probe.run(CASCADE_PROBE_MODES.fade, [1, 1, 1], points);
+      const want = points.map(([, , footprint]) => cascadesFade(sea.patchSizes, footprint));
+      const worst = worstDifference(got, want);
+      const between = want.flat().filter((v) => v > 0.01 && v < 0.99).length;
+      console.info(`fft-ocean cascades fade: worst ${worst.toExponential(2)}; ${between} of ${PROBE_COUNT * 3} values strictly between 0 and 1`);
+      expect(between).toBeGreaterThan(10);
+      expect(want[0]![0]).toBe(1);
+      expect(want[PROBE_COUNT - 1]![2]).toBe(0);
+      expect(worst).toBeLessThan(1e-5);
+    } finally {
+      probe.dispose();
+      sea.dispose();
+    }
+  });
 });

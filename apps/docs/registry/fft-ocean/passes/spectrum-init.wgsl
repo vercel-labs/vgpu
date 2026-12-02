@@ -13,8 +13,10 @@ fn uhash(x: u32) -> u32 {
   return v;
 }
 
+// The cell part of the hash input is below 2.9e6; seeds step it by 0x9e3779b9 (2654435769), so
+// seeds 0, 1 and 2 hash disjoint ranges. Seed 0 adds nothing: the example's numbers.
 fn rand(seed: vec2u, salt: u32) -> f32 {
-  let h = uhash(seed.x * 1973u + seed.y * 9277u + salt * 26699u + 1u);
+  let h = uhash(seed.x * 1973u + seed.y * 9277u + salt * 26699u + 1u + sim.seed * 0x9e3779b9u);
   return f32(h) * (1.0 / 4294967296.0);
 }
 
@@ -28,6 +30,8 @@ fn gauss(seed: vec2u) -> vec2f {
 fn phillips(k: vec2f) -> f32 {
   let kmag = length(k);
   if (kmag < 1e-4) { return 0.0; }
+  // Outside the band (written so that a NaN edge also gives 0). The default (0, 1e30) keeps all.
+  if (!(kmag >= sim.band.x && kmag < sim.band.y)) { return 0.0; }
   let kmag2 = kmag * kmag;
   let bigL = sim.windSpeed * sim.windSpeed / GRAVITY;
   let khat = k / kmag;
@@ -35,7 +39,10 @@ fn phillips(k: vec2f) -> f32 {
 
   var ph = sim.amplitude * exp(-1.0 / (kmag2 * bigL * bigL)) / (kmag2 * kmag2);
   ph *= kdotw * kdotw;
-  let small = sim.patchSize / 2000.0;
+  // Default (negative sentinel): patchSize / 2000, the example's expression, so it follows
+  // set({ patchSize }).
+  var small = sim.patchSize / 2000.0;
+  if (sim.smallWaveCutoff >= 0.0) { small = sim.smallWaveCutoff; }
   ph *= exp(-kmag2 * small * small);
   if (kdotw < 0.0) { ph *= 0.07; }
   return ph;

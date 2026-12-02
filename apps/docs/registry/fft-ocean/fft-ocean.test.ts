@@ -18,6 +18,8 @@ const spies = vi.hoisted(() => ({
   records: new WeakMap<object, { label: string; bindings: Record<string, unknown> }>(),
   buffers: [] as { destroyed: boolean; bytes: number }[],
   targets: [] as { destroyed: boolean }[],
+  /** `storage()` throws once, when this many buffers exist: how a test makes one field of several fail. */
+  failStorageAt: Number.POSITIVE_INFINITY,
 }));
 
 vi.mock('vgpu', async (importOriginal) => {
@@ -55,6 +57,10 @@ vi.mock('vgpu', async (importOriginal) => {
   const recordingEffect: typeof original.effect = (gpu, shader, opts) =>
     track(original.effect(gpu, shader, opts), opts?.label ?? '', opts?.set, 'draw');
   const recordingStorage: typeof original.storage = (gpu, bytes, access) => {
+    if (spies.buffers.length === spies.failStorageAt) {
+      spies.failStorageAt = Number.POSITIVE_INFINITY;
+      throw new Error('out of memory');
+    }
     const created = original.storage(gpu, bytes, access);
     const entry = { destroyed: false, bytes };
     spies.buffers.push(entry);
@@ -83,7 +89,17 @@ vi.mock('vgpu', async (importOriginal) => {
   };
 });
 
-import { createFftOcean, createFftOceanReader, fftOceanSurfaceUniform, halfToFloat, type FftOcean, type FftOceanReader } from './fft-ocean';
+import {
+  createFftOcean,
+  createFftOceanCascades,
+  createFftOceanReader,
+  fftOceanCascadesUniform,
+  fftOceanSurfaceUniform,
+  halfToFloat,
+  type FftOcean,
+  type FftOceanCascades,
+  type FftOceanReader,
+} from './fft-ocean';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -145,8 +161,17 @@ const KERNELS = ['fft-ocean-init', 'fft-ocean-update', 'fft-ocean-rows', 'fft-oc
 const PIPELINE = ['fft-ocean-update', 'fft-ocean-rows', 'fft-ocean-columns'];
 
 const labels = (pass: RecordedPass) => (pass.kind === 'compute' ? pass.dispatches.map((d) => d.label) : []);
-const sim = (dispatch: RecordedDispatch) =>
-  dispatch.bindings.sim as { windDir: number[]; windSpeed: number; amplitude: number; patchSize: number; time: number };
+interface Sim {
+  windDir: number[];
+  windSpeed: number;
+  amplitude: number;
+  patchSize: number;
+  time: number;
+  band: number[];
+  smallWaveCutoff: number;
+  seed: number;
+}
+const sim = (dispatch: RecordedDispatch) => dispatch.bindings.sim as Sim;
 
 /** Encodes once into a recording frame. */
 function encodeOnce(ocean: FftOcean, time: number): RecordedPass[] {
@@ -165,6 +190,7 @@ beforeEach(async () => {
   spies.draw.mockClear();
   spies.buffers.length = 0;
   spies.targets.length = 0;
+  spies.failStorageAt = Number.POSITIVE_INFINITY;
 });
 
 afterEach(() => {
@@ -915,5 +941,581 @@ describe('createFftOceanReader', () => {
     expect(() => createFftOceanReader(ocean, { height: Number.POSITIVE_INFINITY })).toThrow(/height/);
     expect(() => createFftOceanReader(ocean, { choppy: Number.NaN })).toThrow(/choppy/);
     expect(() => reader.capture(finishedFrame(), Number.NaN)).toThrow(/time/);
+  });
+});
+
+describe('createFftOcean: band, smallWaveCutoff and seed', () => {
+  const firstSim = async (options: Parameters<typeof createFftOcean>[1]) => {
+    const ocean = await createFftOcean(gpu, options);
+    const [first] = encodeOnce(ocean, 0) as [Extract<RecordedPass, { kind: 'compute' }>];
+    const parameters = sim(first.dispatches[0]!);
+    ocean.dispose();
+    return parameters;
+  };
+
+  it('sends today\'s sea by default: every wave, the shader\'s own cutoff, seed 0', async () => {
+    const parameters = await firstSim({});
+    expect(parameters.band).toEqual([0, 1e30]);
+    expect(parameters.smallWaveCutoff).toBe(-1);
+    expect(parameters.seed).toBe(0);
+  });
+
+  it('sends the band, with Infinity as 1e30', async () => {
+    expect((await firstSim({ band: [0.5, 2] })).band).toEqual([0.5, 2]);
+    expect((await firstSim({ band: [3, Number.POSITIVE_INFINITY] })).band).toEqual([3, 1e30]);
+  });
+
+  it('sends the cutoff and the seed once given, and a cutoff of 0', async () => {
+    expect(await firstSim({ smallWaveCutoff: 0.0175, seed: 4294967295 })).toMatchObject({ smallWaveCutoff: 0.0175, seed: 4294967295 });
+    expect((await firstSim({ smallWaveCutoff: 0 })).smallWaveCutoff).toBe(0);
+  });
+
+  it('rejects a band, a cutoff or a seed that cannot work, before creating anything', async () => {
+    for (const band of [[1, 1], [2, 1], [-0.1, 1], [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY], [Number.NaN, 1], [0, Number.NaN]] as [number, number][]) {
+      await expect(createFftOcean(gpu, { band }), JSON.stringify(band)).rejects.toThrow(RangeError);
+      await expect(createFftOcean(gpu, { band }), JSON.stringify(band)).rejects.toThrow(/^fft-ocean: band/);
+    }
+    for (const smallWaveCutoff of [-1, -0.001, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(createFftOcean(gpu, { smallWaveCutoff }), String(smallWaveCutoff)).rejects.toThrow(/^fft-ocean: smallWaveCutoff/);
+    }
+    for (const seed of [-1, 1.5, 4294967296, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(createFftOcean(gpu, { seed }), String(seed)).rejects.toThrow(RangeError);
+      await expect(createFftOcean(gpu, { seed }), String(seed)).rejects.toThrow(/^fft-ocean: seed/);
+    }
+    expect(spies.buffers).toHaveLength(0);
+  });
+
+  it('accepts a band that holds no cell: the field is flat, not an error', async () => {
+    expect((await firstSim({ band: [1e6, Number.POSITIVE_INFINITY] })).band).toEqual([1e6, 1e30]);
+  });
+
+  it('rebuilds the initial spectrum once after a band, cutoff or seed change, and not for equal values', async () => {
+    const ocean = await createFftOcean(gpu, { band: [0.5, 2], smallWaveCutoff: 0.1, seed: 3 });
+    encodeOnce(ocean, 0);
+    ocean.set({ band: [0.5, 2], smallWaveCutoff: 0.1, seed: 3 });
+    expect(labels(encodeOnce(ocean, 1)[0]!)).toEqual(PIPELINE);
+    for (const change of [{ band: [0.6, 2] as const }, { band: [0.5, Number.POSITIVE_INFINITY] as const }, { smallWaveCutoff: 0.2 }, { seed: 4 }]) {
+      ocean.set(change);
+      const [first] = encodeOnce(ocean, 1) as [Extract<RecordedPass, { kind: 'compute' }>];
+      expect(labels(first), JSON.stringify(change)).toEqual(KERNELS);
+      const seen = sim(first.dispatches[0]!) as unknown as Record<string, unknown>;
+      const [key, value] = Object.entries(change)[0]!;
+      if (key === 'band') expect(seen.band).toEqual([value[0], Number.isFinite(value[1]) ? value[1] : 1e30]);
+      else expect(seen[key]).toBe(value);
+      expect(labels(encodeOnce(ocean, 2)[0]!)).toEqual(PIPELINE);
+    }
+    ocean.dispose();
+  });
+
+  it('keeps a cutoff once given: there is no way back to the default', async () => {
+    const ocean = await createFftOcean(gpu);
+    encodeOnce(ocean, 0);
+    ocean.set({ patchSize: 100 });
+    const [before] = encodeOnce(ocean, 1) as [Extract<RecordedPass, { kind: 'compute' }>];
+    expect(sim(before.dispatches[0]!)).toMatchObject({ patchSize: 100, smallWaveCutoff: -1 });
+    ocean.set({ smallWaveCutoff: 0.3 });
+    ocean.set({ patchSize: 120 });
+    const [after] = encodeOnce(ocean, 2) as [Extract<RecordedPass, { kind: 'compute' }>];
+    expect(sim(after.dispatches[0]!)).toMatchObject({ patchSize: 120, smallWaveCutoff: 0.3 });
+    expect(() => ocean.set({ smallWaveCutoff: -1 })).toThrow(/smallWaveCutoff/);
+    ocean.dispose();
+  });
+
+  it('rejects bad values in set without changing anything, also when only one of several is bad', async () => {
+    const ocean = await createFftOcean(gpu, { band: [0.5, 2] });
+    encodeOnce(ocean, 0);
+    expect(() => ocean.set({ windSpeed: 30, band: [2, 1] })).toThrow(/^fft-ocean: band/);
+    expect(() => ocean.set({ windSpeed: 30, smallWaveCutoff: -1 })).toThrow(/smallWaveCutoff/);
+    expect(() => ocean.set({ windSpeed: 30, seed: 0.5 })).toThrow(/^fft-ocean: seed/);
+    const [first] = encodeOnce(ocean, 1) as [Extract<RecordedPass, { kind: 'compute' }>];
+    expect(labels(first)).toEqual(PIPELINE);
+    expect(sim(first.dispatches[0]!)).toMatchObject({ windSpeed: 24, band: [0.5, 2], seed: 0 });
+    ocean.dispose();
+  });
+});
+
+describe('createFftOceanCascades', () => {
+  type ComputePass = Extract<RecordedPass, { kind: 'compute' }>;
+  type RenderPass = Extract<RecordedPass, { kind: 'render' }>;
+
+  const DEFAULT_SIZES = [265, 43, 7] as const;
+  const closeTo = (actual: number, expected: number) => expect(actual / expected).toBeCloseTo(1, 12);
+
+  /** Encodes once into a recording frame. */
+  function encodeSea(sea: FftOceanCascades, time: number): RecordedPass[] {
+    const { frame: recorder, passes } = recordingFrame();
+    sea.encode(recorder, time);
+    return passes;
+  }
+
+  /** The `sim` that each of the three fields' `init` received at its first encode. */
+  const initSims = (passes: RecordedPass[]): Sim[] =>
+    [0, 2, 4].map((index) => {
+      const init = (passes[index] as ComputePass).dispatches[0]!;
+      expect(init.label).toBe('fft-ocean-init');
+      return sim(init);
+    });
+
+  const sizesOf = (seas: Sim[]) => seas.map((one) => one.patchSize);
+
+  it('is async and its compute pipelines are compiled when it resolves (the gpu shares one pipeline per shader)', async () => {
+    const instrumentation = getMockGPUDeviceInstrumentation(gpu.gpu);
+    const pending = createFftOceanCascades(gpu);
+    expect(pending).toBeInstanceOf(Promise);
+    const sea = await pending;
+    // 12 kernels, 4 shaders: the gpu caches a pipeline per shader, so the three fields share them.
+    expect(instrumentation?.calls.createComputePipelineAsync).toBe(4);
+    const before = instrumentation?.calls.createComputePipeline;
+    frame(gpu, (current) => sea.encode(current, 1));
+    expect(instrumentation?.calls.createComputePipeline).toBe(before);
+    expect(instrumentation?.calls.createComputePipelineAsync).toBe(4);
+    sea.dispose();
+  });
+
+  it('encodes 3 compute passes and 3 bake passes, in the order compute 0, bake 0, compute 1, bake 1, compute 2, bake 2', async () => {
+    const sea = await createFftOceanCascades(gpu);
+    const passes = encodeSea(sea, 2.5);
+    expect(passes.map((pass) => pass.kind)).toEqual(['compute', 'render', 'compute', 'render', 'compute', 'render']);
+    expect(sizesOf(initSims(passes))).toEqual([...DEFAULT_SIZES]);
+    for (const index of [0, 1, 2]) {
+      const computePass = passes[index * 2] as ComputePass;
+      const bake = passes[index * 2 + 1] as RenderPass;
+      expect(labels(computePass)).toEqual(KERNELS);
+      expect(computePass.dispatches.map((d) => d.workgroups)).toEqual([[32, 32, 1], [32, 32, 1], [256, 1, 1], [256, 1, 1]]);
+      expect(sim(computePass.dispatches[1]!).time).toBe(2.5);
+      expect(sim(computePass.dispatches[1]!).patchSize).toBe(DEFAULT_SIZES[index]);
+      expect(bake.label).toBe('fft-ocean-bake');
+      // The bake after compute `index` writes the texture of cascade `index`.
+      expect(bake.target).toBe(sea.cascades[index]!.texture);
+    }
+    // Three distinct textures, 256 x 256 rgba16float, and later frames do not rebuild the spectra.
+    expect(new Set(sea.cascades.map((field) => field.texture)).size).toBe(3);
+    for (const field of sea.cascades) expect(field.texture.format).toBe('rgba16float');
+    const later = encodeSea(sea, 3);
+    expect([0, 2, 4].map((index) => labels(later[index]!))).toEqual([PIPELINE, PIPELINE, PIPELINE]);
+    sea.dispose();
+  });
+
+  it('the three fields share nothing: 24 buffers of 5 MiB each three times, 3 targets', async () => {
+    const sea = await createFftOceanCascades(gpu);
+    expect(spies.buffers).toHaveLength(24);
+    expect(spies.buffers.reduce((sum, buffer) => sum + buffer.bytes, 0)).toBe(3 * (2 * 256 * 256 * 16 + 6 * 256 * 256 * 8));
+    expect(spies.targets).toHaveLength(3);
+    sea.dispose();
+  });
+
+  it('creates each field with the options of the contract (defaults 265, 43, 7 m; amplitude 4; cutoff 7 / 400)', async () => {
+    const sea = await createFftOceanCascades(gpu);
+    const seen = initSims(encodeSea(sea, 0));
+    // Amplitudes: 4 * (265 / patchSize)^2 = 4, 151.919957, 5732.653061.
+    closeTo(seen[0]!.amplitude, 4);
+    closeTo(seen[1]!.amplitude, 4 * (265 / 43) ** 2);
+    closeTo(seen[2]!.amplitude, 4 * (265 / 7) ** 2);
+    expect(seen[0]!.amplitude).toBeCloseTo(4, 6);
+    expect(seen[1]!.amplitude).toBeCloseTo(151.919957, 5);
+    expect(seen[2]!.amplitude).toBeCloseTo(5732.653061, 5);
+    // Seeds 0, 1, 2: independent fields.
+    expect(seen.map((one) => one.seed)).toEqual([0, 1, 2]);
+    // Bands [0, b1), [b1, b2), [b2, inf) with b_i = 13 pi / patchSizes[i]: 0.94978 and 5.83439 rad/m.
+    expect(seen[0]!.band[0]).toBe(0);
+    closeTo(seen[0]!.band[1]!, (13 * Math.PI) / 43);
+    expect(seen[1]!.band[0]).toBe(seen[0]!.band[1]);
+    closeTo(seen[1]!.band[1]!, (13 * Math.PI) / 7);
+    expect(seen[2]!.band[0]).toBe(seen[1]!.band[1]);
+    expect(seen[2]!.band[1]).toBe(1e30);
+    expect(seen[0]!.band[1]).toBeCloseTo(0.94978, 5);
+    expect(seen[1]!.band[1]).toBeCloseTo(5.83439, 5);
+    // One cutoff for the three, following the smallest patch.
+    expect(seen.map((one) => one.smallWaveCutoff)).toEqual([0.0175, 0.0175, 0.0175]);
+    // The same wind.
+    for (const one of seen) {
+      expect(one.windSpeed).toBe(24);
+      expect(one.windDir[0]).toBeCloseTo(-Math.cos((18 * Math.PI) / 180), 12);
+      expect(one.windDir[1]).toBeCloseTo(-Math.sin((18 * Math.PI) / 180), 12);
+    }
+    sea.dispose();
+  });
+
+  it('forwards the options of the caller: wind, amplitude, cutoff and other patch sizes', async () => {
+    const sea = await createFftOceanCascades(gpu, {
+      patchSizes: [400, 100, 20],
+      windDirection: [0, 5],
+      windSpeed: 12,
+      amplitude: 2,
+      smallWaveCutoff: 0.05,
+    });
+    expect([...sea.patchSizes]).toEqual([400, 100, 20]);
+    expect(sea.cascades.map((field) => field.patchSize)).toEqual([400, 100, 20]);
+    const seen = initSims(encodeSea(sea, 0));
+    expect(sizesOf(seen)).toEqual([400, 100, 20]);
+    closeTo(seen[0]!.amplitude, 2 * (265 / 400) ** 2);
+    closeTo(seen[1]!.amplitude, 2 * (265 / 100) ** 2);
+    closeTo(seen[2]!.amplitude, 2 * (265 / 20) ** 2);
+    closeTo(seen[1]!.band[0]!, (13 * Math.PI) / 100);
+    closeTo(seen[1]!.band[1]!, (13 * Math.PI) / 20);
+    for (const one of seen) {
+      expect(one.windSpeed).toBe(12);
+      expect(one.smallWaveCutoff).toBe(0.05);
+      expect(one.windDir[0]).toBeCloseTo(0, 12);
+      expect(one.windDir[1]).toBeCloseTo(-1, 12);
+    }
+    sea.dispose();
+  });
+
+  it('the bands do not overlap and leave no gap: each edge is both the end of one band and the start of the next', async () => {
+    for (const patchSizes of [[265, 43, 7], [1000, 300, 60], [90, 40, 11]] as const) {
+      const sea = await createFftOceanCascades(gpu, { patchSizes });
+      const seen = initSims(encodeSea(sea, 0));
+      expect(seen[0]!.band[0]).toBe(0);
+      expect(seen[0]!.band[1]).toBe(seen[1]!.band[0]);
+      expect(seen[1]!.band[1]).toBe(seen[2]!.band[0]);
+      expect(seen[2]!.band[1]).toBe(1e30);
+      sea.dispose();
+    }
+  });
+
+  it('validates patchSizes: exactly three, finite, positive, decreasing, neighbour ratios from 2 to 9', async () => {
+    const bad: unknown[] = [
+      [],
+      [265, 43],
+      [265, 43, 7, 1],
+      [265, 43, 0],
+      [265, 43, -7],
+      [265, Number.NaN, 7],
+      [Number.POSITIVE_INFINITY, 43, 7],
+      [265, 265, 7], // not strictly decreasing
+      [7, 43, 265],
+      [265, 300, 7],
+      [265, 200, 7], // ratio 1.3
+      [265, 43, 24], // ratio 1.8
+      [2000, 100, 10], // ratio 20
+      [265, 29, 7], // ratio 9.14
+      'abc',
+      undefined as unknown as number[],
+    ];
+    for (const patchSizes of bad.slice(0, -1)) {
+      const attempt = createFftOceanCascades(gpu, { patchSizes: patchSizes as [number, number, number] });
+      await expect(attempt, JSON.stringify(patchSizes)).rejects.toThrow(RangeError);
+      await expect(createFftOceanCascades(gpu, { patchSizes: patchSizes as [number, number, number] })).rejects.toThrow(/^fft-ocean: patchSizes/);
+    }
+    // The edges are allowed: ratios 2 and 9.
+    for (const patchSizes of [[80, 40, 20], [810, 90, 10], [265, 43, 7]] as const) {
+      const sea = await createFftOceanCascades(gpu, { patchSizes: [...patchSizes] });
+      sea.dispose();
+    }
+    expect(spies.buffers.length).toBe(72);
+    expect(spies.buffers.every((buffer) => buffer.destroyed)).toBe(true);
+  });
+
+  it('says what is wrong with patchSizes', async () => {
+    await expect(createFftOceanCascades(gpu, { patchSizes: [265, 43] as unknown as [number, number, number] })).rejects.toThrow(/exactly three/);
+    await expect(createFftOceanCascades(gpu, { patchSizes: [265, 43, 0] })).rejects.toThrow(/above 0/);
+    await expect(createFftOceanCascades(gpu, { patchSizes: [265, 265, 7] })).rejects.toThrow(/decreasing/);
+    await expect(createFftOceanCascades(gpu, { patchSizes: [7, 43, 265] })).rejects.toThrow(/decreasing/);
+    await expect(createFftOceanCascades(gpu, { patchSizes: [265, 200, 7] })).rejects.toThrow(/ratio from 2 to 9/);
+    await expect(createFftOceanCascades(gpu, { patchSizes: [2000, 100, 10] })).rejects.toThrow(/ratio from 2 to 9/);
+  });
+
+  it('rejects wind, amplitude and cutoff that cannot work, before creating anything', async () => {
+    spies.buffers.length = 0;
+    await expect(createFftOceanCascades(gpu, { windSpeed: 0 })).rejects.toThrow(/windSpeed/);
+    await expect(createFftOceanCascades(gpu, { amplitude: -1 })).rejects.toThrow(/amplitude/);
+    await expect(createFftOceanCascades(gpu, { windDirection: [0, 0] })).rejects.toThrow(/windDirection/);
+    await expect(createFftOceanCascades(gpu, { smallWaveCutoff: -0.1 })).rejects.toThrow(/^fft-ocean: smallWaveCutoff/);
+    await expect(createFftOceanCascades(gpu, { smallWaveCutoff: Number.NaN })).rejects.toThrow(/^fft-ocean: smallWaveCutoff/);
+    expect(spies.buffers).toHaveLength(0);
+  });
+
+  it('disposes the fields that were created when one rejects, and rejects with the error', async () => {
+    // Fields are created in order, 8 buffers each: the second one runs out of memory at its 4th.
+    spies.failStorageAt = 12;
+    await expect(createFftOceanCascades(gpu)).rejects.toThrow('out of memory');
+    spies.failStorageAt = Number.POSITIVE_INFINITY;
+    // 8 buffers of the first field, 4 of the second (released by its own cleanup), 8 of the third.
+    expect(spies.buffers).toHaveLength(20);
+    expect(spies.buffers.every((buffer) => buffer.destroyed)).toBe(true);
+    expect(spies.targets).toHaveLength(2);
+    expect(spies.targets.every((entry) => entry.destroyed)).toBe(true);
+  });
+
+  it('disposes all three fields when every compile fails', async () => {
+    const failing = vi.spyOn(gpu.gpu, 'createComputePipelineAsync').mockRejectedValue(new Error('compile failed'));
+    await expect(createFftOceanCascades(gpu)).rejects.toThrow(/compilation failed/);
+    failing.mockRestore();
+    expect(spies.buffers).toHaveLength(24);
+    expect(spies.buffers.every((buffer) => buffer.destroyed)).toBe(true);
+    expect(spies.targets).toHaveLength(3);
+    expect(spies.targets.every((entry) => entry.destroyed)).toBe(true);
+  });
+
+  it('exposes the three fields, a linear repeating sampler and the patch sizes', async () => {
+    const sea = await createFftOceanCascades(gpu);
+    expect(sea.cascades).toHaveLength(3);
+    expect(sea.sampler).toBe(sea.cascades[0].sampler);
+    expect([...sea.patchSizes]).toEqual([265, 43, 7]);
+    for (const field of sea.cascades) expect([...field.texture.size]).toEqual([256, 256]);
+    sea.dispose();
+  });
+
+  describe('set', () => {
+    it('forwards wind speed, wind direction and amplitude to all three fields, which rebuild once', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      sea.set({ windSpeed: 30, windDirection: [1, 0], amplitude: 8 });
+      const passes = encodeSea(sea, 1);
+      for (const index of [0, 2, 4]) expect(labels(passes[index]!)).toEqual(KERNELS);
+      const seen = initSims(passes);
+      for (const [index, one] of seen.entries()) {
+        expect(one.windSpeed).toBe(30);
+        expect(one.windDir).toEqual([-1, 0]);
+        closeTo(one.amplitude, 8 * (265 / DEFAULT_SIZES[index]!) ** 2);
+        // What did not change is still what it was.
+        expect(one.seed).toBe(index);
+        expect(one.smallWaveCutoff).toBe(0.0175);
+      }
+      expect(labels(encodeSea(sea, 2)[0]!)).toEqual(PIPELINE);
+      sea.dispose();
+    });
+
+    it('forwards each one on its own: a change of wind direction reaches every field', async () => {
+      for (const change of [{ windSpeed: 10 }, { windDirection: [0, 1] as const }, { amplitude: 1 }, { smallWaveCutoff: 0.2 }, { patchSizes: [300, 60, 12] as const }]) {
+        const sea = await createFftOceanCascades(gpu);
+        encodeSea(sea, 0);
+        sea.set(change);
+        const passes = encodeSea(sea, 1);
+        expect([0, 2, 4].map((index) => labels(passes[index]!)), JSON.stringify(change)).toEqual([KERNELS, KERNELS, KERNELS]);
+        sea.dispose();
+      }
+    });
+
+    it('does not rebuild anything for values it already has, or nothing', async () => {
+      const sea = await createFftOceanCascades(gpu, { windDirection: [3, 4] });
+      encodeSea(sea, 0);
+      sea.set({});
+      sea.set({ windSpeed: 24, amplitude: 4, patchSizes: [265, 43, 7], smallWaveCutoff: 0.0175, windDirection: [3, 4] });
+      const passes = encodeSea(sea, 1);
+      expect([0, 2, 4].map((index) => labels(passes[index]!))).toEqual([PIPELINE, PIPELINE, PIPELINE]);
+      sea.dispose();
+    });
+
+    it('a new smallWaveCutoff reaches the three fields', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      sea.set({ smallWaveCutoff: 0.2 });
+      expect(initSims(encodeSea(sea, 1)).map((one) => one.smallWaveCutoff)).toEqual([0.2, 0.2, 0.2]);
+      sea.dispose();
+    });
+
+    it('new patch sizes change every field\'s patch, amplitude and band, and the default cutoff follows the smallest patch', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      sea.set({ patchSizes: [300, 60, 12] });
+      expect([...sea.patchSizes]).toEqual([300, 60, 12]);
+      expect(sea.cascades.map((field) => field.patchSize)).toEqual([300, 60, 12]);
+      const seen = initSims(encodeSea(sea, 1));
+      expect(sizesOf(seen)).toEqual([300, 60, 12]);
+      closeTo(seen[1]!.amplitude, 4 * (265 / 60) ** 2);
+      closeTo(seen[2]!.amplitude, 4 * (265 / 12) ** 2);
+      expect(seen[0]!.band[0]).toBe(0);
+      closeTo(seen[0]!.band[1]!, (13 * Math.PI) / 60);
+      closeTo(seen[1]!.band[1]!, (13 * Math.PI) / 12);
+      expect(seen[2]!.band[0]).toBe(seen[1]!.band[1]);
+      expect(seen.map((one) => one.smallWaveCutoff)).toEqual([12 / 400, 12 / 400, 12 / 400]);
+      sea.dispose();
+    });
+
+    it('keeps a cutoff the caller gave when the patch sizes change', async () => {
+      const sea = await createFftOceanCascades(gpu, { smallWaveCutoff: 0.05 });
+      encodeSea(sea, 0);
+      sea.set({ patchSizes: [300, 60, 12] });
+      expect(initSims(encodeSea(sea, 1)).map((one) => one.smallWaveCutoff)).toEqual([0.05, 0.05, 0.05]);
+      sea.dispose();
+    });
+
+    it('keeps a cutoff given later by set when the patch sizes change after it', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      sea.set({ smallWaveCutoff: 0.2 });
+      sea.set({ patchSizes: [300, 60, 12] });
+      expect(initSims(encodeSea(sea, 1)).map((one) => one.smallWaveCutoff)).toEqual([0.2, 0.2, 0.2]);
+      sea.dispose();
+    });
+
+    it('a change of amplitude after new patch sizes uses the new sizes', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      sea.set({ patchSizes: [300, 60, 12] });
+      sea.set({ amplitude: 1 });
+      const seen = initSims(encodeSea(sea, 1));
+      closeTo(seen[0]!.amplitude, (265 / 300) ** 2);
+      closeTo(seen[2]!.amplitude, (265 / 12) ** 2);
+      sea.dispose();
+    });
+
+    it('changes nothing when a value is bad, also when only one of several is', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      const bad = [
+        { windSpeed: 30, patchSizes: [265, 265, 7] as const },
+        { windSpeed: 30, patchSizes: [265, 43] as unknown as readonly [number, number, number] },
+        { windSpeed: 30, patchSizes: [2000, 100, 10] as const },
+        { windSpeed: 30, amplitude: Number.NaN },
+        { windSpeed: 30, windDirection: [0, 0] as const },
+        { windSpeed: 30, smallWaveCutoff: -1 },
+        { windSpeed: -1 },
+        { amplitude: Number.MAX_VALUE },
+      ];
+      for (const change of bad) expect(() => sea.set(change), JSON.stringify(change)).toThrow(/fft-ocean:/);
+      expect(() => sea.set({ patchSizes: [265, 43, 24] })).toThrow(/^fft-ocean: patchSizes/);
+      const passes = encodeSea(sea, 1);
+      expect([0, 2, 4].map((index) => labels(passes[index]!))).toEqual([PIPELINE, PIPELINE, PIPELINE]);
+      for (const index of [0, 2, 4]) {
+        expect(sim((passes[index] as ComputePass).dispatches[0]!)).toMatchObject({ windSpeed: 24 });
+      }
+      expect([...sea.patchSizes]).toEqual([265, 43, 7]);
+      expect(sea.cascades.map((field) => field.patchSize)).toEqual([265, 43, 7]);
+      sea.dispose();
+    });
+
+    it('tells a reader of cascade 0 that the field changed', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      const reader = createFftOceanReader(sea.cascades[0]);
+      encodeSea(sea, 0);
+      expect(reader.ready).toBe(false);
+      sea.set({ windSpeed: 20 });
+      expect(reader.ready).toBe(false);
+      reader.dispose();
+      sea.dispose();
+    });
+  });
+
+  describe('encode', () => {
+    it('throws for a time that is not finite before encoding anything', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      for (const time of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        const { frame: recorder, passes } = recordingFrame();
+        expect(() => sea.encode(recorder, time)).toThrow(/time/);
+        expect(passes).toHaveLength(0);
+      }
+      // Nothing was consumed: the first good encode still builds all three spectra.
+      const passes = encodeSea(sea, 0);
+      expect([0, 2, 4].map((index) => labels(passes[index]!))).toEqual([KERNELS, KERNELS, KERNELS]);
+      sea.dispose();
+    });
+
+    it('never calls frame() or frameLoop(), standalone dispatch() or draw(), and never advances the clock', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      const framesBefore = clock(gpu).frameCount;
+      encodeSea(sea, 0);
+      sea.set({ windSpeed: 12 });
+      encodeSea(sea, 1);
+      sea.dispose();
+      expect(spies.frame).not.toHaveBeenCalled();
+      expect(spies.frameLoop).not.toHaveBeenCalled();
+      expect(spies.dispatch).not.toHaveBeenCalled();
+      expect(spies.draw).not.toHaveBeenCalled();
+      expect(clock(gpu).frameCount).toBe(framesBefore);
+    });
+
+    it('inside a real frame: three compute passes, three render passes, one submit', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      const device = gpu.gpu;
+      const counts = { compute: 0, render: 0, dispatches: 0 };
+      const createEncoder = device.createCommandEncoder.bind(device);
+      vi.spyOn(device, 'createCommandEncoder').mockImplementation((descriptor) => {
+        const encoder = createEncoder(descriptor);
+        const beginCompute = encoder.beginComputePass.bind(encoder);
+        encoder.beginComputePass = (options) => {
+          counts.compute++;
+          const pass = beginCompute(options);
+          const dispatch = pass.dispatchWorkgroups.bind(pass);
+          pass.dispatchWorkgroups = (...args) => {
+            counts.dispatches++;
+            return dispatch(...args);
+          };
+          return pass;
+        };
+        const beginRender = encoder.beginRenderPass.bind(encoder);
+        encoder.beginRenderPass = (options) => {
+          counts.render++;
+          return beginRender(options);
+        };
+        return encoder;
+      });
+      const submit = vi.spyOn(device.queue, 'submit');
+      frame(gpu, (current) => {
+        sea.encode(current, 1);
+        expect(submit).not.toHaveBeenCalled();
+      });
+      expect(counts).toEqual({ compute: 3, render: 3, dispatches: 12 });
+      expect(submit).toHaveBeenCalledTimes(1);
+      sea.dispose();
+    });
+  });
+
+  describe('dispose', () => {
+    it('releases the buffers and targets of the three fields, and a second dispose does nothing', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      encodeSea(sea, 0);
+      expect(spies.buffers).toHaveLength(24);
+      expect(spies.buffers.some((buffer) => buffer.destroyed)).toBe(false);
+      expect(spies.targets.some((entry) => entry.destroyed)).toBe(false);
+      sea.dispose();
+      expect(spies.buffers.every((buffer) => buffer.destroyed)).toBe(true);
+      expect(spies.targets).toHaveLength(3);
+      expect(spies.targets.every((entry) => entry.destroyed)).toBe(true);
+      expect(() => sea.dispose()).not.toThrow();
+    });
+
+    it('refuses encode and set afterwards with the error of the single field', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      sea.dispose();
+      const { frame: recorder, passes } = recordingFrame();
+      expect(() => sea.encode(recorder, 0)).toThrow(/^fft-ocean: encode called after dispose\(\)\.$/);
+      expect(() => sea.set({ windSpeed: 10 })).toThrow(/dispose/);
+      expect(passes).toHaveLength(0);
+    });
+  });
+
+  describe('fftOceanCascadesUniform', () => {
+    it('is the value of a FftOceanCascades uniform: patch sizes, scales and weights', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      expect(fftOceanCascadesUniform(sea)).toEqual({
+        patchSizes: [265, 43, 7],
+        heightScale: 34,
+        weights: [1, 1, 0],
+        choppyScale: 14,
+      });
+      expect(fftOceanCascadesUniform(sea, { height: 20, choppy: 3, weights: [1, 0.5, 2] })).toEqual({
+        patchSizes: [265, 43, 7],
+        heightScale: 20,
+        weights: [1, 0.5, 2],
+        choppyScale: 3,
+      });
+      expect(fftOceanCascadesUniform(sea, { height: 0, choppy: 0 })).toMatchObject({ heightScale: 0, choppyScale: 0 });
+      sea.dispose();
+    });
+
+    it('follows set({ patchSizes }) when asked again, and does not alias what it was given', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      const before = fftOceanCascadesUniform(sea);
+      sea.set({ patchSizes: [300, 60, 12] });
+      expect(before.patchSizes).toEqual([265, 43, 7]);
+      expect(fftOceanCascadesUniform(sea).patchSizes).toEqual([300, 60, 12]);
+      const weights: [number, number, number] = [1, 1, 1];
+      const value = fftOceanCascadesUniform(sea, { weights });
+      weights[0] = 9;
+      expect(value.weights).toEqual([1, 1, 1]);
+      sea.dispose();
+    });
+
+    it('rejects weights that are not three finite numbers of at least 0', async () => {
+      const sea = await createFftOceanCascades(gpu);
+      for (const weights of [[-1, 1, 1], [1, Number.NaN, 1], [1, 1, Number.POSITIVE_INFINITY], [1, 1], [1, 1, 1, 1]]) {
+        expect(() => fftOceanCascadesUniform(sea, { weights: weights as unknown as [number, number, number] }), JSON.stringify(weights)).toThrow(RangeError);
+        expect(() => fftOceanCascadesUniform(sea, { weights: weights as unknown as [number, number, number] })).toThrow(/^fft-ocean: weights/);
+      }
+      sea.dispose();
+    });
   });
 });
