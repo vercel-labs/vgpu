@@ -1,5 +1,5 @@
 /**
- * Continuity of energy at the band edges of the cascades (contract section 6), computed from the options the
+ * Continuity of energy at the band edges of the cascades (`meta.ts` `derivation.equations`), computed from the options the
  * three fields actually received: the `sim` uniform that each field's spectrum kernel is given, recorded on the
  * mock adapter. The energy per unit area of wave numbers of field `i` is
  * `D_i(k) = amplitude_i * P_1(k) * (patchSizes[i] / (2 pi))^2`, with `P_1` the Phillips formula of `meta.ts` for

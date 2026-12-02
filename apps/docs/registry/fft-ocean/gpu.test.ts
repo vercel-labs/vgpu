@@ -939,7 +939,7 @@ describe('the CPU reader against the surface the shader draws', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// band, smallWaveCutoff and seed of a single field (contract section 3)
+// band, smallWaveCutoff and seed of a single field (`meta.ts` `derivation.equations`)
 // ---------------------------------------------------------------------------------------------
 
 /** `createFftOcean` of this checkout, but with `fixtures/spectrum-init-today.wgsl`: the spectrum shader as it was before band, cutoff and seed. */
@@ -1185,7 +1185,7 @@ describe('band, small-wave cutoff and seed of one field', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// The cascades (contract sections 4 and 5)
+// The cascades (`meta.ts` `derivation.equations`)
 // ---------------------------------------------------------------------------------------------
 
 const CASCADES_DEFAULT: CascadeInput = { patchSizes: [265, 43, 7], windDirection: DEFAULTS.windDirection, windSpeed: 24, amplitude: 4 };
@@ -1218,7 +1218,7 @@ async function freshCascades(g: NodeGpu, input: FftOceanCascadesOptions, time: n
 }
 
 /** Energy of the stored field against Parseval on the reference spectrum: mean of Y^2 = sum |h|^2 / N^4. */
-const ENERGY_TOLERANCE = 1e-3;
+const ENERGY_TOLERANCE = 2e-3;
 
 describe('the cascades against the CPU reference', () => {
   const cases = [

@@ -1,11 +1,11 @@
 # fft-ocean
 
 Makes an endlessly repeating sea: a 256 x 256 grid of wave displacements, updated every frame on the GPU, or three grids of different sizes added together so waves near the camera are small and sharp. It follows J. Tessendorf, ["Simulating Ocean Water"](https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf) (2001/2004).
-
 ## Use
 ```wgsl
 import { FftOceanSurface, fftOceanSample } from "./fft-ocean.wgsl"; // (field, fieldSampler, ocean, p) -> .position, .normal, .foam
 @group(0) @binding(0) var<uniform> ocean: FftOceanSurface; @group(0) @binding(1) var field: texture_2d<f32>; @group(0) @binding(2) var fieldSampler: sampler;
+// Three fields: `fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, w * vec3f(1.0, fftOceanCascadesFade(sea, metresPerPixel).yz), p)`, `sea: FftOceanCascades`, `w` = (1, 1, 1) shades, `sea.weights` only displaces
 ```
 ```ts
 import { createFftOcean, createFftOceanReader, fftOceanSurfaceUniform } from "./fft-ocean";
@@ -16,7 +16,7 @@ frameLoop(gpu, (frame) => {
   const time = clock(gpu).time; ocean.encode(frame, time); reader.capture(frame, time); // once per instance per frame, before the pass that reads `ocean.texture`
   frame.pass(output, surface);
 });
-// Three fields: `sea = await createFftOceanCascades(gpu)` has `encode`, `set`, `dispose`, `cascades[i].texture`, `sampler` and `fftOceanCascadesUniform(sea, { weights: [1, 1, 0] })`; WGSL: `demo/cascades-surface.wgsl`
+// Three fields: `sea = await createFftOceanCascades(gpu)`; `sea.encode(frame, time)` like `ocean`; `set: { sea: fftOceanCascadesUniform(sea), field0: sea.cascades[0].texture, field1: sea.cascades[1].texture, field2: sea.cascades[2].texture, fieldSampler: sea.sampler }`; full shader: `demo/cascades-surface.wgsl`
 ```
 ## Options
 | Name | Default | What it changes |
@@ -29,12 +29,12 @@ frameLoop(gpu, (frame) => {
 All of them and `seed` (integer, default 0; another seed is another sea) go through `ocean.set({ ... })`. Cascades take `patchSizes` (default `[265, 43, 7]`, neighbours 2 to 9 times apart), the wind, `amplitude` as for a 265 m field and one `smallWaveCutoff` (default `patchSizes[2] / 400`). Height and sideways push (34 and 14) are `fftOceanSurfaceUniform(ocean, { height, choppy })`; give the reader the same, plus `rate` (reads per second, default 10).
 ## Resize and cleanup
 ```ts
-reader.dispose(); ocean.dispose(); sea.dispose(); // each frees its buffers and textures; your own targets stay yours
+reader.dispose(); ocean.dispose(); sea.dispose(); // after the frame that encoded them was submitted; a reader or foam holding `sea.cascades[0]` goes first; your own targets stay yours
 ```
 ## Keep in mind
 - `patchSize` also changes the wave height, so retune `height` and `choppy` with it, and after `set({ patchSize })` set your surface uniform again; the repeat shows when it tiles to the horizon.
 - The reader's answers lag the drawn sea by up to one read interval (0.1 s at `rate: 10`) plus the read; a change of wind or `patchSize` drops its copies and `ready` is false for a moment. A read takes about 0.3 ms and does not slow the frames that overlap it (Apple M5 Max, 2026-12-02).
-- Cascades cost three times the single field (3 compute and 3 bake passes, 24 buffers, 16.5 MiB, 9 samples per `fftOceanCascadesSample`), turn the 7 m field 6 times faster (keep `time` under about ten minutes; a wrap jumps all three) and need the uniform set again after `set({ patchSizes })`.
-- With cascades, give the reader and `createOceanFoam` `sea.cascades[0]`: they see the swell only (reader 0.064 m rms off), so retune the foam `threshold`. The swell still repeats from far away; use a larger `patchSizes[0]`.
+- Cascades cost three times the single field (3 compute and 3 bake passes, 24 buffers, 16.5 MiB, 9 samples per `fftOceanCascadesSample`), turn the 7 m field 6 times faster (fade the two small fields by pixel size, or the 7 m field aliases a few metres out; keep `time` under about ten minutes; a wrap jumps all three) and need the uniform set again after `set({ patchSizes })`.
+- With cascades, give the reader and `createOceanFoam` `sea.cascades[0]`: they see the swell only (reader about 6 cm rms off), so retune the foam `threshold`, and the one you use on the cascade sample's `.foam` (the small waves spread it wider). The swell still repeats from far away; use a larger `patchSizes[0]`.
 ## Check
 `pnpm exec vitest run apps/docs/registry/fft-ocean`

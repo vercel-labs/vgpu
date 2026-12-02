@@ -174,7 +174,10 @@ export fn fftOceanCascadesSample(
 
 // Weight factor per cascade for a pixel (or mesh cell) that covers `footprint` metres of water:
 // 1 while it covers less than one texel of the field (patchSizes[i] / 256), 0 from three texels,
-// smoothstep between. Multiply the weights by it to drop fields too fine to be resolved.
+// smoothstep between. Multiply the weights by it to drop fields too fine to be resolved. Use it for
+// the two small fields only: field 0 holds waves up to 265 m, and dropping it whole once a pixel
+// covers three of its texels (3.1 m) flattens the swell far from the camera, so leave its weight
+// alone: `vec3f(1.0, fade.yz)`.
 export fn fftOceanCascadesFade(sea: FftOceanCascades, footprint: f32) -> vec3f {
   return vec3f(1.0) - smoothstep(vec3f(1.0), vec3f(3.0), vec3f(footprint) / (sea.patchSizes / FFT_OCEAN_N));
 }

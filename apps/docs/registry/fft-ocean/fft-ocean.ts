@@ -387,7 +387,11 @@ export interface FftOceanCascades {
   encode(frame: Frame, time: number): void;
   /** Takes effect at the next `encode`. Changes nothing when it throws. */
   set(values: FftOceanCascadesOptions): void;
-  /** Releases the three fields. Calling it again does nothing. */
+  /**
+   * Releases the three fields. Calling it again does nothing. Call it only after the frame that
+   * encoded this instance has been submitted, and after whatever holds `cascades[i]` (a reader, a
+   * foam) has been disposed.
+   */
   dispose(): void;
   /**
    * The three fields, largest patch first. Read `texture` and `patchSize` only: calling `set`,
@@ -424,8 +428,8 @@ function cascadeOptions(
 
 /**
  * Creates three fields of different patch size, each with its own band of waves, and adds them in the
- * shader (`fftOceanCascadesDisplacement`, `fftOceanCascadesSample`). Resolves once the twelve compute
- * pipelines are compiled; if one field fails, the others are disposed and it rejects with the first error.
+ * shader (`fftOceanCascadesDisplacement`, `fftOceanCascadesSample`). Resolves once the compute
+ * pipelines are compiled (12 kernels, but the gpu shares one pipeline per shader, so 4 are created); if one field fails, the others are disposed and it rejects with the first error.
  */
 export async function createFftOceanCascades(gpu: Gpu, options: FftOceanCascadesOptions = {}): Promise<FftOceanCascades> {
   let patchSizes = checkPatchSizes(options.patchSizes ?? DEFAULT_PATCH_SIZES);

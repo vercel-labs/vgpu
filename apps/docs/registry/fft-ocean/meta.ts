@@ -19,7 +19,7 @@ export const meta = {
     ],
     typescript: 'fft-ocean.ts',
     demo: ['demo/surface.wgsl', 'demo/cascades-surface.wgsl', 'demo/buoys.wgsl', 'demo/render.ts', 'demo/readback-cost.ts'],
-    tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
+    tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'cascades-continuity.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
   },
   paper: {
     title: 'Simulating Ocean Water',
@@ -52,7 +52,7 @@ export const meta = {
     'Extracted from apps/docs/examples/fft-ocean-surface (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract. `passes/params.wgsl` and `passes/spectrum-init.wgsl` no longer match the example\'s: `SimParams` carries `band`, `smallWaveCutoff` and `seed`, and the initial spectrum applies them (with the defaults the field is equal to the example\'s up to rounding: at most one half-float step in under 1% of texels, because the compiler rounds a few texels differently when the seed and the cutoff come from a uniform). The other passes are unchanged copies. The wave cascades were added afterwards in the same lane.',
   // Median of 120 frames at 1280 x 720 (`demo/render.ts`), wall-clock around encode and
   // `gpu.settled()`, Apple M5 Max (Metal), measured 2026-12-02.
-  frameMs: 0.328 as number | null,
+  frameMs: 0.337 as number | null,
   // The CPU reader (`createFftOceanReader`). It reads the 256 x 256 rgba16float `ocean.texture` as raw bytes
   // (`texture.color.read`, 512 KiB, rows not padded, little endian) and decodes half floats only for the
   // texels a query touches, from a 65,536-entry table. Taken with `demo/readback-cost.ts` on an Apple M5 Max

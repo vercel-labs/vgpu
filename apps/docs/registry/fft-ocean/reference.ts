@@ -1,16 +1,15 @@
 /**
  * CPU reference of the FFT ocean, float64, shared by the GPU tests. Written from `meta.ts`
- * `derivation.equations`, from the integer hash that the contract names, and from sections 3 to 5 of
- * `.context/work/fft-cascades/contract.md` (band, small-wave cutoff, seed, the cascades and the WGSL
- * that samples them). It is not written from the WGSL: the tests are only worth something while the
- * two stay independent.
+ * `derivation.equations` (which holds the band, small-wave cutoff, seed, cascade and sampling equations
+ * too) and from the integer hash that it names. It is not written from the WGSL: the tests are only
+ * worth something while the two stay independent.
  *
  * Nothing here touches the GPU.
  */
 
 export const N = 256;
 export const GRAVITY = 9.81;
-/** The patch whose sea `amplitude` means (contract section 4). */
+/** The patch whose sea `amplitude` means (`meta.ts` `derivation.equations`). */
 export const REFERENCE_PATCH = 265;
 
 export type Vec2 = [number, number];
@@ -283,7 +282,7 @@ export function edgeMargin(patchSize: number, edge: number): number {
   return best;
 }
 
-// --- The cascades (contract section 4) ---
+// --- The cascades (`meta.ts` `derivation.equations`) ---
 
 export interface CascadeInput {
   patchSizes: readonly [number, number, number];
@@ -294,7 +293,7 @@ export interface CascadeInput {
   smallWaveCutoff?: number;
 }
 
-/** The options of the three `createFftOcean` that the contract says make up the cascades. */
+/** The options of the three `createFftOcean` that make up the cascades. */
 export function cascadePlan(input: CascadeInput): [ReferenceOptions, ReferenceOptions, ReferenceOptions] {
   const { patchSizes } = input;
   const cutoff = input.smallWaveCutoff ?? patchSizes[2] / 400;
@@ -311,7 +310,7 @@ export function cascadePlan(input: CascadeInput): [ReferenceOptions, ReferenceOp
 }
 
 /**
- * The energy per unit area of wave numbers of a field along the wind (contract section 6):
+ * The energy per unit area of wave numbers of a field along the wind (`meta.ts` `derivation.equations`):
  * `amplitude * P_1(k) * (patchSize / (2 pi))^2`, with `P_1` the formula for amplitude 1, `k` the wave
  * number, taken along the wave vector that points with the spectrum's wind (`k^ . w^ = 1`).
  */
@@ -321,7 +320,7 @@ export function energyDensity(options: ReferenceOptions, k: number): number {
   return options.amplitude * phillipsUnbanded(k * wind[0], k * wind[1], one) * (options.patchSize / (2 * Math.PI)) ** 2;
 }
 
-// --- Sampling the fields (contract section 5) ---
+// --- Sampling the fields (`meta.ts` `derivation.equations`) ---
 
 /** Bilinear sample of a read-back field with repeat addressing; `x`, `z` in texels, texel centres at i + 0.5. */
 export function bilinear(field: ArrayLike<number>, stride: number, x: number, z: number): Vec3 {

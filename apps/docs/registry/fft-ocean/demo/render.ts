@@ -192,7 +192,7 @@ interface CascadesView {
 }
 
 // The grid reaches the horizon: 1.56 m cells at most, so a cell is not much larger than a texel of the
-// 265 m field (1.04 m); `cascades-surface.wgsl` fades each field out of the vertices by the cell size.
+// 265 m field (1.04 m); `cascades-surface.wgsl` fades the two small fields out of the vertices by the cell size.
 const CASCADES_VIEWS: CascadesView[] = [
   { file: 'ocean-cascades-3m.png', eye: [0, 3, 0], centre: [0, 1.5, -100], extent: 800, gridCentre: [0, -350], cells: 1024 },
   { file: 'ocean-cascades-60m.png', eye: [0, 60, 0], centre: [0, 58, -300], extent: 2400, gridCentre: [0, -1100], cells: 1536 },

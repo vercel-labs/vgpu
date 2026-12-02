@@ -35,7 +35,7 @@ struct CascadesScene {
   gridCentre: vec2f,
   // Cells per side.
   gridCells: u32,
-  // 1: multiply shadeWeights by fftOceanCascadesFade for the pixel's footprint; 0: do not.
+  // 1: multiply shadeWeights of fields 1 and 2 by fftOceanCascadesFade for the pixel's footprint; 0: do not.
   fade: u32,
 }
 
@@ -65,9 +65,12 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOut {
   let g = vec2f(f32(cell % cells + o.x), f32(cell / cells + o.y)) / f32(cells);
   let rest = scene.gridCentre + (g - 0.5) * scene.gridExtent;
 
-  // A mesh cannot carry a field finer than its cells: fade sea.weights by the cell size.
+  // A mesh cannot carry a field finer than its cells: fade the two small fields of sea.weights by the
+  // cell size. Field 0 keeps its weight: it holds the long swell, and its shortest wave (6 m) is
+  // still resolved by a cell that is a few texels wide.
   var displaced = sea;
-  displaced.weights = sea.weights * fftOceanCascadesFade(sea, scene.gridExtent / f32(cells));
+  let cellFade = fftOceanCascadesFade(sea, scene.gridExtent / f32(cells));
+  displaced.weights = sea.weights * vec3f(1.0, cellFade.yz);
   let world = vec3f(rest.x, 0.0, rest.y) + fftOceanCascadesDisplacement(field0, field1, field2, fieldSampler, displaced, rest);
 
   var out: VertexOut;
@@ -83,7 +86,8 @@ fn fs_main(@location(0) world: vec3f, @location(1) rest: vec2f) -> @location(0) 
   // a grazing angle keeps the detail across the view direction.
   let footprint = sqrt(abs(dpdx(rest).x * dpdy(rest).y - dpdx(rest).y * dpdy(rest).x));
   var weights = scene.shadeWeights;
-  if (scene.fade == 1u) { weights *= fftOceanCascadesFade(sea, footprint); }
+  // Field 0 is not faded, here or in the vertex stage: fading it flattens the swell far away.
+  if (scene.fade == 1u) { weights *= vec3f(1.0, fftOceanCascadesFade(sea, footprint).yz); }
 
   let s = fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, weights, rest);
   let n = s.normal;
