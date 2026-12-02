@@ -3,12 +3,14 @@
  *
  * One `encode(frame, { time, deltaSeconds, camera }, output)` adds, in order:
  *
- *   fft-ocean        compute pass + bake           the wave field at `time`
- *   ocean-foam       one pass                      whitecaps, faded by `deltaSeconds`
+ *   fft-ocean        3 compute passes + 3 bakes    the three wave cascades at `time`
+ *   ocean-foam       one pass                      whitecaps of the swell, faded by `deltaSeconds`
  *   sky-atmosphere   0 to 3 passes                 only when the sun or the camera height changed
- *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z
+ *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z; high
+ *                                                  thin clouds in the sky and its reflection
  *   pyramid-bloom    downsample and upsample chains (`encodeBloom`)
- *   tone map         one pass into `output`        bloom mix, exposure already applied, ACES curve
+ *   tone map         one pass into `output`        bloom mix, grade (saturation, white balance,
+ *                                                  vignette), Hill's ACES fit
  *
  * The caller owns the frame: this module never calls `frame()` or `frameLoop()`, never reads the
  * clock and never submits. `time` is in seconds; the foam is the one part with history (see
@@ -17,8 +19,8 @@
 import { draw, effect, sampler, target } from 'vgpu';
 import type { Draw, Effect, Frame, Gpu, Surface, Target } from 'vgpu';
 
-import { createFftOcean, fftOceanSurfaceUniform } from '../fft-ocean/fft-ocean';
-import type { FftOcean } from '../fft-ocean/fft-ocean';
+import { createFftOceanCascades, fftOceanCascadesUniform } from '../fft-ocean/fft-ocean';
+import type { FftOceanCascades } from '../fft-ocean/fft-ocean';
 import { createOceanFoam } from '../ocean-foam/ocean-foam';
 import type { OceanFoam } from '../ocean-foam/ocean-foam';
 import { oceanShadingUniform } from '../ocean-shading/ocean-shading';
@@ -46,15 +48,15 @@ export interface RealisticOceanOptions {
   size: readonly [number, number];
   /** From the eye towards the sun, y up; normalised for you. */
   sunDirection: Vec3;
-  /** Exposure at an illuminance of 1; the picture is exposed for the light of the sun and sky. Default 2.8. */
+  /** Exposure at an illuminance of 1; the picture is exposed for the light of the sun and sky. Default 3. */
   exposure?: number;
-  /** Wind speed in m/s (fft-ocean). Default 13. */
+  /** Wind speed in m/s (fft-ocean). Default 12. */
   windSpeed?: number;
   /** Direction the waves travel towards, [x, z] (fft-ocean). Default [cos 18deg, sin 18deg]. */
   windDirection?: readonly [number, number];
-  /** Jacobian below which foam starts (ocean-foam `threshold`). Default 0.87. */
+  /** Jacobian of the swell below which foam starts (ocean-foam `threshold`). Default 0.96. */
   foamThreshold?: number;
-  /** Mix of the bloom into the picture (pyramid-bloom `intensity`). Default 0.03. */
+  /** Mix of the bloom into the picture (pyramid-bloom `intensity`). Default 0.025. */
   bloomIntensity?: number;
 }
 
@@ -85,36 +87,75 @@ export interface RealisticOcean {
 
 // Parameters chosen for the picture; each differs from an item's default for the reason given.
 const DEFAULTS = {
-  exposure: 2.8,
-  windSpeed: 13,
-  foamThreshold: 0.87,
-  bloomIntensity: 0.02,
+  exposure: 3.0,
+  windSpeed: 12,
+  foamThreshold: 0.96,
+  bloomIntensity: 0.025,
 };
-/** fft-ocean height and sideways push for the chosen wind. */
-const HEIGHT_SCALE = 34;
-const CHOPPY_SCALE = 18;
 /**
- * ocean-foam: with wind 13 and choppy 18 the Jacobian is below 0.868 on 3 % of the sea and below
- * 0.839 on 1 % (measured at t = 6 s), so foam starts on the steepest 3 % and is full on about 0.7 %.
+ * fft-ocean cascades: a 1000 m swell (the default 265 m repeats visibly towards the horizon), waves
+ * from 154 m down to 18 m in a 120 m field and ripples from 2.3 m down to about 0.2 m in a 15 m one
+ * (ratios 8.3 and 8, inside the util's 2..9). Patch sizes do not divide each other.
  */
+const PATCH_SIZES: [number, number, number] = [1000, 120, 15];
+/**
+ * Waves shorter than about six times this fade out: 0.02 m keeps ripples down to about 0.12 m (two
+ * texels of the 15 m field) instead of the default 15 / 400 = 0.0375 m (0.22 m).
+ */
+const SMALL_WAVE_CUTOFF = 0.02;
+const HEIGHT_SCALE = 34;
+const CHOPPY_SCALE = 16;
+/**
+ * Per-axis slope variance of each cascade at wind 12, height 34, cutoff 0.02 m (measured on the field
+ * at t = 6 s, central differences over one texel): 0.0038, 0.0060, 0.0065. The fragment adds twice the part a
+ * pixel cannot draw to the GGX alpha^2.
+ */
+const SLOPE_VARIANCE: [number, number, number] = [0.0038, 0.006, 0.0065];
+/** ocean-foam on the swell field: map of 1024 texels (1 m), foam on the steepest few per cent, 5 s trail. */
+const FOAM_SIZE = 1024;
 const FOAM_SOFTNESS = 0.06;
-/** The detail copy: 0.1537 times the patch, turned by 61.7 degrees, 0.3 of its foam added. */
-const DETAIL_SCALE = 0.1537;
-const DETAIL_ANGLE = (61.7 * Math.PI) / 180;
-const DETAIL_FOAM = 0.3;
-/** Displacement fades out between these distances (metres) from the camera. */
-const FADE_START = 250;
-const FADE_END = 2500;
+const FOAM_LIFETIME = 5;
 /** Half of the water's light is haze at this distance (metres). */
-const HAZE_DISTANCE = 12000;
-/** Slope variance per copy of the field, for the distant roughness (measured on the default sea). */
-const SLOPE_VARIANCE = 0.03;
-/** ocean-shading: base roughness, and the crest glow its developer proposes (6 to 8). */
-const ROUGHNESS = 0.18;
-const CREST_STRENGTH = 7;
-const CREST_HEIGHT = 2.5;
+const HAZE_DISTANCE = 2500;
+/** Base glitter roughness for the ripples below the smallest cascade's cutoff (alpha = 0.048). */
+const ROUGHNESS = 0.22;
+/** ocean-shading: deep blue-green water body; the crest glow is drawn by the glue instead. */
+const SCATTER_COLOR: [number, number, number] = [0.0028, 0.0145, 0.019];
+const FOAM_COLOR: [number, number, number] = [0.9, 0.92, 0.93];
+/** Subsurface glow through backlit crests: turquoise, per unit sunlight. */
+const GLOW: [number, number, number, number] = [0.06, 0.42, 0.36, 0.5];
+/** Bubbles around foam (added to the scatter colour) and the foam structure size in metres. */
+const BUBBLES: [number, number, number, number] = [0.02, 0.07, 0.065, 0.8];
+/** Cloud cover, cloud brightness, foam edge softness. */
+const EXTRA: [number, number, number, number] = [0.42, 1, 0.09, 0];
+/**
+ * Weight of each cascade in the shading normal: the ripples drawn 1.5 times as steep, because the
+ * simulated sea stops at waves of about 0.2 m and real ripples below that roughen the near water.
+ */
+const GAIN: [number, number, number, number] = [1, 1, 1.5, 1];
+/**
+ * The micro octave: the 15 m field again at 0.19 of its size (2.85 m, waves down to about 2 cm),
+ * turned by 51 degrees, at gain 1. Not a divisor of any patch, so it does not line up with them.
+ */
+const MICRO_SCALE = 0.19;
+const MICRO_ANGLE = (51 * Math.PI) / 180;
+const MICRO_GAIN = 1;
+/** Grade: saturation, white balance, vignette. */
+const SATURATION = 1.25;
+const BALANCE: [number, number, number] = [1.02, 1, 0.98];
+const VIGNETTE = 0.35;
+/**
+ * sky-atmosphere: half the Earth default's Mie (haze) scattering and absorption, a clear maritime
+ * air, so the sky deepens to blue above the warm horizon instead of staying grey.
+ */
+const MIE_SCATTERING: [number, number, number] = [0.001998, 0.001998, 0.001998];
+const MIE_ABSORPTION: [number, number, number] = [0.0022, 0.0022, 0.0022];
 /** How far the exposure follows the illuminance (see `realisticOceanExposure`). */
 const ADAPTATION = 1 / 3;
+/** fft-ocean's default wind heading, 18 degrees from +x towards +z, for the foam's streaks. */
+const DEFAULT_WIND_DIRECTION: readonly [number, number] = [Math.cos(Math.PI / 10), Math.sin(Math.PI / 10)];
+/** The foam's lace is this many times longer along the wind than across it. */
+const FOAM_STRETCH = 1.8;
 const NEAR = 0.1;
 const RINGS = 384;
 const SEGMENTS = 512;
@@ -124,26 +165,29 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   let exposure = options.exposure ?? DEFAULTS.exposure;
   let bloomIntensity = options.bloomIntensity ?? DEFAULTS.bloomIntensity;
   let altitude = -1;
+  let windDirection = unit(options.windDirection ?? DEFAULT_WIND_DIRECTION);
 
-  const ocean: FftOcean = await createFftOcean(gpu, {
+  const ocean: FftOceanCascades = await createFftOceanCascades(gpu, {
+    patchSizes: PATCH_SIZES,
+    smallWaveCutoff: SMALL_WAVE_CUTOFF,
     windSpeed: options.windSpeed ?? DEFAULTS.windSpeed,
     ...(options.windDirection ? { windDirection: options.windDirection } : {}),
   });
-  const surface = () => fftOceanSurfaceUniform(ocean, { height: HEIGHT_SCALE, choppy: CHOPPY_SCALE });
-  const detailSurface = () => ({
-    patchSize: ocean.patchSize * DETAIL_SCALE,
-    heightScale: HEIGHT_SCALE * DETAIL_SCALE,
-    choppyScale: CHOPPY_SCALE * DETAIL_SCALE,
-    _pad: 0,
-  });
+  const seaValue = () => fftOceanCascadesUniform(ocean, { height: HEIGHT_SCALE, choppy: CHOPPY_SCALE, weights: [1, 1, 0] });
   const foam: OceanFoam = await createOceanFoam(gpu, {
-    displacement: ocean.texture,
-    patchSize: ocean.patchSize,
+    displacement: ocean.cascades[0].texture,
+    patchSize: ocean.patchSizes[0],
     scale: [-CHOPPY_SCALE, HEIGHT_SCALE, -CHOPPY_SCALE],
+    size: FOAM_SIZE,
     threshold: options.foamThreshold ?? DEFAULTS.foamThreshold,
     softness: FOAM_SOFTNESS,
+    lifetime: FOAM_LIFETIME,
   });
-  const sky: SkyAtmosphere = await createSkyAtmosphere(gpu, { sunDirection: options.sunDirection, altitude: 4 });
+  const sky: SkyAtmosphere = await createSkyAtmosphere(gpu, {
+    sunDirection: options.sunDirection,
+    altitude: 4,
+    medium: { mieScattering: MIE_SCATTERING, mieAbsorption: MIE_ABSORPTION },
+  });
   const bloom: PyramidBloom = createPyramidBloom(gpu, { size, intensity: bloomIntensity, fireflySuppression: false });
   const hdr = target(gpu, { size, format: 'rgba16float', depth: 'depth32float', label: 'realistic-ocean-hdr' });
   const linear = sampler(gpu, {
@@ -167,12 +211,13 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     depth: { compare: 'greater' },
     label: 'realistic-ocean-water',
     set: {
-      primary: surface(),
-      detail: detailSurface(),
-      field: ocean.texture,
+      sea: seaValue(),
+      field0: ocean.cascades[0].texture,
+      field1: ocean.cascades[1].texture,
+      field2: ocean.cascades[2].texture,
       fieldSampler: ocean.sampler,
       foamSampler: foam.sampler,
-      shading: oceanShadingUniform({ roughness: ROUGHNESS, crestStrength: CREST_STRENGTH, crestHeight: CREST_HEIGHT }),
+      shading: oceanShadingUniform({ roughness: ROUGHNESS, scatterColor: SCATTER_COLOR, foamColor: FOAM_COLOR, crestStrength: 0 }),
       transmittance: sky.transmittance,
       skyView: sky.skyView,
       skySampler: sky.sampler,
@@ -204,7 +249,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
         sky.set({ altitude });
       }
       const skyValue = skyAtmosphereUniform(sky);
-      const scene = sceneUniform(camera, size, exposure);
+      const scene = sceneUniform(camera, size, exposure, values.time, windDirection);
 
       ocean.encode(frame, values.time);
       foam.encode(frame, values.deltaSeconds);
@@ -223,7 +268,9 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
           bloomIntensity,
           bloomScale: bloom.scale,
           encodeSrgb: output.format.endsWith('-srgb') ? 0 : 1,
-          _pad: 0,
+          saturation: SATURATION,
+          balance: BALANCE,
+          vignette: VIGNETTE,
         },
       });
       frame.pass(output, toneMap);
@@ -239,6 +286,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
           ...(next.windSpeed !== undefined ? { windSpeed: next.windSpeed } : {}),
           ...(next.windDirection ? { windDirection: next.windDirection } : {}),
         });
+        if (next.windDirection) windDirection = unit(next.windDirection);
         foam.reset();
       }
     },
@@ -272,6 +320,10 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   };
 }
 
+const unit = (v: readonly [number, number]): [number, number] => {
+  const length = Math.hypot(v[0], v[1]);
+  return [v[0] / length, v[1] / length];
+};
 const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): [number, number, number] => [
   a[1] * b[2] - a[2] * b[1],
@@ -286,7 +338,13 @@ const normalize = (a: Vec3): [number, number, number] => {
 const scale = (a: Vec3, s: number): [number, number, number] => [a[0] * s, a[1] * s, a[2] * s];
 
 /** The `RealisticOceanScene` uniform for one camera (see `realistic-ocean.wgsl`). */
-export function sceneUniform(camera: RealisticOceanCamera, size: readonly [number, number], exposure: number) {
+export function sceneUniform(
+  camera: RealisticOceanCamera,
+  size: readonly [number, number],
+  exposure: number,
+  time = 0,
+  windDirection: readonly [number, number] = unit(DEFAULT_WIND_DIRECTION),
+) {
   const eye = camera.position;
   const forward = normalize(sub(camera.target, eye));
   const right = normalize(cross(forward, [0, 1, 0]));
@@ -321,14 +379,20 @@ export function sceneUniform(camera: RealisticOceanCamera, size: readonly [numbe
   return {
     viewProjection,
     cameraPosition: [eye[0], eye[1], eye[2]],
-    fadeStart: FADE_START,
+    time,
     rayRight: scale(right, tanY * aspect),
-    fadeEnd: FADE_END,
-    rayUp: scale(up, tanY),
     hazeDistance: HAZE_DISTANCE,
+    rayUp: scale(up, tanY),
+    roughness: ROUGHNESS,
     rayForward: forward,
+    exposure,
     slopeVariance: SLOPE_VARIANCE,
-    detail: [Math.cos(DETAIL_ANGLE), Math.sin(DETAIL_ANGLE), DETAIL_SCALE, DETAIL_FOAM],
-    look: [ROUGHNESS, exposure, ADAPTATION, 0],
+    adaptation: ADAPTATION,
+    glow: GLOW,
+    bubbles: BUBBLES,
+    extra: EXTRA,
+    gain: GAIN,
+    wind: [windDirection[0], windDirection[1], FOAM_STRETCH, 0],
+    micro: [Math.cos(MICRO_ANGLE), Math.sin(MICRO_ANGLE), MICRO_SCALE, MICRO_GAIN],
   };
 }

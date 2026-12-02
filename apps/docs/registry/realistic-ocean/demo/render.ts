@@ -3,13 +3,14 @@
  *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/realistic-ocean/demo/render.ts <output-dir>
  *
- * Writes three 1600 x 900 PNGs to <output-dir>, each after 6 simulated seconds at 60 frames per
- * second from a fresh foam map (the foam needs history), camera 4 m above the water looking 20
- * degrees to the side of the sun, 4 degrees down:
+ * Writes four 1600 x 900 PNGs to <output-dir>, each after 6 simulated seconds at 60 frames per
+ * second from a fresh foam map (the foam needs history). The first three: camera 4 m above the
+ * water looking 20 degrees to the side of the sun, 4 degrees down:
  *
  *   ocean-golden-hour.png   sun 8 degrees above the horizon
  *   ocean-midday.png        sun 55 degrees
  *   ocean-dusk.png          sun 1 degree
+ *   ocean-hero.png          sun 5 degrees, camera 3 m up looking 9 degrees to its side, 3 degrees down
  *
  * then prints the median frame time of `encode` at 1600 x 900 over 120 frames (wall-clock from
  * encoding the frame to the GPU finishing it, `gpu.settled()`; includes submit latency):
@@ -43,9 +44,10 @@ const PITCH_DEGREES = -4;
 /** Azimuth of the sun, degrees from -z towards +x. */
 const SUN_AZIMUTH = 0;
 const SCENES = [
-  { name: 'golden-hour', elevation: 8 },
-  { name: 'midday', elevation: 55 },
-  { name: 'dusk', elevation: 1 },
+  { name: 'golden-hour', elevation: 8, height: CAMERA_HEIGHT, side: SIDE_DEGREES, pitch: PITCH_DEGREES },
+  { name: 'midday', elevation: 55, height: CAMERA_HEIGHT, side: SIDE_DEGREES, pitch: PITCH_DEGREES },
+  { name: 'dusk', elevation: 1, height: CAMERA_HEIGHT, side: SIDE_DEGREES, pitch: PITCH_DEGREES },
+  { name: 'hero', elevation: 5, height: 3, side: 9, pitch: -3 },
 ] as const;
 
 type Vec3 = [number, number, number];
@@ -108,11 +110,14 @@ const gpu = await init();
 try {
   const size: [number, number] = [WIDTH, HEIGHT];
   const output = target(gpu, { size, format: 'rgba8unorm-srgb', label: 'realistic-ocean-demo-output' });
-  const look = direction(PITCH_DEGREES, SUN_AZIMUTH + SIDE_DEGREES);
-  const camera = {
-    position: [0, CAMERA_HEIGHT, 0] as Vec3,
-    target: [look[0] * 100, CAMERA_HEIGHT + look[1] * 100, look[2] * 100] as Vec3,
+  const cameraFor = (scene: (typeof SCENES)[number]) => {
+    const look = direction(scene.pitch, SUN_AZIMUTH + scene.side);
+    return {
+      position: [0, scene.height, 0] as Vec3,
+      target: [look[0] * 100, scene.height + look[1] * 100, look[2] * 100] as Vec3,
+    };
   };
+  let camera = cameraFor(SCENES[0]);
   const ocean = await createRealisticOcean(gpu, { size, sunDirection: direction(SCENES[0].elevation, SUN_AZIMUTH) });
   const render = (time: number, deltaSeconds: number) =>
     frame(gpu, (current) => ocean.encode(current, { time, deltaSeconds, camera }, output));
@@ -120,6 +125,7 @@ try {
   mkdirSync(outputDir, { recursive: true });
   for (const scene of SCENES) {
     ocean.set({ sunDirection: direction(scene.elevation, SUN_AZIMUTH) });
+    camera = cameraFor(scene);
     ocean.reset();
     const frames = SECONDS * FPS;
     for (let index = 0; index <= frames; index++) render(index / FPS, index === 0 ? 0 : 1 / FPS);
@@ -132,6 +138,7 @@ try {
   }
 
   ocean.set({ sunDirection: direction(SCENES[0].elevation, SUN_AZIMUTH) });
+  camera = cameraFor(SCENES[0]);
   const timings: number[] = [];
   for (let index = 0; index < WARMUP_FRAMES + TIMED_FRAMES; index++) {
     const start = performance.now();

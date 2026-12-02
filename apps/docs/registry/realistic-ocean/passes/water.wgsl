@@ -1,15 +1,16 @@
 // Water of the realistic-ocean example: one static disc of rings around the camera, displaced by
-// the two copies of the fft-ocean field and shaded per pixel by ocean-shading, with the sky's
-// reflection, sunlight and ambient, ocean-foam's whitecaps and a haze towards the horizon.
+// the swell and wave cascades of fft-ocean and shaded per pixel with all three cascades by
+// ocean-shading, plus a subsurface glow through backlit crests, ocean-foam's whitecaps worn into
+// lace, bubbles under the foam, the sky's (and its clouds') reflection and a haze to the horizon.
 //
 // Draw 6 * RINGS * SEGMENTS vertices, no vertex buffers, cull "none", reversed-z depth
 // ("greater", cleared to 0). Ring i has radius RING_SCALE * (RING_GROWTH^i - 1): 0 at the centre,
 // cells about as long as they are wide (2 % of their distance), 50 km at the last ring, where the
 // sea is less than a tenth of a pixel below the horizon at a camera height of 4 m.
-import { RealisticOceanScene, realisticOceanDetailDisplacement, realisticOceanExposure, realisticOceanDetailPosition, realisticOceanFade, realisticOceanNormal } from "../realistic-ocean.wgsl";
-import { FftOceanSurface, fftOceanDisplacement } from "../../fft-ocean/fft-ocean.wgsl";
+import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, realisticOceanFoam, realisticOceanGlow, realisticOceanSurface } from "../realistic-ocean.wgsl";
+import { FftOceanCascades, fftOceanCascadesDisplacement, fftOceanCascadesFade, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
 import { oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
-import { OceanShading, OceanShadingLight, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
+import { OceanShading, OceanShadingLight, oceanShadingFresnel, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
 import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereLuminance, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
 
 const RINGS: u32 = 384u;
@@ -17,19 +18,21 @@ const SEGMENTS: u32 = 512u;
 const RING_GROWTH: f32 = 1.02;
 const RING_SCALE: f32 = 25.0;
 const TAU: f32 = 6.283185307179586;
+const PI: f32 = 3.141592653589793;
 
 @group(0) @binding(0) var<uniform> scene: RealisticOceanScene;
-@group(0) @binding(1) var<uniform> primary: FftOceanSurface;
-@group(0) @binding(2) var<uniform> detail: FftOceanSurface;
-@group(0) @binding(3) var field: texture_2d<f32>;
-@group(0) @binding(4) var fieldSampler: sampler;
-@group(0) @binding(5) var foamMap: texture_2d<f32>;
-@group(0) @binding(6) var foamSampler: sampler;
-@group(0) @binding(7) var<uniform> shading: OceanShading;
-@group(0) @binding(8) var<uniform> sky: SkyAtmosphere;
-@group(0) @binding(9) var transmittance: texture_2d<f32>;
-@group(0) @binding(10) var skyView: texture_2d<f32>;
-@group(0) @binding(11) var skySampler: sampler;
+@group(0) @binding(1) var<uniform> sea: FftOceanCascades;
+@group(0) @binding(2) var field0: texture_2d<f32>;
+@group(0) @binding(3) var field1: texture_2d<f32>;
+@group(0) @binding(4) var field2: texture_2d<f32>;
+@group(0) @binding(5) var fieldSampler: sampler;
+@group(0) @binding(6) var foamMap: texture_2d<f32>;
+@group(0) @binding(7) var foamSampler: sampler;
+@group(0) @binding(8) var<uniform> shading: OceanShading;
+@group(0) @binding(9) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(10) var transmittance: texture_2d<f32>;
+@group(0) @binding(11) var skyView: texture_2d<f32>;
+@group(0) @binding(12) var skySampler: sampler;
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -54,14 +57,12 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOut {
   let angle = TAU * f32(segment) / f32(SEGMENTS);
   let rest = scene.cameraPosition.xz + radius * vec2f(cos(angle), sin(angle));
 
-  // The detail copy is `detail.z` times smaller, so its waves alias that much sooner.
-  let primaryWeight = realisticOceanFade(scene, radius);
-  let detailWeight = realisticOceanFade(scene, radius / scene.detail.z);
-  var displacement = vec3f(0.0);
-  if (primaryWeight > 0.0) {
-    displacement = primaryWeight * fftOceanDisplacement(field, fieldSampler, primary, rest)
-      + detailWeight * realisticOceanDetailDisplacement(field, fieldSampler, detail, scene, rest);
-  }
+  // A cascade is displaced while a mesh cell spans fewer than 2 of its texels, gone at 6: the mesh
+  // would only sample it into moving moire beyond that.
+  let cellMetres = (RING_GROWTH - 1.0) * (radius + RING_SCALE);
+  var s = sea;
+  s.weights = sea.weights * fftOceanCascadesFade(sea, 0.5 * cellMetres);
+  let displacement = fftOceanCascadesDisplacement(field0, field1, field2, fieldSampler, s, rest);
   let world = vec3f(rest.x, 0.0, rest.y) + displacement;
 
   var out: VertexOut;
@@ -74,58 +75,55 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOut {
   return out;
 }
 
-// Foam of both copies at rest position p, averaged over a pixel footprint of `footprint` metres
-// (four taps once a pixel covers more than one foam texel: the map has no mipmaps either).
-fn foamAt(p: vec2f, footprint: f32) -> f32 {
-  let texel = primary.patchSize / 256.0;
-  if (footprint <= texel) {
-    let q = realisticOceanDetailPosition(scene, p);
-    let amount = saturate(oceanFoamSample(foamMap, foamSampler, primary.patchSize, p)
-      + scene.detail.w * oceanFoamSample(foamMap, foamSampler, detail.patchSize, q));
-    // The map's texels are 1 m: break each patch up with the height of the same field at 1/27 and
-    // 1/71 of its size (heights in metres of the full sea, about -2..2), then let thin, old foam
-    // stay translucent and only fresh, dense foam cover the water.
-    let fine1 = fftOceanDisplacement(field, fieldSampler, FftOceanSurface(primary.patchSize / 27.0, 1.0, 0.0, 0.0), q.yx).y;
-    let fine2 = fftOceanDisplacement(field, fieldSampler, FftOceanSurface(primary.patchSize / 71.0, 1.0, 0.0, 0.0), p.yx).y;
-    let texture = saturate(0.5 + 0.12 * primary.heightScale * (fine1 + fine2));
-    let broken = amount * smoothstep(0.25, 0.75, texture);
-    return saturate((broken - 0.08) / 0.7);
-  }
-  let h = 0.25 * footprint;
-  var sum = 0.0;
-  for (var i = 0u; i < 4u; i++) {
-    let o = vec2f(select(-h, h, (i & 1u) == 1u), select(-h, h, (i & 2u) == 2u));
-    sum += saturate(oceanFoamSample(foamMap, foamSampler, primary.patchSize, p + o)
-      + scene.detail.w * oceanFoamSample(foamMap, foamSampler, detail.patchSize, realisticOceanDetailPosition(scene, p + o)));
-  }
-  return 0.25 * sum * 0.6;
-}
-
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let toEye = scene.cameraPosition - in.world;
   let distance = length(toEye);
   let view = toEye / distance;
-  // Rest-position metres covered by this pixel.
-  let footprint = max(length(dpdx(in.rest)), length(dpdy(in.rest)));
+  // Rest-position metres covered by this pixel: the square root of its area, and its long axis.
+  let ax = length(dpdx(in.rest));
+  let ay = length(dpdy(in.rest));
+  let footprint = sqrt(max(ax * ay, 1e-8));
+  let long = max(ax, ay);
 
-  let surface = realisticOceanNormal(field, fieldSampler, primary, detail, scene, in.rest, footprint);
-  let foam = foamAt(in.rest, footprint);
+  let surface = realisticOceanSurface(field0, field1, field2, fieldSampler, sea, scene, in.rest, footprint, long);
+  let n = surface.normal;
+  let sunDirection = normalize(sky.sunDirection);
+
+  // Foam density: the ocean-foam map (swell breaking and its trail) and this instant's compression
+  // of all drawn cascades (the shorter waves cresting).
+  let mapFoam = oceanFoamSample(foamMap, foamSampler, sea.patchSizes.x, in.rest);
+  // The compression of the swell and waves only: the amplified ripples would fold everywhere.
+  let crests = fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, vec3f(surface.weights.xy, 0.0), in.rest);
+  let instant = saturate((0.9 - crests.foam) / 0.14);
+  let density = saturate(max(mapFoam, instant));
+  // Whitecaps a few kilometres out are thinner than a pixel row: drop them before they speckle the horizon.
+  let foam = realisticOceanFoam(scene, density, in.rest, footprint) * (1.0 - smoothstep(800.0, 3000.0, distance));
 
   var material = shading;
   material.roughness = surface.roughness;
-  let sunDirection = normalize(sky.sunDirection);
-  let reflected = skyAtmosphereLuminance(sky, skyView, skySampler, oceanShadingReflect(surface.normal, view));
+  // Bubbles under and around the foam scatter light back: a paler blue-green halo.
+  let halo = saturate(density * 1.6) * (1.0 - foam);
+  material.scatterColor = shading.scatterColor + scene.bubbles.rgb * halo;
+
+  let r = oceanShadingReflect(n, view);
+  let skyR = skyAtmosphereLuminance(sky, skyView, skySampler, r);
+  let reflected = realisticOceanClouds(scene, r, 0.03 + 4.0 * max(length(dpdx(r)), length(dpdy(r))), sunDirection, in.sunLight, in.ambient, skyR);
   let light = OceanShadingLight(sunDirection, in.sunLight, reflected, in.ambient);
-  let water = oceanShadingWater(material, light, surface.normal, view, in.world.y);
+  var water = oceanShadingWater(material, light, n, view, in.world.y);
+  let fresnel = oceanShadingFresnel(max(dot(n, view), 1e-4), shading.f0);
+  // The glow of crests near the camera; far crests have lost the detail that shapes it.
+  let glowNear = 1.0 - smoothstep(150.0, 600.0, distance);
+  water += (1.0 - fresnel) * glowNear * realisticOceanGlow(scene, n, view, sunDirection, in.sunLight, in.world.y, 0.9, crests.foam);
+
   // Foam scatters light through its depth, so a whitecap on a slope facing away from a low sun is
   // still lit (wrapped: half the sunlight at grazing); ocean-shading lights it as a flat surface.
-  let wrap = saturate(0.5 + 0.5 * dot(surface.normal, sunDirection));
-  let foamLit = material.foamColor * (in.ambient + in.sunLight * (wrap / 3.141592653589793));
+  let wrap = saturate(0.5 + 0.5 * dot(n, sunDirection));
+  let foamLit = shading.foamColor * (in.ambient * 1.2 + in.sunLight * (wrap / PI));
   var color = mix(water, foamLit, foam);
 
   // Haze: far water fades into the sky just above the horizon in the same direction.
-  let horizon = normalize(vec3f(-view.x, 0.002, -view.z));
+  let horizon = normalize(vec3f(-view.x, 0.003, -view.z));
   let haze = 1.0 - exp2(-distance / scene.hazeDistance);
   color = mix(color, skyAtmosphereLuminance(sky, skyView, skySampler, horizon), haze);
 

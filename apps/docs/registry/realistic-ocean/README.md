@@ -1,6 +1,6 @@
 # realistic-ocean
 
-Open sea to the horizon under a real sky, with sun glitter, whitecaps and a soft glow around the sun. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-atmosphere](../sky-atmosphere) and [pyramid-bloom](../pyramid-bloom).
+Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-atmosphere](../sky-atmosphere) and [pyramid-bloom](../pyramid-bloom).
 
 ## Use
 ```ts
@@ -18,10 +18,10 @@ frameLoop(gpu, (frame) => {
 | Name | Default | What it changes |
 | --- | --- | --- |
 | `sunDirection` | required | From the eye towards the sun, y up. |
-| `exposure` | 2.8 | Brightness; it already follows the sun, so noon and dusk both read. |
-| `windSpeed`, `windDirection` | 13, 18 degrees | Size and heading of the waves. |
-| `foamThreshold` | 0.87 | Higher gives more whitecaps. |
-| `bloomIntensity` | 0.02 | Glow around the sun and the glitter. |
+| `exposure` | 3 | Brightness; it already follows the sun, so noon and dusk both read. |
+| `windSpeed`, `windDirection` | 12, 18 degrees | Size and heading of the waves (and of the foam streaks). |
+| `foamThreshold` | 0.96 | Higher gives more whitecaps (Jacobian of the swell). |
+| `bloomIntensity` | 0.025 | Glow around the sun and the glitter. |
 All but `size` also go through `ocean.set({ ... })`; camera `fov` (vertical degrees) defaults to 40.
 ## Resize and cleanup
 ```ts
@@ -31,7 +31,9 @@ ocean.dispose();
 ## Keep in mind
 - Foam builds up over frames: pass the real `deltaSeconds` and call `ocean.reset()` after a jump in time.
 - Keep the camera at least 2 m above the sea, and move it slowly: the water mesh follows it.
-- Whitecaps facing away from a low sun are lit with a wrapped sun term here, not by `oceanShadingColor`.
-- A frame takes about 0.9 ms at 1600 x 900 on an Apple M5 Max; most of it is the 1.2 million vertices of the water.
+- Whitecaps are lit with a wrapped sun term and the crest glow is the glue's (`realisticOceanGlow`); ocean-shading draws reflection, glitter and body with `crestStrength: 0`.
+- Each cascade fades as a pixel outgrows its texels and its slope variance widens the glitter instead (`realisticOceanSurface`); the variances are measured for the default wind, so retune `SLOPE_VARIANCE` with another `windSpeed`.
+- The cascades turn the 15 m field fast: keep `time` under about ten minutes.
+- A frame takes about 1.2 ms at 1600 x 900 on an Apple M5 Max (three wave fields, 1.2 million vertices, about 40 texture samples per water pixel).
 ## Check
 `pnpm registry:check realistic-ocean --demo <dir>`
