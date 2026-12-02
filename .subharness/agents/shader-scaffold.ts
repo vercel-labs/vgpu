@@ -35,6 +35,9 @@ The caller's brief and contract. Read them first.
 - Batch independent checks.
 - Report contract gaps instead of silently changing the interface.
 - Use the caller's revision budget and preserve failed evidence.
+- When the task has shader maths to verify, write the CPU reference from the formulas in the contract. Do not read the shader to write it: the comparison is only worth something when the two were written independently.
+- Before you hand off, break the shader on purpose, one change at a time, in a temporary copy (a sign, a weight, a dropped factor, a swapped axis, a parameter ignored), and report which test catches each. A break that no test catches means a test is missing: add it.
+- A fresh worktree may lack build output: when a test fails before any test runs, build what it imports (\`pnpm --filter '@vgpu/adapter-node...' build\`) before diagnosing further.
 
 ## Limits
 - Own only the assigned files. Do not touch core packages or other workers' files.

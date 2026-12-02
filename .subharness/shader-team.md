@@ -47,6 +47,16 @@ correction identifies the revision, visible or measured defect, affected files, 
 acceptance check. Recheck affected behavior and necessary regressions, not the entire project
 without a reason. Reaching the budget is not acceptance (see the handoff contract).
 
+**The review bundle.** The lead gives the reviewer, in one place, the brief and the contract,
+every file of the change in full (not only a diff), the exact output of the checks, the captures,
+and the vgpu documentation pages the change relies on. A reviewer that has to say "I could not
+judge this, the file was not attached" was given an incomplete bundle.
+
+**Review the contract first.** Before any worker starts, an independent reviewer reads the
+contract alone and answers three questions: is the maths that of the cited source; which units,
+axes and signs does it fix; what would break for someone using the result. Design problems are
+cheap to fix at that point and expensive after the code exists.
+
 Group related mechanical work into a meaningful batch. Escalate unresolved math, architecture
 and resource-lifetime questions instead of repeatedly retrying them with the scaffold worker.
 Do not optimize geometry or change the art direction to conceal a shader failure.
