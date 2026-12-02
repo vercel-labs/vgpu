@@ -4,10 +4,18 @@
  * `fftOceanSample` is run through `sample-probe.wgsl` and compared with the same field on the CPU.
  * Skipped with a message when no native adapter can be acquired.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { effect, frame, init, target } from 'vgpu/node';
 
-import { createFftOcean, fftOceanSurfaceUniform, type FftOcean, type FftOceanOptions } from './fft-ocean';
+import {
+  createFftOcean,
+  createFftOceanReader,
+  fftOceanSurfaceUniform,
+  halfToFloat,
+  type FftOcean,
+  type FftOceanOptions,
+  type FftOceanReader,
+} from './fft-ocean';
 import probeShader from './sample-probe.wgsl';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
@@ -30,7 +38,7 @@ afterAll(() => {
 let mathTests = 0;
 
 /** Registers a test that needs the native adapter; without one it is skipped with a message that counts them. */
-function mathTest(name: string, body: (g: NodeGpu) => Promise<void>): void {
+function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout?: number): void {
   mathTests++;
   it(name, async (context) => {
     if (!gpu) {
@@ -39,7 +47,7 @@ function mathTest(name: string, body: (g: NodeGpu) => Promise<void>): void {
       );
     }
     await body(gpu!);
-  });
+  }, timeout);
 }
 
 const N = 256;
@@ -593,4 +601,437 @@ describe('fftOceanSample', () => {
       ocean.dispose();
     }
   });
+});
+
+// --- The CPU reader ---
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Bilinear sample of the reference field at the rest position (x, z), float64: the patch repeats, and
+ * texel (i, j) is centred at ((i + 0.5), (j + 0.5)) * patchSize / N. Unscaled (X, Y, Z).
+ */
+function referenceSample(field: Float64Array, patchSize: number, x: number, z: number): Vec3 {
+  const wrapped = (value: number) => (((value / patchSize) % 1) + 1) % 1;
+  const tx = wrapped(x) * N - 0.5;
+  const tz = wrapped(z) * N - 0.5;
+  const i0 = Math.floor(tx);
+  const j0 = Math.floor(tz);
+  const fx = tx - i0;
+  const fz = tz - j0;
+  const at = (i: number, j: number, c: number) => field[(((j + N) % N) * N + ((i + N) % N)) * 3 + c]!;
+  const out: Vec3 = [0, 0, 0];
+  for (let c = 0; c < 3; c++) {
+    out[c] =
+      (1 - fz) * ((1 - fx) * at(i0, j0, c) + fx * at(i0 + 1, j0, c)) +
+      fz * ((1 - fx) * at(i0, j0 + 1, c) + fx * at(i0 + 1, j0 + 1, c));
+  }
+  return out;
+}
+
+/** The displacement of the shader: (-X * choppy, Y * height, -Z * choppy). */
+function referenceScaled(field: Float64Array, patchSize: number, x: number, z: number): Vec3 {
+  const [X, Y, Z] = referenceSample(field, patchSize, x, z);
+  return [-X * CHOPPY_SCALE, Y * HEIGHT_SCALE, -Z * CHOPPY_SCALE];
+}
+
+/** The rest position that lands on the world point (x, z), found as `gerstnerHeightAt` does (8 iterations). */
+function referenceRest(field: Float64Array, patchSize: number, x: number, z: number): [number, number] {
+  let restX = x;
+  let restZ = z;
+  for (let i = 0; i < 8; i++) {
+    const d = referenceScaled(field, patchSize, restX, restZ);
+    restX -= restX + d[0] - x;
+    restZ -= restZ + d[2] - z;
+  }
+  return [restX, restZ];
+}
+
+function referenceHeight(field: Float64Array, patchSize: number, x: number, z: number): number {
+  const [restX, restZ] = referenceRest(field, patchSize, x, z);
+  return referenceScaled(field, patchSize, restX, restZ)[1];
+}
+
+/** Unit normal of the displaced surface at the world point, from central differences one texel apart. */
+function referenceNormal(field: Float64Array, patchSize: number, x: number, z: number): Vec3 {
+  const [rx, rz] = referenceRest(field, patchSize, x, z);
+  const h = patchSize / N;
+  const xp = referenceScaled(field, patchSize, rx + h, rz);
+  const xm = referenceScaled(field, patchSize, rx - h, rz);
+  const zp = referenceScaled(field, patchSize, rx, rz + h);
+  const zm = referenceScaled(field, patchSize, rx, rz - h);
+  const tangentX: Vec3 = [1 + (xp[0] - xm[0]) / (2 * h), (xp[1] - xm[1]) / (2 * h), (xp[2] - xm[2]) / (2 * h)];
+  const tangentZ: Vec3 = [(zp[0] - zm[0]) / (2 * h), (zp[1] - zm[1]) / (2 * h), 1 + (zp[2] - zm[2]) / (2 * h)];
+  // normal = tangentZ x tangentX, pointing up
+  let n: Vec3 = [
+    tangentZ[1] * tangentX[2] - tangentZ[2] * tangentX[1],
+    tangentZ[2] * tangentX[0] - tangentZ[0] * tangentX[2],
+    tangentZ[0] * tangentX[1] - tangentZ[1] * tangentX[0],
+  ];
+  if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
+  const length = Math.hypot(...n);
+  return [n[0] / length, n[1] / length, n[2] / length];
+}
+
+/** `count` world points spread over -300 .. 300 m (more than a patch, so the wrap is used), the same every run. */
+function worldPoints(count: number, salt: number): [number, number][] {
+  return Array.from({ length: count }, (_, i) => [(random(i, 0, 100 + salt) * 2 - 1) * 300, (random(i, 1, 100 + salt) * 2 - 1) * 300]);
+}
+
+async function until(condition: () => boolean, what: string, timeoutMs = 3000): Promise<void> {
+  const start = performance.now();
+  while (!condition()) {
+    if (performance.now() - start > timeoutMs) throw new Error(`timed out after ${timeoutMs} ms waiting for ${what}`);
+    await sleep(2);
+  }
+}
+
+/** Spies on the reads of `ocean.texture` (the reader reads raw bytes) and keeps what each one returned. */
+function spyOnReads(ocean: FftOcean, onRead?: (arrived: Promise<unknown>) => void) {
+  const color = ocean.texture.color;
+  const original = color.read.bind(color);
+  const spy = vi.spyOn(color, 'read').mockImplementation((...args) => {
+    const result = original(...args);
+    onRead?.(result);
+    return result;
+  });
+  return {
+    spy,
+    /** The raw bytes of the n-th read (0-based), once they have arrived. */
+    result: async (index: number): Promise<Uint8Array> => {
+      await until(() => spy.mock.results.length > index, `read ${index} to start`);
+      return (await spy.mock.results[index]!.value) as Uint8Array;
+    },
+  };
+}
+
+/** The floats of raw `rgba16float` bytes, decoded with the reader's own table. */
+function decodeHalves(bytes: Uint8Array): Float32Array {
+  return Float32Array.from(new Uint16Array(bytes.slice().buffer), (bits) => halfToFloat(bits));
+}
+
+/** Encodes `ocean` at `time` and calls `reader.capture` inside the same frame, as an app would. */
+function step(g: NodeGpu, ocean: FftOcean, reader: FftOceanReader, time: number): void {
+  frame(g, (current) => {
+    ocean.encode(current, time);
+    reader.capture(current, time);
+  });
+}
+
+/** An ocean with default options and a reader that holds copies taken at `times`, one read each. */
+async function oceanWithCopies(g: NodeGpu, times: number[], rate = 10) {
+  const ocean = await createFftOcean(g);
+  const reads = spyOnReads(ocean);
+  const reader = createFftOceanReader(ocean, { rate });
+  for (const [index, time] of times.entries()) {
+    step(g, ocean, reader, time);
+    await reads.result(index);
+    await sleep(5); // the reader stores the result in a later turn
+  }
+  expect(reader.ready).toBe(true);
+  return { ocean, reader, reads };
+}
+
+describe('the CPU reader against the CPU reference', () => {
+  const TIME = 7.3;
+
+  mathTest('a copy, decoded, equals `ocean.texture` read directly with `readFloats`, value by value', async (g) => {
+    const { ocean, reader, reads } = await oceanWithCopies(g, [TIME]);
+    try {
+      const bytes = await reads.result(0);
+      // The raw bytes are what the reader assumes: N * N texels of 4 half floats, rows not padded.
+      expect(bytes).toHaveLength(N * N * 4 * 2);
+      const copy = decodeHalves(bytes);
+      const direct = await ocean.texture.color.readFloats({ mipLevel: 0, region: 'all' });
+      expect(copy).toHaveLength(N * N * 4);
+      expect(firstDifference(copy, direct)).toBe(-1);
+      // And it is the field of the time that was captured: the reference at TIME is close to it.
+      const result = compare(copy, reference(DEFAULTS, TIME));
+      expect(result.worstRatio).toBeLessThanOrEqual(1);
+    } finally {
+      reader.dispose();
+      ocean.dispose();
+    }
+  });
+
+  mathTest('at the exact time of a copy, `heightAt` at 64 world points is within 2 cm of the reference', async (g) => {
+    const { ocean, reader } = await oceanWithCopies(g, [TIME]);
+    try {
+      const field = reference(DEFAULTS, TIME);
+      let worst = 0;
+      let range = [Infinity, -Infinity];
+      for (const [x, z] of worldPoints(64, 1)) {
+        const want = referenceHeight(field, DEFAULTS.patchSize, x, z);
+        worst = Math.max(worst, Math.abs(reader.heightAt(x, z, TIME) - want));
+        range = [Math.min(range[0]!, want), Math.max(range[1]!, want)];
+      }
+      console.info(`fft-ocean reader at the copy time: worst height error ${(worst * 100).toFixed(2)} cm over 64 points; reference heights ${range[0]!.toFixed(2)} .. ${range[1]!.toFixed(2)} m`);
+      expect(range[1]! - range[0]!).toBeGreaterThan(1); // not a flat sea
+      expect(worst).toBeLessThan(0.02);
+    } finally {
+      reader.dispose();
+      ocean.dispose();
+    }
+  });
+
+  mathTest('blends two copies in time: halfway between them it is within 5% of the sea rms of the reference at that time', async (g) => {
+    const { ocean, reader } = await oceanWithCopies(g, [TIME, TIME + 0.1]);
+    try {
+      const field = reference(DEFAULTS, TIME + 0.05);
+      const points = worldPoints(64, 4);
+      let squares = 0;
+      let seaSquares = 0;
+      for (const [x, z] of points) {
+        const error = reader.heightAt(x, z, TIME + 0.05) - referenceHeight(field, DEFAULTS.patchSize, x, z);
+        squares += error * error;
+        seaSquares += referenceHeight(field, DEFAULTS.patchSize, x, z) ** 2;
+      }
+      const rms = Math.sqrt(squares / points.length);
+      const seaRms = Math.sqrt(seaSquares / points.length);
+      console.info(`fft-ocean reader between two copies 0.1 s apart: rms error ${(rms * 100).toFixed(2)} cm, ${((100 * rms) / seaRms).toFixed(2)}% of the sea rms ${seaRms.toFixed(2)} m`);
+      expect(rms).toBeLessThan(0.05 * seaRms);
+    } finally {
+      reader.dispose();
+      ocean.dispose();
+    }
+  });
+
+  mathTest(
+    'over 3 simulated seconds at 60 frames per second with rate 10, the error of `heightAt` at the true time stays under 5% of the sea rms',
+    async (g) => {
+      const FRAMES = 180;
+      const sampleFrames = Array.from({ length: 13 }, (_, k) => 13 * (k + 1)); // phases spread over the read interval
+      const points = worldPoints(32, 2);
+      // The references come first: the loop below is paced in real time.
+      const fields = new Map(sampleFrames.map((index) => [index, reference(DEFAULTS, index / 60)]));
+      const ocean = await createFftOcean(g);
+      // The time noted by the latest `capture` when each read starts is the time the copy is stamped with;
+      // `arrived` lists those times in the order the copies arrived. Holding the newest copy means asking
+      // the reader for exactly the time of the last one.
+      let simTime = 0;
+      const startedAt: number[] = [];
+      const arrived: number[] = [];
+      const reads = spyOnReads(ocean, (result) => {
+        const stamp = simTime;
+        startedAt.push(stamp);
+        void result.then(() => arrived.push(stamp));
+      });
+      const reader = createFftOceanReader(ocean, { rate: 10 });
+      try {
+        let errorSquares = 0;
+        let holdSquares = 0;
+        let seaSquares = 0;
+        let worst = 0;
+        let samples = 0;
+        const start = performance.now();
+        for (let index = 0; index < FRAMES; index++) {
+          const time = index / 60;
+          simTime = time;
+          step(g, ocean, reader, time);
+          const field = fields.get(index);
+          if (field) {
+            expect(reader.ready, `the reader has a copy by frame ${index}`).toBe(true);
+            const newest = arrived[arrived.length - 1]!;
+            for (const [x, z] of points) {
+              const want = referenceHeight(field, DEFAULTS.patchSize, x, z);
+              const error = reader.heightAt(x, z, time) - want;
+              const holdError = reader.heightAt(x, z, newest) - want;
+              holdSquares += holdError * holdError;
+              errorSquares += error * error;
+              seaSquares += want * want;
+              worst = Math.max(worst, Math.abs(error));
+              samples++;
+            }
+          }
+          const wait = start + ((index + 1) * 1000) / 60 - performance.now();
+          if (wait > 0) await sleep(wait);
+        }
+        const rms = Math.sqrt(errorSquares / samples);
+        const holdRms = Math.sqrt(holdSquares / samples);
+        const seaRms = Math.sqrt(seaSquares / samples);
+        console.info(
+          `fft-ocean reader over 3 s at 60 fps, rate 10 (${reads.spy.mock.calls.length} reads, ${samples} samples): ` +
+            `rms error ${rms.toFixed(4)} m (${((100 * rms) / seaRms).toFixed(2)}% of the sea rms ${seaRms.toFixed(3)} m), ` +
+            `worst ${worst.toFixed(4)} m (${((100 * worst) / seaRms).toFixed(2)}% of it); ` +
+            `holding the newest copy instead: rms ${holdRms.toFixed(4)} m (${((100 * holdRms) / seaRms).toFixed(2)}%), ratio ${(rms / holdRms).toFixed(3)}`,
+        );
+        expect(startedAt.length).toBe(reads.spy.mock.calls.length);
+        expect(reads.spy.mock.calls.length).toBeGreaterThanOrEqual(25);
+        expect(reads.spy.mock.calls.length).toBeLessThanOrEqual(31);
+        expect(rms).toBeLessThan(0.05 * seaRms);
+        // Holding the newest copy instead of blending gives an rms of 4% of the sea but a worst of 15%.
+        expect(worst).toBeLessThan(0.05 * seaRms);
+        // A reader that holds one copy has the error of holding it; the blend must be several times better.
+        expect(rms).toBeLessThan(holdRms / 3);
+      } finally {
+        reader.dispose();
+        ocean.dispose();
+      }
+    },
+    120_000,
+  );
+
+  mathTest('wraps every patchSize, and `normalAt` is a unit vector within 0.05 of the reference normal', async (g) => {
+    const { ocean, reader } = await oceanWithCopies(g, [TIME]);
+    try {
+      const field = reference(DEFAULTS, TIME);
+      let worstWrap = 0;
+      let worstLength = 0;
+      let worstNormal = 0;
+      let leaning = 0;
+      for (const [x, z] of worldPoints(64, 3)) {
+        const here = reader.heightAt(x, z, TIME);
+        worstWrap = Math.max(worstWrap, Math.abs(reader.heightAt(x + DEFAULTS.patchSize, z, TIME) - here), Math.abs(reader.heightAt(x, z - 2 * DEFAULTS.patchSize, TIME) - here));
+        const normal = reader.normalAt(x, z, TIME);
+        const want = referenceNormal(field, DEFAULTS.patchSize, x, z);
+        worstLength = Math.max(worstLength, Math.abs(Math.hypot(...normal) - 1));
+        worstNormal = Math.max(worstNormal, Math.hypot(normal[0] - want[0], normal[1] - want[1], normal[2] - want[2]));
+        leaning = Math.max(leaning, Math.hypot(want[0], want[2]));
+      }
+      console.info(`fft-ocean reader: wrap difference ${worstWrap.toExponential(2)} m, normal length error ${worstLength.toExponential(2)}, worst normal difference ${worstNormal.toFixed(4)} (steepest reference normal leans ${leaning.toFixed(2)})`);
+      expect(leaning).toBeGreaterThan(0.1); // the normals are not all (0, 1, 0)
+      expect(worstWrap).toBeLessThan(1e-4);
+      expect(worstLength).toBeLessThan(1e-9);
+      expect(worstNormal).toBeLessThan(0.05);
+    } finally {
+      reader.dispose();
+      ocean.dispose();
+    }
+  });
+});
+
+describe('the half float decode of the reader', () => {
+  mathTest('`halfToFloat` gives the library\'s float for all 65,536 half values, bit for bit', async (g) => {
+    // A 256 x 256 r16float texture holding every 16-bit pattern once, read back as floats by the library.
+    const holder = g.device.createTexture({
+      kind: '2d',
+      size: [256, 256],
+      format: 'r16float',
+      usage: ['copy_src', 'copy_dst'],
+      label: 'fft-ocean-half-values',
+    });
+    try {
+      const patterns = Uint16Array.from({ length: 65536 }, (_, index) => index);
+      g.gpu.queue.writeTexture({ texture: holder.gpu }, patterns, { bytesPerRow: 256 * 2 }, [256, 256]);
+      const expected = await holder.readFloats({ mipLevel: 0, region: 'all' });
+      expect(expected).toHaveLength(65536);
+      const raw = await holder.read({ mipLevel: 0, region: 'all' });
+      // The texture kept the patterns we wrote (the check is only as good as its input).
+      expect(firstDifference(new Uint16Array(raw.slice().buffer), patterns)).toBe(-1);
+      const differences: number[] = [];
+      for (let bits = 0; bits < 65536; bits++) {
+        // Object.is: the same number, the same sign of zero, NaN where the library has NaN.
+        if (!Object.is(halfToFloat(bits), expected[bits]!)) differences.push(bits);
+      }
+      expect(differences.slice(0, 8).map((bits) => bits.toString(16))).toEqual([]);
+      expect(halfToFloat(0x3c00)).toBe(1);
+      expect(halfToFloat(0xc000)).toBe(-2);
+      expect(Object.is(halfToFloat(0x8000), -0)).toBe(true);
+      expect(halfToFloat(0x7c00)).toBe(Infinity);
+      expect(halfToFloat(0x0001)).toBe(2 ** -24);
+      expect(Number.isNaN(halfToFloat(0x7e00))).toBe(true);
+    } finally {
+      holder.destroy();
+    }
+  });
+});
+
+describe('the CPU reader against the surface the shader draws', () => {
+  const TIME = 7.3;
+
+  mathTest(
+    '`heightAt` at the position `fftOceanSample` gives for a rest point is the height of that position, also at the most compressed texels',
+    async (g) => {
+      const { ocean, reader } = await oceanWithCopies(g, [TIME]);
+      const output = target(g, { size: [PROBES, PROBES], format: 'rgba32float' });
+      const probe = effect(g, probeShader, { label: 'fft-ocean-reader-probe' });
+      try {
+        probe.set({
+          ocean: fftOceanSurfaceUniform(ocean, { height: HEIGHT_SCALE, choppy: CHOPPY_SCALE }),
+          field: ocean.texture,
+          fieldSampler: ocean.sampler,
+        });
+        const run = async (shift: [number, number]): Promise<Float32Array> => {
+          probe.set({ probe: { shift, mode: MODE_POSITION, _pad: 0 } });
+          frame(g, (current) => current.pass(output, probe));
+          return output.color.readFloats({ mipLevel: 0, region: 'all' });
+        };
+
+        // The Jacobian of every texel as the shader computes it (forward differences one texel apart), from the
+        // field the shader samples.
+        const field = await ocean.texture.color.readFloats({ mipLevel: 0, region: 'all' });
+        const spacing = ocean.patchSize / N;
+        const at = (i: number, j: number): Vec3 => {
+          const cell = (((j + N) % N) * N + ((i + N) % N)) * 4;
+          return scaled([field[cell]!, field[cell + 1]!, field[cell + 2]!]);
+        };
+        const jacobian = new Float64Array(N * N);
+        for (let j = 0; j < N; j++) {
+          for (let i = 0; i < N; i++) {
+            const c = at(i, j);
+            const east = at(i + 1, j);
+            const south = at(i, j + 1);
+            jacobian[j * N + i] = (1 + (east[0] - c[0]) / spacing) * (1 + (south[2] - c[2]) / spacing) - ((south[0] - c[0]) / spacing) * ((east[2] - c[2]) / spacing);
+          }
+        }
+        const order = Array.from({ length: N * N }, (_, index) => index).sort((a, b) => jacobian[a]! - jacobian[b]!);
+        const lowest = order.slice(0, 8);
+
+        interface Worst {
+          error: number;
+          rest: [number, number];
+          position: Vec3;
+          jacobian: number;
+          label: string;
+        }
+        const worst: Worst = { error: 0, rest: [0, 0], position: [0, 0, 0], jacobian: NaN, label: 'none' };
+        const worstAtMinimum: Worst = { error: 0, rest: [0, 0], position: [0, 0, 0], jacobian: NaN, label: 'none' };
+        let count = 0;
+        const check = (label: string, texelX: number, texelZ: number, position: Vec3, record: Worst) => {
+          const error = Math.abs(reader.heightAt(position[0], position[2], TIME) - position[1]);
+          count++;
+          if (error >= record.error) {
+            Object.assign(record, {
+              error,
+              rest: [(texelX + 0.5) * spacing, (texelZ + 0.5) * spacing],
+              position,
+              jacobian: jacobian[texelZ * N + texelX]!,
+              label,
+            });
+          }
+        };
+
+        // 1024 probes of the grid, at texel centres (8 i + 3, 8 j + 3).
+        const positions = await run([0.5, 0.5]);
+        for (let j = 0; j < PROBES; j++) {
+          for (let i = 0; i < PROBES; i++) {
+            const index = (j * PROBES + i) * 4;
+            check(`grid probe (${i}, ${j})`, 8 * i + 3, 8 * j + 3, [positions[index]!, positions[index + 1]!, positions[index + 2]!], worst);
+          }
+        }
+        // The 8 texels with the lowest Jacobian of the patch, each placed under probe (0, 0) by a shift.
+        for (const [rank, texel] of lowest.entries()) {
+          const texelX = texel % N;
+          const texelZ = Math.floor(texel / N);
+          const one = await run([texelX + 0.5 - 3, texelZ + 0.5 - 3]);
+          const position: Vec3 = [one[0]!, one[1]!, one[2]!];
+          check(`lowest Jacobian #${rank + 1}, texel (${texelX}, ${texelZ})`, texelX, texelZ, position, rank === 0 ? worstAtMinimum : worst);
+          if (rank === 0) check('lowest Jacobian #1, texel', texelX, texelZ, position, worst);
+        }
+        const describe = (record: Worst) =>
+          `${(record.error * 1e6).toFixed(1)} um at ${record.label}, rest (${record.rest[0].toFixed(1)}, ${record.rest[1].toFixed(1)}) m, drawn position (${record.position.map((v) => v.toFixed(2)).join(', ')}), Jacobian ${record.jacobian.toFixed(3)}`;
+        console.info(
+          `fft-ocean reader vs drawn surface at ${TIME} s, ${count} points (1024 grid probes and the 8 lowest-Jacobian texels; lowest Jacobian of the patch ${jacobian[lowest[0]!]!.toFixed(3)}): ` +
+            `worst ${describe(worst)}; at the most compressed texel ${describe(worstAtMinimum)}`,
+        );
+        expect(jacobian[lowest[0]!]!).toBeLessThan(0.9); // the patch has compressed crests: not a trivial test
+        expect(worstAtMinimum.error).toBeLessThan(0.02);
+        expect(worst.error).toBeLessThan(0.02);
+      } finally {
+        probe.dispose();
+        reader.dispose();
+        ocean.dispose();
+      }
+    },
+  );
 });

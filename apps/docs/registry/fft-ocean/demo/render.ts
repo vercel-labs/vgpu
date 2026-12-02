@@ -12,6 +12,13 @@
  *   median frame ms: <n>
  *   adapter: <name>
  *
+ * It then runs frames 0 to 95 at 60 per second with a CPU reader (`createFftOceanReader`) capturing
+ * after each `encode`, and writes `ocean-buoys.png`: the sea at t = 95 / 60 s with 26 markers
+ * (`buoys.wgsl`, cubes of 0.4 m) at `(x, heightAt(x, z, t), z)`: a 5 x 5 grid 20 m apart and one at the
+ * steepest point of the patch in view. It queries at that time without waiting for the last read, so
+ * the answers are the reader's usual ones, a little behind the field, and the markers sit on the
+ * surface the shader draws.
+ *
  * A frame is `ocean.encode` (one compute pass of 3 kernels, one bake pass) plus the draw of the grid.
  * The time is wall-clock milliseconds from encoding the frame to the GPU finishing it
  * (`gpu.settled()`), so it includes submit latency; it is not a GPU timestamp.
@@ -42,6 +49,11 @@ const FRAMES = 120;
 const WARMUP_FRAMES = 10;
 const CAPTURE_TIMES = [0, 1.5];
 const FOAM_THRESHOLD = 1.05;
+const BUOY_FRAME = 95;
+const BUOY_TIME = BUOY_FRAME / 60;
+const BUOY_SPACING = 20;
+const BUOY_HALF_SIZE = 0.2;
+const HEIGHT_SCALE = 34;
 const EYE: Vec3 = [0, 22, 120];
 // Linear colour of the empty background (the demo has no sky); the sRGB target encodes it on write.
 const BACKGROUND: [number, number, number, number] = [0.02, 0.03, 0.05, 1];
@@ -144,10 +156,13 @@ async function loadFftOcean(): Promise<typeof import('../fft-ocean')> {
   }
 }
 
-const { createFftOcean, fftOceanSurfaceUniform } = await loadFftOcean();
+const { createFftOcean, createFftOceanReader, fftOceanSurfaceUniform } = await loadFftOcean();
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const surfaceEntry = fileURLToPath(new URL('./surface.wgsl', import.meta.url));
 const surfaceShader = prepareShader(await resolveShader({ entry: surfaceEntry }), surfaceEntry);
+const buoysEntry = fileURLToPath(new URL('./buoys.wgsl', import.meta.url));
+const buoysShader = prepareShader(await resolveShader({ entry: buoysEntry }), buoysEntry);
 
 const gpu = await init();
 try {
@@ -193,6 +208,82 @@ try {
   }
   console.log(`median frame ms: ${median(timings).toFixed(3)}`);
   console.log(`adapter: ${adapterName(gpu.gpu)}`);
+
+  // The reader: run the loop, paced like a 60 Hz display, to frame BUOY_FRAME, with a capture after each
+  // encode. The reads are counted through the texture only to report how many there were.
+  const color = ocean.texture.color;
+  const readBytes = color.read.bind(color);
+  let readsStarted = 0;
+  let readsDone = 0;
+  color.read = (...args) => {
+    readsStarted++;
+    return readBytes(...args).finally(() => void readsDone++);
+  };
+  const reader = createFftOceanReader(ocean);
+  const loopStart = performance.now();
+  for (let index = 0; index <= BUOY_FRAME; index++) {
+    const time = index / 60;
+    frame(gpu, (current) => {
+      ocean.encode(current, time);
+      reader.capture(current, time);
+      current.pass(output, surface);
+    });
+    const wait = loopStart + ((index + 1) * 1000) / 60 - performance.now();
+    if (wait > 0) await sleep(wait);
+  }
+  // No wait for the last read: it may still be running, and the reader answers from the copies it has.
+  if (!reader.ready) throw new Error('the reader has no copy of the field after the loop');
+  console.log(`reader: ${readsStarted} reads started, ${readsDone} arrived, in ${BUOY_FRAME + 1} frames, ready ${reader.ready}`);
+
+  // The steepest point in view: the texel with the largest slope of the scaled height (central differences
+  // one texel apart), among those whose rest position, moved by whole patches to lie nearest the origin,
+  // is inside x in [-60, 60], z in [-80, 40] m (the patch is wider than the view).
+  const field = await ocean.texture.color.readFloats({ mipLevel: 0, region: 'all' });
+  const cells = 256;
+  const spacing = ocean.patchSize / cells;
+  const heightOf = (i: number, j: number) => field[(((j + cells) % cells) * cells + ((i + cells) % cells)) * 4 + 1]! * HEIGHT_SCALE;
+  const nearest = (value: number) => value - ocean.patchSize * Math.round(value / ocean.patchSize);
+  let steepest = { slope: -1, x: 0, z: 0 };
+  for (let j = 0; j < cells; j++) {
+    for (let i = 0; i < cells; i++) {
+      const x = nearest((i + 0.5) * spacing);
+      const z = nearest((j + 0.5) * spacing);
+      if (x < -60 || x > 60 || z < -80 || z > 40) continue;
+      const slope = Math.hypot(heightOf(i + 1, j) - heightOf(i - 1, j), heightOf(i, j + 1) - heightOf(i, j - 1)) / (2 * spacing);
+      if (slope > steepest.slope) steepest = { slope, x, z };
+    }
+  }
+  console.log(`steepest point in view: rest (${steepest.x.toFixed(1)}, ${steepest.z.toFixed(1)}) m, slope ${steepest.slope.toFixed(3)}`);
+
+  const markers: number[][] = [];
+  for (let row = -2; row <= 2; row++) {
+    for (let column = -2; column <= 2; column++) {
+      const x = column * BUOY_SPACING;
+      const z = row * BUOY_SPACING;
+      markers.push([x, reader.heightAt(x, z, BUOY_TIME), z, BUOY_HALF_SIZE]);
+    }
+  }
+  markers.push([steepest.x, reader.heightAt(steepest.x, steepest.z, BUOY_TIME), steepest.z, BUOY_HALF_SIZE]);
+  const buoys = draw(gpu, {
+    shader: buoysShader,
+    vertices: 36,
+    instances: markers.length,
+    cull: 'none',
+    label: 'fft-ocean-demo-buoys',
+    set: { buoys: { viewProjection: viewProjection(WIDTH / HEIGHT), markers } },
+  });
+  frame(gpu, (current) => {
+    ocean.encode(current, BUOY_TIME);
+    current.pass(output, surface);
+    current.pass({ target: output, clear: false }, buoys);
+  });
+  const buoyPixels = await output.color.read({ mipLevel: 0, region: 'all' });
+  const buoyPng = new PNG({ width: WIDTH, height: HEIGHT });
+  buoyPng.data.set(buoyPixels);
+  const buoyFile = path.join(outputDir, 'ocean-buoys.png');
+  writeFileSync(buoyFile, PNG.sync.write(buoyPng));
+  console.log(`wrote ${buoyFile}`);
+  reader.dispose();
   ocean.dispose();
 } finally {
   gpu.dispose();

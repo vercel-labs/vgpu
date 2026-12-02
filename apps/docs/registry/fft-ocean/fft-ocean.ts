@@ -15,6 +15,11 @@
  * The module never calls `frame()` or `frameLoop()`, never reads the clock, never presents and never
  * submits on its own: every dispatch goes through `frame.computePass` and the bake through
  * `frame.pass`. The field for a given `time` depends only on the parameters, not on earlier calls.
+ *
+ * `createFftOceanReader` is the one thing here that works outside the frame: it copies the field to
+ * the CPU after the frame that encoded it has been submitted, so TypeScript can ask for the water
+ * height at a world point. It never opens a frame and never dispatches or draws. The copy is the raw
+ * 16-bit texels (`texture.color.read`); a query decodes only the texels it touches.
  */
 import { compute, effect, sampler, storage, target } from 'vgpu';
 import type { Compute, Effect, Frame, Gpu, StorageBuffer, Target } from 'vgpu';
@@ -93,6 +98,13 @@ const VEC4_BYTES = N * N * 4 * 4;
 const SPECTRUM_GROUPS = N / 8;
 
 type Destroyable = { destroy?: () => void };
+
+/**
+ * Called by `set()` when a parameter really changed, so a reader can drop its copies of the old
+ * field. Not part of the `FftOcean` interface; a reader of an object that did not come from
+ * `createFftOcean` still notices a new `patchSize` by comparing it.
+ */
+const changeListeners = new WeakMap<object, Set<() => void>>();
 
 /**
  * Creates the field and compiles its four compute pipelines. Resolves once they are compiled, so
@@ -195,7 +207,7 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     if (disposed) throw new Error(`fft-ocean: ${where} called after dispose().`);
   }
 
-  return {
+  const instance: FftOcean = {
     encode(frame, time) {
       live('encode');
       if (!Number.isFinite(time)) throw new Error(`fft-ocean: time must be a finite number of seconds, got ${time}.`);
@@ -218,22 +230,28 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       if (values.windSpeed !== undefined) assertPositive('windSpeed', values.windSpeed);
       if (values.amplitude !== undefined) assertNonNegative('amplitude', values.amplitude);
       if (values.patchSize !== undefined) assertPositive('patchSize', values.patchSize);
+      let changed = false;
       if (nextDirection && (nextDirection[0] !== windDirection[0] || nextDirection[1] !== windDirection[1])) {
         windDirection = nextDirection;
         spectrumStale = true;
+        changed = true;
       }
       if (values.windSpeed !== undefined && values.windSpeed !== windSpeed) {
         windSpeed = values.windSpeed;
         spectrumStale = true;
+        changed = true;
       }
       if (values.amplitude !== undefined && values.amplitude !== amplitude) {
         amplitude = values.amplitude;
         spectrumStale = true;
+        changed = true;
       }
       if (values.patchSize !== undefined && values.patchSize !== patchSize) {
         patchSize = values.patchSize;
         spectrumStale = true;
+        changed = true;
       }
+      if (changed) for (const listener of changeListeners.get(instance) ?? []) listener();
     },
     dispose() {
       if (disposed) return;
@@ -250,6 +268,8 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     },
     resolution: N,
   };
+  changeListeners.set(instance, new Set());
+  return instance;
 }
 
 /**
@@ -266,6 +286,354 @@ export function fftOceanSurfaceUniform(
     choppyScale: scale.choppy ?? DEFAULT_CHOPPY_SCALE,
     _pad: 0,
   };
+}
+
+export interface FftOceanReaderOptions {
+  /** Reads of the field per second of the `time` given to `capture`. Default 10. */
+  rate?: number;
+  /** Same scale as the surface uniform's height. Default 34. */
+  height?: number;
+  /** Same scale as the surface uniform's choppy. Default 14. */
+  choppy?: number;
+}
+
+export interface FftOceanReader {
+  /**
+   * Call it right after every `ocean.encode(frame, time)`, with the same `frame` and `time`. Starts a
+   * read of `ocean.texture` when one is due (the first call, then once every `1 / rate` seconds of
+   * `time`) and none is running. The read starts after the frame has been submitted and finished
+   * (`frame.done`); `capture` never opens a frame and never dispatches or draws.
+   *
+   * Every call notes its `time`, also when no read starts, and a copy is stamped with the latest time
+   * noted when its read starts: if a later frame was submitted before then, the copy holds that
+   * frame's field and gets that frame's time. If you cancel the frame, the copy holds the field of
+   * an earlier `encode` under the later time. A read that failed (or came back with an unexpected
+   * layout) is thrown from the next `capture` call, once.
+   */
+  capture(frame: Frame, time: number): void;
+  /**
+   * Water height in metres at a world point, `time` seconds into the sea. 0 until `ready`. It
+   * comes from the two newest copies, blended in time; a copy is at most one read interval plus
+   * the read latency old, so the answer can be that stale.
+   */
+  heightAt(x: number, z: number, time: number): number;
+  /** Unit surface normal at a world point, from the same copies. (0, 1, 0) until `ready`. */
+  normalAt(x: number, z: number, time: number): [number, number, number];
+  /** True once a first copy of the field has arrived (and after a parameter change, once a new one has). */
+  readonly ready: boolean;
+  /** Stops reading and forgets the copies. A read that is still running is ignored when it arrives. */
+  dispose(): void;
+}
+
+const DEFAULT_READ_RATE = 10;
+/** Iterations of the rest-position solve in `heightAt`; as many as `gerstnerHeightAt` uses. */
+const REST_ITERATIONS = 8;
+/** Slack for a due time that is one rounding error short, e.g. 0.30000000000000004 - 0.2. */
+const DUE_EPSILON = 1e-9;
+
+interface FieldCopy {
+  /** The `time` the field was encoded for. */
+  time: number;
+  /** `ocean.patchSize` when the copy was started. */
+  patchSize: number;
+  /** N * N texels of 4 half floats (X, Y, Z, W) as raw 16-bit values, unscaled, row z, column x. */
+  data: Uint16Array;
+}
+
+/** Bytes of the field as `texture.color.read` returns it: N * N texels of 4 half floats, rows not padded. */
+const FIELD_BYTES = N * N * 4 * 2;
+
+/** Every 16-bit pattern as the float it stands for; built on first use. */
+let halfTable: Float32Array | undefined;
+
+/**
+ * IEEE-754 binary16 to float, with a lookup table of all 65,536 patterns built once. Exact for every
+ * pattern, including subnormals, signed zeros, infinities and NaN. Exported so the tests can compare
+ * it with the library's own decode; the reader is its only user.
+ */
+export function halfToFloat(bits: number): number {
+  halfTable ??= buildHalfTable();
+  return halfTable[bits & 0xffff]!;
+}
+
+function buildHalfTable(): Float32Array {
+  const table = new Float32Array(65536);
+  for (let bits = 0; bits < 65536; bits++) {
+    const sign = bits & 0x8000 ? -1 : 1;
+    const exponent = (bits >> 10) & 0x1f;
+    const mantissa = bits & 0x3ff;
+    if (exponent === 0) table[bits] = sign * mantissa * 2 ** -24;
+    else if (exponent === 0x1f) table[bits] = mantissa === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN;
+    else table[bits] = sign * (mantissa + 1024) * 2 ** (exponent - 25);
+  }
+  return table;
+}
+
+const HOST_IS_LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+/**
+ * The 16-bit texels of the bytes `read` returned. Throws when the layout is not the expected one.
+ *
+ * It keeps a view of `bytes` and does not copy them: `Texture.read` returns the array that
+ * `Readback.readTexture` built for that call (`new Uint8Array(...)` at packages/core/src/readback.ts line 58,
+ * and line 174 on the mock adapter), so nothing else writes to it and it starts at byte 0 of its own
+ * buffer. A byte offset that is not even, or a big-endian host, falls back to reading 16-bit values one by one.
+ */
+function texelsOf(bytes: Uint8Array): Uint16Array {
+  if (bytes.byteLength !== FIELD_BYTES) {
+    throw new Error(
+      `fft-ocean: reading the field gave ${bytes.byteLength} bytes, expected ${FIELD_BYTES} (${N} x ${N} rgba16float, rows not padded).`,
+    );
+  }
+  if (HOST_IS_LITTLE_ENDIAN && bytes.byteOffset % 2 === 0) return new Uint16Array(bytes.buffer, bytes.byteOffset, N * N * 4);
+  const texels = new Uint16Array(N * N * 4);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let index = 0; index < texels.length; index++) texels[index] = view.getUint16(index * 2, true);
+  return texels;
+}
+
+/**
+ * Reads the sea from the CPU at a low rate, so a boat can float on it. See `FftOceanReader`.
+ *
+ * It keeps the two newest copies of the field with the time each was encoded for. A query blends
+ * them linearly in time, continuing the same line past the newest for at most one read interval and
+ * holding after that. In a copy, the displacement of a rest position is a bilinear sample that wraps
+ * every `patchSize`, scaled as in `fft-ocean.wgsl`: (-X * choppy, Y * height, -Z * choppy). The height
+ * at a world point solves for the rest position that lands on it, as `gerstnerHeightAt` does.
+ *
+ * A parameter change (`set` with a new wind or patch size) and `dispose` drop the copies, and the
+ * result of a read that was running at the time is ignored.
+ */
+export function createFftOceanReader(ocean: FftOcean, options: FftOceanReaderOptions = {}): FftOceanReader {
+  const rate = options.rate ?? DEFAULT_READ_RATE;
+  const heightScale = options.height ?? DEFAULT_HEIGHT_SCALE;
+  const choppyScale = options.choppy ?? DEFAULT_CHOPPY_SCALE;
+  assertPositive('reader rate', rate);
+  assertFinite('reader height', heightScale);
+  assertFinite('reader choppy', choppyScale);
+  const interval = 1 / rate;
+
+  let older: FieldCopy | undefined;
+  let newer: FieldCopy | undefined;
+  let reading = false;
+  let lastStart: number | undefined;
+  /** The `time` of the latest `capture` call. */
+  let latestTime = 0;
+  /** A read that failed, thrown by the next `capture`. */
+  let failure: { error: unknown } | undefined;
+  let disposed = false;
+  /** Bumped by every change that makes a read in flight obsolete. */
+  let generation = 0;
+
+  const forget = () => {
+    generation++;
+    older = undefined;
+    newer = undefined;
+    // The next capture, once the read that is running has ended, starts a read of the new field.
+    lastStart = undefined;
+  };
+  const listeners = changeListeners.get(ocean);
+  listeners?.add(forget);
+
+  const oceanAlive = (): boolean => {
+    try {
+      void ocean.texture;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const obsolete = (token: number, patchSize: number) =>
+    disposed || token !== generation || patchSize !== ocean.patchSize || !oceanAlive();
+
+  function accept(copy: FieldCopy): void {
+    if (newer && copy.time === newer.time) {
+      newer = copy;
+    } else if (newer && copy.time < newer.time) {
+      // The caller moved time backwards: the older copies belong to another stretch of time.
+      older = undefined;
+      newer = copy;
+    } else {
+      older = newer;
+      newer = copy;
+    }
+  }
+
+  async function read(done: Promise<void>, token: number, patchSize: number): Promise<void> {
+    try {
+      await done;
+      if (obsolete(token, patchSize)) return;
+      // The pixels are taken when `read` runs, so the stamp is the latest time noted right before it.
+      const time = latestTime;
+      const bytes = await ocean.texture.color.read({ mipLevel: 0, region: 'all' });
+      if (obsolete(token, patchSize)) return;
+      accept({ time, patchSize, data: texelsOf(bytes) });
+    } catch (error) {
+      // A read that fails because the field it asked for is gone is not an error; any other failure is
+      // kept for the next `capture`.
+      if (!obsolete(token, patchSize)) failure = { error };
+    } finally {
+      reading = false;
+    }
+  }
+
+  // Scratch for one query: the blend of the copies and the scaled displacement at a rest position.
+  const displaced = [0, 0, 0];
+  let from: FieldCopy | undefined;
+  let to: FieldCopy | undefined;
+  let along = 0;
+
+  /** Picks the copies and the weight of `to` for a query at `time`. */
+  function prepare(time: number): boolean {
+    if (!newer) return false;
+    if (!older) {
+      from = newer;
+      to = newer;
+      along = 0;
+      return true;
+    }
+    const span = newer.time - older.time;
+    const last = Math.min(time, newer.time + interval);
+    from = older;
+    to = newer;
+    along = Math.max(0, (last - older.time) / span);
+    return true;
+  }
+
+  /** Scaled displacement of the rest position (x, z), blended in time, into `displaced`. */
+  function displacementAt(x: number, z: number): void {
+    const a = from!;
+    const b = to!;
+    sample(a, x, z, displaced);
+    if (along !== 0) {
+      const ax = displaced[0]!;
+      const ay = displaced[1]!;
+      const az = displaced[2]!;
+      sample(b, x, z, displaced);
+      displaced[0] = ax + along * (displaced[0]! - ax);
+      displaced[1] = ay + along * (displaced[1]! - ay);
+      displaced[2] = az + along * (displaced[2]! - az);
+    }
+    displaced[0] = -displaced[0]! * choppyScale;
+    displaced[1] = displaced[1]! * heightScale;
+    displaced[2] = -displaced[2]! * choppyScale;
+  }
+
+  /** Rest position of the latest `solveRest`. */
+  let restX = 0;
+  let restZ = 0;
+
+  /** Finds the rest position that the displacement carries onto the world point (x, z), into `restX`, `restZ`. */
+  function solveRest(x: number, z: number): void {
+    restX = x;
+    restZ = z;
+    if (choppyScale === 0) return;
+    for (let i = 0; i < REST_ITERATIONS; i++) {
+      displacementAt(restX, restZ);
+      restX = x - displaced[0]!;
+      restZ = z - displaced[2]!;
+    }
+  }
+
+  return {
+    capture(frame, time) {
+      if (!Number.isFinite(time)) throw new Error(`fft-ocean: reader time must be a finite number of seconds, got ${time}.`);
+      // Noted on every call, also when no read starts: the stamp of the copy is taken when its read starts.
+      latestTime = time;
+      if (disposed) return;
+      if (failure) {
+        const { error } = failure;
+        failure = undefined;
+        throw error;
+      }
+      if (reading) return;
+      // Due on the first call, and again once `interval` seconds of the given time have passed.
+      if (lastStart !== undefined && time >= lastStart && time - lastStart < interval - DUE_EPSILON) return;
+      reading = true;
+      lastStart = time;
+      void read(frame.done, generation, ocean.patchSize);
+    },
+    heightAt(x, z, time) {
+      if (!prepare(time)) return 0;
+      solveRest(x, z);
+      displacementAt(restX, restZ);
+      return displaced[1]!;
+    },
+    normalAt(x, z, time) {
+      if (!prepare(time)) return [0, 1, 0];
+      solveRest(x, z);
+      const rx = restX;
+      const rz = restZ;
+      // Tangents of the displaced surface from central differences one texel apart.
+      const step = from!.patchSize / N;
+      displacementAt(rx + step, rz);
+      const [xpx, xpy, xpz] = [displaced[0]!, displaced[1]!, displaced[2]!];
+      displacementAt(rx - step, rz);
+      const [xmx, xmy, xmz] = [displaced[0]!, displaced[1]!, displaced[2]!];
+      displacementAt(rx, rz + step);
+      const [zpx, zpy, zpz] = [displaced[0]!, displaced[1]!, displaced[2]!];
+      displacementAt(rx, rz - step);
+      const [zmx, zmy, zmz] = [displaced[0]!, displaced[1]!, displaced[2]!];
+      const scale = 1 / (2 * step);
+      // tangentX = (1, 0, 0) + dD/dx, tangentZ = (0, 0, 1) + dD/dz; normal = cross(tangentZ, tangentX).
+      const tx = [1 + (xpx - xmx) * scale, (xpy - xmy) * scale, (xpz - xmz) * scale] as const;
+      const tz = [(zpx - zmx) * scale, (zpy - zmy) * scale, 1 + (zpz - zmz) * scale] as const;
+      let nx = tz[1] * tx[2] - tz[2] * tx[1];
+      let ny = tz[2] * tx[0] - tz[0] * tx[2];
+      let nz = tz[0] * tx[1] - tz[1] * tx[0];
+      if (ny < 0) {
+        nx = -nx;
+        ny = -ny;
+        nz = -nz;
+      }
+      const length = Math.hypot(nx, ny, nz);
+      return length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0];
+    },
+    get ready() {
+      return newer !== undefined;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      listeners?.delete(forget);
+      forget();
+    },
+  };
+}
+
+/**
+ * Unscaled (X, Y, Z) of `copy` at the rest position (x, z): bilinear between texel centres, wrapping
+ * every patch. Decodes the four texels it touches, and nothing else.
+ */
+function sample(copy: FieldCopy, x: number, z: number, out: number[]): void {
+  const fx = (x / copy.patchSize) * N - 0.5;
+  const fz = (z / copy.patchSize) * N - 0.5;
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const tx = fx - ix;
+  const tz = fz - iz;
+  const x0 = wrap(ix);
+  const x1 = wrap(ix + 1);
+  const z0 = wrap(iz);
+  const z1 = wrap(iz + 1);
+  const data = copy.data;
+  const table = (halfTable ??= buildHalfTable());
+  const a = (z0 * N + x0) * 4;
+  const b = (z0 * N + x1) * 4;
+  const c = (z1 * N + x0) * 4;
+  const d = (z1 * N + x1) * 4;
+  for (let channel = 0; channel < 3; channel++) {
+    const va = table[data[a + channel]!]!;
+    const vc = table[data[c + channel]!]!;
+    const top = va + tx * (table[data[b + channel]!]! - va);
+    const bottom = vc + tx * (table[data[d + channel]!]! - vc);
+    out[channel] = top + tz * (bottom - top);
+  }
+}
+
+/** A texel index wrapped into 0 .. N - 1. */
+function wrap(index: number): number {
+  return ((index % N) + N) % N;
 }
 
 /** Kernels and effects first (they hold bindings to the buffers and the target), then the resources. */
@@ -298,6 +666,10 @@ function assertPositive(name: string, value: number): void {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(`fft-ocean: ${name} must be a finite number above 0, got ${value}.`);
   }
+}
+
+function assertFinite(name: string, value: number): void {
+  if (!Number.isFinite(value)) throw new Error(`fft-ocean: ${name} must be a finite number, got ${value}.`);
 }
 
 function assertNonNegative(name: string, value: number): void {

@@ -83,7 +83,7 @@ vi.mock('vgpu', async (importOriginal) => {
   };
 });
 
-import { createFftOcean, fftOceanSurfaceUniform, type FftOcean } from './fft-ocean';
+import { createFftOcean, createFftOceanReader, fftOceanSurfaceUniform, halfToFloat, type FftOcean, type FftOceanReader } from './fft-ocean';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -496,5 +496,424 @@ describe('dispose', () => {
     encodeOnce(ocean, 0);
     ocean.dispose();
     expect(destroyed).toBe(false);
+  });
+});
+
+describe('createFftOceanReader', () => {
+  const N = 256;
+
+  /** A frame whose `done` the test settles by hand. */
+  function fakeFrame(): { frame: Frame; finish: () => void } {
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    return { frame: { done } as unknown as Frame, finish };
+  }
+  const finishedFrame = (): Frame => ({ done: Promise.resolve() }) as unknown as Frame;
+
+  /** Lets promise callbacks and timers that are already due run. */
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  const single = new Float32Array(1);
+  const singleBits = new Uint32Array(single.buffer);
+  /** The binary16 pattern nearest to `value` (ties to even for normal numbers; the tests do not need more). */
+  function toHalfBits(value: number): number {
+    single[0] = value;
+    const bits = singleBits[0]!;
+    const sign = (bits >>> 16) & 0x8000;
+    const exponent = ((bits >>> 23) & 0xff) - 127 + 15;
+    if (value === 0) return sign;
+    if (exponent <= 0) return sign | Math.round(Math.abs(value) / 2 ** -24); // subnormal
+    if (exponent >= 31) throw new Error(`${value} does not fit a half float`);
+    const mantissa = bits & 0x7fffff;
+    let half = sign | (exponent << 10) | (mantissa >> 13);
+    const rest = mantissa & 0x1fff;
+    if (rest > 0x1000 || (rest === 0x1000 && (half & 1))) half++;
+    return half;
+  }
+  /** What the reader makes of `value` after it went through the texture: rounded to a half float. */
+  const h = (value: number) => halfToFloat(toHalfBits(value));
+
+  /** The raw bytes of N * N texels of (X, Y, Z, 0) half floats from a function of the texel index, as `read` returns them. */
+  function field(texel: (ix: number, iz: number) => [number, number, number]): Uint8Array {
+    const texels = new Uint16Array(N * N * 4);
+    for (let iz = 0; iz < N; iz++) {
+      for (let ix = 0; ix < N; ix++) {
+        const [x, y, z] = texel(ix, iz);
+        texels.set([toHalfBits(x), toHalfBits(y), toHalfBits(z), 0], (iz * N + ix) * 4);
+      }
+    }
+    return new Uint8Array(texels.buffer);
+  }
+  const flat = (y: number) => field(() => [0, y, 0]);
+
+  /** The reads of `ocean.texture` as a spy, each answered with the next field in `answers`, or held pending. */
+  function readSpy(ocean: FftOcean) {
+    const resolvers: ((data: Uint8Array) => void)[] = [];
+    const rejecters: ((error: Error) => void)[] = [];
+    const spy = vi.spyOn(ocean.texture.color, 'read').mockImplementation(
+      () =>
+        new Promise<Uint8Array>((resolve, reject) => {
+          resolvers.push(resolve);
+          rejecters.push(reject);
+        }),
+    );
+    return {
+      spy,
+      /** Answers the oldest read still open. */
+      answer: (data: Uint8Array) => {
+        rejecters.shift();
+        resolvers.shift()!(data);
+      },
+      fail: (error: Error) => {
+        resolvers.shift();
+        rejecters.shift()!(error);
+      },
+    };
+  }
+
+  /** Captures at `time` with a finished frame and answers the read with `data`. */
+  async function deliver(
+    reader: FftOceanReader,
+    reads: ReturnType<typeof readSpy>,
+    time: number,
+    data: Uint8Array,
+  ): Promise<void> {
+    const before = reads.spy.mock.calls.length;
+    reader.capture(finishedFrame(), time);
+    await flush();
+    expect(reads.spy.mock.calls.length, `a read starts at t = ${time}`).toBe(before + 1);
+    reads.answer(data);
+    await flush();
+  }
+
+  let ocean: FftOcean;
+  let reader: FftOceanReader;
+  let reads: ReturnType<typeof readSpy>;
+
+  beforeEach(async () => {
+    ocean = await createFftOcean(gpu);
+    reads = readSpy(ocean);
+    reader = createFftOceanReader(ocean);
+  });
+
+  afterEach(() => {
+    reader.dispose();
+    ocean.dispose();
+  });
+
+  it('answers 0 and not ready before the first copy has arrived', async () => {
+    expect(reader.ready).toBe(false);
+    expect(reader.heightAt(10, 20, 0)).toBe(0);
+    expect(reader.normalAt(10, 20, 0)).toEqual([0, 1, 0]);
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    // The read has started but has not arrived.
+    expect(reads.spy).toHaveBeenCalledTimes(1);
+    expect(reader.ready).toBe(false);
+    expect(reader.heightAt(10, 20, 0)).toBe(0);
+    reads.answer(flat(0.01));
+    await flush();
+    expect(reader.ready).toBe(true);
+    expect(reader.heightAt(10, 20, 0)).toBeCloseTo(h(0.01) * 34, 5);
+  });
+
+  it('reads `texture` at the given rate of the times it is given: 10 reads per second at 60 frames per second', async () => {
+    const starts: number[] = [];
+    let now = 0;
+    reads.spy.mockImplementation(() => {
+      starts.push(now);
+      return Promise.resolve(flat(0.01));
+    });
+    for (let index = 0; index < 180; index++) {
+      now = index / 60;
+      reader.capture(finishedFrame(), now);
+      await flush();
+    }
+    expect(starts).toHaveLength(30);
+    for (let index = 1; index < starts.length; index++) expect(starts[index]! - starts[index - 1]!).toBeGreaterThanOrEqual(0.1 - 1e-9);
+    // Another rate.
+    starts.length = 0;
+    const slow = createFftOceanReader(ocean, { rate: 2 });
+    for (let index = 0; index < 180; index++) {
+      now = index / 60;
+      slow.capture(finishedFrame(), now);
+      await flush();
+    }
+    expect(starts).toHaveLength(6);
+    slow.dispose();
+  });
+
+  it('never starts a read while one is running, however late it is', async () => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    for (const time of [0.1, 0.2, 0.5, 3]) {
+      reader.capture(finishedFrame(), time);
+      await flush();
+    }
+    expect(reads.spy).toHaveBeenCalledTimes(1);
+    reads.answer(flat(0.01));
+    await flush();
+    // Free again, and long overdue: the very next capture reads.
+    reader.capture(finishedFrame(), 3.05);
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read before the frame is done, and never opens a frame', async () => {
+    const pending = fakeFrame();
+    reader.capture(pending.frame, 0);
+    await flush();
+    expect(reads.spy).not.toHaveBeenCalled();
+    pending.finish();
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(1);
+    expect(spies.frame).not.toHaveBeenCalled();
+    expect(spies.frameLoop).not.toHaveBeenCalled();
+    expect(spies.dispatch).not.toHaveBeenCalled();
+    expect(spies.draw).not.toHaveBeenCalled();
+  });
+
+  it('ignores a result that arrives after dispose, and does nothing after it', async () => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    reader.dispose();
+    reads.answer(flat(0.01));
+    await flush();
+    expect(reader.ready).toBe(false);
+    expect(reader.heightAt(0, 0, 0)).toBe(0);
+    reader.capture(finishedFrame(), 5);
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(1);
+    expect(() => reader.dispose()).not.toThrow();
+  });
+
+  it('does not start a read when it is disposed before the frame is done', async () => {
+    const pending = fakeFrame();
+    reader.capture(pending.frame, 0);
+    reader.dispose();
+    pending.finish();
+    await flush();
+    expect(reads.spy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['windSpeed', { windSpeed: 12 }],
+    ['windDirection', { windDirection: [0, 1] as [number, number] }],
+    ['amplitude', { amplitude: 2 }],
+    ['patchSize', { patchSize: 200 }],
+  ])('ignores a result that arrives after a change of %s, and reads again afterwards', async (_name, change) => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    ocean.set(change);
+    reads.answer(flat(0.01));
+    await flush();
+    expect(reader.ready).toBe(false);
+    expect(reader.heightAt(0, 0, 0)).toBe(0);
+    // Still one read running until it arrived; now a read of the new field starts and is kept.
+    await deliver(reader, reads, 0.2, flat(0.02));
+    expect(reader.ready).toBe(true);
+    expect(reader.heightAt(0, 0, 0.2)).toBeCloseTo(h(0.02) * 34, 5);
+  });
+
+  it('drops the older copies after a change, and keeps them when `set` changes nothing', async () => {
+    await deliver(reader, reads, 0, flat(0.01));
+    await deliver(reader, reads, 0.1, flat(0.03));
+    const halfway = ((h(0.01) + h(0.03)) / 2) * 34;
+    expect(reader.heightAt(0, 0, 0.05)).toBeCloseTo(halfway, 5);
+    ocean.set({ windSpeed: 24, amplitude: 4, patchSize: 265 });
+    expect(reader.ready).toBe(true);
+    expect(reader.heightAt(0, 0, 0.05)).toBeCloseTo(halfway, 5);
+    ocean.set({ windSpeed: 13 });
+    expect(reader.ready).toBe(false);
+    expect(reader.heightAt(0, 0, 0.05)).toBe(0);
+  });
+
+  it('does not report a read that failed because the ocean was disposed', async () => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    ocean.dispose();
+    reads.fail(new Error('texture destroyed'));
+    await flush();
+    expect(reader.ready).toBe(false);
+    // The failed read is over: nothing is running any more (the ocean is gone, so no new one starts).
+    expect(() => reader.capture(finishedFrame(), 1)).not.toThrow();
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('blends the two newest copies in time, continues the line for one read interval, then holds', async () => {
+    // Heights of the three copies, after the round trip through half floats.
+    const [y1, y2, y3] = [h(0.01) * 34, h(0.03) * 34, h(0.05) * 34];
+    const line = (u: number) => y1 + u * (y2 - y1); // 0 at t = 1, 1 at t = 1.1
+    await deliver(reader, reads, 1, flat(0.01));
+    // One copy only: held at any time.
+    for (const time of [0, 1, 1.05, 9]) expect(reader.heightAt(0, 0, time)).toBeCloseTo(y1, 5);
+    await deliver(reader, reads, 1.1, flat(0.03));
+    const at = (time: number) => reader.heightAt(0, 0, time);
+    expect(at(1)).toBeCloseTo(y1, 5);
+    expect(at(1.05)).toBeCloseTo(line(0.5), 5); // halfway
+    expect(at(1.075)).toBeCloseTo(line(0.75), 5);
+    expect(at(1.1)).toBeCloseTo(y2, 5);
+    expect(at(1.15)).toBeCloseTo(line(1.5), 5); // the same line, past the newest
+    expect(at(1.2)).toBeCloseTo(line(2), 5); // one read interval past it
+    expect(at(1.5)).toBeCloseTo(line(2), 5); // and then it holds
+    expect(at(60)).toBeCloseTo(line(2), 5);
+    expect(at(0.5)).toBeCloseTo(y1, 5); // earlier than the older copy: held
+    // A third copy replaces the oldest.
+    await deliver(reader, reads, 1.2, flat(0.05));
+    expect(at(1.1)).toBeCloseTo(y2, 5);
+    expect(at(1.15)).toBeCloseTo((y2 + y3) / 2, 5);
+    expect(at(1.0)).toBeCloseTo(y2, 5); // earlier than the older copy (now t = 1.1): held
+  });
+
+  it('starts from the newest copy alone when time goes backwards', async () => {
+    await deliver(reader, reads, 5, flat(0.01));
+    await deliver(reader, reads, 5.1, flat(0.03));
+    await deliver(reader, reads, 2, flat(0.05));
+    expect(reader.heightAt(0, 0, 2)).toBeCloseTo(h(0.05) * 34, 5);
+    expect(reader.heightAt(0, 0, 5.05)).toBeCloseTo(h(0.05) * 34, 5);
+  });
+
+  it('scales the field as the shader does: -X * choppy, Y * height, -Z * choppy, and finds the rest position under a world point', async () => {
+    // X is 1/16 and Z is 1/32 everywhere, so a point at rest (x, z) lands at (x - X * choppy, z - Z * choppy). Y rises
+    // with both texel indices, (4 ix + iz) / 4096: a half float holds those exactly, so the bilinear sample stays
+    // exact, and an answer that ignores Z, or takes its sign the wrong way, is a different number.
+    const ramp = field((ix, iz) => [0.0625, (4 * ix + iz) / 4096, 0.03125]);
+    const own = createFftOceanReader(ocean, { height: 20, choppy: 10 });
+    await deliver(own, reads, 0, ramp);
+    // World (100, 7) comes from rest (100 + 0.0625 * 10, 7 + 0.03125 * 10) = (100.625, 7.3125). Texel centres are at
+    // (i + 0.5) * patch / N, so a position is at texel coordinate x / patch * N - 0.5.
+    const texelOf = (rest: number) => (rest / 265) * N - 0.5;
+    const heightOf = (restX: number, restZ: number, scale: number) => ((4 * texelOf(restX) + texelOf(restZ)) / 4096) * scale;
+    expect(own.heightAt(100, 7, 0)).toBeCloseTo(heightOf(100.625, 7.3125, 20), 5);
+    // The sign and the use of Z each matter by more than the tolerance.
+    expect(Math.abs(heightOf(100.625, 7.3125, 20) - heightOf(100.625, 6.6875, 20))).toBeGreaterThan(0.001);
+    expect(Math.abs(heightOf(100.625, 7.3125, 20) - heightOf(99.375, 7.3125, 20))).toBeGreaterThan(0.01);
+    expect(Math.abs(heightOf(100.625, 7.3125, 20) - heightOf(100.625, 7, 20))).toBeGreaterThan(0.001);
+    // With the default scales it would be a different number.
+    expect(Math.abs(heightOf(100.625, 7.3125, 20) - heightOf(100.625, 7.3125, 34))).toBeGreaterThan(0.01);
+    own.dispose();
+
+    const defaults = createFftOceanReader(ocean);
+    await deliver(defaults, reads, 0, ramp);
+    expect(defaults.heightAt(100, 7, 0)).toBeCloseTo(heightOf(100 + 0.0625 * 14, 7 + 0.03125 * 14, 34), 5);
+    defaults.dispose();
+  });
+
+  it('wraps every patchSize, also across the seam of the texture', async () => {
+    await deliver(reader, reads, 0, field((ix, iz) => [0.01 * Math.sin(ix / 9), ix / 1024 + iz / 4096, 0.01 * Math.cos(iz / 7)]));
+    for (const [x, z] of [[10, 20], [-0.3, 0.2], [264.9, 130], [-300, -400], [0, 0]] as const) {
+      const here = reader.heightAt(x, z, 0);
+      expect(reader.heightAt(x + 265, z, 0)).toBeCloseTo(here, 6);
+      expect(reader.heightAt(x, z - 265, 0)).toBeCloseTo(here, 6);
+      expect(reader.heightAt(x + 3 * 265, z + 2 * 265, 0)).toBeCloseTo(here, 6);
+      const n = reader.normalAt(x, z, 0);
+      expect(reader.normalAt(x + 265, z, 0)[1]).toBeCloseTo(n[1], 6);
+    }
+    expect(Number.isFinite(reader.heightAt(-1e4, 1e4, 0))).toBe(true);
+  });
+
+  it('gives a unit normal that is +y on a flat sea and leans away from a rising slope', async () => {
+    await deliver(reader, reads, 0, flat(0.02));
+    expect(reader.normalAt(5, 5, 0)).toEqual([0, 1, 0]);
+    reader.dispose();
+    const tilted = createFftOceanReader(ocean, { choppy: 0 });
+    // Y rises along x by 1 / 1024 per texel, 34 / 1024 m per texel of 265 / 256 m: slope ~ 0.0321.
+    await deliver(tilted, reads, 0, field((ix) => [0, ix / 1024, 0]));
+    const normal = tilted.normalAt(100, 50, 0);
+    const slope = 34 / 1024 / (265 / 256);
+    expect(Math.hypot(...normal)).toBeCloseTo(1, 10);
+    expect(normal[0]).toBeCloseTo(-slope / Math.hypot(1, slope), 5);
+    expect(normal[1]).toBeCloseTo(1 / Math.hypot(1, slope), 5);
+    expect(normal[2]).toBeCloseTo(0, 8);
+    tilted.dispose();
+  });
+
+  it('stamps a copy with the latest time noted before its read starts, not the time of the capture that started it', async () => {
+    await deliver(reader, reads, 1, flat(0.01));
+    // Capture at t = 2 on a frame that is not done yet; the next frame (t = 2.5) is captured before it finishes.
+    const first = fakeFrame();
+    reader.capture(first.frame, 2);
+    reader.capture(finishedFrame(), 2.5); // no read starts (one is waiting), but the time is noted
+    first.finish();
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(2);
+    reads.answer(flat(0.03));
+    await flush();
+    const [y1, y2] = [h(0.01) * 34, h(0.03) * 34];
+    // The copy is the field of t = 2.5: at 2.5 it is the copy itself, halfway between the copies it is the average.
+    expect(reader.heightAt(0, 0, 2.5)).toBeCloseTo(y2, 5);
+    expect(reader.heightAt(0, 0, 1.75)).toBeCloseTo((y1 + y2) / 2, 5);
+  });
+
+  it('keeps a failed read, and throws it once from the next capture', async () => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    reads.fail(new Error('map failed'));
+    await flush();
+    expect(reader.ready).toBe(false);
+    expect(() => reader.capture(finishedFrame(), 0.5)).toThrow('map failed');
+    // Thrown once: the next capture goes on, and a new read works.
+    await deliver(reader, reads, 0.6, flat(0.01));
+    expect(reader.ready).toBe(true);
+  });
+
+  it('keeps a read that came back with an unexpected layout, and throws it from the next capture', async () => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    reads.answer(new Uint8Array(N * 4 * 2 * N + 256 * 2)); // 256 bytes too many: as if the rows were padded
+    await flush();
+    expect(reader.ready).toBe(false);
+    expect(() => reader.capture(finishedFrame(), 0.5)).toThrow(/expected 524288/);
+    expect(() => reader.capture(finishedFrame(), 0.6)).not.toThrow();
+  });
+
+  it('starts a new read at the first capture after the running read ended when a parameter changed, however soon it is', async () => {
+    reader.capture(finishedFrame(), 0);
+    await flush();
+    ocean.set({ windSpeed: 12 });
+    reader.capture(finishedFrame(), 0.01); // the stale read is still running
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(1);
+    reads.answer(flat(0.01)); // stale: ignored
+    await flush();
+    expect(reader.ready).toBe(false);
+    // Only 0.02 s after the start of the read that was dropped, far inside the interval: it reads at once.
+    reader.capture(finishedFrame(), 0.02);
+    await flush();
+    expect(reads.spy).toHaveBeenCalledTimes(2);
+    reads.answer(flat(0.02));
+    await flush();
+    expect(reader.ready).toBe(true);
+    expect(reader.heightAt(0, 0, 0.02)).toBeCloseTo(h(0.02) * 34, 5);
+  });
+
+  it('decodes every half float as the library does: all 65,536 patterns against `readFloats` of a texture that holds them', async () => {
+    const holder = gpu.device.createTexture({
+      kind: '2d',
+      size: [256, 256],
+      format: 'r16float',
+      usage: ['copy_src', 'copy_dst'],
+    });
+    const patterns = Uint16Array.from({ length: 65536 }, (_, index) => index);
+    gpu.gpu.queue.writeTexture({ texture: holder.gpu }, patterns, { bytesPerRow: 512 }, [256, 256]);
+    const expected = await holder.readFloats({ mipLevel: 0, region: 'all' });
+    expect(expected).toHaveLength(65536);
+    const differing: string[] = [];
+    for (let bits = 0; bits < 65536; bits++) {
+      if (!Object.is(halfToFloat(bits), expected[bits]!)) differing.push(bits.toString(16));
+    }
+    expect(differing.slice(0, 8)).toEqual([]);
+    holder.destroy();
+  });
+
+  it('checks its options', () => {
+    expect(() => createFftOceanReader(ocean, { rate: 0 })).toThrow(/rate/);
+    expect(() => createFftOceanReader(ocean, { rate: Number.NaN })).toThrow(/rate/);
+    expect(() => createFftOceanReader(ocean, { height: Number.POSITIVE_INFINITY })).toThrow(/height/);
+    expect(() => createFftOceanReader(ocean, { choppy: Number.NaN })).toThrow(/choppy/);
+    expect(() => reader.capture(finishedFrame(), Number.NaN)).toThrow(/time/);
   });
 });
