@@ -145,14 +145,36 @@ export function decodeTextureFloats(bytes: Uint8Array, format: GPUTextureFormat,
   const bytesPerComponent = info.bytesPerPixel / info.components;
   const count = Math.floor(bytes.byteLength / bytesPerComponent);
   const floats = new Float32Array(count);
+  if (info.componentType === "unorm8") {
+    for (let i = 0; i < count; i++) floats[i] = bytes[i]! / 255;
+    return floats;
+  }
   // DataView over the exact view range: readback bytes are not guaranteed to be 2/4-byte aligned.
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let i = 0; i < count; i++) {
-    if (info.componentType === "unorm8") floats[i] = view.getUint8(i) / 255;
-    else if (info.componentType === "float16") floats[i] = halfToFloat(view.getUint16(i * 2, true));
-    else floats[i] = view.getFloat32(i * 4, true);
+  if (info.componentType === "float32") {
+    for (let i = 0; i < count; i++) floats[i] = view.getFloat32(i * 4, true);
+    return floats;
+  }
+  const table = halfFloatTable();
+  if (hostIsLittleEndian && bytes.byteOffset % 2 === 0) {
+    const halves = new Uint16Array(bytes.buffer, bytes.byteOffset, count);
+    for (let i = 0; i < count; i++) floats[i] = table[halves[i]!]!;
+  } else {
+    for (let i = 0; i < count; i++) floats[i] = table[view.getUint16(i * 2, true)]!;
   }
   return floats;
+}
+
+const hostIsLittleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+let halfTable: Float32Array | undefined;
+
+/** Every binary16 pattern widened once, from `halfToFloat`, so decoding is one lookup per component. */
+function halfFloatTable(): Float32Array {
+  if (!halfTable) {
+    halfTable = new Float32Array(0x10000);
+    for (let bits = 0; bits < 0x10000; bits++) halfTable[bits] = halfToFloat(bits);
+  }
+  return halfTable;
 }
 
 /** IEEE-754 binary16 -> binary32, including subnormals, infinities, and NaN. */
