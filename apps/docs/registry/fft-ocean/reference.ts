@@ -414,7 +414,12 @@ const smoothstep = (edge0: number, edge1: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Per cascade `1 - smoothstep(1, 3, footprint / (patchSizes[i] / 256))`. */
+/** Per cascade `1 - smoothstep(start, end, footprint / (patchSizes[i] / 256))`. */
+export function cascadesFadeRange(patchSizes: readonly [number, number, number], footprint: number, start: number, end: number): Vec3 {
+  return patchSizes.map((patch) => 1 - smoothstep(start, end, footprint / (patch / N))) as Vec3;
+}
+
+/** `cascadesFadeRange` from 4 to 32 texels, the range of `fftOceanCascadesFade`. */
 export function cascadesFade(patchSizes: readonly [number, number, number], footprint: number): Vec3 {
-  return patchSizes.map((patch) => 1 - smoothstep(1, 3, footprint / (patch / N))) as Vec3;
+  return cascadesFadeRange(patchSizes, footprint, 4, 32);
 }

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, expect, test } from "vitest";
 
-import { checkMeta, checkReadme, checkSharedWgsl } from "./check-registry.mjs";
+import { checkMeta, checkReadme, checkSharedWgsl, checkThumbnail } from "./check-registry.mjs";
 
 const roots: string[] = [];
 
@@ -75,4 +75,28 @@ test("meta.ts must exist", () => {
   const result = checkMeta(item({}));
   expect(result.ok).toBe(false);
   expect(result.detail).toMatch(/meta\.ts is missing/);
+});
+
+test("an item needs its render-thumbnail.ts and the committed previews, a card for a util and a card and a hero for an example", () => {
+  const util = 'export const meta = { name: "x", kind: \'util\' } as const;\n';
+  const example = 'export const meta = { name: "x", kind: \'example\' } as const;\n';
+  const previews = (names: string[]) => item(Object.fromEntries(names.map((name) => [name, "png"])));
+
+  const complete = join(item({ "x/meta.ts": util, "x/render-thumbnail.ts": "export {};\n" }), "x");
+  expect(checkThumbnail(complete, previews(["x.card.png"])).ok).toBe(true);
+
+  const noRenderer = join(item({ "x/meta.ts": util }), "x");
+  const missingRenderer = checkThumbnail(noRenderer, previews(["x.card.png"]));
+  expect(missingRenderer.ok).toBe(false);
+  expect(missingRenderer.detail).toMatch(/render-thumbnail\.ts is missing/);
+
+  const missingCard = checkThumbnail(complete, previews([]));
+  expect(missingCard.ok).toBe(false);
+  expect(missingCard.detail).toContain("x.card.png is missing");
+
+  const exampleDir = join(item({ "x/meta.ts": example, "x/render-thumbnail.ts": "export {};\n" }), "x");
+  expect(checkThumbnail(exampleDir, previews(["x.card.png", "x.hero.png"])).ok).toBe(true);
+  const missingHero = checkThumbnail(exampleDir, previews(["x.card.png"]));
+  expect(missingHero.ok).toBe(false);
+  expect(missingHero.detail).toContain("x.hero.png is missing");
 });

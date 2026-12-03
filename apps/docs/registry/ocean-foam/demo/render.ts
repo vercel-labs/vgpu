@@ -23,14 +23,13 @@
  *   median frame ms: foam.encode <a>, empty frame <b>, ocean.encode <c>
  *   adapter: <name>
  *
- * `fft-ocean.ts` and `ocean-foam.ts` import their shaders as `.wgsl` modules, which Node cannot load,
- * so the demo bundles each with esbuild and the repository's WGSL transform first (the transform the docs
+ * `demo/picture.ts` (the simulation, also used by `render-thumbnail.ts`), `fft-ocean.ts` and `ocean-foam.ts` import
+ * `.wgsl` modules, which Node cannot load, so the demo bundles them with esbuild and the repository's WGSL transform first (the transform the docs
  * app uses) and imports the result from `node_modules/.cache`.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import { PNG } from 'pngjs';
 import { prepareShader } from '@vgpu/wgsl/prepare';
 import { resolveShader } from '@vgpu/wgsl/runtime';
@@ -38,18 +37,19 @@ import { effect, frame, init, target } from 'vgpu/node';
 import type { Frame, Target } from 'vgpu';
 
 // Node loads `.ts` files by their real name; the docs tsconfig does not allow that spelling in a
-// static import, so load sibling modules dynamically and keep their types.
-const { docsWgslPlugin } = (await import(
-  new URL('../../../scripts/esbuild-wgsl-plugin.mjs', import.meta.url).href
-)) as { docsWgslPlugin: () => import('esbuild').Plugin };
+// static import, so load sibling modules dynamically and keep their types. `picture.ts` imports
+// `.wgsl` files, which Node cannot load, so it is bundled first.
+const { importBundled } = (await import(
+  new URL('../../thumbnail-support/bundle-module.mjs', import.meta.url).href
+)) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
+const { FPS, SIMULATED_SECONDS, simulateFoam } = (await importBundled(
+  new URL('./picture.ts', import.meta.url),
+  'ocean-foam-demo',
+)) as typeof import('./picture');
 
 const VIEW = 768;
-const SIMULATED_SECONDS = 5;
-const FPS = 60;
-const FRAMES = SIMULATED_SECONDS * FPS;
 const TIMED_FRAMES = 120;
 const WARMUP_FRAMES = 10;
-const SCALE = [-14, 34, -14] as const;
 
 const outputDir = process.argv[2];
 if (!outputDir) {
@@ -76,34 +76,6 @@ function adapterName(device: GPUDevice): string {
   return parts.length ? parts.join(' ') : 'unknown';
 }
 
-/** Bundles one registry item with its `.wgsl` imports and loads it; `vgpu` stays external. */
-async function loadItem<T>(file: string): Promise<T> {
-  const entry = fileURLToPath(new URL(`../../${file}`, import.meta.url));
-  const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-  const cache = path.join(repositoryRoot, 'node_modules', '.cache', 'ocean-foam-demo');
-  const result = await build({
-    entryPoints: [entry],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'node',
-    external: ['vgpu', 'vgpu/*'],
-    plugins: [docsWgslPlugin()],
-    logLevel: 'error',
-  });
-  mkdirSync(cache, { recursive: true });
-  const output = path.join(cache, `${path.basename(file, '.ts')}-${process.pid}.mjs`);
-  writeFileSync(output, result.outputFiles[0]!.text);
-  try {
-    return (await import(new URL(`file://${output}`).href)) as T;
-  } finally {
-    rmSync(output, { force: true });
-  }
-}
-
-const { createFftOcean } = await loadItem<typeof import('../../fft-ocean/fft-ocean')>('fft-ocean/fft-ocean.ts');
-const { createOceanFoam } = await loadItem<typeof import('../ocean-foam')>('ocean-foam/ocean-foam.ts');
-
 const viewEntry = fileURLToPath(new URL('./view.wgsl', import.meta.url));
 const viewShader = prepareShader(await resolveShader({ entry: viewEntry }), viewEntry);
 
@@ -117,31 +89,17 @@ function greyscale(rgba: Uint8Array, width: number, height: number): Buffer {
 const gpu = await init();
 try {
   mkdirSync(outputDir, { recursive: true });
-  const ocean = await createFftOcean(gpu);
-  const options = { displacement: ocean.texture, patchSize: ocean.patchSize, scale: SCALE, ...(threshold === undefined ? {} : { threshold }) };
-  const foam = await createOceanFoam(gpu, options);
-  const instant = await createOceanFoam(gpu, options);
+  // 5 simulated seconds; the instant coverage is encoded in the last frame, after the displacement.
+  const { ocean, foam, instant } = await simulateFoam(gpu, { threshold, instant: true });
   const output = target(gpu, { size: [VIEW, VIEW], format: 'rgba8unorm', label: 'ocean-foam-demo-view' });
   const view = effect(gpu, viewShader, { label: 'ocean-foam-demo-view' });
-
-  // 5 simulated seconds; the instant coverage is encoded in the last frame, after the displacement.
-  for (let index = 0; index < FRAMES; index++) {
-    frame(gpu, (current) => {
-      ocean.encode(current, index / FPS);
-      foam.encode(current, 1 / FPS);
-      if (index === FRAMES - 1) {
-        instant.reset();
-        instant.encode(current, 0);
-      }
-    });
-  }
 
   const show = async (item: { texture: Target; sampler: GPUSampler }) => {
     view.set({ view: { tiles: 1, gain: 1, _pad: [0, 0] }, map: item.texture, mapSampler: item.sampler });
     frame(gpu, (current) => current.pass(output, view));
     return output.color.read({ mipLevel: 0, region: 'all' });
   };
-  const coverage = await show(instant);
+  const coverage = await show(instant!);
   const trail = await show(foam);
 
   const meanGrey = (pixels: Uint8Array) => {
@@ -184,7 +142,7 @@ try {
   console.log(`adapter: ${adapterName(gpu.gpu)}`);
 
   view.dispose();
-  instant.dispose();
+  instant!.dispose();
   foam.dispose();
   ocean.dispose();
 } finally {

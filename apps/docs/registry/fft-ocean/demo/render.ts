@@ -36,14 +36,13 @@
  *   median encode ms, single field: <n>
  *   median encode ms, cascades: <n>
  *
- * `fft-ocean.ts` imports its shaders as `.wgsl` modules, which Node cannot load, so the demo bundles
- * it with esbuild and the repository's WGSL transform first (the same transform the docs app uses)
+ * `demo/picture.ts` (the cascades view, also used by `render-thumbnail.ts`) and `fft-ocean.ts` import `.wgsl`
+ * modules, which Node cannot load, so the demo bundles them with esbuild and the repository's WGSL transform first (the same transform the docs app uses)
  * and imports the result from `node_modules/.cache`.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import { PNG } from 'pngjs';
 import { prepareShader } from '@vgpu/wgsl/prepare';
 import { resolveShader } from '@vgpu/wgsl/runtime';
@@ -51,10 +50,16 @@ import { draw, frame, init, target } from 'vgpu/node';
 import type { Frame } from 'vgpu';
 
 // Node loads `.ts` files by their real name; the docs tsconfig does not allow that spelling in a
-// static import, so load sibling modules dynamically and keep their types.
-const { docsWgslPlugin } = (await import(
-  new URL('../../../scripts/esbuild-wgsl-plugin.mjs', import.meta.url).href
-)) as { docsWgslPlugin: () => import('esbuild').Plugin };
+// static import, so load sibling modules dynamically and keep their types. `picture.ts` re-exports
+// the item and imports a `.wgsl` file, which Node cannot load, so it is bundled first.
+const { importBundled } = (await import(
+  new URL('../../thumbnail-support/bundle-module.mjs', import.meta.url).href
+)) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
+const {
+  CASCADES_TIME, CASCADES_VIEWS, EYE, FOAM_THRESHOLD, HEIGHT_SCALE,
+  createCascadesDraw, createFftOcean, createFftOceanCascades, createFftOceanReader, createSeaTarget,
+  fftOceanCascadesUniform, fftOceanSurfaceUniform, viewProjection,
+} = (await importBundled(new URL('./picture.ts', import.meta.url), 'fft-ocean-demo')) as typeof import('./picture');
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -62,75 +67,17 @@ const GRID = 256;
 const FRAMES = 120;
 const WARMUP_FRAMES = 10;
 const CAPTURE_TIMES = [0, 1.5];
-const FOAM_THRESHOLD = 1.05;
 const BUOY_FRAME = 95;
 const BUOY_TIME = BUOY_FRAME / 60;
 const BUOY_SPACING = 20;
 const BUOY_HALF_SIZE = 0.2;
 const HALF_WIDTH = WIDTH / 2;
 const DIVIDER = 2;
-const CASCADES_TIME = 1.5;
-const HEIGHT_SCALE = 34;
-const EYE: Vec3 = [0, 22, 120];
-// Linear colour of the empty background (the demo has no sky); the sRGB target encodes it on write.
-const BACKGROUND: [number, number, number, number] = [0.02, 0.03, 0.05, 1];
-
-type Vec3 = [number, number, number];
 
 const outputDir = process.argv[2];
 if (!outputDir) {
   console.error('usage: node demo/render.ts <output-dir>');
   process.exit(2);
-}
-
-/** Column-major view-projection for `eye` looking at `centre` (default: eye (0, 22, 120) looking at the origin), 45 degree vertical fov. */
-function viewProjection(aspect: number, eye: Vec3 = EYE, centre: Vec3 = [0, 0, 0]): Float32Array {
-  const up: Vec3 = [0, 1, 0];
-  const near = 0.5;
-  const far = 1000;
-
-  const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-  const normalize = (a: Vec3): Vec3 => {
-    const length = Math.hypot(...a);
-    return [a[0] / length, a[1] / length, a[2] / length];
-  };
-
-  const zAxis = normalize(sub(eye, centre));
-  const xAxis = normalize(cross(up, zAxis));
-  const yAxis = cross(zAxis, xAxis);
-  // prettier-ignore
-  const view = [
-    xAxis[0], yAxis[0], zAxis[0], 0,
-    xAxis[1], yAxis[1], zAxis[1], 0,
-    xAxis[2], yAxis[2], zAxis[2], 0,
-    -dot(xAxis, eye), -dot(yAxis, eye), -dot(zAxis, eye), 1,
-  ];
-
-  const f = 1 / Math.tan((45 * Math.PI) / 180 / 2);
-  // WebGPU clip space: z in [0, 1], right-handed view space looking down -z.
-  // prettier-ignore
-  const projection = [
-    f / aspect, 0, 0, 0,
-    0, f, 0, 0,
-    0, 0, far / (near - far), -1,
-    0, 0, (near * far) / (near - far), 0,
-  ];
-
-  const result = new Float32Array(16);
-  for (let column = 0; column < 4; column++) {
-    for (let row = 0; row < 4; row++) {
-      let sum = 0;
-      for (let k = 0; k < 4; k++) sum += projection[k * 4 + row]! * view[column * 4 + k]!;
-      result[column * 4 + row] = sum;
-    }
-  }
-  return result;
 }
 
 function median(values: number[]): number {
@@ -146,62 +93,16 @@ function adapterName(device: GPUDevice): string {
   return parts.length ? parts.join(' ') : 'unknown';
 }
 
-/** Bundles `fft-ocean.ts` with its `.wgsl` imports and loads it; `vgpu` stays external. */
-async function loadFftOcean(): Promise<typeof import('../fft-ocean')> {
-  const entry = fileURLToPath(new URL('../fft-ocean.ts', import.meta.url));
-  const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-  const cache = path.join(repositoryRoot, 'node_modules', '.cache', 'fft-ocean-demo');
-  const result = await build({
-    entryPoints: [entry],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'node',
-    external: ['vgpu', 'vgpu/*'],
-    plugins: [docsWgslPlugin()],
-    logLevel: 'error',
-  });
-  mkdirSync(cache, { recursive: true });
-  const file = path.join(cache, `fft-ocean-${process.pid}.mjs`);
-  writeFileSync(file, result.outputFiles[0]!.text);
-  try {
-    return (await import(new URL(`file://${file}`).href)) as typeof import('../fft-ocean');
-  } finally {
-    rmSync(file, { force: true });
-  }
-}
-
-const { createFftOcean, createFftOceanCascades, createFftOceanReader, fftOceanCascadesUniform, fftOceanSurfaceUniform } = await loadFftOcean();
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const surfaceEntry = fileURLToPath(new URL('./surface.wgsl', import.meta.url));
 const surfaceShader = prepareShader(await resolveShader({ entry: surfaceEntry }), surfaceEntry);
 const buoysEntry = fileURLToPath(new URL('./buoys.wgsl', import.meta.url));
 const buoysShader = prepareShader(await resolveShader({ entry: buoysEntry }), buoysEntry);
-const cascadesEntry = fileURLToPath(new URL('./cascades-surface.wgsl', import.meta.url));
-const cascadesShader = prepareShader(await resolveShader({ entry: cascadesEntry }), cascadesEntry);
-
-interface CascadesView {
-  file: string;
-  eye: Vec3;
-  centre: Vec3;
-  /** Side of the square grid of the view, metres, and its centre in the xz plane. */
-  extent: number;
-  gridCentre: [number, number];
-  cells: number;
-}
-
-// The grid reaches the horizon: 1.56 m cells at most, so a cell is not much larger than a texel of the
-// 265 m field (1.04 m); `cascades-surface.wgsl` fades the two small fields out of the vertices by the cell size.
-const CASCADES_VIEWS: CascadesView[] = [
-  { file: 'ocean-cascades-3m.png', eye: [0, 3, 0], centre: [0, 1.5, -100], extent: 800, gridCentre: [0, -350], cells: 1024 },
-  { file: 'ocean-cascades-60m.png', eye: [0, 60, 0], centre: [0, 58, -300], extent: 2400, gridCentre: [0, -1100], cells: 1536 },
-];
-
 const gpu = await init();
 try {
   const size: [number, number] = [WIDTH, HEIGHT];
-  const output = target(gpu, { size, format: 'rgba8unorm-srgb', depth: true, clearColor: BACKGROUND, label: 'fft-ocean-demo-output' });
+  const output = createSeaTarget(gpu, size, 'fft-ocean-demo-output');
   const ocean = await createFftOcean(gpu);
   const surface = draw(gpu, {
     shader: surfaceShader,
@@ -323,44 +224,22 @@ try {
   // three inputs with weights (1, 0, 0) and no fade: its result is `fftOceanSample` of that field.
   const sea = await createFftOceanCascades(gpu);
   const halfSize: [number, number] = [HALF_WIDTH, HEIGHT];
-  const left = target(gpu, { size: halfSize, format: 'rgba8unorm-srgb', depth: true, clearColor: BACKGROUND, label: 'fft-ocean-demo-single' });
-  const right = target(gpu, { size: halfSize, format: 'rgba8unorm-srgb', depth: true, clearColor: BACKGROUND, label: 'fft-ocean-demo-cascades' });
+  const left = createSeaTarget(gpu, halfSize, 'fft-ocean-demo-single');
+  const right = createSeaTarget(gpu, halfSize, 'fft-ocean-demo-cascades');
   for (const view of CASCADES_VIEWS) {
-    const scene = {
-      viewProjection: viewProjection(HALF_WIDTH / HEIGHT, view.eye, view.centre),
-      cameraPosition: view.eye,
-      foamThreshold: FOAM_THRESHOLD,
-      gridExtent: view.extent,
-      gridCentre: view.gridCentre,
-      gridCells: view.cells,
-    };
-    const single = draw(gpu, {
-      shader: cascadesShader,
-      vertices: 6 * view.cells * view.cells,
-      cull: 'none',
-      label: 'fft-ocean-demo-cascades-single',
-      set: {
-        sea: { patchSizes: [ocean.patchSize, ocean.patchSize, ocean.patchSize], heightScale: HEIGHT_SCALE, weights: [1, 0, 0], choppyScale: 14 },
-        field0: ocean.texture,
-        field1: ocean.texture,
-        field2: ocean.texture,
-        fieldSampler: ocean.sampler,
-        scene: { ...scene, shadeWeights: [1, 0, 0], fade: 0 },
-      },
+    const single = createCascadesDraw(gpu, view, HALF_WIDTH / HEIGHT, 'fft-ocean-demo-cascades-single', {
+      sea: { patchSizes: [ocean.patchSize, ocean.patchSize, ocean.patchSize], heightScale: HEIGHT_SCALE, weights: [1, 0, 0], choppyScale: 14 },
+      fields: [ocean.texture, ocean.texture, ocean.texture],
+      sampler: ocean.sampler,
+      shadeWeights: [1, 0, 0],
+      fade: 0,
     });
-    const cascades = draw(gpu, {
-      shader: cascadesShader,
-      vertices: 6 * view.cells * view.cells,
-      cull: 'none',
-      label: 'fft-ocean-demo-cascades-three',
-      set: {
-        sea: fftOceanCascadesUniform(sea, { height: HEIGHT_SCALE }),
-        field0: sea.cascades[0].texture,
-        field1: sea.cascades[1].texture,
-        field2: sea.cascades[2].texture,
-        fieldSampler: sea.sampler,
-        scene: { ...scene, shadeWeights: [1, 1, 1], fade: 1 },
-      },
+    const cascades = createCascadesDraw(gpu, view, HALF_WIDTH / HEIGHT, 'fft-ocean-demo-cascades-three', {
+      sea: fftOceanCascadesUniform(sea, { height: HEIGHT_SCALE }),
+      fields: [sea.cascades[0].texture, sea.cascades[1].texture, sea.cascades[2].texture],
+      sampler: sea.sampler,
+      shadeWeights: [1, 1, 1],
+      fade: 1,
     });
     // One frame: both seas at the same time, each drawn into its own half.
     frame(gpu, (current) => {

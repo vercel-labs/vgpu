@@ -25,6 +25,9 @@
 // from 0.5 down to 0.175).
 
 const FFT_OCEAN_N: f32 = 256.0;
+// Footprint, in texels of a field, at which `fftOceanCascadesFade` starts to fade it and at which it is gone.
+const FADE_START: f32 = 4.0;
+const FADE_END: f32 = 32.0;
 
 // Fill with `fftOceanSurfaceUniform(ocean, scale)` from fft-ocean.ts.
 export struct FftOceanSurface {
@@ -172,14 +175,21 @@ export fn fftOceanCascadesSample(
   return s;
 }
 
-// Weight factor per cascade for a pixel (or mesh cell) that covers `footprint` metres of water:
-// 1 while it covers less than one texel of the field (patchSizes[i] / 256), 0 from three texels,
-// smoothstep between. Multiply the weights by it to drop fields too fine to be resolved. Use it for
-// the two small fields only: field 0 holds waves up to 265 m, and dropping it whole once a pixel
-// covers three of its texels (3.1 m) flattens the swell far from the camera, so leave its weight
-// alone: `vec3f(1.0, fade.yz)`.
+// Weight factor per cascade for a pixel (or mesh cell) that covers `footprint` metres of water,
+// measured in texels of the field (patchSizes[i] / 256): 1 while it covers less than `start`
+// texels, 0 from `end` texels, smoothstep between (start < end). Multiply the weights by it to drop
+// fields too fine to be resolved. Use it for the two small fields only: field 0 holds waves up to
+// 265 m, and dropping it whole once a pixel covers `end` of its texels (1 m each) flattens the swell
+// far from the camera, so leave its weight alone: `vec3f(1.0, fade.yz)`.
+export fn fftOceanCascadesFadeRange(sea: FftOceanCascades, footprint: f32, start: f32, end: f32) -> vec3f {
+  return vec3f(1.0) - smoothstep(vec3f(start), vec3f(end), vec3f(footprint) / (sea.patchSizes / FFT_OCEAN_N));
+}
+
+// `fftOceanCascadesFadeRange` from 4 to 32 texels: a field is drawn in full while a pixel covers up
+// to 4 of its texels and is gone at 32. A short fade (1 to 3) removes the glitter's fine structure
+// early; a slow one keeps it and lets the noise it makes average out over the pixel.
 export fn fftOceanCascadesFade(sea: FftOceanCascades, footprint: f32) -> vec3f {
-  return vec3f(1.0) - smoothstep(vec3f(1.0), vec3f(3.0), vec3f(footprint) / (sea.patchSizes / FFT_OCEAN_N));
+  return fftOceanCascadesFadeRange(sea, footprint, FADE_START, FADE_END);
 }
 
 // Mean per-axis slope variance the shader no longer draws, given each field's variance

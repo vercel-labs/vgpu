@@ -10,11 +10,13 @@
 //   5: fftOceanSample(field0, ...).position  with FftOceanSurface(patchSizes.x, heightScale, choppyScale, 0)
 //   6: fftOceanSample(field0, ...).normal
 //   7: fftOceanSample(field0, ...).foam in x
+//   8: fftOceanCascadesFadeRange(sea, footprint, probe.weights.x, probe.weights.y)
 import {
   FftOceanCascades,
   FftOceanSurface,
   fftOceanCascadesDisplacement,
   fftOceanCascadesFade,
+  fftOceanCascadesFadeRange,
   fftOceanCascadesSample,
   fftOceanSample,
 } from "./fft-ocean.wgsl";
@@ -38,6 +40,9 @@ struct CascadesProbe {
   let p = point.xy;
   if (probe.mode == 4u) {
     return vec4f(fftOceanCascadesFade(sea, point.z), 1.0);
+  }
+  if (probe.mode == 8u) {
+    return vec4f(fftOceanCascadesFadeRange(sea, point.z, probe.weights.x, probe.weights.y), 1.0);
   }
   if (probe.mode == 3u) {
     return vec4f(fftOceanCascadesDisplacement(field0, field1, field2, fieldSampler, sea, p), 1.0);

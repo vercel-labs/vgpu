@@ -75,6 +75,24 @@ Rules for the text:
 - A snippet instead of a paragraph whenever there is a choice.
 - 40 lines at most, snippets included.
 
+## The preview of an item
+
+Each item has a picture that shows what it does, at `apps/docs/public/registry/<item>.card.png`
+(1280 x 720), and `<item>.hero.png` (1600 x 900) for `kind: 'example'`. The previews are pre-rendered
+and committed: the page never runs a shader to show one, and a docs build renders nothing.
+
+- The item draws its picture in `render-thumbnail.ts`, which exports `renderThumbnail(gpu, output, options)`
+  like the examples'. It reuses the code of `demo/render.ts` through `demo/picture.ts`; it does not copy it.
+  What an item needs to show itself over time (the foam's history) goes in `meta.thumb`.
+- Render them with `pnpm --filter docs registry:thumbs` (all items), `-- --only <item>` (one),
+  `-- --check` (compare with the committed pictures, change nothing) or `-- --preview-dir <dir>`
+  (write the pictures to <dir> instead, to look at them). It is the script of the examples'
+  thumbnails, pointed at this folder.
+- The committed files come from the CI container, not from your GPU: run `pnpm registry:thumbs:docker`
+  (`-- --check` to compare) and commit the result. A native render is only for looking.
+- `pnpm registry:check` fails for an item without `render-thumbnail.ts` or without its committed
+  pictures; it does not render them.
+
 ## Checking an item
 
-`pnpm registry:check [item] [--demo <dir>]` checks the shared WGSL, the README, `meta.ts` and the tests of one item, or of all.
+`pnpm registry:check [item] [--demo <dir>]` checks the shared WGSL, the README, `meta.ts`, the preview files and the tests of one item, or of all.

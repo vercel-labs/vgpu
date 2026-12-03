@@ -17,70 +17,35 @@
  * milliseconds from encoding the frame to the GPU finishing it (`gpu.settled()`), so it includes submit
  * latency; it is not a GPU timestamp.
  *
- * `sky-atmosphere.ts` imports its shaders as `.wgsl` modules, which Node cannot load, so the demo bundles it
- * with esbuild and the repository's WGSL transform first (the same transform the docs app uses) and imports
+ * `demo/picture.ts` (the sky and its camera, also used by `render-thumbnail.ts`) imports `.wgsl` modules, which
+ * Node cannot load, so the demo bundles it with esbuild and the repository's WGSL transform first (the same transform the docs app uses) and imports
  * the result from `node_modules/.cache`.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import { PNG } from 'pngjs';
-import { prepareShader } from '@vgpu/wgsl/prepare';
-import { resolveShader } from '@vgpu/wgsl/runtime';
-import { effect, frame, init, target } from 'vgpu/node';
+import { frame, init, target } from 'vgpu/node';
 
 // Node loads `.ts` files by their real name; the docs tsconfig does not allow that spelling in a
-// static import, so load sibling modules dynamically and keep their types.
-const { docsWgslPlugin } = (await import(
-  new URL('../../../scripts/esbuild-wgsl-plugin.mjs', import.meta.url).href
-)) as { docsWgslPlugin: () => import('esbuild').Plugin };
+// static import, so load sibling modules dynamically and keep their types. `picture.ts` imports
+// `.wgsl` files, which Node cannot load, so it is bundled first.
+const { importBundled } = (await import(
+  new URL('../../thumbnail-support/bundle-module.mjs', import.meta.url).href
+)) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
+const { CAPTURES, SUN_AZIMUTH, createSkyPicture, direction } = (await importBundled(
+  new URL('./picture.ts', import.meta.url),
+  'sky-atmosphere-demo',
+)) as typeof import('./picture');
 
 const WIDTH = 960;
 const HEIGHT = 540;
 const FRAMES = 120;
 const WARMUP_FRAMES = 10;
-const FIELD_OF_VIEW = 70;
-const PITCH = 10;
-const SUN_AZIMUTH = 0;
-const CAPTURES = [
-  { name: 'sky-sun-60deg.png', elevation: 60, exposure: 8 },
-  { name: 'sky-sun-10deg.png', elevation: 10, exposure: 10 },
-  { name: 'sky-sun-2deg.png', elevation: 2, exposure: 14 },
-];
-
-type Vec3 = [number, number, number];
 
 const outputDir = process.argv[2];
 if (!outputDir) {
   console.error('usage: node demo/render.ts <output-dir>');
   process.exit(2);
-}
-
-const rad = (degrees: number): number => (degrees * Math.PI) / 180;
-
-/** Unit vector at `elevation` degrees above the horizon and `azimuth` degrees from +x towards +z. */
-function direction(elevation: number, azimuth: number): Vec3 {
-  return [Math.cos(rad(elevation)) * Math.cos(rad(azimuth)), Math.sin(rad(elevation)), Math.cos(rad(elevation)) * Math.sin(rad(azimuth))];
-}
-
-/** The `SkyDemoCamera` uniform: a camera at the observer that looks towards the sun's azimuth. */
-function camera(exposure: number) {
-  const forward = direction(PITCH, SUN_AZIMUTH);
-  const world: Vec3 = [0, 1, 0];
-  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const right = cross(forward, world);
-  const rightLength = Math.hypot(...right);
-  const unitRight: Vec3 = [right[0] / rightLength, right[1] / rightLength, right[2] / rightLength];
-  const up = cross(unitRight, forward);
-  return {
-    forward,
-    tanHalfFov: Math.tan(rad(FIELD_OF_VIEW) / 2),
-    right: unitRight,
-    aspect: WIDTH / HEIGHT,
-    up,
-    exposure,
-  };
 }
 
 function median(values: number[]): number {
@@ -96,53 +61,14 @@ function adapterName(device: GPUDevice): string {
   return parts.length ? parts.join(' ') : 'unknown';
 }
 
-/** Bundles `sky-atmosphere.ts` with its `.wgsl` imports and loads it; `vgpu` stays external. */
-async function loadSkyAtmosphere(): Promise<typeof import('../sky-atmosphere')> {
-  const entry = fileURLToPath(new URL('../sky-atmosphere.ts', import.meta.url));
-  const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-  const cache = path.join(repositoryRoot, 'node_modules', '.cache', 'sky-atmosphere-demo');
-  const result = await build({
-    entryPoints: [entry],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'node',
-    external: ['vgpu', 'vgpu/*'],
-    plugins: [docsWgslPlugin()],
-    logLevel: 'error',
-  });
-  mkdirSync(cache, { recursive: true });
-  const file = path.join(cache, `sky-atmosphere-${process.pid}.mjs`);
-  writeFileSync(file, result.outputFiles[0]!.text);
-  try {
-    return (await import(new URL(`file://${file}`).href)) as typeof import('../sky-atmosphere');
-  } finally {
-    rmSync(file, { force: true });
-  }
-}
-
-const { createSkyAtmosphere, skyAtmosphereUniform } = await loadSkyAtmosphere();
-
-const skyEntry = fileURLToPath(new URL('./sky.wgsl', import.meta.url));
-const skyShader = prepareShader(await resolveShader({ entry: skyEntry }), skyEntry);
-
 const gpu = await init();
 try {
   const output = target(gpu, { size: [WIDTH, HEIGHT], format: 'rgba8unorm', label: 'sky-atmosphere-demo-output' });
-  const sky = await createSkyAtmosphere(gpu, { sunDirection: direction(CAPTURES[0]!.elevation, SUN_AZIMUTH) });
-  const view = effect(gpu, skyShader, {
-    label: 'sky-atmosphere-demo-sky',
-    set: {
-      transmittance: sky.transmittance,
-      skyView: sky.skyView,
-      samp: sky.sampler,
-    },
-  });
+  const { sky, view, set, dispose } = await createSkyPicture(gpu, WIDTH / HEIGHT, CAPTURES[0]!.elevation);
 
   mkdirSync(outputDir, { recursive: true });
   for (const capture of CAPTURES) {
-    sky.set({ sunDirection: direction(capture.elevation, SUN_AZIMUTH) });
-    view.set({ sky: skyAtmosphereUniform(sky), camera: camera(capture.exposure) });
+    set(capture.elevation, capture.exposure);
     frame(gpu, (current) => {
       sky.encode(current);
       current.pass(output, view);
@@ -166,7 +92,7 @@ try {
   }
   console.log(`median frame ms: ${median(timings).toFixed(3)}`);
   console.log(`adapter: ${adapterName(gpu.gpu)}`);
-  sky.dispose();
+  dispose();
 } finally {
   gpu.dispose();
 }

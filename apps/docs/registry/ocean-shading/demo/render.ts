@@ -38,13 +38,18 @@ import { resolveShader } from '@vgpu/wgsl/runtime';
 import { draw, frame, init, target } from 'vgpu/node';
 
 // Node loads `.ts` files by their real name; the docs tsconfig does not allow that spelling in a
-// static import, so load the sibling modules dynamically and keep their types.
+// static import, so load the sibling modules dynamically and keep their types. `picture.ts` imports a
+// `.wgsl` file, which Node cannot load, so it is bundled first.
 const { oceanShadingUniform } = (await import(
   new URL('../ocean-shading.ts', import.meta.url).href
 )) as typeof import('../ocean-shading');
-const { DEFAULT_WAVES, gerstnerUniform } = (await import(
-  new URL('../../gerstner-waves/gerstner.ts', import.meta.url).href
-)) as typeof import('../../gerstner-waves/gerstner');
+const { importBundled } = (await import(
+  new URL('../../thumbnail-support/bundle-module.mjs', import.meta.url).href
+)) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
+const {
+  FAR, FOV_DEGREES, NEAR, createShadingPicture, createShadingTarget, cross, dot, invert, multiply, normalize, sub,
+} = (await importBundled(new URL('./picture.ts', import.meta.url), 'ocean-shading-demo')) as typeof import('./picture');
+type Vec3 = import('./picture').Vec3;
 
 const { docsWgslPlugin } = (await import(
   new URL('../../../scripts/esbuild-wgsl-plugin.mjs', import.meta.url).href
@@ -52,99 +57,13 @@ const { docsWgslPlugin } = (await import(
 
 const WIDTH = 960;
 const HEIGHT = 540;
-const TIME = 0;
-const SEA_VERTICES = 6 * 256 * 512;
-const EYE: Vec3 = [0, 8, 0];
-const LOOK_AT: Vec3 = [0, -5, -100];
-const FOV_DEGREES = 45;
-const NEAR = 0.5;
-const FAR = 10000;
-// The highest wave of the default Gerstner set is 1.13 m (contract section 8).
-const CREST_HEIGHT = 1.0;
 const WARMUP_FRAMES = 10;
 const FRAMES = 120;
-
-type Vec3 = [number, number, number];
 
 const outputDir = process.argv[2];
 if (!outputDir) {
   console.error('usage: node demo/render.ts <output-dir>');
   process.exit(2);
-}
-
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const normalize = (a: Vec3): Vec3 => {
-  const length = Math.hypot(...a);
-  return [a[0] / length, a[1] / length, a[2] / length];
-};
-
-/** Column-major 4 x 4 product `a * b`. */
-function multiply(a: number[], b: number[]): number[] {
-  const result = new Array<number>(16).fill(0);
-  for (let column = 0; column < 4; column++) {
-    for (let row = 0; row < 4; row++) {
-      let sum = 0;
-      for (let k = 0; k < 4; k++) sum += a[k * 4 + row]! * b[column * 4 + k]!;
-      result[column * 4 + row] = sum;
-    }
-  }
-  return result;
-}
-
-/** Inverse of a column-major 4 x 4 matrix by Gauss-Jordan elimination with partial pivoting. */
-function invert(matrix: number[]): number[] {
-  const m = Array.from({ length: 4 }, (_, row) => [
-    ...Array.from({ length: 4 }, (_, column) => matrix[column * 4 + row]!),
-    ...Array.from({ length: 4 }, (_, column) => (column === row ? 1 : 0)),
-  ]);
-  for (let column = 0; column < 4; column++) {
-    let pivot = column;
-    for (let row = column + 1; row < 4; row++) {
-      if (Math.abs(m[row]![column]!) > Math.abs(m[pivot]![column]!)) pivot = row;
-    }
-    [m[column], m[pivot]] = [m[pivot]!, m[column]!];
-    const scale = m[column]![column]!;
-    for (let k = 0; k < 8; k++) m[column]![k] = m[column]![k]! / scale;
-    for (let row = 0; row < 4; row++) {
-      if (row === column) continue;
-      const factor = m[row]![column]!;
-      for (let k = 0; k < 8; k++) m[row]![k] = m[row]![k]! - factor * m[column]![k]!;
-    }
-  }
-  const result = new Array<number>(16);
-  for (let column = 0; column < 4; column++) {
-    for (let row = 0; row < 4; row++) result[column * 4 + row] = m[row]![4 + column]!;
-  }
-  return result;
-}
-
-/** Column-major projection * view for `EYE` looking at `LOOK_AT`, WebGPU clip space (z in [0, 1]). */
-function viewProjection(): number[] {
-  const zAxis = normalize(sub(EYE, LOOK_AT));
-  const xAxis = normalize(cross([0, 1, 0], zAxis));
-  const yAxis = cross(zAxis, xAxis);
-  // prettier-ignore
-  const view = [
-    xAxis[0], yAxis[0], zAxis[0], 0,
-    xAxis[1], yAxis[1], zAxis[1], 0,
-    xAxis[2], yAxis[2], zAxis[2], 0,
-    -dot(xAxis, EYE), -dot(yAxis, EYE), -dot(zAxis, EYE), 1,
-  ];
-  const f = 1 / Math.tan((FOV_DEGREES * Math.PI) / 180 / 2);
-  // prettier-ignore
-  const projection = [
-    f / (WIDTH / HEIGHT), 0, 0, 0,
-    0, f, 0, 0,
-    0, 0, FAR / (NEAR - FAR), -1,
-    0, 0, (NEAR * FAR) / (NEAR - FAR), 0,
-  ];
-  return multiply(projection, view);
 }
 
 function adapterName(device: GPUDevice): string {
@@ -300,41 +219,11 @@ function drawLabel(data: Buffer, width: number, x: number, y: number, text: stri
   });
 }
 
-const entryFile = fileURLToPath(new URL('./surface.wgsl', import.meta.url));
-const shader = prepareShader(await resolveShader({ entry: entryFile }), entryFile);
-
 const gpu = await init();
 try {
-  // HDR target: the specular is far above 1, and `readFloats` decodes the half floats.
-  const output = target(gpu, { size: [WIDTH, HEIGHT], format: 'rgba16float', clearColor: [0, 0, 0, 1] });
-  const sky = draw(gpu, { shader, vertices: 3, entry: { vertex: 'vs_sky', fragment: 'fs_sky' }, label: 'ocean-shading-sky' });
-  const sea = draw(gpu, { shader, vertices: SEA_VERTICES, entry: { vertex: 'vs_main', fragment: 'fs_main' }, label: 'ocean-shading-sea' });
-
-  const matrix = viewProjection();
-  const scene = (foam: number) => ({
-    viewProjection: Float32Array.from(matrix),
-    inverseViewProjection: Float32Array.from(invert(matrix)),
-    cameraPosition: EYE,
-    time: TIME,
-    foam,
-  });
-  sea.set({
-    waves: gerstnerUniform({ waves: DEFAULT_WAVES }),
-    shading: oceanShadingUniform({ crestHeight: CREST_HEIGHT }),
-  });
-
-  function draws(foam: number, withSky: boolean): void {
-    sky.set({ scene: scene(foam) });
-    sea.set({ scene: scene(foam) });
-    frame(gpu, (current) => {
-      if (withSky) {
-        current.pass(output, sky);
-        current.pass({ target: output, clear: false }, sea);
-      } else {
-        current.pass(output, sea);
-      }
-    });
-  }
+  const output = createShadingTarget(gpu, [WIDTH, HEIGHT]);
+  const picture = createShadingPicture(gpu, WIDTH / HEIGHT);
+  const draws = (foam: number, withSky: boolean) => picture.draws(output, foam, withSky);
 
   async function render(foam: number, withSky: boolean): Promise<Float32Array> {
     draws(foam, withSky);
@@ -431,6 +320,7 @@ try {
   } finally {
     for (const pass of glitterPasses) pass.dispose();
     cascades.dispose();
+    picture.dispose();
   }
 } finally {
   gpu.dispose();

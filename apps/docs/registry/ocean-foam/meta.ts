@@ -41,4 +41,6 @@ export const meta = {
   // wall-clock around encode and `gpu.settled()`, so it includes the submit latency (an empty frame took
   // 0.032 ms); not a GPU timestamp. Apple M5 Max (Metal, macOS 27.2.1), measured 2026-12-02.
   frameMs: 0.29 as number | null,
+  // The preview (`render-thumbnail.ts`) shows the foam after the demo's 5 simulated seconds: 300 frames at 60 per second.
+  thumb: { warmupFrames: 300 },
 } as const;

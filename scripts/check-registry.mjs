@@ -5,14 +5,18 @@
  *   pnpm registry:check                 every folder with a meta.ts
  *   pnpm registry:check <item>          one item
  *   pnpm registry:check --demo <dir>    also run each item's demo/render.ts into <dir>
+ *
+ * It does not render the previews: it only checks that each item has its `render-thumbnail.ts` and the
+ * committed pictures (`pnpm --filter docs registry:thumbs` renders them).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const registryRoot = join(repoRoot, "apps/docs/registry");
+const previewRoot = join(repoRoot, "apps/docs/public/registry");
 
 const forbiddenInSharedWgsl = [
   "@group",
@@ -64,6 +68,25 @@ export function checkMeta(itemDir) {
   return existsSync(join(itemDir, "meta.ts")) ? ok("meta.ts") : fail("meta.ts is missing");
 }
 
+/**
+ * Check 4: the item has a `render-thumbnail.ts` and its committed previews in `previewDir`:
+ * `<item>.card.png` for every item and `<item>.hero.png` for `kind: 'example'`. Nothing is rendered.
+ */
+export function checkThumbnail(itemDir, previewDir = previewRoot) {
+  const item = basename(itemDir);
+  const problems = [];
+  if (!existsSync(join(itemDir, "render-thumbnail.ts"))) problems.push("render-thumbnail.ts is missing");
+  const meta = existsSync(join(itemDir, "meta.ts")) ? readFileSync(join(itemDir, "meta.ts"), "utf8") : "";
+  const kind = /\bkind:\s*["'](util|example)["']/.exec(meta)?.[1];
+  const sizes = kind === "example" ? ["card", "hero"] : ["card"];
+  for (const size of sizes) {
+    if (!existsSync(join(previewDir, `${item}.${size}.png`))) problems.push(`public/registry/${item}.${size}.png is missing`);
+  }
+  return problems.length === 0
+    ? ok(`render-thumbnail.ts and ${sizes.map((size) => `${item}.${size}.png`).join(", ")}`)
+    : fail(`${problems.join("; ")} (pnpm --filter docs registry:thumbs -- --only ${item})`);
+}
+
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: repoRoot, stdio: "inherit" });
   if (result.error) return fail(result.error.message);
@@ -72,14 +95,14 @@ function run(command, args) {
     : fail(`exited with ${result.status ?? result.signal}`);
 }
 
-/** Check 4: the item's tests pass. */
+/** Check 5: the item's tests pass. */
 function checkTests(item) {
   const vitest = join(repoRoot, "node_modules/vitest/vitest.mjs");
   const result = run(process.execPath, [vitest, "run", `apps/docs/registry/${item}`]);
   return result.ok ? ok("vitest run") : fail(`vitest run ${result.detail}`);
 }
 
-/** Check 5: the item's demo renders into <dir>. */
+/** Check 6: the item's demo renders into <dir>. */
 function checkDemo(item, dir) {
   const render = `apps/docs/registry/${item}/demo/render.ts`;
   if (!existsSync(join(repoRoot, render))) return null;
@@ -141,6 +164,7 @@ function main(argv) {
     report(item, checkSharedWgsl(itemDir));
     report(item, checkReadme(itemDir));
     report(item, checkMeta(itemDir));
+    report(item, checkThumbnail(itemDir));
     report(item, checkTests(item));
     if (args.demo) {
       const demo = checkDemo(item, args.demo);

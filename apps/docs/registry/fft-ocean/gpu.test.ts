@@ -31,6 +31,7 @@ import {
   cascadePlan,
   cascadesDisplacement,
   cascadesFade,
+  cascadesFadeRange,
   cascadesSample,
   edgeMargin,
   forwardSpectrum,
@@ -1308,7 +1309,7 @@ describe('the cascades against the CPU reference', () => {
 
 // --- The WGSL of section 5, through cascades-probe.wgsl ---
 
-const CASCADE_PROBE_MODES = { position: 0, normal: 1, foam: 2, displacement: 3, fade: 4, singlePosition: 5, singleNormal: 6, singleFoam: 7 };
+const CASCADE_PROBE_MODES = { position: 0, normal: 1, foam: 2, displacement: 3, fade: 4, singlePosition: 5, singleNormal: 6, singleFoam: 7, fadeRange: 8 };
 const PROBE_COUNT = 64;
 
 /** Runs `cascades-probe.wgsl` on the three textures of `sea`, which must have been encoded. */
@@ -1500,7 +1501,45 @@ describe('the cascade functions of fft-ocean.wgsl', () => {
     }
   });
 
-  mathTest('fftOceanCascadesFade is 1 - smoothstep(1, 3, footprint / texel) per cascade', async (g) => {
+  mathTest('fftOceanCascadesFadeRange is 1 - smoothstep(start, end, footprint / texel) per cascade, and fftOceanCascadesFade is the range 4 to 32', async (g) => {
+    const sea = await createFftOceanCascades(g, CASCADES_DEFAULT);
+    const probe = cascadesProbe(g, sea, { ...SCALE, weights: [1, 1, 0] });
+    try {
+      await cascadeFields(g, sea, encodeTime);
+      // Worked values, patch sizes 265, 43 and 7 m: the texel of field 2 is 7 / 256 = 0.02734375 m (exact in f32).
+      const texel = 7 / 256;
+      // The probe takes 64 points: the rest repeats the last one.
+      const padded = (list: [number, number, number][]) => Array.from({ length: PROBE_COUNT }, (_, i) => list[Math.min(i, list.length - 1)]!);
+      const worked = padded([1, 2, 7, 12, 20].map((texels): [number, number, number] => [0, 0, texel * texels]));
+      const range = await probe.run(CASCADE_PROBE_MODES.fadeRange, [2, 12, 0], worked);
+      // 1 up to 2 texels, smoothstep(2, 12, 7) = 0.5 at the middle, 0 from 12.
+      [1, 1, 0.5, 0, 0].forEach((want, i) => expect(range[i]![2]).toBeCloseTo(want, 6));
+      // The same footprints in texels of field 1 (43 / 256 m): 7 texels is the middle again, field 2 is 6.2 times as many.
+      const field1 = await probe.run(CASCADE_PROBE_MODES.fadeRange, [2, 12, 0], padded([[0, 0, (43 / 256) * 7]]));
+      expect(field1[0]![1]).toBeCloseTo(0.5, 6);
+      expect(field1[0]![2]).toBe(0);
+      // Field 0, the default range: the middle of 4 to 32 is 18 texels of 265 / 256 m, where fields 1 and 2 are gone.
+      const fade = await probe.run(CASCADE_PROBE_MODES.fade, [1, 1, 1], padded([[0, 0, (265 / 256) * 18]]));
+      expect(fade[0]![0]).toBeCloseTo(0.5, 6);
+      expect(fade[0]![1]).toBe(0);
+      expect(fade[0]![2]).toBe(0);
+      // Footprints from 1 mm to 40 m, evenly in the logarithm, against the CPU twin for three ranges.
+      const points = Array.from({ length: PROBE_COUNT }, (_, i): [number, number, number] => [0, 0, Math.fround(10 ** (-3 + (i / (PROBE_COUNT - 1)) * (Math.log10(40) + 3)))]);
+      for (const [start, end] of [[1, 3], [2, 12], [8, 64]] as const) {
+        const got = await probe.run(CASCADE_PROBE_MODES.fadeRange, [start, end, 0], points);
+        const want = points.map(([, , footprint]) => cascadesFadeRange(sea.patchSizes, footprint, start, end));
+        const worst = worstDifference(got, want);
+        console.info(`fft-ocean cascades fade range ${start} to ${end}: worst ${worst.toExponential(2)}`);
+        expect(want.flat().filter((v) => v > 0.01 && v < 0.99).length).toBeGreaterThan(10);
+        expect(worst).toBeLessThan(1e-5);
+      }
+    } finally {
+      probe.dispose();
+      sea.dispose();
+    }
+  });
+
+  mathTest('fftOceanCascadesFade is the range 4 to 32 per cascade', async (g) => {
     const sea = await createFftOceanCascades(g, CASCADES_DEFAULT);
     const probe = cascadesProbe(g, sea, { ...SCALE, weights: [1, 1, 0] });
     try {

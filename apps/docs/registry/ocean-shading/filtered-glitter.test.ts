@@ -14,12 +14,15 @@
  * (one sigma: a half vector tilted by 0.16 rad, the slope sigma of the three fields, turns the mirror direction
  * by twice that), so the region is its core. A wider region averages so much of the lobe that B, a narrower lobe
  * of the same energy, cannot differ from A in the mean (20 degrees: B +26%, C -8%; 12: B +75%, C -21%; 8: B +120%,
- * C -26%; measured at the far camera below).
+ * C -26%; measured with the fade from 1 to 3 texels, at a camera 40 m up; with the fade from 4 to 32 and the far
+ * camera below: 12 degrees, B +37%, C -24%).
  *   near camera  eye 3 m, sun 50 degrees up, pitch -50 degrees: the footprint of the whole region is under
  *                0.17 m, so all fades are 1;
- *   far camera   eye 40 m, sun 20 degrees up, pitch -18 degrees: the region has the fades of fields 1 and 2 equal
- *                to 0 (footprint from 0.5 m). A higher eye than a boat's, so that neither the view nor the sun is so
- *                grazing that Smith masking, which a wider lobe also changes, dominates the comparison.
+ *   far camera   eye 800 m, sun 20 degrees up, pitch -18 degrees: the region has the fades of fields 1 and 2 equal
+ *                to 0 (footprint from 5.4 m, the 32 texels of field 1). A higher eye than a boat's, so that neither
+ *                the view nor the sun is so grazing that Smith masking, which a wider lobe also changes, dominates
+ *                the comparison. The fade is slow (4 to 32 texels), so it takes this height: at 40 m the same view has
+ *                footprints of 0.5 m and nothing is faded to 0.
  * Times: 64 frames, `t = 20 + i / 60` seconds. Flicker is what a viewer sees frame to frame, so the times are
  * consecutive frames of one second; the same test at 64 times 0.37 s apart is printed too.
  * The flicker of a pixel is the standard deviation over the times of its luminance (0.2126 R + 0.7152 G +
@@ -50,7 +53,7 @@ interface Camera {
   pitch: number;
 }
 const NEAR_CAMERA: Camera = { name: 'near', eye: 3, sunElevation: 50, pitch: -50 };
-const FAR_CAMERA: Camera = { name: 'far', eye: 40, sunElevation: 20, pitch: -18 };
+const FAR_CAMERA: Camera = { name: 'far', eye: 800, sunElevation: 20, pitch: -18 };
 
 let gpu: NodeGpu | undefined;
 let unavailable: string | undefined;
@@ -380,7 +383,7 @@ describe('the filtered glitter, three renders of one sea', () => {
 describe('how the far result depends on the set-up (printed, nothing asserted but that every number is finite)', () => {
   const setups: { camera: Camera; step: number }[] = [
     { camera: FAR_CAMERA, step: 0.37 },
-    ...[25, 40, 80].flatMap((eye) =>
+    ...[400, 800, 1600].flatMap((eye) =>
       [12, 20, 30].map((sunElevation) => ({ camera: { name: 'far', eye, sunElevation, pitch: -(sunElevation - 2) } as Camera, step: 1 / 60 })),
     ),
   ];
