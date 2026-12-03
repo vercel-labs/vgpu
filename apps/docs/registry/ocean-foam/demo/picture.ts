@@ -11,7 +11,7 @@ import { draw, frame, type Frame, type Gpu, type Target } from 'vgpu';
 
 import { createFftOcean, fftOceanSurfaceUniform, type FftOcean } from '../../fft-ocean/fft-ocean';
 import { viewProjection } from '../../fft-ocean/demo/picture';
-import { createOceanFoam, type OceanFoam } from '../ocean-foam';
+import { createOceanFoam, oceanFoamLaceUniform, type OceanFoam } from '../ocean-foam';
 import surfaceShader from './surface.wgsl';
 
 export { createFftOcean, createOceanFoam };
@@ -78,6 +78,7 @@ export function createFoamSurface(gpu: Gpu, simulation: FoamSimulation, aspect: 
       fieldSampler: simulation.ocean.sampler,
       foamMap: simulation.foam.texture as Target,
       foamSampler: simulation.foam.sampler,
+      lace: oceanFoamLaceUniform(),
       scene: {
         viewProjection: viewProjection(aspect, SURFACE_EYE, SURFACE_CENTRE),
         cameraPosition: SURFACE_EYE,

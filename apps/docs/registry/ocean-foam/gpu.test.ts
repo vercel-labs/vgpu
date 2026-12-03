@@ -9,7 +9,7 @@ import { effect, frame, init, sampler, target, texture } from 'vgpu/node';
 import type { Target, Texture } from 'vgpu';
 
 import { createFftOcean } from '../fft-ocean/fft-ocean';
-import { createOceanFoam, type OceanFoam, type OceanFoamOptions } from './ocean-foam';
+import { createOceanFoam, oceanFoamLaceUniform, type OceanFoam, type OceanFoamLaceOptions, type OceanFoamOptions } from './ocean-foam';
 import {
   accumulateStep,
   coverageMap,
@@ -29,6 +29,7 @@ import {
   type FoamParameters,
   type Scale,
 } from './reference';
+import laceProbeShader from './lace-probe.wgsl';
 import probeShader from './sample-probe.wgsl';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
@@ -865,4 +866,379 @@ describe('with the real fft-ocean item', () => {
     expect(right.crestHeight).toBeGreaterThan(0);
     expect(dropped.crestHeight).toBeLessThan(0);
   }, 120_000);
+});
+
+describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl', () => {
+  // A look, not a formula: there is no CPU twin. Each test states a property the contract promises and
+  // measures it on the native adapter over a 64 m square of sea.
+  const CELL = 0.8;
+  const SQUARE = 64;
+  const ORIGIN: [number, number] = [-31.37, 12.41];
+
+  interface LaceRun {
+    lace?: Partial<OceanFoamLaceOptions>;
+    density?: number;
+    /** Metres of water one pixel covers. */
+    footprint: number;
+    mode?: number;
+    origin?: [number, number];
+    stepX?: [number, number];
+    stepY?: [number, number];
+  }
+
+  /** One effect and one target reused for many runs: the result is the `r` channel, row-major. */
+  function laceProbe(g: NodeGpu, width: number, height = width) {
+    const output = target(g, { size: [width, height], format: 'rgba32float' });
+    const probe = effect(g, laceProbeShader, { label: 'ocean-foam-lace-probe' });
+    const spacing = SQUARE / width;
+    return {
+      width,
+      height,
+      spacing,
+      async run(run: LaceRun): Promise<Float64Array> {
+        probe.set({
+          probe: {
+            lace: oceanFoamLaceUniform({ cellSize: CELL, ...run.lace }),
+            origin: run.origin ?? ORIGIN,
+            stepX: run.stepX ?? [spacing, 0],
+            stepY: run.stepY ?? [0, spacing],
+            density: run.density ?? 0,
+            footprint: run.footprint,
+            mode: run.mode ?? 0,
+            _pad: 0,
+          },
+        });
+        frame(g, (current) => current.pass(output, probe));
+        const values = await output.color.readFloats({ mipLevel: 0, region: 'all' });
+        const out = new Float64Array(width * height);
+        for (let i = 0; i < out.length; i++) out[i] = values[i * 4]!;
+        return out;
+      },
+      dispose() {
+        probe.dispose();
+      },
+    };
+  }
+
+  const average = (values: ArrayLike<number>): number => {
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) sum += values[i]!;
+    return sum / values.length;
+  };
+  const deviation = (values: ArrayLike<number>): number => {
+    const m = average(values);
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) sum += (values[i]! - m) ** 2;
+    return Math.sqrt(sum / values.length);
+  };
+  const extent = (values: ArrayLike<number>): [number, number] => {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = 0; i < values.length; i++) {
+      low = Math.min(low, values[i]!);
+      high = Math.max(high, values[i]!);
+    }
+    return [low, high];
+  };
+
+  /**
+   * Distance, in metres, along one axis of the grid at which the autocorrelation of the field first
+   * falls below 1 / e (linear between samples). The pairs are inside the square: no wrap.
+   */
+  function correlationLength(values: Float64Array, width: number, height: number, axis: 'x' | 'y', spacing: number): number {
+    const m = average(values);
+    const d = new Float64Array(values.length);
+    for (let i = 0; i < d.length; i++) d[i] = values[i]! - m;
+    const at = (i: number, j: number) => d[j * width + i]!;
+    const covariance = (lag: number): number => {
+      let sum = 0;
+      let count = 0;
+      const nx = axis === 'x' ? width - lag : width;
+      const ny = axis === 'y' ? height - lag : height;
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          sum += at(i, j) * (axis === 'x' ? at(i + lag, j) : at(i, j + lag));
+          count++;
+        }
+      }
+      return sum / count;
+    };
+    const variance = covariance(0);
+    expect(variance, 'the field has no structure to correlate').toBeGreaterThan(1e-6);
+    let previous = 1;
+    for (let lag = 1; lag < Math.min(width, height) / 2; lag++) {
+      const r = covariance(lag) / variance;
+      if (r < Math.exp(-1)) return (lag - 1 + (previous - Math.exp(-1)) / (previous - r)) * spacing;
+      previous = r;
+    }
+    return Infinity;
+  }
+
+  /** `count` footprints spaced logarithmically from `from` to `to` (metres). */
+  const logSpaced = (from: number, to: number, count: number): number[] =>
+    Array.from({ length: count }, (_, i) => from * (to / from) ** (i / (count - 1)));
+
+  const around = (value: number, digits = 4): string => value.toFixed(digits);
+
+  mathTest('oceanFoamLace: density 0 gives exactly 0 at every footprint from 0.001 to 1000 cell sizes, for any wind', async (g) => {
+    const probe = laceProbe(g, 256);
+    try {
+      for (const wind of [[1, 0], [0, 1], [-0.6, 0.8]] as [number, number][]) {
+        for (const cells of [0.001, 0.01, 0.1, 0.5, 1, 3, 10, 100, 1000]) {
+          const values = await probe.run({ density: 0, footprint: cells * CELL, lace: { windDirection: wind } });
+          expect(extent(values), `wind ${wind}, footprint ${cells} cells`).toEqual([0, 0]);
+        }
+      }
+    } finally {
+      probe.dispose();
+    }
+  }, 120_000);
+
+  mathTest('oceanFoamLace: the result stays within 0..1 and is finite for densities 0 to 1, at five footprints, and along a ramp of 256 densities', async (g) => {
+    const probe = laceProbe(g, 128);
+    const ramp = laceProbe(g, 256, 128);
+    let low = Infinity;
+    let high = -Infinity;
+    try {
+      for (const cells of [0.01, 0.4, 1.5, 4, 100]) {
+        for (let k = 0; k <= 20; k++) {
+          const values = await probe.run({ density: k / 20, footprint: cells * CELL });
+          for (const v of values) expect(Number.isFinite(v)).toBe(true);
+          const [lo, hi] = extent(values);
+          low = Math.min(low, lo);
+          high = Math.max(high, hi);
+        }
+        const values = await ramp.run({ mode: 1, footprint: cells * CELL, stepY: [0.37, 0.91] });
+        for (const v of values) expect(Number.isFinite(v)).toBe(true);
+        const [lo, hi] = extent(values);
+        low = Math.min(low, lo);
+        high = Math.max(high, hi);
+      }
+      console.info(`oceanFoamLace range over every density and footprint tried: ${low} .. ${high}`);
+      expect(low).toBeGreaterThanOrEqual(0);
+      expect(high).toBeLessThanOrEqual(1);
+    } finally {
+      probe.dispose();
+      ramp.dispose();
+    }
+  }, 120_000);
+
+  mathTest('oceanFoamLace: averaged over 64 m at 0.01 m, more density never gives less foam, and at density 1 holes remain (0.5 < average < 1)', async (g) => {
+    const probe = laceProbe(g, 1024);
+    try {
+      const means: number[] = [];
+      let holes = 0;
+      for (const density of [0.2, 0.4, 0.6, 0.8, 1.0]) {
+        const values = await probe.run({ density, footprint: 0.01 });
+        means.push(average(values));
+        if (density === 1) holes = values.filter((v) => v < 0.5).length / values.length;
+      }
+      console.info(`oceanFoamLace average over 64 m x 64 m at 0.01 m, density 0.2..1.0: ${means.map((m) => around(m)).join(', ')}; at density 1, ${around(100 * holes, 2)}% of the area is below 0.5`);
+      for (let i = 1; i < means.length; i++) expect(means[i]!, `density step ${i}`).toBeGreaterThanOrEqual(means[i - 1]! - 1e-9);
+      expect(means[4]!).toBeLessThan(1);
+      expect(means[4]!).toBeGreaterThan(0.5);
+      // Holes are real, not a rounding below 1.
+      expect(means[4]!).toBeLessThan(0.97);
+      expect(holes).toBeGreaterThan(0.02);
+    } finally {
+      probe.dispose();
+    }
+  }, 120_000);
+
+  mathTest('oceanFoamLace: the same monotone growth with density holds far away, at 2 and at 100 cell sizes', async (g) => {
+    const probe = laceProbe(g, 256);
+    try {
+      for (const cells of [2, 100]) {
+        const means: number[] = [];
+        for (const density of [0.2, 0.4, 0.6, 0.8, 1.0]) means.push(average(await probe.run({ density, footprint: cells * CELL })));
+        console.info(`oceanFoamLace average at ${cells} cell sizes, density 0.2..1.0: ${means.map((m) => around(m)).join(', ')}`);
+        for (let i = 1; i < means.length; i++) expect(means[i]!, `${cells} cells, step ${i}`).toBeGreaterThanOrEqual(means[i - 1]! - 1e-9);
+        // Not vanished: dense foam seen from far away is still foam.
+        expect(means[4]!).toBeGreaterThan(0.1);
+      }
+    } finally {
+      probe.dispose();
+    }
+  }, 120_000);
+
+  mathTest('oceanFoamLace: at density 0.6 and 0.01 m the deviation is above 0.2; at 100 cell sizes it has become its mean (below 0.02), and the coarse lace in between still has structure', async (g) => {
+    const probe = laceProbe(g, 1024);
+    try {
+      const near = await probe.run({ density: 0.6, footprint: 0.01 });
+      const coarse = await probe.run({ density: 0.6, footprint: 0.5 * CELL });
+      const far = await probe.run({ density: 0.6, footprint: 100 * CELL });
+      const [nearSd, coarseSd, farSd] = [deviation(near), deviation(coarse), deviation(far)];
+      console.info(`oceanFoamLace deviation at density 0.6: ${around(nearSd)} at 0.01 m, ${around(coarseSd)} at half a cell, ${around(farSd, 6)} at 100 cells; averages ${around(average(near))}, ${around(average(coarse))}, ${around(average(far))}`);
+      expect(nearSd).toBeGreaterThan(0.2);
+      expect(farSd).toBeLessThan(0.02);
+      // Half a cell: the fine lace is gone but the lace of cells four times larger is not yet averaged away.
+      expect(coarseSd).toBeGreaterThan(0.04);
+      expect(coarseSd).toBeLessThan(nearSd);
+    } finally {
+      probe.dispose();
+    }
+  }, 120_000);
+
+  /** Largest change of the average between neighbours of 200 footprints from 0.001 to 1000 cell sizes. */
+  async function largestJump(g: NodeGpu, density: number): Promise<{ worst: number; at: number; near: number; far: number }> {
+    const probe = laceProbe(g, 256);
+    const footprints = logSpaced(0.001 * CELL, 1000 * CELL, 200);
+    try {
+      const means: number[] = [];
+      for (const footprint of footprints) means.push(average(await probe.run({ density, footprint })));
+      let worst = 0;
+      let at = 0;
+      for (let i = 1; i < means.length; i++) {
+        const jump = Math.abs(means[i]! - means[i - 1]!);
+        if (jump > worst) {
+          worst = jump;
+          at = i;
+        }
+      }
+      console.info(`oceanFoamLace density ${density}: largest change between neighbouring footprints ${around(worst, 5)} at ${around(footprints[at]! / CELL, 3)} cells; average ${around(means[0]!)} near, ${around(means[199]!)} far`);
+      return { worst, at: footprints[at]! / CELL, near: means[0]!, far: means[199]! };
+    } finally {
+      probe.dispose();
+    }
+  }
+
+  for (const density of [0.3, 0.6]) {
+    mathTest(`oceanFoamLace: no jump with distance at density ${density}: 200 footprints from 0.001 to 1000 cell sizes change the average by less than 0.05 between neighbours`, async (g) => {
+      const { worst, near, far } = await largestJump(g, density);
+      expect(worst).toBeLessThan(0.05);
+      // The far average is the same quantity as the near one, not a different look.
+      expect(Math.abs(far - near)).toBeLessThan(0.25);
+    }, 120_000);
+  }
+
+  // The contract's bound at the densest foam. Measured on the native adapter: 0.060 at 0.297 cell sizes, where
+  // the fine lace gives way to the coarse one (the average falls from 0.89 to 0.5 over about one footprint octave).
+  // The lead accepted this step (2026-12-03): the look was tuned by eye in the example and the extraction keeps
+  // it; the bound is 0.08 here, 0.05 at every other density.
+  mathTest('oceanFoamLace: at density 1 the largest jump with distance is the known step from the fine lace to the coarse one (0.060 measured, bound 0.08)', async (g) => {
+    const { worst, near, far } = await largestJump(g, 1);
+    expect(worst).toBeLessThan(0.08);
+    expect(Math.abs(far - near)).toBeLessThan(0.5);
+  }, 120_000);
+
+  mathTest('oceanFoamLace: with stretch 3 the lace is at least twice as long along the wind as across it, and turning the wind by 90 degrees swaps them', async (g) => {
+    const probe = laceProbe(g, 1024);
+    const options = { density: 0.6, footprint: 0.01 };
+    try {
+      const lengths = async (wind: [number, number], axes: { stepX: [number, number]; stepY: [number, number] }, stretch = 3) => {
+        const values = await probe.run({ ...options, ...axes, lace: { windDirection: wind, stretch } });
+        return {
+          x: correlationLength(values, 1024, 1024, 'x', probe.spacing),
+          y: correlationLength(values, 1024, 1024, 'y', probe.spacing),
+        };
+      };
+      const s = probe.spacing;
+      const world = { stepX: [s, 0] as [number, number], stepY: [0, s] as [number, number] };
+      const windX = await lengths([1, 0], world);
+      const windZ = await lengths([0, 1], world);
+      // A grid turned with the wind (30 degrees): x along it, y across it.
+      const c = Math.cos(Math.PI / 6);
+      const t = Math.sin(Math.PI / 6);
+      const turned = await lengths([c, t], { stepX: [s * c, s * t], stepY: [-s * t, s * c] });
+      const round = await lengths([1, 0], world, 1);
+      console.info(
+        `oceanFoamLace autocorrelation length (m), stretch 3: wind +x: along ${around(windX.x)}, across ${around(windX.y)}; wind +z: along ${around(windZ.y)}, across ${around(windZ.x)}; wind at 30 degrees, grid turned with it: along ${around(turned.x)}, across ${around(turned.y)}; stretch 1: x ${around(round.x)}, y ${around(round.y)}`,
+      );
+      expect(windX.x).toBeGreaterThanOrEqual(2 * windX.y);
+      expect(windZ.y).toBeGreaterThanOrEqual(2 * windZ.x);
+      expect(turned.x).toBeGreaterThanOrEqual(2 * turned.y);
+      // The swap: what was along x is now along z, and the same for across, to within the noise of one sample of the sea.
+      expect(Math.abs(windZ.y / windX.x - 1)).toBeLessThan(0.25);
+      expect(Math.abs(windZ.x / windX.y - 1)).toBeLessThan(0.25);
+      // Stretch 1 has no preferred direction.
+      expect(Math.abs(round.x / round.y - 1)).toBeLessThan(0.3);
+      // More stretch, longer along the wind and the same across it.
+      expect(windX.x).toBeGreaterThan(1.8 * round.x);
+    } finally {
+      probe.dispose();
+    }
+  }, 300_000);
+
+  mathTest('oceanFoamLace: cellSize scales the lace: twice the cell size, twice the correlation length (and the same average)', async (g) => {
+    const probe = laceProbe(g, 1024);
+    try {
+      const small = await probe.run({ density: 0.6, footprint: 0.01, lace: { cellSize: 0.8 } });
+      const big = await probe.run({ density: 0.6, footprint: 0.01, lace: { cellSize: 1.6 } });
+      const lengthSmall = correlationLength(small, 1024, 1024, 'y', probe.spacing);
+      const lengthBig = correlationLength(big, 1024, 1024, 'y', probe.spacing);
+      console.info(`oceanFoamLace correlation length across the wind: ${around(lengthSmall)} m at cellSize 0.8, ${around(lengthBig)} m at 1.6 (ratio ${around(lengthBig / lengthSmall, 3)}); averages ${around(average(small))}, ${around(average(big))}`);
+      expect(lengthBig / lengthSmall).toBeGreaterThan(1.7);
+      expect(lengthBig / lengthSmall).toBeLessThan(2.3);
+      expect(Math.abs(average(big) - average(small))).toBeLessThan(0.03);
+    } finally {
+      probe.dispose();
+    }
+  }, 300_000);
+
+  mathTest('oceanFoamLace: softness is the width of the erosion edge: a tenth of it makes the result change several times faster with density', async (g) => {
+    const ramp = laceProbe(g, 256, 256);
+    try {
+      /** Mean over 256 positions of the steepest change of the result per unit density along the ramp. */
+      const steepest = async (softness: number): Promise<number> => {
+        const values = await ramp.run({ mode: 1, footprint: 0.01, stepY: [0.37, 0.91], lace: { softness } });
+        let sum = 0;
+        for (let j = 0; j < 256; j++) {
+          let best = 0;
+          for (let i = 1; i < 256; i++) best = Math.max(best, Math.abs(values[j * 256 + i]! - values[j * 256 + i - 1]!) * 255);
+          sum += best;
+        }
+        return sum / 256;
+      };
+      const sharp = await steepest(0.02);
+      const normal = await steepest(0.09);
+      const soft = await steepest(0.2);
+      console.info(`oceanFoamLace steepest slope against density, mean over 256 positions: softness 0.02 -> ${around(sharp, 3)}, 0.09 -> ${around(normal, 3)}, 0.2 -> ${around(soft, 3)}`);
+      expect(sharp).toBeGreaterThan(normal);
+      expect(normal).toBeGreaterThan(soft);
+      expect(sharp / soft).toBeGreaterThan(3);
+    } finally {
+      ramp.dispose();
+    }
+  }, 120_000);
+
+  mathTest('oceanFoamLace: density is what erodes the lace: at the same positions, thinner foam shows on fewer of them and only where the lace is open', async (g) => {
+    const probe = laceProbe(g, 512);
+    try {
+      const thin = await probe.run({ density: 0.4, footprint: 0.01 });
+      const thick = await probe.run({ density: 0.9, footprint: 0.01 });
+      let covered = 0;
+      let covers = 0;
+      let violations = 0;
+      for (let i = 0; i < thin.length; i++) {
+        if (thin[i]! > 0.01) covered++;
+        if (thick[i]! > 0.01) covers++;
+        // Where thin foam shows, thick foam shows at least as much.
+        if (thick[i]! < thin[i]! - 1e-6) violations++;
+      }
+      console.info(`oceanFoamLace share of the area with foam: density 0.4 ${around(covered / thin.length)}, density 0.9 ${around(covers / thin.length)}; positions where more density gave less: ${violations}`);
+      expect(covers).toBeGreaterThan(1.5 * covered);
+      expect(covered / thin.length).toBeGreaterThan(0.02);
+      expect(violations).toBe(0);
+    } finally {
+      probe.dispose();
+    }
+  }, 120_000);
+
+  // Eight values of the result, from `lace-probe.wgsl` mode 2: the density and the footprint of each
+  // are in the probe (near, half way to the coarse lace, coarse, far); the positions are 3.7 m apart.
+  // They were recorded from a run of this shader and pin it: the hash is integer, so every GPU gives
+  // the same. A change to the look changes them on purpose.
+  const PINNED: readonly number[] = [0.6204579, 0.4672096, 0.3622115, 0.0076871, 0.1384042, 0.3889369, 0.1202103, 0.3269722];
+
+  mathTest('oceanFoamLace: eight values of the result are pinned to 1e-5 (the hash is an integer one, the same on every GPU)', async (g) => {
+    const probe = laceProbe(g, 8, 1);
+    try {
+      const values = await probe.run({ mode: 2, footprint: 0, origin: [2.3, -4.1], stepX: [3.7, 1.1], lace: { windDirection: [0.8, 0.6], stretch: 2.2, softness: 0.07 } });
+      console.info(`oceanFoamLace pinned values: [${Array.from(values, (v) => v.toFixed(7)).join(', ')}]`);
+      expect(PINNED).toHaveLength(8);
+      for (let i = 0; i < 8; i++) expect(Math.abs(values[i]! - PINNED[i]!), `value ${i}`).toBeLessThan(1e-5);
+    } finally {
+      probe.dispose();
+    }
+  });
 });

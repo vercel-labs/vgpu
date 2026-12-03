@@ -43,15 +43,12 @@ export struct RealisticOceanScene {
   adaptation: f32,
   // Subsurface glow colour (linear, per unit sunlight) and its strength.
   glow: vec4f,
-  // Colour of the bubbles under and around foam (linear, multiplies the ambient and sun) and the
-  // scale of the foam's structure in metres.
+  // Colour of the bubbles under and around foam (linear, multiplies the ambient and sun), spare.
   bubbles: vec4f,
-  // Cloud cover 0..1, cloud brightness, foam erosion softness, spare.
+  // Cloud cover 0..1, cloud brightness, two spares.
   extra: vec4f,
   // Weight of each cascade in the shading normal (1 = as simulated), and of the sideways push.
   gain: vec4f,
-  // Unit direction the wind blows towards [x, z], how much the foam's lace is stretched along it, spare.
-  wind: vec4f,
   // The micro octave: cos and sin of its rotation, its scale against the smallest field, its gain.
   micro: vec4f,
 }
@@ -65,7 +62,7 @@ export fn realisticOceanExposure(scene: RealisticOceanScene, sunDirection: vec3f
   return scene.exposure * pow(max(illuminance, 1e-5), -scene.adaptation);
 }
 
-// --- Hash and noise (integer hash: identical on every GPU) ---------------------------------------
+// --- Hash and value noise for the clouds (integer hash: identical on every GPU) ------------------
 
 fn realisticOceanPcg2(v: vec2u) -> vec2u {
   var q = v * 1664525u + 1013904223u;
@@ -92,28 +89,6 @@ export fn realisticOceanNoise(p: vec2f) -> f32 {
   let c = realisticOceanHash2(i + vec2f(0.0, 1.0)).x;
   let d = realisticOceanHash2(i + vec2f(1.0, 1.0)).x;
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-// Distances to the nearest and second-nearest feature point of a jittered grid (Worley 1996).
-export fn realisticOceanCells(p: vec2f) -> vec2f {
-  let i = floor(p);
-  let f = p - i;
-  var f1 = 8.0;
-  var f2 = 8.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
-      let o = vec2f(f32(x), f32(y));
-      let r = o + realisticOceanHash2(i + o) - f;
-      let d = dot(r, r);
-      if (d < f1) {
-        f2 = f1;
-        f1 = d;
-      } else if (d < f2) {
-        f2 = d;
-      }
-    }
-  }
-  return sqrt(vec2f(f1, f2));
 }
 
 // --- Surface -------------------------------------------------------------------------------------
@@ -227,49 +202,6 @@ export fn realisticOceanGlow(scene: RealisticOceanScene, normal: vec3f, view: ve
   let face = saturate(dot(normal, view) * 1.5);
   let low = 1.0 - smoothstep(0.15, 0.6, sunDirection.y);
   return scene.glow.rgb * sunLight * (scene.glow.w * back2 * back2 * thin * face * low);
-}
-
-// Visible foam (0..1) from its density (0..1) at rest position p: the density erodes a lacy
-// structure of cells and threads, so thin old foam keeps only threads and fresh dense foam is
-// solid with holes. `footprint` is the pixel's size on the water in metres (the geometric mean of
-// the square root of its area and its long axis, so a grazing pixel row that squeezes the cells
-// counts as large): once it covers a good part of a cell the structure fades to a coarser lace and
-// then to its mean, so threads never shrink to single pixels.
-export fn realisticOceanFoam(scene: RealisticOceanScene, density: f32, p: vec2f, footprint: f32) -> f32 {
-  let size = scene.bubbles.w;
-  let warp = vec2f(realisticOceanNoise(p / (3.1 * size)), realisticOceanNoise(p / (3.1 * size) + 17.3)) - 0.5;
-  // Lace in wind axes, stretched along the wind: the trails behind a crest are streaks.
-  let along = vec2f(dot(p, scene.wind.xy), dot(p, vec2f(-scene.wind.y, scene.wind.x)));
-  let q = along / (size * vec2f(scene.wind.z, 1.0)) + 1.4 * warp;
-  let big = realisticOceanCells(q);
-  let small = realisticOceanCells(q * 2.1 + 5.1);
-  // 0 at the centre of a cell (the dark holes of the lace), 1 towards its edges (the threads).
-  let open = smoothstep(0.08, 0.62, big.x);
-  let openSmall = smoothstep(0.1, 0.6, small.x);
-  let blotch = realisticOceanNoise(p / (2.2 * size));
-  let structure = saturate(0.55 * open + 0.2 * openSmall + 0.45 * blotch - 0.1);
-  // Density the point needs to show foam: low on threads, high inside cells.
-  // Above 1 in the middle of cells, so even the densest foam keeps a few holes.
-  let need = mix(1.15, 0.3, structure);
-  let soft = scene.extra.z;
-  let lace = smoothstep(need - soft, need + soft, density) * smoothstep(0.18, 0.4, density);
-  // Thin foam lets the water through: opacity grows with the density above what the point needs.
-  let laceOpacity = lace * (0.55 + 0.45 * smoothstep(need, need + 0.35, density));
-  let resolved = 1.0 - smoothstep(0.1, 0.4, footprint / size);
-  if (resolved >= 1.0) { return laceOpacity; }
-  // Farther out the same erosion on cells four times larger, so a whitecap 50 to 200 m away still
-  // breaks into streaks and holes instead of a solid sheet; past that, its mean.
-  let coarse = 4.0 * size;
-  let cq = along / (coarse * vec2f(scene.wind.z, 1.0)) + 0.8 * warp;
-  let coarseOpen = smoothstep(0.1, 0.7, realisticOceanCells(cq).x);
-  let coarseStructure = saturate(0.6 * coarseOpen + 0.5 * realisticOceanNoise(p / (2.5 * coarse)) - 0.1);
-  let coarseNeed = mix(1.5, 0.5, coarseStructure);
-  // Thinner than the near lace: a far patch is a mix of foam and the water between its threads.
-  let coarseLace = smoothstep(coarseNeed - 0.15, coarseNeed + 0.15, density) * smoothstep(0.18, 0.4, density)
-    * (0.35 + 0.25 * coarseStructure);
-  let mean = smoothstep(0.45, 1.0, density) * 0.4;
-  let coarseResolved = 1.0 - smoothstep(0.1, 0.4, footprint / coarse);
-  return mix(mix(mean, coarseLace, coarseResolved), laceOpacity, resolved);
 }
 
 // --- Sky -----------------------------------------------------------------------------------------

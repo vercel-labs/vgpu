@@ -21,7 +21,7 @@ import type { Draw, Effect, Frame, Gpu, Surface, Target } from 'vgpu';
 
 import { createFftOceanCascades, fftOceanCascadesSlopeVariance, fftOceanCascadesUniform } from '../fft-ocean/fft-ocean';
 import type { FftOceanCascades } from '../fft-ocean/fft-ocean';
-import { createOceanFoam } from '../ocean-foam/ocean-foam';
+import { createOceanFoam, oceanFoamLaceUniform } from '../ocean-foam/ocean-foam';
 import type { OceanFoam } from '../ocean-foam/ocean-foam';
 import { oceanShadingUniform } from '../ocean-shading/ocean-shading';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
@@ -118,10 +118,10 @@ const SCATTER_COLOR: [number, number, number] = [0.0028, 0.0145, 0.019];
 const FOAM_COLOR: [number, number, number] = [0.9, 0.92, 0.93];
 /** Subsurface glow through backlit crests: turquoise, per unit sunlight. */
 const GLOW: [number, number, number, number] = [0.06, 0.42, 0.36, 0.5];
-/** Bubbles around foam (added to the scatter colour) and the foam structure size in metres. */
-const BUBBLES: [number, number, number, number] = [0.02, 0.07, 0.065, 0.8];
-/** Cloud cover, cloud brightness, foam edge softness. */
-const EXTRA: [number, number, number, number] = [0.42, 1, 0.09, 0];
+/** Bubbles around foam (added to the scatter colour). */
+const BUBBLES: [number, number, number, number] = [0.02, 0.07, 0.065, 0];
+/** Cloud cover, cloud brightness. */
+const EXTRA: [number, number, number, number] = [0.42, 1, 0, 0];
 /**
  * Weight of each cascade in the shading normal: the ripples drawn 1.5 times as steep, because the
  * simulated sea stops at waves of about 0.2 m and real ripples below that roughen the near water.
@@ -148,8 +148,6 @@ const MIE_ABSORPTION: [number, number, number] = [0.0022, 0.0022, 0.0022];
 const ADAPTATION = 1 / 3;
 /** fft-ocean's default wind heading, 18 degrees from +x towards +z, for the foam's streaks. */
 const DEFAULT_WIND_DIRECTION: readonly [number, number] = [Math.cos(Math.PI / 10), Math.sin(Math.PI / 10)];
-/** The foam's lace is this many times longer along the wind than across it. */
-const FOAM_STRETCH = 1.8;
 const NEAR = 0.1;
 const RINGS = 384;
 const SEGMENTS = 512;
@@ -159,7 +157,9 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   let exposure = options.exposure ?? DEFAULTS.exposure;
   let bloomIntensity = options.bloomIntensity ?? DEFAULTS.bloomIntensity;
   let altitude = -1;
-  let windDirection = unit(options.windDirection ?? DEFAULT_WIND_DIRECTION);
+  // The foam's lace (ocean-foam's `oceanFoamLace`) at its defaults (0.8 m cells, 1.8 times longer
+  // along the wind, softness 0.09), stretched along the waves' wind.
+  let lace = oceanFoamLaceUniform({ windDirection: options.windDirection ?? DEFAULT_WIND_DIRECTION });
 
   const ocean: FftOceanCascades = await createFftOceanCascades(gpu, {
     patchSizes: PATCH_SIZES,
@@ -246,14 +246,14 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
         sky.set({ altitude });
       }
       const skyValue = skyAtmosphereUniform(sky);
-      const scene = sceneUniform(camera, size, exposure, slopeVariance, values.time, windDirection);
+      const scene = sceneUniform(camera, size, exposure, slopeVariance, values.time);
 
       ocean.encode(frame, values.time);
       foam.encode(frame, values.deltaSeconds);
       sky.encode(frame);
 
       skyDraw.set({ scene, sky: skyValue });
-      water.set({ scene, sky: skyValue, foamMap: foam.texture });
+      water.set({ scene, sky: skyValue, foamMap: foam.texture, lace });
       frame.pass({ target: hdr, clearDepth: 0 }, (pass) => {
         pass.draw(skyDraw);
         pass.draw(water);
@@ -283,7 +283,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
           ...(next.windSpeed !== undefined ? { windSpeed: next.windSpeed } : {}),
           ...(next.windDirection ? { windDirection: next.windDirection } : {}),
         });
-        if (next.windDirection) windDirection = unit(next.windDirection);
+        if (next.windDirection) lace = oceanFoamLaceUniform({ windDirection: next.windDirection });
         slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
         foam.reset();
       }
@@ -318,10 +318,6 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   };
 }
 
-const unit = (v: readonly [number, number]): [number, number] => {
-  const length = Math.hypot(v[0], v[1]);
-  return [v[0] / length, v[1] / length];
-};
 const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): [number, number, number] => [
   a[1] * b[2] - a[2] * b[1],
@@ -345,7 +341,6 @@ export function sceneUniform(
   exposure: number,
   slopeVariance: readonly [number, number, number],
   time = 0,
-  windDirection: readonly [number, number] = unit(DEFAULT_WIND_DIRECTION),
 ) {
   const eye = camera.position;
   const forward = normalize(sub(camera.target, eye));
@@ -394,7 +389,6 @@ export function sceneUniform(
     bubbles: BUBBLES,
     extra: EXTRA,
     gain: GAIN,
-    wind: [windDirection[0], windDirection[1], FOAM_STRETCH, 0],
     micro: [Math.cos(MICRO_ANGLE), Math.sin(MICRO_ANGLE), MICRO_SCALE, MICRO_GAIN],
   };
 }

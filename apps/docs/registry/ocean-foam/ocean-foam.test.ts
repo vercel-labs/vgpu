@@ -70,7 +70,7 @@ vi.mock('vgpu', async (importOriginal) => {
   };
 });
 
-import { createOceanFoam, type OceanFoam, type OceanFoamOptions } from './ocean-foam';
+import { createOceanFoam, oceanFoamLaceUniform, type OceanFoam, type OceanFoamOptions } from './ocean-foam';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -674,5 +674,102 @@ describe('integration with the mock frame', () => {
     expect(spies.frame).not.toHaveBeenCalled();
     expect(written).toBe(foam.texture);
     foam.dispose();
+  });
+});
+
+describe('oceanFoamLaceUniform', () => {
+  it('defaults to the look of the realistic-ocean example: wind 18 degrees from +x, 0.8 m cells, stretch 1.8, softness 0.09', () => {
+    const value = oceanFoamLaceUniform();
+    expect(value.windDirection[0]).toBeCloseTo(Math.cos(Math.PI / 10), 12);
+    expect(value.windDirection[1]).toBeCloseTo(Math.sin(Math.PI / 10), 12);
+    expect({ ...value, windDirection: undefined }).toEqual({
+      windDirection: undefined,
+      cellSize: 0.8,
+      stretch: 1.8,
+      softness: 0.09,
+      _pad0: 0,
+      _pad1: 0,
+      _pad2: 0,
+    });
+  });
+
+  it('has exactly the fields of the WGSL struct, in its order, and a unit wind', () => {
+    // The WGSL: windDirection vec2f, cellSize, stretch, softness, three pads (32 bytes).
+    expect(Object.keys(oceanFoamLaceUniform())).toEqual(['windDirection', 'cellSize', 'stretch', 'softness', '_pad0', '_pad1', '_pad2']);
+    expect(Math.hypot(...oceanFoamLaceUniform().windDirection)).toBeCloseTo(1, 12);
+  });
+
+  it('normalises the wind and keeps its heading', () => {
+    expect(oceanFoamLaceUniform({ windDirection: [3, 4] }).windDirection).toEqual([0.6, 0.8]);
+    expect(oceanFoamLaceUniform({ windDirection: [0, -250] }).windDirection).toEqual([0, -1]);
+    expect(oceanFoamLaceUniform({ windDirection: [-1e-200, 0] }).windDirection).toEqual([-1, 0]);
+    const unit: [number, number] = [Math.cos(Math.PI / 10), Math.sin(Math.PI / 10)];
+    const again = oceanFoamLaceUniform({ windDirection: unit }).windDirection;
+    // An example that passes its own unit wind through this must not move it by more than float32 rounding.
+    expect(Math.fround(again[0])).toBe(Math.fround(unit[0]));
+    expect(Math.fround(again[1])).toBe(Math.fround(unit[1]));
+  });
+
+  it('takes every option, and each one alone changes only its own field', () => {
+    const base = oceanFoamLaceUniform();
+    expect(oceanFoamLaceUniform({ cellSize: 2 })).toEqual({ ...base, cellSize: 2 });
+    expect(oceanFoamLaceUniform({ stretch: 3 })).toEqual({ ...base, stretch: 3 });
+    expect(oceanFoamLaceUniform({ stretch: 1 })).toEqual({ ...base, stretch: 1 });
+    expect(oceanFoamLaceUniform({ softness: 0.5 })).toEqual({ ...base, softness: 0.5 });
+    expect(oceanFoamLaceUniform({ cellSize: 2, stretch: 3, softness: 0.5, windDirection: [0, 2] })).toEqual({
+      windDirection: [0, 1],
+      cellSize: 2,
+      stretch: 3,
+      softness: 0.5,
+      _pad0: 0,
+      _pad1: 0,
+      _pad2: 0,
+    });
+  });
+
+  it('does not change or keep the array it was given, and returns a new value each time', () => {
+    const wind: [number, number] = [3, 4];
+    const a = oceanFoamLaceUniform({ windDirection: wind });
+    expect(wind).toEqual([3, 4]);
+    a.windDirection[0] = 9;
+    expect(oceanFoamLaceUniform({ windDirection: wind }).windDirection).toEqual([0.6, 0.8]);
+    expect(oceanFoamLaceUniform().windDirection).not.toBe(oceanFoamLaceUniform().windDirection);
+  });
+
+  it('throws a RangeError that starts with "ocean-foam:" and names the option, for each wrong value', () => {
+    const wrong: [Partial<Record<'windDirection' | 'cellSize' | 'stretch' | 'softness', unknown>>, RegExp][] = [
+      [{ windDirection: [0, 0] }, /windDirection/],
+      [{ windDirection: [-0, 0] }, /windDirection/],
+      [{ windDirection: [Number.NaN, 1] }, /windDirection/],
+      [{ windDirection: [1, Number.POSITIVE_INFINITY] }, /windDirection/],
+      [{ windDirection: [1] }, /windDirection/],
+      [{ windDirection: [1, 0, 0] }, /windDirection/],
+      [{ windDirection: null }, /windDirection/],
+      [{ windDirection: ['1', 0] }, /windDirection/],
+      [{ cellSize: 0 }, /cellSize/],
+      [{ cellSize: -1 }, /cellSize/],
+      [{ cellSize: Number.NaN }, /cellSize/],
+      [{ cellSize: Number.POSITIVE_INFINITY }, /cellSize/],
+      [{ cellSize: '1' }, /cellSize/],
+      [{ stretch: 0.999 }, /stretch/],
+      [{ stretch: 0 }, /stretch/],
+      [{ stretch: Number.NaN }, /stretch/],
+      [{ stretch: Number.POSITIVE_INFINITY }, /stretch/],
+      [{ softness: 0 }, /softness/],
+      [{ softness: -0.1 }, /softness/],
+      [{ softness: Number.NaN }, /softness/],
+      [{ softness: Number.POSITIVE_INFINITY }, /softness/],
+    ];
+    for (const [options, name] of wrong) {
+      const call = () => oceanFoamLaceUniform(options as never);
+      expect(call, JSON.stringify(options)).toThrow(RangeError);
+      expect(call, JSON.stringify(options)).toThrow(/^ocean-foam: /);
+      expect(call, JSON.stringify(options)).toThrow(name);
+    }
+  });
+
+  it('accepts the edges: stretch exactly 1, a tiny positive cellSize and softness, a very small non-zero wind', () => {
+    expect(() => oceanFoamLaceUniform({ stretch: 1, cellSize: Number.MIN_VALUE, softness: Number.MIN_VALUE })).not.toThrow();
+    expect(oceanFoamLaceUniform({ windDirection: [1e-300, 1e-300] }).windDirection[0]).toBeCloseTo(Math.SQRT1_2, 12);
   });
 });

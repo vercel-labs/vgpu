@@ -7,9 +7,9 @@
 // ("greater", cleared to 0). Ring i has radius RING_SCALE * (RING_GROWTH^i - 1): 0 at the centre,
 // cells about as long as they are wide (2 % of their distance), 50 km at the last ring, where the
 // sea is less than a tenth of a pixel below the horizon at a camera height of 4 m.
-import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, realisticOceanFoam, realisticOceanGlow, realisticOceanSurface } from "../realistic-ocean.wgsl";
+import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, realisticOceanGlow, realisticOceanSurface } from "../realistic-ocean.wgsl";
 import { FftOceanCascades, fftOceanCascadesDisplacement, fftOceanCascadesFadeRange, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
-import { oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
+import { OceanFoamLace, oceanFoamLace, oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
 import { OceanShading, OceanShadingLight, oceanShadingFresnel, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
 import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereLuminance, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
 
@@ -35,6 +35,7 @@ const WHITECAP: f32 = 6.0;
 @group(0) @binding(10) var transmittance: texture_2d<f32>;
 @group(0) @binding(11) var skyView: texture_2d<f32>;
 @group(0) @binding(12) var skySampler: sampler;
+@group(0) @binding(13) var<uniform> lace: OceanFoamLace;
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -106,7 +107,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   // but the foam behind it is still squeezed into a pixel row.
   let flatLong = ax * distance / max(scene.cameraPosition.y, 1.0);
   let spread = min(1.0, WHITECAP / max(long, flatLong));
-  let foam = realisticOceanFoam(scene, density, in.rest, sqrt(footprint * long)) * spread * (1.0 - smoothstep(800.0, 3000.0, distance));
+  let foam = oceanFoamLace(lace, density, in.rest, sqrt(footprint * long)) * spread * (1.0 - smoothstep(800.0, 3000.0, distance));
 
   var material = shading;
   material.roughness = surface.roughness;

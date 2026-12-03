@@ -19,6 +19,10 @@
  * The experience owns the frame: this module never calls `frame()` or `frameLoop()`, never reads
  * the clock, never presents and never submits on its own. `encode` adds exactly one render pass to
  * the frame it is given.
+ *
+ * `oceanFoamLaceUniform` fills the uniform of the WGSL function `oceanFoamLace`, which wears the
+ * density this map holds into foam with threads and holes. The look is this repository's own design,
+ * tuned by eye; its cell noise is S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996.
  */
 import { effect, pingPong, sampler } from 'vgpu';
 import type { Effect, Frame, Gpu, PingPongTargets, Target, Texture } from 'vgpu';
@@ -209,6 +213,82 @@ export async function createOceanFoam(gpu: Gpu, options: OceanFoamOptions): Prom
       return patchSize;
     },
     size,
+  };
+}
+
+/** Options of `oceanFoamLaceUniform`; every one is optional. */
+export interface OceanFoamLaceOptions {
+  /** Direction the wind blows towards, world [x, z]; normalised for you. Not [0, 0]. Default [cos 18deg, sin 18deg]. */
+  windDirection: readonly [number, number];
+  /** Metres across one cell of the lace. Above 0. Default 0.8. */
+  cellSize: number;
+  /** How many times longer a cell is along the wind than across it. 1 or more. Default 1.8. */
+  stretch: number;
+  /** Half-width of the erosion edge, in density units: a point needing density `n` goes from none to full over `n ± softness`. Above 0. Default 0.09. */
+  softness: number;
+}
+
+/** The value for a uniform of type `OceanFoamLace` (see `ocean-foam.wgsl`). */
+export interface OceanFoamLaceValue {
+  windDirection: [number, number];
+  cellSize: number;
+  stretch: number;
+  softness: number;
+  _pad0: number;
+  _pad1: number;
+  _pad2: number;
+}
+
+const LACE_WIND: readonly [number, number] = [Math.cos(Math.PI / 10), Math.sin(Math.PI / 10)];
+const LACE_CELL_SIZE = 0.8;
+const LACE_STRETCH = 1.8;
+const LACE_SOFTNESS = 0.09;
+
+/**
+ * The value `set()` accepts for a uniform of type `OceanFoamLace`: what `oceanFoamLace` needs to
+ * wear a foam density into lace. Defaults are the look of the `realistic-ocean` example. Throws a
+ * `RangeError` (`ocean-foam: ...`) for a zero wind, a non-finite number, `cellSize` or `softness`
+ * not above 0, or `stretch` below 1.
+ */
+export function oceanFoamLaceUniform(options: Partial<OceanFoamLaceOptions> = {}): OceanFoamLaceValue {
+  // Only `undefined` selects the default: a `null` is a mistake and is reported below.
+  const wind = options.windDirection === undefined ? LACE_WIND : options.windDirection;
+  const cellSize = options.cellSize === undefined ? LACE_CELL_SIZE : options.cellSize;
+  const stretch = options.stretch === undefined ? LACE_STRETCH : options.stretch;
+  const softness = options.softness === undefined ? LACE_SOFTNESS : options.softness;
+  const array = wind as ArrayLike<unknown> | null | undefined;
+  if (
+    array === null ||
+    typeof array !== 'object' ||
+    array.length !== 2 ||
+    typeof array[0] !== 'number' ||
+    typeof array[1] !== 'number' ||
+    !Number.isFinite(array[0]) ||
+    !Number.isFinite(array[1])
+  ) {
+    throw new RangeError(`ocean-foam: windDirection must be two finite numbers [x, z], got ${describe(wind)}.`);
+  }
+  const length = Math.hypot(wind[0], wind[1]);
+  if (!(length > 0) || !Number.isFinite(length)) {
+    throw new RangeError(`ocean-foam: windDirection must not be zero, got ${describe(wind)}.`);
+  }
+  if (!isFiniteNumber(cellSize) || cellSize <= 0) {
+    throw new RangeError(`ocean-foam: cellSize must be a finite number of metres above 0, got ${cellSize}.`);
+  }
+  if (!isFiniteNumber(stretch) || stretch < 1) {
+    throw new RangeError(`ocean-foam: stretch must be a finite number of at least 1, got ${stretch}.`);
+  }
+  if (!isFiniteNumber(softness) || softness <= 0) {
+    throw new RangeError(`ocean-foam: softness must be a finite number above 0, got ${softness}.`);
+  }
+  return {
+    windDirection: [wind[0] / length, wind[1] / length],
+    cellSize,
+    stretch,
+    softness,
+    _pad0: 0,
+    _pad1: 0,
+    _pad2: 0,
   };
 }
 

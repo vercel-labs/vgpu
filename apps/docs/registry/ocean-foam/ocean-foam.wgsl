@@ -1,5 +1,5 @@
 // Ocean foam: where waves break, and a trail that fades for a few seconds afterwards.
-// Pure util module: functions only; the entry shader declares the textures, samplers and uniforms.
+// Pure util module: structs and functions only; the entry shader declares the textures, samplers and uniforms.
 //
 // Where foam appears: J. Tessendorf, "Simulating Ocean Water", SIGGRAPH course notes 2001/2004,
 // section 4.6 "Choppy waves" (https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf):
@@ -71,4 +71,120 @@ export fn oceanFoamUnpack(texel: vec2f) -> f32 {
 // Uses textureSampleLevel, so it is valid in a vertex shader and in non-uniform control flow.
 export fn oceanFoamSample(map: texture_2d<f32>, samp: sampler, patchSize: f32, p: vec2f) -> f32 {
   return oceanFoamUnpack(textureSampleLevel(map, samp, p / patchSize, 0.0).rg);
+}
+
+// --- Lace: the density drawn as foam --------------------------------------------------------------
+//
+// This item's own design, tuned by eye in the realistic-ocean example, not a paper's model. The cell
+// noise is S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996.
+
+// How the density is worn into lace. Fill it with `oceanFoamLaceUniform` (32 bytes).
+export struct OceanFoamLace {
+  // Unit direction the wind blows towards, world [x, z]: the lace is stretched along it.
+  windDirection: vec2f,
+  // Metres across one cell of the lace.
+  cellSize: f32,
+  // Length of a cell along the wind over its width across it (>= 1).
+  stretch: f32,
+  // Half-width of the erosion edge, in density units (> 0).
+  softness: f32,
+  _pad0: f32,
+  _pad1: f32,
+  _pad2: f32,
+}
+
+// Integer hash (pcg-style): identical on every GPU.
+fn oceanFoamPcg2(v: vec2u) -> vec2u {
+  var q = v * 1664525u + 1013904223u;
+  q.x += q.y * 1664525u;
+  q.y += q.x * 1664525u;
+  q = q ^ (q >> vec2u(16u));
+  q.x += q.y * 1664525u;
+  q.y += q.x * 1664525u;
+  q = q ^ (q >> vec2u(16u));
+  return q;
+}
+
+// Two values in 0..1 for the integer cell c.
+fn oceanFoamHash2(c: vec2f) -> vec2f {
+  return vec2f(oceanFoamPcg2(bitcast<vec2u>(vec2i(c)))) * (1.0 / 4294967296.0);
+}
+
+// Value noise, 0..1, smooth between integer lattice points.
+fn oceanFoamNoise(p: vec2f) -> f32 {
+  let i = floor(p);
+  let f = p - i;
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = oceanFoamHash2(i).x;
+  let b = oceanFoamHash2(i + vec2f(1.0, 0.0)).x;
+  let c = oceanFoamHash2(i + vec2f(0.0, 1.0)).x;
+  let d = oceanFoamHash2(i + vec2f(1.0, 1.0)).x;
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Distances to the nearest and second-nearest feature point of a jittered grid (Worley 1996):
+// 9 hashes.
+fn oceanFoamCells(p: vec2f) -> vec2f {
+  let i = floor(p);
+  let f = p - i;
+  var f1 = 8.0;
+  var f2 = 8.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let o = vec2f(f32(x), f32(y));
+      let r = o + oceanFoamHash2(i + o) - f;
+      let d = dot(r, r);
+      if (d < f1) {
+        f2 = f1;
+        f1 = d;
+      } else if (d < f2) {
+        f2 = d;
+      }
+    }
+  }
+  return sqrt(vec2f(f1, f2));
+}
+
+// Visible foam, 0..1, from the density (0..1) `oceanFoamSample` returns at rest position p (metres,
+// the same p). The density erodes a lacy structure of cells and threads, so thin old foam keeps only
+// threads and fresh dense foam is solid with holes. `footprint` is the metres of water one pixel
+// covers; let it grow at grazing angles, e.g. sqrt(sqrt(pixel area) * long axis), so a pixel row that
+// squeezes the cells counts as large. Once it covers a good part of a cell the structure fades to a
+// lace of cells four times larger, then to its mean, so threads never shrink to single pixels.
+// Cost: 3 cell lookups and 4 value-noise lookups near the camera, one more cell lookup far away.
+export fn oceanFoamLace(lace: OceanFoamLace, density: f32, p: vec2f, footprint: f32) -> f32 {
+  let size = lace.cellSize;
+  let warp = vec2f(oceanFoamNoise(p / (3.1 * size)), oceanFoamNoise(p / (3.1 * size) + 17.3)) - 0.5;
+  // Lace in wind axes, stretched along the wind: the trails behind a crest are streaks.
+  let along = vec2f(dot(p, lace.windDirection), dot(p, vec2f(-lace.windDirection.y, lace.windDirection.x)));
+  let q = along / (size * vec2f(lace.stretch, 1.0)) + 1.4 * warp;
+  let big = oceanFoamCells(q);
+  let small = oceanFoamCells(q * 2.1 + 5.1);
+  // 0 at the centre of a cell (the dark holes of the lace), 1 towards its edges (the threads).
+  let open = smoothstep(0.08, 0.62, big.x);
+  let openSmall = smoothstep(0.1, 0.6, small.x);
+  let blotch = oceanFoamNoise(p / (2.2 * size));
+  let structure = saturate(0.55 * open + 0.2 * openSmall + 0.45 * blotch - 0.1);
+  // Density the point needs to show foam: low on threads, high inside cells.
+  // Above 1 in the middle of cells, so even the densest foam keeps a few holes.
+  let need = mix(1.15, 0.3, structure);
+  let soft = lace.softness;
+  let laceShown = smoothstep(need - soft, need + soft, density) * smoothstep(0.18, 0.4, density);
+  // Thin foam lets the water through: opacity grows with the density above what the point needs.
+  let laceOpacity = laceShown * (0.55 + 0.45 * smoothstep(need, need + 0.35, density));
+  let resolved = 1.0 - smoothstep(0.1, 0.4, footprint / size);
+  if (resolved >= 1.0) { return laceOpacity; }
+  // Farther out the same erosion on cells four times larger, so a whitecap 50 to 200 m away still
+  // breaks into streaks and holes instead of a solid sheet; past that, its mean.
+  let coarse = 4.0 * size;
+  let cq = along / (coarse * vec2f(lace.stretch, 1.0)) + 0.8 * warp;
+  let coarseOpen = smoothstep(0.1, 0.7, oceanFoamCells(cq).x);
+  let coarseStructure = saturate(0.6 * coarseOpen + 0.5 * oceanFoamNoise(p / (2.5 * coarse)) - 0.1);
+  let coarseNeed = mix(1.5, 0.5, coarseStructure);
+  // Thinner than the near lace: a far patch is a mix of foam and the water between its threads.
+  let coarseLace = smoothstep(coarseNeed - 0.15, coarseNeed + 0.15, density) * smoothstep(0.18, 0.4, density)
+    * (0.35 + 0.25 * coarseStructure);
+  let mean = smoothstep(0.45, 1.0, density) * 0.4;
+  let coarseResolved = 1.0 - smoothstep(0.1, 0.4, footprint / coarse);
+  return mix(mix(mean, coarseLace, coarseResolved), laceOpacity, resolved);
 }
