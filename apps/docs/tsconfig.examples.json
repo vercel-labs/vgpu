@@ -12,6 +12,7 @@
     "examples/**/*.tsx",
     "examples/**/*.mts",
     "test-support/**/*.ts",
+    "registry/**/*.ts",
     "lib/example-components.ts",
     "lib/examples-metadata.ts",
     "wgsl.d.ts",
