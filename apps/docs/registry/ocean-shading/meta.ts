@@ -5,11 +5,12 @@ export const meta = {
   kind: 'util',
   category: 'water',
   description:
-    'Colour of deep open water at one point of its surface, given the normal, the view direction, the sun, the sky and a foam amount: Fresnel reflection of the sky, sun glitter, light scattered back out of the water body, and a diffuse foam layer. WGSL structs and functions with no uniforms, plus the same formulas in TypeScript.',
+    'Colour of deep open water at one point of its surface, given the normal, the view direction, the sun, the sky and a foam amount: Fresnel reflection of the sky, sun glitter, light scattered back out of the water body, and a diffuse foam layer. A roughness that includes the slope variance of waves too small to draw, so glitter far from the camera widens instead of flickering. WGSL structs and functions with no uniforms, plus the same formulas in TypeScript.',
   files: {
     wgsl: 'ocean-shading.wgsl',
     typescript: 'ocean-shading.ts',
-    demo: ['demo/surface.wgsl', 'demo/render.ts'],
+    demo: ['demo/surface.wgsl', 'demo/filtered-glitter.wgsl', 'demo/render.ts'],
+    tests: ['ocean-shading.test.ts', 'gpu.test.ts', 'filtered-glitter.test.ts', 'probe.ts', 'sample-probe.wgsl', 'roughness-probe.wgsl'],
   },
   // One source per term; the last term is this item's own approximation.
   sources: [
@@ -46,6 +47,14 @@ export const meta = {
       venue: 'SIGGRAPH 2012 course notes: Practical Physically Based Shading in Film and Game Production',
       url: 'https://media.disneyanimation.com/uploads/production/publication_asset/48/asset/s2012_pbs_disney_brdf_notes_v3.pdf',
     },
+    {
+      term: 'Roughness widened by the slope variance of waves too small to draw: alpha\'^2 = alpha^2 + 2 sigma^2',
+      title: 'Improved Geometric Specular Antialiasing',
+      authors: ['Yusuke Tokuyoshi', 'Anton S. Kaplanyan'],
+      year: 2019,
+      venue: 'ACM SIGGRAPH Symposium on Interactive 3D Graphics and Games (I3D)',
+      note: 'The idea is Toksvig, "Mipmapping Normal Maps" (2005); adding slope variances of independent scales is Olano and Baker, "LEAN Mapping" (I3D 2010). The rule is exact for a Beckmann lobe, whose per-axis slope variance is alpha^2 / 2; GGX has no finite slope variance and takes it by convention. Their cap of 0.18 on the added term is not applied. The widening is the same in every direction.',
+    },
   ],
   derivation: {
     equations: [
@@ -58,8 +67,9 @@ export const meta = {
       'crest = scatterColor sunLight crestStrength sat(height / crestHeight) sat(V.-L)^4 (0.5 - 0.5 N.L)^2',
       'water = reflected + (1 - F(nv)) (body + crest)',
       'colour = mix(water, foamColor (skyAmbient + sunLight nl / pi), sat(foam))',
+      'filteredRoughness = min((roughness^4 + 2 max(lostVariance, 0))^(1/4), max(roughness, 1)), lostVariance a mean per-axis slope variance; alpha^2 = roughness^4 grows by the total (two-axis) variance 2 lostVariance',
     ],
-    note: 'The light scattered back out of the water body (body and crest) is this item\'s own approximation, not a paper\'s: the water is treated as a diffuse volume of colour scatterColor lit by sky and sun, plus a glow of wave tops when the sun is behind them. The specular is not clamped: its largest value, reached when a wave is seen edge-on (nv << nl << roughness^2) with the sun just above the surface, is sunLight / (2 pi roughness^6), about 50 000 * sunLight at roughness 0.12 and 2 400 * sunLight at 0.2.',
+    note: 'The light scattered back out of the water body (body and crest) is this item\'s own approximation, not a paper\'s: the water is treated as a diffuse volume of colour scatterColor lit by sky and sun, plus a glow of wave tops when the sun is behind them. `oceanShadingFilteredRoughness` does not import fft-ocean: the caller connects the two (`demo/filtered-glitter.wgsl`). In the picture test the filtered result keeps the flicker of the faded sea to about a fifth of the sparkle but its sun reflection is 20 to 35% dimmer than the sparkle at low sun, where Smith masking, which the wider lobe also changes, matters. The specular is not clamped: its largest value, reached when a wave is seen edge-on (nv << nl << roughness^2) with the sun just above the surface, is sunLight / (2 pi roughness^6), about 50 000 * sunLight at roughness 0.12 and 2 400 * sunLight at 0.2.',
   },
   licence: 'MIT',
   provenance:

@@ -93,13 +93,17 @@ import {
   createFftOcean,
   createFftOceanCascades,
   createFftOceanReader,
+  fftOceanCascadesLostVarianceCpu,
+  fftOceanCascadesSlopeVariance,
   fftOceanCascadesUniform,
+  fftOceanSlopeVariance,
   fftOceanSurfaceUniform,
   halfToFloat,
   type FftOcean,
   type FftOceanCascades,
   type FftOceanReader,
 } from './fft-ocean';
+import { N as GRID, cascadePlan, gauss as referenceGauss, phillips as referencePhillips, waveVector, type ReferenceOptions } from './reference';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -1517,5 +1521,308 @@ describe('createFftOceanCascades', () => {
       }
       sea.dispose();
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Slope variance of a field, from its spectrum (contract `specular-aa` section 3), and its WGSL twin's CPU form.
+// ---------------------------------------------------------------------------------------------
+
+describe('fftOceanSlopeVariance and fftOceanCascadesSlopeVariance', () => {
+  /** The sea of the `realistic-ocean` example: wind 12 m/s, fields of 1000, 120 and 15 m, cutoff 0.02 m. */
+  const EXAMPLE_SEA = { patchSizes: [1000, 120, 15] as [number, number, number], windSpeed: 12, smallWaveCutoff: 0.02 };
+  /** Printed with three significant digits in the contract, so a rounding of half a unit of the last digit. */
+  const WORKED_VALUES = [0.00432, 0.00657, 0.0082];
+  const ROUNDING = [5e-6, 5e-6, 5e-6];
+  const DEFAULT_WIND: [number, number] = [Math.cos((18 * Math.PI) / 180), Math.sin((18 * Math.PI) / 180)];
+
+  it('gives the worked values of the contract for the example sea: (0.00432, 0.00657, 0.00820) at height 34', async () => {
+    const sea = await createFftOceanCascades(gpu, EXAMPLE_SEA);
+    const got = fftOceanCascadesSlopeVariance(sea, { height: 34 });
+    console.info(`fft-ocean slope variance, example sea (1000, 120, 15 m, wind 12, cutoff 0.02, height 34): ${got.map((v) => v.toFixed(6)).join(', ')}`);
+    got.forEach((value, i) => expect(Math.abs(value - WORKED_VALUES[i]!), `field ${i}: ${value}`).toBeLessThan(ROUNDING[i]!));
+    // The default height of the surface uniform is the default here.
+    expect(fftOceanCascadesSlopeVariance(sea)).toEqual(got);
+    sea.dispose();
+  });
+
+  it('prints the three variances of the default cascades', async () => {
+    const sea = await createFftOceanCascades(gpu);
+    const got = fftOceanCascadesSlopeVariance(sea);
+    console.info(`fft-ocean slope variance, default cascades (265, 43, 7 m, wind 24, height 34): ${got.map((v) => v.toFixed(6)).join(', ')}`);
+    got.forEach((value) => expect(value).toBeGreaterThan(0));
+    sea.dispose();
+  });
+
+  it('the cascades function is the single-field function of each field, and the single-field function takes the field alone', async () => {
+    const sea = await createFftOceanCascades(gpu, EXAMPLE_SEA);
+    const all = fftOceanCascadesSlopeVariance(sea, { height: 20 });
+    sea.cascades.forEach((field, i) => expect(fftOceanSlopeVariance(field, { height: 20 })).toBe(all[i]));
+    const single = await createFftOcean(gpu, { patchSize: 15, amplitude: 4 * (265 / 15) ** 2, band: [13 * Math.PI / 15, Number.POSITIVE_INFINITY], smallWaveCutoff: 0.02, windSpeed: 12 });
+    expect(fftOceanSlopeVariance(single, { height: 20 })).toBe(all[2]);
+    single.dispose();
+    sea.dispose();
+  });
+
+  it('is linear in amplitude and quadratic in height', async () => {
+    const ocean = await createFftOcean(gpu, { amplitude: 1 });
+    const base = fftOceanSlopeVariance(ocean, { height: 10 });
+    expect(base).toBeGreaterThan(0);
+    expect(fftOceanSlopeVariance(ocean, { height: 20 }) / base).toBeCloseTo(4, 12);
+    expect(fftOceanSlopeVariance(ocean, { height: 5 }) / base).toBeCloseTo(0.25, 12);
+    expect(fftOceanSlopeVariance(ocean, { height: -10 })).toBe(base);
+    expect(fftOceanSlopeVariance(ocean, { height: 0 })).toBe(0);
+    ocean.set({ amplitude: 3 });
+    expect(fftOceanSlopeVariance(ocean, { height: 10 }) / base).toBeCloseTo(3, 12);
+    ocean.set({ amplitude: 0 });
+    expect(fftOceanSlopeVariance(ocean, { height: 10 })).toBe(0);
+    ocean.dispose();
+  });
+
+  it('is 0 for an empty band: above the grid, and between two rings of cells', async () => {
+    // Patch 100 m: |k| of the cells is 2 pi / 100 * sqrt(a^2 + b^2); the Nyquist corner is 0.0628 * 181 = 11.4 rad/m.
+    const above = await createFftOcean(gpu, { patchSize: 100, band: [200, 300] });
+    expect(fftOceanSlopeVariance(above)).toBe(0);
+    // Between the rings sqrt(a^2 + b^2) = 3 (0.1885) and 4 (0.2513): sqrt(10) = 3.16 and sqrt(13) = 3.6 are between them.
+    const between = await createFftOcean(gpu, { patchSize: 100, band: [0.1886, 0.2512] });
+    expect(fftOceanSlopeVariance(between)).toBeGreaterThan(0); // sqrt(10) * 0.0628 = 0.1987 is inside
+    const gap = await createFftOcean(gpu, { patchSize: 100, band: [0.2100, 0.2103] });
+    expect(fftOceanSlopeVariance(gap)).toBe(0);
+    above.dispose();
+    between.dispose();
+    gap.dispose();
+  });
+
+  it('does not depend on the seed, and a seed change keeps the cache', async () => {
+    const exp = vi.spyOn(Math, 'exp');
+    const ocean = await createFftOcean(gpu, { seed: 0 });
+    const first = fftOceanSlopeVariance(ocean);
+    exp.mockClear();
+    ocean.set({ seed: 77 });
+    expect(fftOceanSlopeVariance(ocean)).toBe(first);
+    expect(exp.mock.calls.length, 'the seed does not drop the cache').toBe(0);
+    exp.mockRestore();
+    ocean.dispose();
+  });
+
+  it('is computed once per change of the spectrum: cached across calls and heights, dropped by every option but the seed', async () => {
+    const exp = vi.spyOn(Math, 'exp');
+    const ocean = await createFftOcean(gpu);
+    const calls = () => {
+      const count = exp.mock.calls.length;
+      exp.mockClear();
+      return count;
+    };
+    exp.mockClear();
+    const first = fftOceanSlopeVariance(ocean);
+    expect(calls(), 'the first call sums the cells').toBeGreaterThan(65536);
+    expect(fftOceanSlopeVariance(ocean)).toBe(first);
+    fftOceanSlopeVariance(ocean, { height: 3 });
+    expect(calls(), 'the second call and another height use the cache').toBe(0);
+    const changes: [string, Parameters<FftOcean['set']>[0]][] = [
+      ['windDirection', { windDirection: [0, 1] }],
+      ['windSpeed', { windSpeed: 10 }],
+      ['amplitude', { amplitude: 5 }],
+      ['patchSize', { patchSize: 120 }],
+      ['band', { band: [0.2, 3] }],
+      ['smallWaveCutoff', { smallWaveCutoff: 0.1 }],
+    ];
+    let previous = first;
+    for (const [name, change] of changes) {
+      ocean.set(change);
+      const value = fftOceanSlopeVariance(ocean);
+      expect(calls(), `after set({ ${name} }) the sum is redone`).toBeGreaterThan(0);
+      expect(value, `set({ ${name} }) changes the variance`).not.toBe(previous);
+      previous = value;
+    }
+    ocean.set({ windSpeed: 10 }); // the same value again: nothing changed
+    fftOceanSlopeVariance(ocean);
+    expect(calls(), 'a set that changes nothing keeps the cache').toBe(0);
+    exp.mockRestore();
+    ocean.dispose();
+  });
+
+  it('after set the value is the one of a fresh ocean made with the new options, for one field and for the cascades', async () => {
+    const ocean = await createFftOcean(gpu);
+    fftOceanSlopeVariance(ocean);
+    const options = { windDirection: [0.3, -1] as [number, number], windSpeed: 15, amplitude: 2, patchSize: 120, band: [0.1, 4] as [number, number], smallWaveCutoff: 0.05 };
+    ocean.set(options);
+    const fresh = await createFftOcean(gpu, options);
+    expect(fftOceanSlopeVariance(ocean)).toBe(fftOceanSlopeVariance(fresh));
+    fresh.dispose();
+    ocean.dispose();
+
+    const sea = await createFftOceanCascades(gpu);
+    const before = fftOceanCascadesSlopeVariance(sea);
+    sea.set({ patchSizes: [300, 60, 12], windSpeed: 15, smallWaveCutoff: 0.03 });
+    const after = fftOceanCascadesSlopeVariance(sea);
+    const other = await createFftOceanCascades(gpu, { patchSizes: [300, 60, 12], windSpeed: 15, smallWaveCutoff: 0.03 });
+    expect(after).toEqual(fftOceanCascadesSlopeVariance(other));
+    expect(after).not.toEqual(before);
+    sea.dispose();
+    other.dispose();
+  });
+
+  it('follows the patch sizes of the cascades when the default cutoff follows them', async () => {
+    const sea = await createFftOceanCascades(gpu);
+    sea.set({ patchSizes: [265, 43, 14] });
+    const other = await createFftOceanCascades(gpu, { patchSizes: [265, 43, 14] });
+    expect(fftOceanCascadesSlopeVariance(sea)).toEqual(fftOceanCascadesSlopeVariance(other));
+    sea.dispose();
+    other.dispose();
+  });
+
+  it('still answers after dispose', async () => {
+    const sea = await createFftOceanCascades(gpu, EXAMPLE_SEA);
+    const live = fftOceanCascadesSlopeVariance(sea);
+    const field = sea.cascades[1];
+    const liveField = fftOceanSlopeVariance(field);
+    sea.dispose();
+    expect(fftOceanCascadesSlopeVariance(sea)).toEqual(live);
+    expect(fftOceanSlopeVariance(field)).toBe(liveField);
+  });
+
+  it('throws a TypeError for an object createFftOcean did not make, and a RangeError for a height that is not finite', async () => {
+    const message = 'fft-ocean: fftOceanSlopeVariance needs an object made by createFftOcean.';
+    const ocean = await createFftOcean(gpu);
+    const lookalike = { texture: ocean.texture, sampler: ocean.sampler, patchSize: 265, resolution: 256, encode() {}, set() {}, dispose() {} } as unknown as FftOcean;
+    expect(() => fftOceanSlopeVariance(lookalike)).toThrow(new TypeError(message));
+    expect(() => fftOceanSlopeVariance({} as FftOcean)).toThrow(TypeError);
+    expect(() => fftOceanSlopeVariance(null as unknown as FftOcean)).toThrow(TypeError);
+    expect(() => fftOceanCascadesSlopeVariance({ cascades: [lookalike, lookalike, lookalike] } as unknown as FftOceanCascades)).toThrow(new TypeError(message));
+    expect(() => fftOceanCascadesSlopeVariance({} as FftOceanCascades)).toThrow(TypeError);
+    for (const height of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => fftOceanSlopeVariance(ocean, { height })).toThrow(RangeError);
+      expect(() => fftOceanSlopeVariance(ocean, { height })).toThrow(/^fft-ocean: height /);
+    }
+    const sea = await createFftOceanCascades(gpu);
+    expect(() => fftOceanCascadesSlopeVariance(sea, { height: Number.NaN })).toThrow(/^fft-ocean: height /);
+    ocean.dispose();
+    sea.dispose();
+  });
+
+  it('hardly depends on the wind speed except in field 0: Phillips slopes are spread evenly over log k', async () => {
+    const slow = await createFftOceanCascades(gpu, { windSpeed: 12 });
+    const fast = await createFftOceanCascades(gpu, { windSpeed: 24 });
+    const a = fftOceanCascadesSlopeVariance(slow);
+    const b = fftOceanCascadesSlopeVariance(fast);
+    console.info(`fft-ocean slope variance, default cascades, wind 12 against 24: ${a.map((v) => v.toFixed(5)).join(', ')} against ${b.map((v) => v.toFixed(5)).join(', ')}`);
+    expect(Math.abs(a[1] / b[1] - 1)).toBeLessThan(0.1);
+    expect(Math.abs(a[2] / b[2] - 1)).toBeLessThan(0.1);
+    slow.dispose();
+    fast.dispose();
+  });
+
+  it('equals the contract\'s sum written out with the reference\'s spectrum, P(-k) taken at the true -k also for the cells whose mirror is off the grid', async () => {
+    // A band that holds only the outermost cells (|k| from 0.96 of the edge of the grid), where the first row and column
+    // (x = 0 or z = 0, k = -128 cells, whose mirror +128 is not on the grid) are a large part of what is summed.
+    const patch = 20;
+    const edge = (2 * Math.PI * 128) / patch;
+    const cases: { name: string; options: ReferenceOptions }[] = [
+      { name: 'edge band, cutoff 0', options: { windDirection: DEFAULT_WIND, windSpeed: 12, amplitude: 4, patchSize: patch, band: [0.96 * edge, Number.POSITIVE_INFINITY], smallWaveCutoff: 0 } },
+      { name: 'edge band, other wind, cutoff 0', options: { windDirection: [0.3, -1], windSpeed: 7, amplitude: 1, patchSize: patch, band: [0.96 * edge, Number.POSITIVE_INFINITY], smallWaveCutoff: 0 } },
+      { name: 'whole grid, cutoff 0', options: { windDirection: DEFAULT_WIND, windSpeed: 24, amplitude: 4, patchSize: 100, smallWaveCutoff: 0 } },
+    ];
+    for (const { name, options } of cases) {
+      let sum = 0;
+      for (let z = 0; z < GRID; z++) {
+        for (let x = 0; x < GRID; x++) {
+          const [kx, kz] = waveVector(x, z, options.patchSize);
+          sum += 0.5 * (kx * kx + kz * kz) * (referencePhillips(kx, kz, options) + referencePhillips(-kx, -kz, options));
+        }
+      }
+      const wanted = (34 * 34 * sum) / GRID ** 4;
+      const ocean = await createFftOcean(gpu, options);
+      const got = fftOceanSlopeVariance(ocean, { height: 34 });
+      console.info(`fft-ocean slope variance, ${name}: ${got.toExponential(6)} against ${wanted.toExponential(6)}`);
+      expect(wanted, name).toBeGreaterThan(0);
+      expect(Math.abs(got / wanted - 1), name).toBeLessThan(1e-9);
+      ocean.dispose();
+    }
+  });
+
+  it('is the expectation of the random numbers: the mean over seeds 0..63 of the reference spectrum sum is within 4 standard errors', async () => {
+    const SEEDS = 64;
+    const HEIGHT = 34;
+    const sea = await createFftOceanCascades(gpu);
+    const got = fftOceanCascadesSlopeVariance(sea, { height: HEIGHT });
+    const plan = cascadePlan({ patchSizes: [265, 43, 7], windDirection: DEFAULT_WIND, windSpeed: 24, amplitude: 4 });
+    const cells = GRID * GRID;
+    plan.forEach((options: ReferenceOptions, field) => {
+      // Per cell: |k|^2 and what its two Gaussians weigh. `h0(c)` uses the Gaussian of c, `h0m(c)` that of the mirror cell.
+      const k2 = new Float64Array(cells);
+      const p = new Float64Array(cells);
+      const pMirror = new Float64Array(cells);
+      const mirror = new Int32Array(cells);
+      // The weight of each cell's Gaussian in the sum: |g|^2 is exponential, so N_eff = (sum w)^2 / sum w^2.
+      const gaussWeight = new Float64Array(cells);
+      for (let z = 0; z < GRID; z++) {
+        for (let x = 0; x < GRID; x++) {
+          const c = z * GRID + x;
+          const [kx, kz] = waveVector(x, z, options.patchSize);
+          k2[c] = kx * kx + kz * kz;
+          p[c] = referencePhillips(kx, kz, options);
+          pMirror[c] = referencePhillips(-kx, -kz, options);
+          mirror[c] = ((GRID - z) % GRID) * GRID + ((GRID - x) % GRID);
+        }
+      }
+      for (let c = 0; c < cells; c++) {
+        gaussWeight[c]! += 0.5 * k2[c]! * (p[c]! / 2);
+        gaussWeight[mirror[c]!]! += 0.5 * k2[c]! * (pMirror[c]! / 2);
+      }
+      let sumW = 0;
+      let sumW2 = 0;
+      for (let c = 0; c < cells; c++) {
+        sumW += gaussWeight[c]!;
+        sumW2 += gaussWeight[c]! ** 2;
+      }
+      const nEff = (sumW * sumW) / sumW2;
+      const active = [] as number[];
+      for (let c = 0; c < cells; c++) if (gaussWeight[c]! > 0 || p[c]! > 0 || pMirror[c]! > 0) active.push(c);
+      let total = 0;
+      for (let seed = 0; seed < SEEDS; seed++) {
+        let sum = 0;
+        for (const c of active) {
+          const x = c % GRID;
+          const z = (c - x) / GRID;
+          const g = referenceGauss(x, z, seed);
+          const m = mirror[c]!;
+          const gm = referenceGauss(m % GRID, Math.floor(m / GRID), seed);
+          // |h0|^2 + |h0m|^2 of the reference spectrum, h0 = sqrt(P / 2) g.
+          sum += 0.5 * k2[c]! * ((p[c]! / 2) * (g[0] ** 2 + g[1] ** 2) + (pMirror[c]! / 2) * (gm[0] ** 2 + gm[1] ** 2));
+        }
+        total += (HEIGHT * HEIGHT * sum) / GRID ** 4;
+      }
+      const mean = total / SEEDS;
+      const tolerance = 4 / Math.sqrt(SEEDS * nEff);
+      const relative = mean / got[field]! - 1;
+      console.info(`fft-ocean slope variance, default cascade ${field}: formula ${got[field]!.toExponential(4)}, mean of ${SEEDS} seeds ${mean.toExponential(4)}, N_eff ${nEff.toFixed(0)}, difference ${(relative * 100).toFixed(2)} %, tolerance ${(tolerance * 100).toFixed(2)} %`);
+      expect(Math.abs(relative), `cascade ${field}`).toBeLessThan(tolerance);
+    });
+    sea.dispose();
+  }, 120_000);
+});
+
+describe('fftOceanCascadesLostVarianceCpu', () => {
+  it('gives the worked values of the contract', () => {
+    expect(fftOceanCascadesLostVarianceCpu([0.004, 0.006, 0.0065], [1, 0.5, 0])).toBeCloseTo(0.011, 12);
+    expect(fftOceanCascadesLostVarianceCpu([0.004, 0.006, 0.0065], [1.5, 0.5, 0])).toBeCloseTo(0.011, 12);
+    expect(fftOceanCascadesLostVarianceCpu([0.004, 0.006, 0.0065], [-2, 1, 1])).toBeCloseTo(0.004, 12);
+  });
+
+  it('is 0 when every field is drawn in full, the whole variance when none is, and never negative', () => {
+    const variance: [number, number, number] = [0.004, 0.006, 0.0065];
+    expect(fftOceanCascadesLostVarianceCpu(variance, [1, 1, 1])).toBe(0);
+    expect(fftOceanCascadesLostVarianceCpu(variance, [0, 0, 0])).toBeCloseTo(0.0165, 12);
+    expect(fftOceanCascadesLostVarianceCpu(variance, [7, 1.0001, 3])).toBe(0);
+    for (const weights of [[0.2, 0.9, 0.4], [-1, 2, 0.5]] as [number, number, number][]) {
+      expect(fftOceanCascadesLostVarianceCpu(variance, weights)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('counts the squared weight: the energy of a wave drawn at a fraction f is f^2', () => {
+    // 1 - 0.5^2 = 0.75, not 0.5 (1 - w) and not 0.25 ((1 - w)^2).
+    expect(fftOceanCascadesLostVarianceCpu([1, 0, 0], [0.5, 0, 0])).toBeCloseTo(0.75, 12);
+    expect(fftOceanCascadesLostVarianceCpu([0, 2, 0], [0, 0.25, 0])).toBeCloseTo(2 * (1 - 0.0625), 12);
   });
 });

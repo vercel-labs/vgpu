@@ -128,6 +128,20 @@ export function oceanShadingReflectCpu(normal: Vec3, view: Vec3): Vec3 {
   return [x / length, 0.02 / length, z / length];
 }
 
+/**
+ * The CPU twin of `oceanShadingFilteredRoughness`: a roughness that includes waves too small to draw,
+ * `min((roughness^4 + 2 max(lostVariance, 0))^(1/4), max(roughness, 1))` (two square roots). `lostVariance`
+ * is a mean per-axis slope variance (`fftOceanCascadesLostVariance`). Never below `roughness`; at most 1
+ * unless `roughness` is already above 1, which comes back unchanged. No input check, throws nothing.
+ *
+ * GGX's `alpha = roughness^2`, so `alpha^2 = roughness^4` grows by the total (two-axis) slope variance
+ * `2 lostVariance`: Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing" (I3D 2019).
+ */
+export function oceanShadingFilteredRoughnessCpu(roughness: number, lostVariance: number): number {
+  const r2 = roughness * roughness;
+  return Math.min(Math.sqrt(Math.sqrt(r2 * r2 + 2 * Math.max(lostVariance, 0))), Math.max(roughness, 1));
+}
+
 /** Sun glitter, a radiance: `sunLight * D * Vis * F * nl`; `[0, 0, 0]` when the sun is below the surface or `V = -L`. */
 export function oceanShadingSunSpecularCpu(
   options: OceanShadingOptions,

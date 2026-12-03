@@ -124,6 +124,21 @@ const SPECTRUM_GROUPS = N / 8;
 
 type Destroyable = { destroy?: () => void };
 
+/** What `fftOceanSlopeVariance` reads of an ocean made by `createFftOcean`: its current options and its cache. */
+interface VarianceSource {
+  options(): {
+    windDirection: readonly [number, number];
+    windSpeed: number;
+    amplitude: number;
+    patchSize: number;
+    band: readonly [number, number];
+    smallWaveCutoff: number | undefined;
+  };
+  /** The variance for `height = 1`; `undefined` until computed, and again after `set` changes the spectrum. */
+  cached: number | undefined;
+}
+const varianceSources = new WeakMap<object, VarianceSource>();
+
 /**
  * Called by `set()` when a parameter really changed, so a reader can drop its copies of the old
  * field. Not part of the `FftOcean` interface; a reader of an object that did not come from
@@ -242,6 +257,15 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     if (disposed) throw new Error(`fft-ocean: ${where} called after dispose().`);
   }
 
+  /** The options the slope variance depends on, as text (Infinity has no JSON form, so it is spelt out). */
+  function varianceKey(): string {
+    return JSON.stringify([windDirection, windSpeed, amplitude, patchSize, String(band[0]), String(band[1]), String(smallWaveCutoff)]);
+  }
+  const variance: VarianceSource = {
+    options: () => ({ windDirection, windSpeed, amplitude, patchSize, band, smallWaveCutoff }),
+    cached: undefined,
+  };
+
   const instance: FftOcean = {
     encode(frame, time) {
       live('encode');
@@ -268,6 +292,7 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       const nextBand = values.band === undefined ? undefined : checkBand(values.band);
       if (values.smallWaveCutoff !== undefined) assertCutoff(values.smallWaveCutoff);
       if (values.seed !== undefined) assertSeed(values.seed);
+      const keyBefore = varianceKey();
       let changed = false;
       if (nextDirection && (nextDirection[0] !== windDirection[0] || nextDirection[1] !== windDirection[1])) {
         windDirection = nextDirection;
@@ -304,6 +329,8 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
         spectrumStale = true;
         changed = true;
       }
+      // Everything but the seed changes the variance; the seed only picks the random numbers.
+      if (varianceKey() !== keyBefore) variance.cached = undefined;
       if (changed) for (const listener of changeListeners.get(instance) ?? []) listener();
     },
     dispose() {
@@ -322,6 +349,7 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     resolution: N,
   };
   changeListeners.set(instance, new Set());
+  varianceSources.set(instance, variance);
   return instance;
 }
 
@@ -549,6 +577,124 @@ export function fftOceanCascadesUniform(
     weights: [weights[0]!, weights[1]!, weights[2]!],
     choppyScale: scale.choppy ?? DEFAULT_CHOPPY_SCALE,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Slope variance of a field, from its spectrum (for the roughness a shader no longer draws).
+//
+// Written from `meta.ts` `derivation.equations`: for the 65,536 cells k = 2 pi (x - 128, z - 128) / patchSize,
+// E|h(k, t)|^2 = P(k) + P(-k) (h0 = sqrt(P / 2) * g, g two independent N(0, 1) numbers), a slope along an axis
+// is i k_axis h, and the inverse transform with 1 / N^2 gives mean(Y^2) = 1 / N^4 * sum |h|^2 (Parseval), so
+// the mean of the two axes' slope variances is height^2 / N^4 * sum 0.5 |k|^2 (P(k) + P(-k)).
+// ---------------------------------------------------------------------------------------------
+
+const GRAVITY = 9.81;
+
+/** `P(kx, kz)` of `meta.ts` with the band; `wind` is the unit vector the spectrum is given (the negated direction). */
+function phillips(
+  kx: number,
+  kz: number,
+  wind: readonly [number, number],
+  windSpeed: number,
+  amplitude: number,
+  band: readonly [number, number],
+  cutoff: number,
+): number {
+  const k2 = kx * kx + kz * kz;
+  const k = Math.sqrt(k2);
+  if (k < 1e-4 || !(k >= band[0] && k < band[1])) return 0;
+  const along = (kx / k) * wind[0] + (kz / k) * wind[1];
+  const L = (windSpeed * windSpeed) / GRAVITY;
+  const value = ((amplitude * Math.exp(-1 / (k2 * L * L))) / (k2 * k2)) * along * along * Math.exp(-k2 * cutoff * cutoff);
+  return along < 0 ? value * 0.07 : value;
+}
+
+/** The variance of the field for `height = 1`, summed over the cells. */
+function unitSlopeVariance(source: VarianceSource): number {
+  if (source.cached !== undefined) return source.cached;
+  const { windDirection, windSpeed, amplitude, patchSize, band, smallWaveCutoff } = source.options();
+  const wind: [number, number] = [0 - windDirection[0], 0 - windDirection[1]];
+  const cutoff = smallWaveCutoff ?? patchSize / 2000;
+  let sum = 0;
+  for (let z = 0; z < N; z++) {
+    for (let x = 0; x < N; x++) {
+      const kx = (2 * Math.PI * (x - N / 2)) / patchSize;
+      const kz = (2 * Math.PI * (z - N / 2)) / patchSize;
+      // -k is evaluated for real, also for the cells of the first row and column, whose mirror is off the grid.
+      const both = phillips(kx, kz, wind, windSpeed, amplitude, band, cutoff) + phillips(-kx, -kz, wind, windSpeed, amplitude, band, cutoff);
+      sum += 0.5 * (kx * kx + kz * kz) * both;
+    }
+  }
+  source.cached = sum / N ** 4;
+  return source.cached;
+}
+
+function heightOf(scale: { height?: number }): number {
+  const height = scale.height ?? DEFAULT_HEIGHT_SCALE;
+  if (typeof height !== 'number' || !Number.isFinite(height)) {
+    throw new RangeError(`fft-ocean: height must be a finite number, got ${String(height)}.`);
+  }
+  return height;
+}
+
+function varianceSourceOf(ocean: object): VarianceSource {
+  const source = typeof ocean === 'object' && ocean !== null ? varianceSources.get(ocean) : undefined;
+  if (!source) throw new TypeError('fft-ocean: fftOceanSlopeVariance needs an object made by createFftOcean.');
+  return source;
+}
+
+/**
+ * Mean per-axis slope variance (half the total, `(E[(dY/dx)^2] + E[(dY/dz)^2]) / 2`) of the scaled height
+ * `Y * height` of one field, dimensionless: what the field's waves add to the roughness of a shader that
+ * does not draw them. An expectation over the random numbers, computed on the CPU from the spectrum of the
+ * options last given to `set` (the textures show them after the next `encode`), not read back from the
+ * GPU; it is the same for any `seed` and does not depend on time. It costs one pass over 65,536 cells when
+ * called after an option other than `seed` changed, and nothing otherwise. It works after `dispose`. Pass
+ * the same `height` as the surface uniform (default 34). Throws `TypeError` for an object that
+ * `createFftOcean` did not make and `RangeError` for a `height` that is not finite.
+ */
+export function fftOceanSlopeVariance(ocean: FftOcean, scale: { height?: number } = {}): number {
+  const source = varianceSourceOf(ocean);
+  const height = heightOf(scale);
+  return height * height * unitSlopeVariance(source);
+}
+
+/**
+ * `fftOceanSlopeVariance` of each of the three fields, largest first: write them into a `vec3f` uniform
+ * of your own, and again after every `sea.set(...)`; nothing detects a stale value.
+ */
+export function fftOceanCascadesSlopeVariance(
+  sea: FftOceanCascades,
+  scale: { height?: number } = {},
+): [number, number, number] {
+  const fields = typeof sea === 'object' && sea !== null ? sea.cascades : undefined;
+  if (!Array.isArray(fields) || fields.length !== 3) {
+    throw new TypeError('fft-ocean: fftOceanSlopeVariance needs an object made by createFftOcean.');
+  }
+  const height = heightOf(scale);
+  return [
+    fftOceanSlopeVariance(fields[0]!, { height }),
+    fftOceanSlopeVariance(fields[1]!, { height }),
+    fftOceanSlopeVariance(fields[2]!, { height }),
+  ];
+}
+
+/**
+ * The CPU twin of `fftOceanCascadesLostVariance` in `fft-ocean.wgsl`: the mean per-axis slope variance the
+ * shader no longer draws, `sum variance[i] * (1 - clamp(weights[i], 0, 1)^2)`. `weights[i]` is the fraction
+ * of its full strength cascade `i` is drawn at (the fade, 0..1), not the drawn weight; a weight outside 0..1
+ * is clamped. Never negative for `variance >= 0`.
+ */
+export function fftOceanCascadesLostVarianceCpu(
+  variance: readonly [number, number, number],
+  weights: readonly [number, number, number],
+): number {
+  let lost = 0;
+  for (let i = 0; i < 3; i++) {
+    const weight = Math.min(Math.max(weights[i]!, 0), 1);
+    lost += variance[i]! * (1 - weight * weight);
+  }
+  return lost;
 }
 
 /** A copy of `sizes`, or a `RangeError` unless they are three decreasing sizes with neighbouring ratios from 2 to 9. */

@@ -181,3 +181,19 @@ export fn fftOceanCascadesSample(
 export fn fftOceanCascadesFade(sea: FftOceanCascades, footprint: f32) -> vec3f {
   return vec3f(1.0) - smoothstep(vec3f(1.0), vec3f(3.0), vec3f(footprint) / (sea.patchSizes / FFT_OCEAN_N));
 }
+
+// Mean per-axis slope variance the shader no longer draws, given each field's variance
+// and the fraction of full strength it is drawn at.
+//   lost = sum_i variance[i] * (1 - clamp(weights[i], 0, 1)^2)
+// `variance` is `fftOceanCascadesSlopeVariance(sea, { height })` from fft-ocean.ts: half the total
+// slope variance E[(dY/dx)^2 + (dY/dz)^2] / 2 of each field's scaled height (times gain^2 when a
+// field is drawn with an extra gain). `weights` is the fade of each field, 0..1, the factor its
+// normals are drawn at (the `weights` argument of `fftOceanCascadesSample`), not `sea.weights`: a
+// field drawn at fraction w keeps w^2 of its slope variance, the rest is lost (independent scales
+// add their slope variances, Olano and Baker, "LEAN Mapping", 2010). Weights outside 0..1 are
+// clamped, so the result is never negative for variance >= 0. Feed the result to
+// `oceanShadingFilteredRoughness` of ocean-shading.
+export fn fftOceanCascadesLostVariance(variance: vec3f, weights: vec3f) -> f32 {
+  let w = clamp(weights, vec3f(0.0), vec3f(1.0));
+  return dot(variance, vec3f(1.0) - w * w);
+}

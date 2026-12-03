@@ -10,11 +10,12 @@
  * adapter can be acquired. Each run prints the measured error.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { init } from 'vgpu/node';
+import { effect, frame, init, target } from 'vgpu/node';
 
 import {
   OCEAN_SHADING_DEFAULTS,
   oceanShadingColorCpu,
+  oceanShadingFilteredRoughnessCpu,
   oceanShadingFresnelCpu,
   oceanShadingReflectCpu,
   oceanShadingSunSpecularCpu,
@@ -27,6 +28,7 @@ import {
   MODE_REFLECT,
   MODE_SUN_SPECULAR,
   MODE_WATER,
+  createRandom,
   lobeCases,
   randomCases,
   roundedCase,
@@ -34,6 +36,7 @@ import {
   type NodeGpu,
   type ProbeCase,
 } from './probe';
+import roughnessProbeShader from './roughness-probe.wgsl';
 
 type Vec3 = [number, number, number];
 
@@ -479,5 +482,80 @@ describe('ocean-shading.wgsl against its CPU twin', () => {
         expect(reflected[i * 4 + 1]!).toBeGreaterThanOrEqual(0.0199);
       });
     });
+  });
+});
+
+// --- oceanShadingFilteredRoughness ---------------------------------------------------------------------
+
+/** Runs `roughness-probe.wgsl` on up to 100 `[roughness, lostVariance]` pairs. */
+async function runRoughness(g: NodeGpu, pairs: readonly (readonly [number, number])[]): Promise<Float32Array> {
+  const output = target(g, { size: [100, 1], format: 'rgba32float' });
+  const probe = effect(g, roughnessProbeShader, { label: 'ocean-shading-roughness-probe' });
+  try {
+    const padded = Array.from({ length: 100 }, (_, i) => pairs[i] ?? pairs[0]!);
+    probe.set({ batch: { inputs: padded.map(([roughness, lostVariance]) => [roughness, lostVariance, 0, 0]) } });
+    frame(g, (current) => current.pass(output, probe));
+    return await output.color.readFloats({ mipLevel: 0, region: 'all' });
+  } finally {
+    probe.dispose();
+  }
+}
+
+describe('oceanShadingFilteredRoughness against its CPU twin', () => {
+  // The worked values of the contract, the limits, then pseudo-random pairs: 100 in all.
+  const fixed: [number, number][] = [
+    [0.2, 0],
+    [0.2, 0.01],
+    [0.2, 0.6],
+    [0.2, -0.01],
+    [0.08, 0.0241],
+    [0.08, 0],
+    [1, 0],
+    [1, 0.3],
+    [1.2, 0],
+    [1.2, 0.3],
+    [0.5, -3],
+    [0.08, 1e-6],
+    [0.9, 0.04],
+  ];
+  const random = createRandom(20261203);
+  const pairs: [number, number][] = [...fixed];
+  while (pairs.length < 100) pairs.push([0.08 + 0.92 * random(), -0.02 + 0.12 * random() ** 2]);
+
+  gpuTest('the worked values of the contract, from the shader', async (g) => {
+    const texels = await runRoughness(g, pairs);
+    const hand: [number, number][] = [[0, 0.2], [1, 0.38337], [2, 1], [3, 0.2], [4, 0.46866]];
+    for (const [index, value] of hand) {
+      expect(Math.abs(texels[index * 4]! - value), `${pairs[index]!.join(', ')}: gpu ${texels[index * 4]} against ${value}`).toBeLessThan(1e-4 * value);
+    }
+  });
+
+  gpuTest('equals the CPU twin at 100 inputs, a worst error within 1e-5 relative', async (g) => {
+    const texels = await runRoughness(g, pairs);
+    let worst = 0;
+    let largest = 0;
+    pairs.forEach(([roughness, lostVariance], i) => {
+      const wanted = oceanShadingFilteredRoughnessCpu(Math.fround(roughness), Math.fround(lostVariance));
+      const actual = texels[i * 4]!;
+      expect(Number.isFinite(actual), `${roughness}, ${lostVariance}`).toBe(true);
+      worst = Math.max(worst, Math.abs(actual - wanted) / wanted);
+      largest = Math.max(largest, wanted);
+      expect(Math.abs(actual - wanted), `${roughness}, ${lostVariance}: gpu ${actual} against ${wanted}`).toBeLessThanOrEqual(1e-5 * wanted);
+    });
+    console.info(`[ocean-shading gpu] oceanShadingFilteredRoughness: worst relative |gpu - cpu| ${worst.toExponential(2)} over ${pairs.length} inputs (tolerance 1e-5), largest ${largest.toFixed(3)}`);
+    expect(largest).toBeGreaterThan(1);
+  });
+
+  gpuTest('is never below roughness, and at most 1 unless roughness is above 1, which comes back unchanged', async (g) => {
+    const texels = await runRoughness(g, pairs);
+    pairs.forEach(([roughness, lostVariance], i) => {
+      const actual = texels[i * 4]!;
+      const r = Math.fround(roughness);
+      expect(actual, `${roughness}, ${lostVariance}`).toBeGreaterThanOrEqual(r * (1 - 1e-6));
+      if (r <= 1) expect(actual, `${roughness}, ${lostVariance}`).toBeLessThanOrEqual(1);
+      else expect(actual, `${roughness}, ${lostVariance}`).toBeLessThanOrEqual(r);
+    });
+    expect(texels[8 * 4]).toBeCloseTo(1.2, 6);
+    expect(texels[9 * 4]).toBeCloseTo(1.2, 6);
   });
 });

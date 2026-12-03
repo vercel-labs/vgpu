@@ -13,6 +13,8 @@ import {
   createFftOcean,
   createFftOceanCascades,
   createFftOceanReader,
+  fftOceanCascadesLostVarianceCpu,
+  fftOceanCascadesSlopeVariance,
   fftOceanCascadesUniform,
   fftOceanSurfaceUniform,
   halfToFloat,
@@ -43,6 +45,7 @@ import {
   type ReferenceOptions,
   type SeaValues,
 } from './reference';
+import lostVarianceProbeShader from './lost-variance-probe.wgsl';
 import probeShader from './sample-probe.wgsl';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
@@ -1518,4 +1521,132 @@ describe('the cascade functions of fft-ocean.wgsl', () => {
       sea.dispose();
     }
   });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Slope variance (contract `specular-aa` sections 3 and 5)
+// ---------------------------------------------------------------------------------------------
+
+describe('fftOceanCascadesLostVariance against its CPU twin', () => {
+  // 100 inputs: the worked values of the contract, the limits, then pseudo-random ones.
+  const fixed: [[number, number, number], [number, number, number]][] = [
+    [[0.004, 0.006, 0.0065], [1, 0.5, 0]],
+    [[0.004, 0.006, 0.0065], [1.5, 0.5, 0]],
+    [[0.004, 0.006, 0.0065], [-2, 1, 1]],
+    [[0.004, 0.006, 0.0065], [1, 1, 1]],
+    [[0.004, 0.006, 0.0065], [0, 0, 0]],
+    [[0.004, 0.006, 0.0065], [0.5, 0.5, 0.5]],
+    [[0, 0, 0], [0.3, 0.3, 0.3]],
+    [[0.011885, 0.005772, 0.006377], [1, 0.25, 0.01]],
+  ];
+  const pairs = [...fixed];
+  for (let i = 0; pairs.length < 100; i++) {
+    const draw = (salt: number) => random(i, salt, 900);
+    pairs.push([
+      [0.02 * draw(0), 0.02 * draw(1), 0.02 * draw(2)],
+      [-0.5 + 2 * draw(3), -0.5 + 2 * draw(4), -0.5 + 2 * draw(5)],
+    ]);
+  }
+
+  mathTest('equals the CPU twin at 100 inputs: 1e-5 relative and 2e-7 of the summed variance', async (g) => {
+    const output = target(g, { size: [100, 1], format: 'rgba32float' });
+    const probe = effect(g, lostVarianceProbeShader, { label: 'fft-ocean-lost-variance-probe' });
+    try {
+      probe.set({
+        batch: {
+          variance: pairs.map(([variance]) => [...variance, 0]),
+          weights: pairs.map(([, weights]) => [...weights, 0]),
+        },
+      });
+      frame(g, (current) => current.pass(output, probe));
+      const texels = await output.color.readFloats({ mipLevel: 0, region: 'all' });
+      let worst = 0;
+      let worstAbsolute = 0;
+      let largest = 0;
+      pairs.forEach(([variance, weights], i) => {
+        const v = variance.map(Math.fround) as [number, number, number];
+        const w = weights.map(Math.fround) as [number, number, number];
+        const wanted = fftOceanCascadesLostVarianceCpu(v, w);
+        const actual = texels[i * 4]!;
+        // 1 - w^2 loses digits for w near 1; the error is bounded by 2e-7 of what the fields hold in all.
+        const bound = 1e-5 * wanted + 2e-7 * (v[0] + v[1] + v[2]);
+        expect(Math.abs(actual - wanted), `${v} ${w}: gpu ${actual} against ${wanted}`).toBeLessThanOrEqual(bound);
+        worstAbsolute = Math.max(worstAbsolute, Math.abs(actual - wanted));
+        if (wanted > 0) worst = Math.max(worst, Math.abs(actual - wanted) / wanted);
+        largest = Math.max(largest, wanted);
+        expect(actual).toBeGreaterThanOrEqual(0);
+      });
+      console.info(`fft-ocean lost variance: worst |gpu - cpu| ${worstAbsolute.toExponential(2)}, worst relative ${worst.toExponential(2)} over ${pairs.length} inputs, largest ${largest.toFixed(5)}`);
+      expect(largest).toBeGreaterThan(0.01);
+      // The worked values of the contract, from the shader.
+      expect(texels[0]).toBeCloseTo(0.011, 7);
+      expect(texels[4]).toBeCloseTo(0.011, 7);
+      expect(texels[8]).toBeCloseTo(0.004, 7);
+      expect(texels[12]).toBe(0);
+    } finally {
+      probe.dispose();
+    }
+  });
+});
+
+describe('the slope variance of a field against the field the GPU draws', () => {
+  const TIMES = [0.5, 3.1, 7.7, 12.3, 20.9, 33.4, 51.2, 75.8];
+  const HEIGHT = 34;
+
+  mathTest(`the mean squared central-difference slope of each default cascade, over ${TIMES.length} times, is the spectrum's sum with sin^2 within 1%`, async (g) => {
+    const sea = await createFftOceanCascades(g, CASCADES_DEFAULT);
+    try {
+      const plan = cascadePlan(CASCADES_DEFAULT);
+      const formula = fftOceanCascadesSlopeVariance(sea, { height: HEIGHT });
+      const measured = [0, 0, 0];
+      const withSine = [0, 0, 0];
+      const unattenuated = [0, 0, 0];
+      for (const time of TIMES) {
+        const fields = await cascadeFields(g, sea, time);
+        plan.forEach((options, i) => {
+          const d = options.patchSize / N;
+          const field = fields[i]!;
+          // Central differences along x and along z of the scaled height, wrapped: the field repeats.
+          let sum = 0;
+          for (let z = 0; z < N; z++) {
+            for (let x = 0; x < N; x++) {
+              const east = field[(z * N + ((x + 1) % N)) * 4 + 1]!;
+              const west = field[(z * N + ((x + N - 1) % N)) * 4 + 1]!;
+              const south = field[(((z + 1) % N) * N + x) * 4 + 1]!;
+              const north = field[(((z + N - 1) % N) * N + x) * 4 + 1]!;
+              const slopeX = (HEIGHT * (east - west)) / (2 * d);
+              const slopeZ = (HEIGHT * (south - north)) / (2 * d);
+              sum += (slopeX * slopeX + slopeZ * slopeZ) / 2;
+            }
+          }
+          measured[i]! += sum / (N * N) / TIMES.length;
+          // The same from the reference spectrum of the same seed and time: `i k_a h` becomes `i sin(k_a d) / d h` for a central difference.
+          const { re, im } = referenceSpectrum(options, time);
+          let sine = 0;
+          let exact = 0;
+          for (let b = 0; b < N; b++) {
+            for (let a = 0; a < N; a++) {
+              const [kx, kz] = waveVector(a, b, options.patchSize);
+              const h2 = re[1][b * N + a]! ** 2 + im[1][b * N + a]! ** 2;
+              sine += (0.5 * (Math.sin(kx * d) ** 2 + Math.sin(kz * d) ** 2) * h2) / (d * d);
+              exact += 0.5 * (kx * kx + kz * kz) * h2;
+            }
+          }
+          withSine[i]! += (HEIGHT * HEIGHT * sine) / N ** 4 / TIMES.length;
+          unattenuated[i]! += (HEIGHT * HEIGHT * exact) / N ** 4 / TIMES.length;
+        });
+      }
+      plan.forEach((options, i) => {
+        const error = measured[i]! / withSine[i]! - 1;
+        console.info(
+          `fft-ocean slope variance, cascade ${i} (${options.patchSize} m, ${TIMES.length} times): drawn field ${measured[i]!.toExponential(4)}, spectrum with sin^2 ${withSine[i]!.toExponential(4)} (${(error * 100).toFixed(3)} %), unattenuated ${unattenuated[i]!.toExponential(4)}, expectation fftOceanSlopeVariance ${formula[i]!.toExponential(4)}`,
+        );
+        expect(Math.abs(error), `cascade ${i}`).toBeLessThan(0.01);
+        // The central difference sees less than the exact derivative, and the exact derivative is what the function promises.
+        expect(withSine[i]!).toBeLessThan(unattenuated[i]!);
+      });
+    } finally {
+      sea.dispose();
+    }
+  }, 120_000);
 });

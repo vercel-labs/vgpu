@@ -9,6 +9,7 @@ import { init } from 'vgpu/node';
 import {
   OCEAN_SHADING_DEFAULTS,
   oceanShadingColorCpu,
+  oceanShadingFilteredRoughnessCpu,
   oceanShadingFresnelCpu,
   oceanShadingReflectCpu,
   oceanShadingSunSpecularCpu,
@@ -402,5 +403,60 @@ describe('the OceanShading uniform on the GPU', () => {
       0.5, 0.625, 0.75, 0.0625,
       1.5, 3.25, 0, 0,
     ]);
+  });
+});
+
+describe('oceanShadingFilteredRoughnessCpu', () => {
+  const filtered = oceanShadingFilteredRoughnessCpu;
+
+  it('gives the worked values of the contract', () => {
+    expect(filtered(0.2, 0)).toBeCloseTo(0.2, 12);
+    // (0.0016 + 0.02)^(1/4)
+    expect(Math.abs(filtered(0.2, 0.01) - 0.38337)).toBeLessThan(5e-6);
+    // (1.2016)^(1/4) = 1.047, limited to 1
+    expect(filtered(0.2, 0.6)).toBe(1);
+    expect(filtered(0.2, -0.01)).toBeCloseTo(0.2, 12);
+    // (0.00004096 + 0.0482)^(1/4)
+    expect(Math.abs(filtered(0.08, 0.0241) - 0.46866)).toBeLessThan(5e-6);
+  });
+
+  it('adds twice the variance to alpha^2 = roughness^4, below the limit of 1', () => {
+    for (const roughness of [0.08, 0.2, 0.5, 0.9]) {
+      for (const lostVariance of [0, 0.001, 0.01, 0.04]) {
+        const wanted = roughness ** 4 + 2 * lostVariance;
+        if (wanted > 1) continue;
+        expect(filtered(roughness, lostVariance) ** 4, `roughness ${roughness}, variance ${lostVariance}`).toBeCloseTo(wanted, 12);
+      }
+    }
+  });
+
+  it('is never below roughness, grows with the variance, and is at most 1 for a roughness of 1 or less', () => {
+    for (const roughness of [0.08, 0.2, 0.7, 1]) {
+      let previous = roughness;
+      for (const lostVariance of [-1, -0.01, 0, 1e-6, 0.001, 0.01, 0.1, 0.6, 5, 1e9]) {
+        const value = filtered(roughness, lostVariance);
+        expect(value).toBeGreaterThanOrEqual(roughness);
+        expect(value).toBeLessThanOrEqual(1);
+        expect(value).toBeGreaterThanOrEqual(previous);
+        previous = value;
+      }
+    }
+  });
+
+  it('ignores a negative variance', () => {
+    for (const roughness of [0.08, 0.2, 0.9]) {
+      expect(filtered(roughness, -0.5)).toBe(filtered(roughness, 0));
+      expect(filtered(roughness, -1e-12)).toBe(filtered(roughness, 0));
+    }
+  });
+
+  it('returns a roughness above 1 unchanged', () => {
+    for (const lostVariance of [0, 0.01, 0.3, 40]) expect(filtered(1.2, lostVariance)).toBe(1.2);
+  });
+
+  it('throws nothing, whatever it is given', () => {
+    for (const [roughness, lostVariance] of [[Number.NaN, 0.1], [0.2, Number.NaN], [0.2, Number.POSITIVE_INFINITY], [0, 0], [-0.2, 0.1], [Number.POSITIVE_INFINITY, 0]] as const) {
+      expect(() => filtered(roughness, lostVariance)).not.toThrow();
+    }
   });
 });

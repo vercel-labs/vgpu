@@ -95,6 +95,25 @@ export fn oceanShadingSunSpecular(
   return select(specular, vec3f(0.0), ndl <= 0.0 || sum2 < 1e-8);
 }
 
+// Roughness that includes waves too small to draw.
+// `lostVariance` is a mean per-axis slope variance.
+// GGX's alpha = roughness^2, and alpha^2 grows by the total (two-axis) slope variance of the waves
+// no longer drawn (Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing", 2019,
+// without their cap):
+//   result = min((roughness^4 + 2 * max(lostVariance, 0))^(1/4), max(roughness, 1))
+// Never below `roughness`; at most 1, unless `roughness` is already above 1, which is returned
+// unchanged. Two square roots instead of pow (pow is undefined for a negative base). With nothing
+// lost (lostVariance <= 0) `roughness` itself is returned: sqrt(sqrt(r^4)) can be one f32 step away
+// from r, which would make a shader that passes 0 differ, after rounding, from one that does not
+// call this. Pass the result as `roughness` of a copy of the uniform:
+// `var s = shading; s.roughness = filtered;`.
+export fn oceanShadingFilteredRoughness(roughness: f32, lostVariance: f32) -> f32 {
+  let r2 = roughness * roughness;
+  let a2 = r2 * r2 + 2.0 * max(lostVariance, 0.0);
+  let filtered = min(sqrt(sqrt(a2)), max(roughness, 1.0));
+  return select(filtered, roughness, lostVariance <= 0.0);
+}
+
 export fn oceanShadingWater(
   shading: OceanShading,
   light: OceanShadingLight,
