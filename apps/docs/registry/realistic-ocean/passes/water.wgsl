@@ -11,7 +11,7 @@ import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, real
 import { FftOceanCascades, fftOceanCascadesDisplacement, fftOceanCascadesFadeRange, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
 import { OceanFoamLace, oceanFoamLace, oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
 import { OceanShading, OceanShadingLight, oceanShadingFresnel, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
-import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereLuminance, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
+import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereHorizonBlend, skyAtmosphereLuminance, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
 
 const RINGS: u32 = 384u;
 const SEGMENTS: u32 = 512u;
@@ -153,9 +153,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   var color = mix(water, foamLit, foam);
 
   // Haze: far water fades into the sky just above the horizon in the same direction.
-  let horizon = normalize(vec3f(-view.x, 0.003, -view.z));
-  let haze = 1.0 - exp2(-distance / scene.hazeDistance);
-  color = mix(color, skyAtmosphereLuminance(sky, skyView, skySampler, horizon), haze);
+  color = skyAtmosphereHorizonBlend(sky, skyView, skySampler, color, -view, distance, scene.hazeDistance);
 
   // The glitter is not clamped (up to 26 650 times the sunlight): keep it inside rgba16float.
   return vec4f(min(color * in.exposure, vec3f(60000.0)), 1.0);

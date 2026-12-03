@@ -6,8 +6,10 @@
  *   fft-ocean        3 compute passes + 3 bakes    the three wave cascades at `time`
  *   ocean-foam       one pass                      whitecaps of the swell, faded by `deltaSeconds`
  *   sky-atmosphere   0 to 3 passes                 only when the sun or the camera height changed
- *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z; high
- *                                                  thin clouds in the sky and its reflection
+ *   volumetric-clouds one pass (4 more the first time) cumulus marched at half resolution
+ *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z; the
+ *                                                  volumetric clouds over the sky (sun disc dimmed
+ *                                                  behind them), high thin clouds in the reflection
  *   pyramid-bloom    downsample and upsample chains (`encodeBloom`)
  *   tone map         one pass into `output`        bloom mix, grade (saturation, white balance,
  *                                                  vignette), Hill's ACES fit
@@ -28,6 +30,8 @@ import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import type { PyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import { createSkyAtmosphere, skyAtmosphereUniform } from '../sky-atmosphere/sky-atmosphere';
 import type { SkyAtmosphere } from '../sky-atmosphere/sky-atmosphere';
+import { createVolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
+import type { VolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
 import skyShader from './passes/sky.wgsl';
 import toneMapShader from './passes/tonemap.wgsl';
 import waterShader from './passes/water.wgsl';
@@ -58,6 +62,8 @@ export interface RealisticOceanOptions {
   foamThreshold?: number;
   /** Mix of the bloom into the picture (pyramid-bloom `intensity`). Default 0.025. */
   bloomIntensity?: number;
+  /** How much of the sky is volumetric cloud, 0 to 1 (volumetric-clouds `coverage`). Default 0.5. */
+  cloudCoverage?: number;
 }
 
 export type RealisticOceanValues = Partial<Omit<RealisticOceanOptions, 'size'>>;
@@ -91,7 +97,10 @@ const DEFAULTS = {
   windSpeed: 12,
   foamThreshold: 0.96,
   bloomIntensity: 0.025,
+  cloudCoverage: 0.5,
 };
+/** volumetric-clouds: which patch of its weather sits in the hero view. */
+const CLOUD_SEED = 3;
 /**
  * fft-ocean cascades: a 1000 m swell (the default 265 m repeats visibly towards the horizon), waves
  * from 154 m down to 18 m in a 120 m field and ripples from 2.3 m down to about 0.2 m in a 15 m one
@@ -120,8 +129,11 @@ const FOAM_COLOR: [number, number, number] = [0.9, 0.92, 0.93];
 const GLOW: [number, number, number, number] = [0.06, 0.42, 0.36, 0.5];
 /** Bubbles around foam (added to the scatter colour). */
 const BUBBLES: [number, number, number, number] = [0.02, 0.07, 0.065, 0];
-/** Cloud cover, cloud brightness. */
-const EXTRA: [number, number, number, number] = [0.42, 1, 0, 0];
+/**
+ * High thin clouds: cover, brightness, and 1 to draw them in the visible sky too (behind the
+ * volumetric layer), 0 to keep them only in the reflection.
+ */
+const EXTRA: [number, number, number, number] = [0.42, 1, 1, 0];
 /**
  * Weight of each cascade in the shading normal: the ripples drawn 1.5 times as steep, because the
  * simulated sea stops at waves of about 0.2 m and real ripples below that roughen the near water.
@@ -185,6 +197,12 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     altitude: 4,
     medium: { mieScattering: MIE_SCATTERING, mieAbsorption: MIE_ABSORPTION },
   });
+  const clouds: VolumetricClouds = await createVolumetricClouds(gpu, {
+    sky,
+    size,
+    coverage: options.cloudCoverage ?? DEFAULTS.cloudCoverage,
+    seed: CLOUD_SEED,
+  });
   const bloom: PyramidBloom = createPyramidBloom(gpu, { size, intensity: bloomIntensity, fireflySuppression: false });
   const hdr = target(gpu, { size, format: 'rgba16float', depth: 'depth32float', label: 'realistic-ocean-hdr' });
   const linear = sampler(gpu, {
@@ -199,7 +217,13 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     vertices: 3,
     depth: false,
     label: 'realistic-ocean-sky',
-    set: { transmittance: sky.transmittance, skyView: sky.skyView, skySampler: sky.sampler },
+    set: {
+      transmittance: sky.transmittance,
+      skyView: sky.skyView,
+      skySampler: sky.sampler,
+      cloudView: clouds.view,
+      cloudSampler: clouds.sampler,
+    },
   });
   const water: Draw = draw(gpu, {
     shader: waterShader,
@@ -251,6 +275,10 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
       ocean.encode(frame, values.time);
       foam.encode(frame, values.deltaSeconds);
       sky.encode(frame);
+      clouds.encode(frame, {
+        time: values.time,
+        camera: { position: camera.position, rayForward: scene.rayForward, rayRight: scene.rayRight, rayUp: scene.rayUp },
+      });
 
       skyDraw.set({ scene, sky: skyValue });
       water.set({ scene, sky: skyValue, foamMap: foam.texture, lace });
@@ -278,6 +306,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
       if (next.exposure !== undefined) exposure = next.exposure;
       if (next.bloomIntensity !== undefined) bloomIntensity = next.bloomIntensity;
       if (next.foamThreshold !== undefined) foam.set({ threshold: next.foamThreshold });
+      if (next.cloudCoverage !== undefined) clouds.set({ coverage: next.cloudCoverage });
       if (next.windSpeed !== undefined || next.windDirection !== undefined) {
         ocean.set({
           ...(next.windSpeed !== undefined ? { windSpeed: next.windSpeed } : {}),
@@ -294,6 +323,8 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
       size = [next[0], next[1]];
       hdr.resize(size);
       bloom.resize(size);
+      clouds.resize(size);
+      skyDraw.set({ cloudView: clouds.view });
       toneMap.set({ hdr, bloom: bloom.texture });
     },
     reset() {
@@ -307,6 +338,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
       water.dispose();
       toneMap.dispose();
       bloom.dispose();
+      clouds.dispose();
       sky.dispose();
       foam.dispose();
       ocean.dispose();

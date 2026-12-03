@@ -536,6 +536,25 @@ export function skySunLight(sky: ReferenceSky): Vec3 {
   return scale(mul(sky.sunIlluminance, transmittance), visible);
 }
 
+/**
+ * `skyAtmosphereHorizonBlend` from its formula: `surface` mixed into the sky seen along
+ * normalize(direction.x, 0.003, direction.z) by 1 - 2^(-distance / halfDistance). `surface` itself when
+ * `distance <= 0` or `halfDistance <= 0`; a direction with no horizontal part takes the sun's azimuth
+ * (+x when the sun has none either).
+ */
+export function skyHorizonBlend(sky: ReferenceSky, surface: Vec3, direction: Vec3, distance: number, halfDistance: number): Vec3 {
+  if (!(distance > 0) || !(halfDistance > 0)) return surface;
+  let [x, , z] = direction;
+  if (x * x + z * z < 1e-12) {
+    const [sx, , sz] = sky.sunDirection;
+    const sunLength = Math.hypot(sx, sz);
+    [x, z] = sunLength * sunLength < 1e-12 ? [1, 0] : [sx / sunLength, sz / sunLength];
+  }
+  const horizon = skyLuminance(sky, f32(normalize([x, 0.003, z])));
+  const replaced = 1 - 2 ** (-distance / halfDistance);
+  return add(scale(surface, 1 - replaced), scale(horizon, replaced));
+}
+
 /** The five directions of `skyAtmosphereAmbient`: the zenith and four at 30 degrees above the horizon. */
 export function ambientDirections(sky: ReferenceSky): Vec3[] {
   const [sx, , sz] = sky.sunDirection;

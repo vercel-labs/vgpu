@@ -17,7 +17,9 @@ import {
   miePhase,
   rayleighPhase,
   referenceSky,
+  normalize,
   skyAmbient,
+  skyHorizonBlend,
   skyLuminance,
   skySunDisc,
   skySunLight,
@@ -100,6 +102,39 @@ describe('reference.ts against the contract', () => {
     expect(rayleigh).toBeCloseTo(1, 3);
     expect(mie).toBeCloseTo(1, 2);
     expect(miePhase(0.8, 1)).toBeGreaterThan(miePhase(0.8, -1) * 50);
+  });
+
+  it('has a horizon blend that keeps the surface at 0, takes half the sky at one half distance and 15/16 at four', () => {
+    const sky = referenceSky({ sunDirection: unit(10, 40) });
+    const surface: Vec3 = [4, 2, 1];
+    const direction = f32(unit(-1, 40));
+    const horizon = skyLuminance(sky, f32(normalize([direction[0], 0.003, direction[2]])));
+    expect(skyHorizonBlend(sky, surface, direction, 0, 2500)).toEqual(surface);
+    expect(skyHorizonBlend(sky, surface, direction, -5, 2500)).toEqual(surface);
+    expect(skyHorizonBlend(sky, surface, direction, 100, 0)).toEqual(surface);
+    expect(skyHorizonBlend(sky, surface, direction, 100, -2500)).toEqual(surface);
+    const half = skyHorizonBlend(sky, surface, direction, 2500, 2500);
+    const sixteenth = skyHorizonBlend(sky, surface, direction, 10000, 2500);
+    for (let c = 0; c < 3; c++) {
+      expect(half[c]).toBeCloseTo((surface[c]! + horizon[c]!) / 2, 12);
+      expect(sixteenth[c]).toBeCloseTo(surface[c]! / 16 + (horizon[c]! * 15) / 16, 12);
+    }
+    // The sky is brighter towards the sun's azimuth than away from it, so the sign of the direction shows.
+    const away = skyHorizonBlend(sky, surface, f32(unit(-1, 220)), 1e9, 2500);
+    expect(away[2]).toBeLessThan(skyHorizonBlend(sky, surface, direction, 1e9, 2500)[2]);
+  });
+
+  it('has a horizon blend that is finite without a horizontal direction, and uses the sun\'s azimuth then', () => {
+    const sky = referenceSky({ sunDirection: unit(10, 40) });
+    const surface: Vec3 = [4, 2, 1];
+    const towardsSun = skyHorizonBlend(sky, surface, unit(0, 40), 5000, 2500);
+    for (const direction of [[0, -1, 0], [0, 1, 0]] as Vec3[]) {
+      const got = skyHorizonBlend(sky, surface, direction, 5000, 2500);
+      got.forEach((value, c) => expect(value).toBeCloseTo(towardsSun[c]!, 9));
+    }
+    const straightUp = referenceSky({ sunDirection: [0, 1, 0] });
+    const plusX = skyHorizonBlend(straightUp, surface, [1, 0, 0], 5000, 2500);
+    skyHorizonBlend(straightUp, surface, [0, -1, 0], 5000, 2500).forEach((value, c) => expect(value).toBeCloseTo(plusX[c]!, 9));
   });
 
   it('rounds to half floats', () => {
@@ -241,8 +276,17 @@ async function encodeSky(g: NodeGpu, sky: SkyAtmosphere): Promise<void> {
   await g.settled();
 }
 
+interface BlendInput {
+  surface: Vec3;
+  direction: Vec3;
+  distance: number;
+  halfDistance: number;
+}
+
 interface Prober {
   run(sky: SkyAtmosphere, mode: number, items: number[][]): Promise<Vec3[]>;
+  /** `skyAtmosphereHorizonBlend` of each input. */
+  blend(sky: SkyAtmosphere, inputs: BlendInput[]): Promise<Vec3[]>;
   dispose(): void;
 }
 
@@ -252,28 +296,38 @@ const MODE_SUN_LIGHT = 2;
 const MODE_AMBIENT = 3;
 const MODE_TRANSMITTANCE = 4;
 const MODE_PSI_TEXEL = 5;
+const MODE_HORIZON_BLEND = 6;
 
 /** `sample-probe.wgsl` on a 64 x 1 rgba32float target. */
 function createProber(g: NodeGpu): Prober {
   const probe = effect(g, probeShader, { label: 'sky-atmosphere-sample-probe' });
   const output = target(g, { size: [64, 1], format: 'rgba32float', label: 'sky-atmosphere-probe-output' });
+  const draw = async (sky: SkyAtmosphere, mode: number, items: number[][], surfaces: number[][]): Promise<Vec3[]> => {
+    expect(items.length).toBeLessThanOrEqual(64);
+    const pad = (rows: number[][]) => Array.from({ length: 64 }, (_, i) => [rows[i]?.[0] ?? 0, rows[i]?.[1] ?? 0, rows[i]?.[2] ?? 0, rows[i]?.[3] ?? 0]);
+    probe.set({
+      sky: skyAtmosphereUniform(sky),
+      transmittance: sky.transmittance,
+      skyView: sky.skyView,
+      samp: sky.sampler,
+      multiScatter: sky.multiScatter,
+      probes: { items: pad(items) },
+      surfaces: { items: pad(surfaces) },
+      probeMode: { mode, _pad0: 0, _pad1: 0, _pad2: 0 },
+    });
+    frame(g, (current) => current.pass(output, probe));
+    const pixels = await output.color.readFloats({ mipLevel: 0, region: 'all' });
+    return items.map((_, i) => [pixels[i * 4]!, pixels[i * 4 + 1]!, pixels[i * 4 + 2]!] as Vec3);
+  };
   return {
-    async run(sky, mode, items) {
-      expect(items.length).toBeLessThanOrEqual(64);
-      const padded = Array.from({ length: 64 }, (_, i) => [items[i]?.[0] ?? 0, items[i]?.[1] ?? 0, items[i]?.[2] ?? 0, 0]);
-      probe.set({
-        sky: skyAtmosphereUniform(sky),
-        transmittance: sky.transmittance,
-        skyView: sky.skyView,
-        samp: sky.sampler,
-        multiScatter: sky.multiScatter,
-        probes: { items: padded },
-        probeMode: { mode, _pad0: 0, _pad1: 0, _pad2: 0 },
-      });
-      frame(g, (current) => current.pass(output, probe));
-      const pixels = await output.color.readFloats({ mipLevel: 0, region: 'all' });
-      return items.map((_, i) => [pixels[i * 4]!, pixels[i * 4 + 1]!, pixels[i * 4 + 2]!] as Vec3);
-    },
+    run: (sky, mode, items) => draw(sky, mode, items.map((item) => [item[0]!, item[1]!, item[2]!, 0]), []),
+    blend: (sky, inputs) =>
+      draw(
+        sky,
+        MODE_HORIZON_BLEND,
+        inputs.map((input) => [...input.direction, input.distance]),
+        inputs.map((input) => [...input.surface, input.halfDistance]),
+      ),
     dispose() {
       probe.dispose();
     },
@@ -492,6 +546,110 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
       const want = skyAmbient(reference({ sunDirection: sun.direction }));
       expectClose(`sun ${sun.elevation}° ambient`, got!, want, AMBIENT);
     }
+  });
+
+  // --- horizon blend ---
+
+  /** A fixed pseudo-random sequence in [0, 1), so the 50 inputs are the same on every run. */
+  const sequence = (seed: number): (() => number) => {
+    let state = seed;
+    return () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 2 ** 32;
+    };
+  };
+
+  mathTest('skyAtmosphereHorizonBlend at 50 inputs matches the CPU twin for 2 suns', async (g) => {
+    for (const sun of [SUNS[1]!, SUNS[2]!]) {
+      shared!.set({ sunDirection: sun.direction });
+      await encodeSky(g, shared!);
+      const random = sequence(7);
+      // Surfaces up to 50 times the sun's illuminance, directions down to 8 degrees below the level at any azimuth,
+      // distances from 1 m to 30 km against half distances of 250 m to 10 km.
+      const inputs: BlendInput[] = Array.from({ length: 50 }, () => ({
+        surface: f32([50 * random(), 50 * random(), 50 * random()]),
+        direction: f32(unit(-8 * random(), 360 * random())),
+        distance: Math.fround(10 ** (4.5 * random())),
+        halfDistance: Math.fround(250 * 40 ** random()),
+      }));
+      const got = await prober!.blend(shared!, inputs);
+      const ref = reference({ sunDirection: sun.direction });
+      const want = inputs.map((input) => skyHorizonBlend(ref, input.surface, input.direction, input.distance, input.halfDistance));
+      // Both ends of the fade are in the set: some inputs keep their surface, some are mostly sky.
+      const replaced = inputs.map((input) => 1 - 2 ** (-input.distance / input.halfDistance));
+      expect(Math.min(...replaced)).toBeLessThan(0.05);
+      expect(Math.max(...replaced)).toBeGreaterThan(0.95);
+      expectClose(`sun ${sun.elevation}° horizon blend`, flatten(got), flatten(want), LUMINANCE, (k) => `input ${Math.floor(k / 3)} ${JSON.stringify(inputs[Math.floor(k / 3)])} channel ${k % 3}`);
+    }
+  });
+
+  mathTest('skyAtmosphereHorizonBlend: the surface at 0, half the sky at one half distance, 1/16 of the surface at four', async (g) => {
+    shared!.set({ sunDirection: SUNS[1]!.direction });
+    await encodeSky(g, shared!);
+    const surface: Vec3 = [4, 2, 1];
+    // Looking down towards the sun's azimuth, where the horizon sky is bright and red-ish.
+    const direction = f32(unit(-1, SUN_AZIMUTH));
+    const horizonDirection = f32(normalize([direction[0], 0.003, direction[2]]));
+    const [horizon] = await prober!.run(shared!, MODE_LUMINANCE, [horizonDirection]);
+    const half = 2500;
+    const [none, mean, sixteenth, mostly] = await prober!.blend(
+      shared!,
+      [0, half, 4 * half, 40 * half].map((distance) => ({ surface, direction, distance, halfDistance: half })),
+    );
+    expect(none).toEqual(surface);
+    expectClose('blend at one half distance', mean!, surface.map((s, c) => (s + horizon![c]!) / 2), LUMINANCE);
+    expectClose('blend at four half distances', sixteenth!, surface.map((s, c) => s / 16 + (horizon![c]! * 15) / 16), LUMINANCE);
+    expectClose('blend at forty half distances', mostly!, horizon!, LUMINANCE);
+    // The sky it fades into is not the surface's colour, or the checks above would hold for any mix.
+    expect(Math.abs(horizon![0] - surface[0]) / surface[0]).toBeGreaterThan(0.1);
+  });
+
+  mathTest('skyAtmosphereHorizonBlend: no distance or no half distance keeps the surface, any other input stays finite', async (g) => {
+    shared!.set({ sunDirection: SUNS[1]!.direction });
+    await encodeSky(g, shared!);
+    const surface: Vec3 = [4, 2, 1];
+    const direction = f32(unit(-1, SUN_AZIMUTH));
+    const kept = await prober!.blend(shared!, [
+      { surface, direction, distance: 0, halfDistance: 2500 },
+      { surface, direction, distance: -100, halfDistance: 2500 },
+      { surface, direction, distance: 100, halfDistance: 0 },
+      { surface, direction, distance: 100, halfDistance: -2500 },
+      { surface, direction, distance: 0, halfDistance: 0 },
+    ]);
+    for (const value of kept) expect(value).toEqual(surface);
+
+    const sunHorizon = f32(unit(0, SUN_AZIMUTH));
+    const [fromAbove, fromBelow, towardsSun] = await prober!.blend(shared!, [
+      { surface, direction: [0, 1, 0], distance: 5000, halfDistance: 2500 },
+      { surface, direction: [0, -1, 0], distance: 5000, halfDistance: 2500 },
+      { surface, direction: sunHorizon, distance: 5000, halfDistance: 2500 },
+    ]);
+    expectClose('no horizontal part, looking up', fromAbove!, towardsSun!, LUMINANCE);
+    expectClose('no horizontal part, looking down', fromBelow!, towardsSun!, LUMINANCE);
+
+    const extremes = await prober!.blend(shared!, [
+      { surface, direction, distance: 1e30, halfDistance: 2500 },
+      { surface, direction, distance: Infinity, halfDistance: 2500 },
+      { surface, direction, distance: 100, halfDistance: 1e-30 },
+      { surface, direction, distance: 1e-30, halfDistance: 2500 },
+      { surface, direction: [0, -1, 0], distance: 1e30, halfDistance: 1e-30 },
+    ]);
+    for (const value of extremes) for (const channel of value) expect(Number.isFinite(channel)).toBe(true);
+    expectClose('a distance of 1e30 is all sky', extremes[0]!, extremes[1]!, LUMINANCE);
+
+    // The same with a sun straight overhead (no azimuth) and nothing to turn towards.
+    shared!.set({ sunDirection: [0, 1, 0] });
+    await encodeSky(g, shared!);
+    const overhead = await prober!.blend(shared!, [
+      { surface, direction: [0, 1, 0], distance: 5000, halfDistance: 2500 },
+      { surface, direction: [0, -1, 0], distance: 5000, halfDistance: 2500 },
+      { surface, direction: [1, 0, 0], distance: 5000, halfDistance: 2500 },
+    ]);
+    for (const value of overhead) for (const channel of value) expect(Number.isFinite(channel)).toBe(true);
+    expectClose('overhead sun, no horizontal part', overhead[0]!, overhead[2]!, LUMINANCE);
+    expectClose('overhead sun, looking down', overhead[1]!, overhead[2]!, LUMINANCE);
+    shared!.set({ sunDirection: SUNS[1]!.direction });
+    await encodeSky(g, shared!);
   });
 
   // --- physical checks, on the GPU output ---

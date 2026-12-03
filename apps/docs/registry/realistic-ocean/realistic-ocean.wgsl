@@ -45,7 +45,7 @@ export struct RealisticOceanScene {
   glow: vec4f,
   // Colour of the bubbles under and around foam (linear, multiplies the ambient and sun), spare.
   bubbles: vec4f,
-  // Cloud cover 0..1, cloud brightness, two spares.
+  // High thin clouds: cover 0..1, brightness, 1 to draw them in the visible sky too; a spare.
   extra: vec4f,
   // Weight of each cascade in the shading normal (1 = as simulated), and of the sideways push.
   gain: vec4f,
