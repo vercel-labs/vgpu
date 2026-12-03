@@ -11,6 +11,8 @@ export const meta = {
     passes: ['passes/transmittance-lut.wgsl', 'passes/multiscatter-lut.wgsl', 'passes/sky-view-lut.wgsl'],
     typescript: 'sky-atmosphere.ts',
     demo: ['demo/sky.wgsl', 'demo/render.ts'],
+    // The page (`/preview/primitives/sky-atmosphere`) and the card draw the same view.
+    page: ['page.tsx', 'demo/sky-view.ts', 'demo/picture.ts', 'demo/sky.wgsl'],
     tests: ['sky-atmosphere.test.ts', 'gpu.test.ts', 'reference.ts', 'sample-probe.wgsl'],
   },
   paper: {

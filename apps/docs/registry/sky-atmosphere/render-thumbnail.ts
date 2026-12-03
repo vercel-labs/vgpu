@@ -1,11 +1,11 @@
 /**
- * The preview of `sky-atmosphere`: the sky of `demo/render.ts` with the sun 10 degrees above the
- * horizon. Pre-rendered and committed (`pnpm --filter docs registry:thumbs`); nothing runs the shader
- * to show it.
+ * The card of `sky-atmosphere`: one frame of its page, the sky looking at the horizon with the sun 10
+ * degrees high on its way down (`demo/sky-view.ts`, the drawing the page uses). Pre-rendered and
+ * committed (`pnpm --filter docs registry:thumbs`).
  */
 import { frame, type Gpu, type Target } from 'vgpu';
 
-import { CAPTURES, createSkyPicture } from './demo/picture';
+import { SKY_VIEW_TIME, createSkyView } from './demo/sky-view';
 
 export interface ThumbnailOptions {
   readonly dt?: number;
@@ -13,20 +13,13 @@ export interface ThumbnailOptions {
   readonly warmupFrames?: number;
 }
 
-/** The demo's capture with the sun at 10 degrees. */
-const CAPTURE = CAPTURES.find((capture) => capture.elevation === 10)!;
-
-export async function renderThumbnail(gpu: Gpu, output: Target, _options: ThumbnailOptions = {}): Promise<void> {
-  const picture = await createSkyPicture(gpu, output.size[0] / output.size[1], CAPTURE.elevation);
+export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
+  const view = await createSkyView(gpu, output);
   try {
-    picture.set(CAPTURE.elevation, CAPTURE.exposure);
     // The shader tone maps and applies gamma itself, so it draws straight into the plain rgba8unorm output.
-    frame(gpu, (current) => {
-      picture.sky.encode(current);
-      current.pass(output, picture.view);
-    });
+    frame(gpu, (current) => view.encode(current, output, options.time ?? SKY_VIEW_TIME));
     await gpu.settled();
   } finally {
-    picture.dispose();
+    view.dispose();
   }
 }

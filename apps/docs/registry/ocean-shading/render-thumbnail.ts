@@ -1,13 +1,11 @@
 /**
- * The preview of `ocean-shading`: the sea of `demo/render.ts` under the gradient sky, with the sun 10
- * degrees above the horizon and its glitter. The demo's radiance is rendered into an HDR target and
- * then clamped to 0..1 and encoded as sRGB, like the demo's own PNG. Pre-rendered and committed
- * (`pnpm --filter docs registry:thumbs`); nothing runs the shader to show it.
+ * The card of `ocean-shading`: one frame of its page, the demo's sea under the gradient sky with the
+ * sun 10 degrees above the horizon and its glitter, at t = 0 (`demo/shading-view.ts`, the drawing the
+ * page uses). Pre-rendered and committed (`pnpm --filter docs registry:thumbs`).
  */
 import { frame, type Gpu, type Target } from 'vgpu';
 
-import { createPresent } from '../thumbnail-support/present';
-import { createShadingPicture, createShadingTarget } from './demo/picture';
+import { SHADING_VIEW_TIME, createShadingView } from './demo/shading-view';
 
 export interface ThumbnailOptions {
   readonly dt?: number;
@@ -15,16 +13,12 @@ export interface ThumbnailOptions {
   readonly warmupFrames?: number;
 }
 
-export async function renderThumbnail(gpu: Gpu, output: Target, _options: ThumbnailOptions = {}): Promise<void> {
-  const radiance = createShadingTarget(gpu, output.size);
-  const picture = createShadingPicture(gpu, output.size[0] / output.size[1]);
-  const present = createPresent(gpu);
+export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
+  const view = await createShadingView(gpu, output);
   try {
-    picture.draws(radiance, 0, true);
-    frame(gpu, (current) => present.encode(current, output, radiance));
+    frame(gpu, (current) => view.encode(current, output, options.time ?? SHADING_VIEW_TIME));
     await gpu.settled();
   } finally {
-    present.dispose();
-    picture.dispose();
+    view.dispose();
   }
 }

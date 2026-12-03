@@ -17,6 +17,8 @@ export const meta = {
     ],
     typescript: 'volumetric-clouds.ts',
     demo: ['demo/sky.wgsl', 'demo/picture.ts', 'demo/render.ts'],
+    // The page (`/preview/primitives/volumetric-clouds`) and the card draw the same view.
+    page: ['page.tsx', 'demo/clouds-view.ts', 'demo/picture.ts', 'demo/sky.wgsl'],
     tests: ['volumetric-clouds.test.ts', 'gpu.test.ts', 'extraction.test.ts', 'reference.test.ts', 'reference.ts', 'sample-probe.wgsl', 'extraction-probe.wgsl'],
   },
   paper: {

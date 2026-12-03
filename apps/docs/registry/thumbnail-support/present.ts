@@ -1,11 +1,12 @@
 /**
- * Shared by the `render-thumbnail.ts` of the registry items: puts a picture a demo drew (usually into
- * an `rgba8unorm-srgb` or `rgba16float` target, where the shader's linear output is meant to be
- * encoded) into the thumbnail target the script gives, which is a plain `rgba8unorm`.
+ * Shared by the `render-thumbnail.ts` and the pages of the registry items: puts a picture a demo drew
+ * (usually into an `rgba8unorm-srgb` or `rgba16float` target, where the shader's linear output is
+ * meant to be encoded) into the thumbnail target the script gives, which is a plain `rgba8unorm`, or
+ * into a page's canvas. `left` and `right` must have the size of the output.
  *
- * It is tooling for the previews, not part of any item: nothing here ships with an item.
+ * It is tooling for the previews and pages, not part of any item: nothing here ships with an item.
  */
-import { effect, type Frame, type Gpu, type Target } from 'vgpu';
+import { effect, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 
 import presentShader from './present.wgsl';
 
@@ -18,7 +19,7 @@ export interface PresentOptions {
 
 export interface Present {
   /** Adds a pass that writes `left` (and `right` from `options.split` on) into `output`. */
-  encode(frame: Frame, output: Target, left: Target, right?: Target, options?: PresentOptions): void;
+  encode(frame: Frame, output: Target | Surface, left: Target, right?: Target, options?: PresentOptions): void;
   dispose(): void;
 }
 

@@ -1,0 +1,51 @@
+/**
+ * The view of `volumetric-clouds`, drawn the same way by its page (`../page.tsx`, through
+ * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the demo's preview
+ * weather (`./picture.ts`: the cloud layer over the sky of `sky-atmosphere`, sun 20 degrees high and 40
+ * to the right, coverage 0.6, the camera 4 m above the sea), looking up from the horizon (pitch 25
+ * degrees instead of the preview's 8, so the horizon sits near the bottom), with the wind moving the
+ * clouds.
+ *
+ * Browser-safe: it imports only `vgpu` and the items.
+ */
+import type { Frame, Gpu, Surface, Target } from 'vgpu';
+
+import { PREVIEW, PREVIEW_TIME, createCloudsPicture, type Capture } from './picture';
+
+/**
+ * Cloud seconds per page second. The item's wind moves the field a few metres per second, which
+ * does not show from the ground in a few seconds; the page runs the clouds' clock faster.
+ */
+export const CLOUDS_TIME_SCALE = 30;
+
+/** The page's sun, weather and camera: the preview's, pitched up so the sky fills the picture. */
+export const CLOUDS_VIEW: Capture = { ...PREVIEW, name: 'page', pitch: 25 };
+
+/** The time of the card, seconds of the page: the demo's preview, and the page's first frame. */
+export const CLOUDS_VIEW_TIME = PREVIEW_TIME;
+
+export interface CloudsView {
+  /** Draws the sky and the clouds of `time` page seconds over the whole `output`. */
+  encode(frame: Frame, output: Target | Surface, time: number): void;
+  dispose(): void;
+}
+
+export async function createCloudsView(gpu: Gpu, output: Target | Surface): Promise<CloudsView> {
+  let size: readonly [number, number] = [...output.size];
+  const picture = await createCloudsPicture(gpu, size, CLOUDS_VIEW);
+  return {
+    encode(frame, current, time) {
+      // The shader tone maps and applies gamma itself: the output must not encode again.
+      if (current.format.endsWith('-srgb')) throw new Error(`volumetric-clouds view: the output format ${current.format} would encode the display values twice.`);
+      // The canvas resizes itself before the frame; the clouds' texture and the camera follow it.
+      if (current.size[0] !== size[0] || current.size[1] !== size[1]) {
+        size = [...current.size];
+        picture.resize(size);
+      }
+      picture.encode(frame, current, CLOUDS_VIEW_TIME + time * CLOUDS_TIME_SCALE);
+    },
+    dispose() {
+      picture.dispose();
+    },
+  };
+}

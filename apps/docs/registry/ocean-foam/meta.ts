@@ -11,6 +11,8 @@ export const meta = {
     passes: ['passes/accumulate.wgsl'],
     typescript: 'ocean-foam.ts',
     demo: ['demo/view.wgsl', 'demo/render.ts'],
+    // The page (`/preview/primitives/ocean-foam`) and the card draw the same view.
+    page: ['page.tsx', 'demo/foam-view.ts', 'demo/foam-view.wgsl', 'demo/picture.ts'],
     tests: ['ocean-foam.test.ts', 'gpu.test.ts', 'reference.ts', 'reference.test.ts', 'sample-probe.wgsl', 'lace-probe.wgsl'],
   },
   paper: {

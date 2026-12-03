@@ -1,6 +1,6 @@
 /**
- * The raw output of `fft-ocean`, drawn the same way by its page (`./renderer.ts`, mounted by
- * `../page.tsx`) and by its committed card (`../render-thumbnail.ts`): one field with the default
+ * The raw output of `fft-ocean`, drawn the same way by its page (`../page.tsx`, through
+ * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): one field with the default
  * options, its height as grey over the whole output, mid grey at rest level, white on crests,
  * black in troughs.
  *

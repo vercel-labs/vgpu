@@ -1,11 +1,12 @@
 /**
- * The preview of `gerstner-waves`: the particle sea of `demo/render.ts` at t = 1.5 s. The picture is
- * pre-rendered and committed (`pnpm --filter docs registry:thumbs`); nothing runs the shader to show it.
+ * The card of `gerstner-waves`: one frame of its page, the height of the default waves seen from
+ * above in grey at t = 1.5 s (`demo/height-view.ts`, the drawing the page uses). Pre-rendered and
+ * committed (`pnpm --filter docs registry:thumbs`). The particle sea is still drawn by
+ * `demo/picture.ts` for `demo/render.ts`.
  */
 import { frame, type Gpu, type Target } from 'vgpu';
 
-import { createPresent } from '../thumbnail-support/present';
-import { createParticleSea, createParticleTarget } from './demo/picture';
+import { HEIGHT_VIEW_TIME, createHeightView } from './demo/height-view';
 
 export interface ThumbnailOptions {
   readonly dt?: number;
@@ -13,19 +14,12 @@ export interface ThumbnailOptions {
   readonly warmupFrames?: number;
 }
 
-/** The time of the demo's second capture. */
-const TIME = 1.5;
-
 export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
-  const picture = createParticleTarget(gpu, output.size);
-  const sea = createParticleSea(gpu, output.size[0] / output.size[1]);
-  const present = createPresent(gpu);
+  const view = await createHeightView(gpu);
   try {
-    sea.render(picture, options.time ?? TIME);
-    frame(gpu, (current) => present.encode(current, output, picture));
+    frame(gpu, (current) => view.encode(current, output, options.time ?? HEIGHT_VIEW_TIME));
     await gpu.settled();
   } finally {
-    present.dispose();
-    sea.dispose();
+    view.dispose();
   }
 }

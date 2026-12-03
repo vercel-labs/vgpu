@@ -1,12 +1,14 @@
 /**
- * The preview of `volumetric-clouds`: the demo's picture with the sun 20 degrees high and 40 degrees to
- * the right of the view, coverage 0.6, the camera 4 m above the sea pitched 8 degrees up, at time 0.
- * Pre-rendered and committed (`pnpm --filter docs registry:thumbs`); nothing runs the shader to show it.
- * The result does not depend on earlier frames, so `options` (time step, warm-up) are not used.
+ * The card of `volumetric-clouds`: one frame of its page, the cloud layer over its sky looking up from
+ * the horizon (pitch 25 degrees), sun 20 degrees high and 40 degrees to the right, coverage 0.6, at the
+ * page's first frame
+ * (`demo/clouds-view.ts`, the drawing the page uses). Pre-rendered and committed
+ * (`pnpm --filter docs registry:thumbs`). The result does not depend on earlier frames, so the time
+ * step and warm-up options are not used.
  */
 import { frame, type Gpu, type Target } from 'vgpu';
 
-import { PREVIEW, PREVIEW_TIME, createCloudsPicture } from './demo/picture';
+import { createCloudsView } from './demo/clouds-view';
 
 export interface ThumbnailOptions {
   readonly dt?: number;
@@ -14,13 +16,13 @@ export interface ThumbnailOptions {
   readonly warmupFrames?: number;
 }
 
-export async function renderThumbnail(gpu: Gpu, output: Target, _options: ThumbnailOptions = {}): Promise<void> {
-  const picture = await createCloudsPicture(gpu, output.size, PREVIEW);
+export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
+  const view = await createCloudsView(gpu, output);
   try {
     // The shader tone maps and applies gamma itself, so it draws straight into the plain rgba8unorm output.
-    frame(gpu, (current) => picture.encode(current, output, PREVIEW_TIME));
+    frame(gpu, (current) => view.encode(current, output, options.time ?? 0));
     await gpu.settled();
   } finally {
-    picture.dispose();
+    view.dispose();
   }
 }

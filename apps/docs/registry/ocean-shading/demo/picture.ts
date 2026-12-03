@@ -6,7 +6,7 @@
  *
  * `render.ts` bundles this file (Node cannot load the `.wgsl` import) and imports the result.
  */
-import { draw, frame, target, type Gpu, type Target } from 'vgpu';
+import { draw, frame, target, type Frame, type Gpu, type Target } from 'vgpu';
 
 import { DEFAULT_WAVES, gerstnerUniform } from '../../gerstner-waves/gerstner';
 import { oceanShadingUniform } from '../ocean-shading';
@@ -107,6 +107,11 @@ export function createShadingTarget(gpu: Gpu, size: readonly [number, number]): 
 export interface ShadingPicture {
   /** Draws the sky (when `withSky`) and the sea with `foam` everywhere into `output`, in one frame. */
   draws(output: Target, foam: number, withSky: boolean): void;
+  /**
+   * Adds the same passes to `frame`, with the waves at `time` seconds and the camera for pictures of
+   * aspect ratio `aspect` (default: the one given at creation). The page draws through this.
+   */
+  encode(frame: Frame, output: Target, foam: number, withSky: boolean, time?: number, aspect?: number): void;
   dispose(): void;
 }
 
@@ -114,32 +119,38 @@ export function createShadingPicture(gpu: Gpu, aspect: number): ShadingPicture {
   const sky = draw(gpu, { shader: surfaceShader, vertices: 3, entry: { vertex: 'vs_sky', fragment: 'fs_sky' }, label: 'ocean-shading-sky' });
   const sea = draw(gpu, { shader: surfaceShader, vertices: SEA_VERTICES, entry: { vertex: 'vs_main', fragment: 'fs_main' }, label: 'ocean-shading-sea' });
 
-  const matrix = viewProjection(aspect);
-  const scene = (foam: number) => ({
-    viewProjection: Float32Array.from(matrix),
-    inverseViewProjection: Float32Array.from(invert(matrix)),
-    cameraPosition: EYE,
-    time: TIME,
-    foam,
-  });
+  const scene = (foam: number, time: number, sceneAspect: number) => {
+    const matrix = viewProjection(sceneAspect);
+    return {
+      viewProjection: Float32Array.from(matrix),
+      inverseViewProjection: Float32Array.from(invert(matrix)),
+      cameraPosition: EYE,
+      time,
+      foam,
+    };
+  };
   sea.set({
     waves: gerstnerUniform({ waves: DEFAULT_WAVES }),
     shading: oceanShadingUniform({ crestHeight: CREST_HEIGHT }),
   });
 
+  const encode: ShadingPicture['encode'] = (current, output, foam, withSky, time = TIME, sceneAspect = aspect) => {
+    const values = scene(foam, time, sceneAspect);
+    sky.set({ scene: values });
+    sea.set({ scene: values });
+    if (withSky) {
+      current.pass(output, sky);
+      current.pass({ target: output, clear: false }, sea);
+    } else {
+      current.pass(output, sea);
+    }
+  };
+
   return {
     draws(output, foam, withSky) {
-      sky.set({ scene: scene(foam) });
-      sea.set({ scene: scene(foam) });
-      frame(gpu, (current) => {
-        if (withSky) {
-          current.pass(output, sky);
-          current.pass({ target: output, clear: false }, sea);
-        } else {
-          current.pass(output, sea);
-        }
-      });
+      frame(gpu, (current) => encode(current, output, foam, withSky));
     },
+    encode,
     dispose() {
       sea.dispose();
       sky.dispose();

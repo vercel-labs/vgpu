@@ -10,6 +10,8 @@ export const meta = {
     wgsl: 'ocean-shading.wgsl',
     typescript: 'ocean-shading.ts',
     demo: ['demo/surface.wgsl', 'demo/filtered-glitter.wgsl', 'demo/render.ts'],
+    // The page (`/preview/primitives/ocean-shading`) and the card draw the same view.
+    page: ['page.tsx', 'demo/shading-view.ts', 'demo/picture.ts', 'demo/surface.wgsl'],
     tests: ['ocean-shading.test.ts', 'gpu.test.ts', 'filtered-glitter.test.ts', 'probe.ts', 'sample-probe.wgsl', 'roughness-probe.wgsl'],
   },
   // One source per term; the last term is this item's own approximation.

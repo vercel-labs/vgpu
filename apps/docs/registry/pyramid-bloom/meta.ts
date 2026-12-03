@@ -11,6 +11,8 @@ export const meta = {
     passes: ['passes/downsample.wgsl', 'passes/upsample.wgsl', 'passes/composite.wgsl'],
     typescript: 'pyramid-bloom.ts',
     demo: ['demo/scene.wgsl', 'demo/render.ts'],
+    // The page (`/preview/primitives/pyramid-bloom`) and the card draw the same view.
+    page: ['page.tsx', 'demo/split-view.ts', 'demo/split-scene.wgsl'],
   },
   paper: {
     title: 'Next Generation Post Processing in Call of Duty: Advanced Warfare',

@@ -7,7 +7,7 @@
  * `render.ts` bundles this file (Node cannot load the `.wgsl` imports) and imports the result; the item
  * and the sky are re-exported so that the demo loads one copy of each.
  */
-import { effect, type Frame, type Gpu, type Target } from 'vgpu';
+import { effect, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 
 import { createSkyAtmosphere, skyAtmosphereUniform } from '../../sky-atmosphere/sky-atmosphere';
 import { createVolumetricClouds, type VolumetricClouds, type VolumetricCloudsCamera } from '../volumetric-clouds';
@@ -79,7 +79,8 @@ export const sunDirectionOf = (capture: Capture): Vec3 => direction(capture.sunE
 
 /** The sky, the clouds and the effect that composes them, for pictures of `size`. */
 export async function createCloudsPicture(gpu: Gpu, size: readonly [number, number], capture: Capture) {
-  const aspect = size[0] / size[1];
+  let aspect = size[0] / size[1];
+  let current = capture;
   const sky = await createSkyAtmosphere(gpu, { sunDirection: sunDirectionOf(capture), altitude: CAMERA_HEIGHT });
   let clouds: VolumetricClouds;
   try {
@@ -107,6 +108,7 @@ export async function createCloudsPicture(gpu: Gpu, size: readonly [number, numb
     camera: () => camera,
     /** Moves the sun, the weather and the camera to `capture`; the caller encodes `sky`, then `clouds`, then draws `view`. */
     set(next: Capture): void {
+      current = next;
       sky.set({ sunDirection: sunDirectionOf(next) });
       clouds.set({ coverage: next.coverage, detail: next.detail });
       camera = cameraOf(next, aspect);
@@ -122,8 +124,14 @@ export async function createCloudsPicture(gpu: Gpu, size: readonly [number, numb
         },
       });
     },
-    /** One frame of the picture at `time` seconds: the sky, the clouds, and the composite into `output` (a plain `rgba8unorm` target). */
-    encode(frame: Frame, output: Target, time: number): void {
+    /** Rebuilds the clouds' texture and the camera for pictures of `next` size (the page's canvas resizing). */
+    resize(next: readonly [number, number]): void {
+      clouds.resize(next);
+      aspect = next[0] / next[1];
+      picture.set(current);
+    },
+    /** One frame of the picture at `time` seconds: the sky, the clouds, and the composite into `output` (a plain `rgba8unorm` target or a canvas). */
+    encode(frame: Frame, output: Target | Surface, time: number): void {
       sky.encode(frame);
       clouds.encode(frame, { time, camera });
       frame.pass(output, view);

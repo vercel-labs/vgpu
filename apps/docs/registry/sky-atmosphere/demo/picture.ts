@@ -64,10 +64,13 @@ export async function createSkyPicture(gpu: Gpu, aspect: number, elevation: numb
   return {
     sky,
     view,
-    /** Moves the sun to `elevation` degrees and sets the exposure; the caller encodes `sky` then draws `view`. */
-    set(elevationDegrees: number, exposure: number): void {
+    /**
+     * Moves the sun to `elevation` degrees and sets the exposure, for pictures of aspect ratio
+     * `viewAspect` (default: the one given at creation); the caller encodes `sky` then draws `view`.
+     */
+    set(elevationDegrees: number, exposure: number, viewAspect = aspect): void {
       sky.set({ sunDirection: direction(elevationDegrees, SUN_AZIMUTH) });
-      view.set({ sky: skyAtmosphereUniform(sky), camera: camera(aspect, exposure) });
+      view.set({ sky: skyAtmosphereUniform(sky), camera: camera(viewAspect, exposure) });
     },
     dispose(): void {
       view.dispose();

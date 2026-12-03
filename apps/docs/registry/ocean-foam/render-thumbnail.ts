@@ -1,14 +1,13 @@
 /**
- * The preview of `ocean-foam`: the sea of `demo/surface.wgsl` seen from above at an angle, with the
- * foam of the item on it, after 5 simulated seconds (the demo's simulation: `meta.thumb.warmupFrames`
- * frames at 60 per second). Pre-rendered and committed (`pnpm --filter docs registry:thumbs`);
- * nothing runs the shader to show it.
+ * The card of `ocean-foam`: one frame of its page, the foam map in grey after the demo's history of 5
+ * simulated seconds (`meta.thumb.warmupFrames` frames at 60 per second; `demo/foam-view.ts`, the drawing
+ * the page uses). Pre-rendered and committed (`pnpm --filter docs registry:thumbs`). The lit sea with
+ * the foam on it is still drawn by `demo/picture.ts` for `demo/render.ts`.
  */
 import { frame, type Gpu, type Target } from 'vgpu';
 
-import { createSeaTarget } from '../fft-ocean/demo/picture';
-import { createPresent } from '../thumbnail-support/present';
-import { FRAMES, createFoamSurface, simulateFoam } from './demo/picture';
+import { createFoamView } from './demo/foam-view';
+import { FRAMES } from './demo/picture';
 
 export interface ThumbnailOptions {
   readonly dt?: number;
@@ -17,20 +16,12 @@ export interface ThumbnailOptions {
 }
 
 export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
-  const simulation = await simulateFoam(gpu, { frames: options.warmupFrames ?? FRAMES });
-  const picture = createSeaTarget(gpu, output.size, 'ocean-foam-thumbnail');
-  const surface = createFoamSurface(gpu, simulation, output.size[0] / output.size[1]);
-  const present = createPresent(gpu);
+  const view = await createFoamView(gpu, { frames: options.warmupFrames ?? FRAMES });
   try {
-    frame(gpu, (current) => {
-      current.pass(picture, surface);
-      present.encode(current, output, picture);
-    });
+    // The page's first frame: the map at the end of the history, not stepped.
+    frame(gpu, (current) => view.encode(current, output, 0, 0));
     await gpu.settled();
   } finally {
-    present.dispose();
-    surface.dispose();
-    simulation.foam.dispose();
-    simulation.ocean.dispose();
+    view.dispose();
   }
 }
