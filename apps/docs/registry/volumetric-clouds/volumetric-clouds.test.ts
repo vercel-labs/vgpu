@@ -807,6 +807,14 @@ describe('resize', () => {
     clouds.dispose();
   });
 
+  it('set ignores a renderScale from a JavaScript caller: the scale only changes through resize', async () => {
+    const clouds = await create({ size: [1366, 768] });
+    (clouds.set as (values: Record<string, unknown>) => void)({ renderScale: 3, coverage: 0.7 });
+    clouds.resize([1366, 768]);
+    expect([...clouds.view.size]).toEqual([683, 384]);
+    clouds.dispose();
+  });
+
   it('rounds like Math.round and never goes under one texel', async () => {
     const clouds = await create();
     clouds.resize([3, 1]);

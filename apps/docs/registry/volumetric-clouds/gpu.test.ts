@@ -97,6 +97,10 @@ function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 3
   it(
     name,
     async (context) => {
+      if (!gpu && process.env.VGPU_DOCKER_TEST) {
+        // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
+        throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
+      }
       if (!gpu) {
         context.skip(
           `native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the ${mathTests} GPU tests of this file (noise, probes, density, light, march, physical checks) were skipped, not run`,
@@ -376,6 +380,12 @@ const LIGHT_ABS = 0.05;
 const ALPHA_P90 = 0.01;
 const ALPHA_MAX = 0.1;
 const RGB_REL = 0.05;
+/**
+ * Worst relative error of any channel of any cloudy ray, `|gpu - reference| / (|reference| + 4e-3)`: up to 10% of the
+ * rays may pass the 5% gate wrongly, but none may be wrong by any amount. Measured 0.004 to 0.142 over the four
+ * march tests; the gate is 3.5 times the largest.
+ */
+const RGB_WORST = 0.5;
 /** Median over the cloudy rays of the relative error of the luminance. */
 const MEDIAN_REL = 0.01;
 /** Pinned SHA-256 of the bytes of each noise texture, as the passes write them (Apple M5 Max, Metal). */
@@ -736,6 +746,7 @@ describe('volumetric-clouds on the GPU: noise, exported functions, density and m
     expect(alphaOk).toBeGreaterThanOrEqual(0.9);
     expect(maxAlpha).toBeLessThanOrEqual(ALPHA_MAX);
     expect(rgbOk.length / cloudy.length).toBeGreaterThanOrEqual(0.9);
+    expect(worstRgb, 'no cloudy ray may be wrong by more than this, whatever the 90% gate allows').toBeLessThanOrEqual(RGB_WORST);
     expect(medianRelative).toBeLessThanOrEqual(MEDIAN_REL);
     got.forEach((g, i) => {
       for (const v of g) expect(Number.isFinite(v)).toBe(true);
@@ -988,7 +999,11 @@ describe('volumetric-clouds on the GPU: noise, exported functions, density and m
     }
   });
 
-  /** Mean of the colour (average of rgb) over texels that are cloudy, above 3 degrees, and within the azimuth window of `centre`. */
+  /**
+   * Mean of the colour (average of rgb) over texels above 3 degrees, within the azimuth window of `centre`, that are
+   * cloudy but thin (alpha, the light that passes, between 0.5 and 0.99): only there does the forward lobe show; a thick
+   * cloud is lit by the sun on whichever side it is seen from, and the mean over all cloudy texels is a weak statistic.
+   */
   function windowMean(view: Float32Array, size: readonly [number, number], camera: Camera, centre: number, halfWidth: number): { mean: number; count: number } {
     const values: number[] = [];
     for (let j = 0; j < size[1]; j++) {
@@ -998,13 +1013,13 @@ describe('volumetric-clouds on the GPU: noise, exported functions, density and m
         let azimuth = (Math.atan2(dir[2], dir[0]) * 180) / Math.PI - centre;
         azimuth = ((((azimuth + 180) % 360) + 360) % 360) - 180;
         const texel = texelAt(view, size, i, j);
-        if (elevation > 3 && Math.abs(azimuth) <= halfWidth && texel[3] < 0.99) values.push(luminance(texel));
+        if (elevation > 3 && Math.abs(azimuth) <= halfWidth && texel[3] > 0.5 && texel[3] < 0.99) values.push(luminance(texel));
       }
     }
     return { mean: mean(values), count: values.length };
   }
 
-  mathTest('silver lining: clouds within 20 degrees of the sun azimuth are brighter than those 160 to 200 degrees away (sun at 10 degrees)', async (g) => {
+  mathTest('silver lining: thin clouds within 20 degrees of the sun azimuth are at least 1.2 times brighter than those 160 to 200 degrees away (sun at 10 degrees)', async (g) => {
     const clouds = await createItem(g, { coverage: 0.8, size: [128, 72] });
     try {
       await setSun(g, sky!, 10);
@@ -1014,9 +1029,10 @@ describe('volumetric-clouds on the GPU: noise, exported functions, density and m
       const near = windowMean(await renderView(g, clouds, 0, toward), size, toward, SUN_AZIMUTH, 20);
       const far = windowMean(await renderView(g, clouds, 0, away), size, away, SUN_AZIMUTH + 180, 20);
       print('silver lining', `near the sun ${near.mean.toFixed(4)} (${near.count} texels), away ${far.mean.toFixed(4)} (${far.count} texels), ratio ${(near.mean / far.mean).toFixed(2)}`);
-      expect(near.count).toBeGreaterThan(40);
-      expect(far.count).toBeGreaterThan(40);
-      expect(near.mean).toBeGreaterThan(far.mean);
+      expect(near.count).toBeGreaterThan(20);
+      expect(far.count).toBeGreaterThan(20);
+      // Measured 1.55 on thin texels (1.04 over all cloudy texels, which front-lit clouds away from the sun also brighten).
+      expect(near.mean).toBeGreaterThan(1.2 * far.mean);
     } finally {
       await setSun(g, sky!, 20);
       clouds.dispose();

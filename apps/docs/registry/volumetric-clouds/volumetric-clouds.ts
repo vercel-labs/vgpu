@@ -367,8 +367,10 @@ export async function createVolumetricClouds(gpu: Gpu, options: VolumetricClouds
     },
     set(values) {
       live('set');
-      // Validates the merged values before applying anything, so a bad value changes nothing.
-      state = resolveState(state, values);
+      // Validates the merged values before applying anything, so a bad value changes nothing. Only the four
+      // fields are read: `renderScale` belongs to `resize`, and a JavaScript caller's extra field is ignored.
+      const { coverage, detail, type, seed } = values;
+      state = resolveState(state, { coverage, detail, type, seed });
     },
     resize(size, renderScale) {
       live('resize');

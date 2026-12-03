@@ -362,7 +362,7 @@ fn volumetricCloudsPcg2d(v: vec2u) -> vec2u {
 // March offset per view texel in [0, 1): white noise across texels, static over time (the example's
 // marchNoise at frame 0).
 export fn volumetricCloudsNoise(texel: vec2i) -> f32 {
-  let spatial = f32(volumetricCloudsPcg2d(vec2u(texel)).x) / 4294967295.0;
+  let spatial = f32(volumetricCloudsPcg2d(vec2u(texel)).x) / 4294967296.0;
   return fract(spatial);
 }
 

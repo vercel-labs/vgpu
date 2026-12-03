@@ -26,15 +26,15 @@ frameLoop(gpu, (frame) => {
 | `type` | 0 | -1 flat stratus, +1 tall cumulus. |
 | `seed` | 0 | Another patch of the repeating weather; any finite number. |
 | `renderScale` | 2 | Divides the output size, 1 to 4: 2 marches a quarter of the pixels. |
-All of them but `renderScale` go through `clouds.set({ ... })`. `camera.rayRight` and `rayUp` are scaled by `tan(fovY / 2)` (times the aspect for `rayRight`). `time` is in seconds and moves the clouds.
+All but `renderScale` go through `clouds.set({ ... })`; the scale changes only with `clouds.resize(size, renderScale)`. `camera.position` is in metres, y up, sea at y = 0; `rayRight` and `rayUp` are scaled by `tan(fovY / 2)` (times the aspect for `rayRight`). `time` is in seconds and moves the clouds.
 ## Resize and cleanup
 ```ts
 clouds.resize([width, height]); scene.set({ cloudView: clouds.view }); // after your output changes size; then bind the view again
 clouds.dispose(); // after the last frame that encoded it was submitted
 ```
 ## Keep in mind
-- Create `sky` with the camera's altitude and `encode` it first (a sky never encoded gives black clouds). The first `encode` also makes the noise (4 compute passes, 12 MiB): if that frame is discarded, the clouds stay empty.
-- Every pixel of the small texture is marched every frame, in one render pass, with no history: the result depends only on `time` and the camera, and it has a little fixed grain.
-- With `sunIlluminance` above about 30,000 the brightest cloud edges clip; keep `time` and `seed` under 1e7.
+- Create `sky` with the camera's altitude and `encode` it first (a sky never encoded gives black clouds). The first `encode` also makes the noise (4 compute passes, 12 MiB): if that frame is discarded, the clouds stay empty for good, so `dispose` them and create them again.
+- Every pixel of the small texture is marched every frame, in one render pass, with no history: the result depends only on `time` and the camera, and it has a little fixed grain. It costs 2.3 ms of GPU time at 1280 x 720 and `renderScale` 2 (Apple M5 Max) and grows with the pixels; `size` need not be the canvas size.
+- With `sunIlluminance` above about 190,000 the brightest cloud edges clip; keep `time` and `seed` under 1e7.
 ## Check
 `pnpm exec vitest run apps/docs/registry/volumetric-clouds`
