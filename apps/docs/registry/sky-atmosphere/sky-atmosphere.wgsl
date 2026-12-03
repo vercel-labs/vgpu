@@ -94,6 +94,29 @@ export fn skyAtmosphereAmbient(sky: SkyAtmosphere, skyView: texture_2d<f32>, sam
   return sum * 0.2;
 }
 
+// NOT physical: an artistic fade of a distant surface into the sky just above the horizon, so a sea
+// does not end in a hard line. `direction` points from the eye to the surface point (unit);
+// `halfDistance` is the distance in metres at which half of `surface` has been replaced: the sky
+// takes 1 - 2^(-distance / halfDistance) of the result. Returns `surface` unchanged when
+// `distance <= 0` or `halfDistance <= 0`. A `direction` with no horizontal part (length under 1e-6)
+// fades towards the sun's azimuth, as skyAtmosphereLuminance reads such a direction (+x when the sun
+// has none either). Aerial perspective is not this: see the README.
+export fn skyAtmosphereHorizonBlend(sky: SkyAtmosphere, skyView: texture_2d<f32>, samp: sampler, surface: vec3f, direction: vec3f, distance: f32, halfDistance: f32) -> vec3f {
+  if (distance <= 0.0 || halfDistance <= 0.0) { return surface; }
+  var towards = vec3f(direction.x, 0.003, direction.z);
+  let sun = vec2f(sky.sunDirection.x, sky.sunDirection.z);
+  let sunSquared = dot(sun, sun);
+  if (direction.x * direction.x + direction.z * direction.z < 1e-12) {
+    if (sunSquared >= 1e-12) {
+      towards = vec3f(sun.x, 0.0, sun.y) * inverseSqrt(sunSquared) + vec3f(0.0, 0.003, 0.0);
+    } else {
+      towards = vec3f(1.0, 0.003, 0.0);
+    }
+  }
+  let horizon = skyAtmosphereLuminance(sky, skyView, samp, normalize(towards));
+  return mix(surface, horizon, 1.0 - exp2(-distance / halfDistance));
+}
+
 // ---------------------------------------------------------------------------------------------
 // What the passes use.
 
