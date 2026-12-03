@@ -19,7 +19,7 @@
 import { draw, effect, sampler, target } from 'vgpu';
 import type { Draw, Effect, Frame, Gpu, Surface, Target } from 'vgpu';
 
-import { createFftOceanCascades, fftOceanCascadesUniform } from '../fft-ocean/fft-ocean';
+import { createFftOceanCascades, fftOceanCascadesSlopeVariance, fftOceanCascadesUniform } from '../fft-ocean/fft-ocean';
 import type { FftOceanCascades } from '../fft-ocean/fft-ocean';
 import { createOceanFoam } from '../ocean-foam/ocean-foam';
 import type { OceanFoam } from '../ocean-foam/ocean-foam';
@@ -105,12 +105,6 @@ const PATCH_SIZES: [number, number, number] = [1000, 120, 15];
 const SMALL_WAVE_CUTOFF = 0.02;
 const HEIGHT_SCALE = 34;
 const CHOPPY_SCALE = 16;
-/**
- * Per-axis slope variance of each cascade at wind 12, height 34, cutoff 0.02 m (measured on the field
- * at t = 6 s, central differences over one texel): 0.0038, 0.0060, 0.0065. The fragment adds twice the part a
- * pixel cannot draw to the GGX alpha^2.
- */
-const SLOPE_VARIANCE: [number, number, number] = [0.0038, 0.006, 0.0065];
 /** ocean-foam on the swell field: map of 1024 texels (1 m), foam on the steepest few per cent, 5 s trail. */
 const FOAM_SIZE = 1024;
 const FOAM_SOFTNESS = 0.06;
@@ -173,6 +167,9 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     windSpeed: options.windSpeed ?? DEFAULTS.windSpeed,
     ...(options.windDirection ? { windDirection: options.windDirection } : {}),
   });
+  // Per-axis slope variance of each cascade from the spectrum, for the sea's current options (at the
+  // default wind 0.004315, 0.006575, 0.008201); computed again whenever `set` changes the sea.
+  let slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
   const seaValue = () => fftOceanCascadesUniform(ocean, { height: HEIGHT_SCALE, choppy: CHOPPY_SCALE, weights: [1, 1, 0] });
   const foam: OceanFoam = await createOceanFoam(gpu, {
     displacement: ocean.cascades[0].texture,
@@ -249,7 +246,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
         sky.set({ altitude });
       }
       const skyValue = skyAtmosphereUniform(sky);
-      const scene = sceneUniform(camera, size, exposure, values.time, windDirection);
+      const scene = sceneUniform(camera, size, exposure, slopeVariance, values.time, windDirection);
 
       ocean.encode(frame, values.time);
       foam.encode(frame, values.deltaSeconds);
@@ -287,6 +284,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
           ...(next.windDirection ? { windDirection: next.windDirection } : {}),
         });
         if (next.windDirection) windDirection = unit(next.windDirection);
+        slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
         foam.reset();
       }
     },
@@ -337,11 +335,15 @@ const normalize = (a: Vec3): [number, number, number] => {
 };
 const scale = (a: Vec3, s: number): [number, number, number] => [a[0] * s, a[1] * s, a[2] * s];
 
-/** The `RealisticOceanScene` uniform for one camera (see `realistic-ocean.wgsl`). */
+/**
+ * The `RealisticOceanScene` uniform for one camera (see `realistic-ocean.wgsl`); `slopeVariance` is
+ * `fftOceanCascadesSlopeVariance` of the sea.
+ */
 export function sceneUniform(
   camera: RealisticOceanCamera,
   size: readonly [number, number],
   exposure: number,
+  slopeVariance: readonly [number, number, number],
   time = 0,
   windDirection: readonly [number, number] = unit(DEFAULT_WIND_DIRECTION),
 ) {
@@ -386,7 +388,7 @@ export function sceneUniform(
     roughness: ROUGHNESS,
     rayForward: forward,
     exposure,
-    slopeVariance: SLOPE_VARIANCE,
+    slopeVariance: [slopeVariance[0], slopeVariance[1], slopeVariance[2]],
     adaptation: ADAPTATION,
     glow: GLOW,
     bubbles: BUBBLES,

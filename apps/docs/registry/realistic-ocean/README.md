@@ -32,8 +32,8 @@ ocean.dispose();
 - Foam builds up over frames: pass the real `deltaSeconds` and call `ocean.reset()` after a jump in time.
 - Keep the camera at least 2 m above the sea, and move it slowly: the water mesh follows it.
 - Whitecaps are lit with a wrapped sun term and the crest glow is the glue's (`realisticOceanGlow`); ocean-shading draws reflection, glitter and body with `crestStrength: 0`.
-- Each cascade fades as a pixel outgrows its texels and its slope variance widens the glitter instead (`realisticOceanSurface`); the variances are measured for the default wind, so retune `SLOPE_VARIANCE` with another `windSpeed`.
+- The small cascades fade slowly (from 4 to 32 texels per pixel) so the sun path keeps its glints far out; what they no longer draw widens the glitter (`fftOceanCascadesSlopeVariance`, recomputed when the wind changes). The sky is reflected by a second, early-faded normal so it does not alias into noise (`realisticOceanSurface`).
 - The cascades turn the 15 m field fast: keep `time` under about ten minutes.
-- A frame takes about 1.2 ms at 1600 x 900 on an Apple M5 Max (three wave fields, 1.2 million vertices, about 40 texture samples per water pixel).
+- A frame takes about 1.7 ms at 1600 x 900 on an Apple M5 Max (three wave fields, 1.2 million vertices, about 50 texture samples per water pixel).
 ## Check
 `pnpm registry:check realistic-ocean --demo <dir>`

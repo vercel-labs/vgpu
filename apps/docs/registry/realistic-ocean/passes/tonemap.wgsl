@@ -18,6 +18,12 @@ struct ToneMap {
   vignette: f32,
 }
 
+// Luminance above which highlights are compressed logarithmically before the filmic curve:
+// L -> KNEE (1 + ln(L / KNEE)). The curve alone clips everything above about 10 to the same white,
+// so the sun path near the camera, tens of times brighter than white, would be a flat plateau;
+// compressed, a glint 20 times white (4.6) still reads brighter than one 5 times white (2.9).
+const KNEE: f32 = 1.2;
+
 @group(0) @binding(0) var<uniform> tone: ToneMap;
 @group(0) @binding(1) var hdr: texture_2d<f32>;
 @group(0) @binding(2) var bloom: texture_2d<f32>;
@@ -28,6 +34,10 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let scene = textureSampleLevel(hdr, linearSampler, uv, 0.0).rgb;
   let blur = textureSampleLevel(bloom, linearSampler, uv, 0.0).rgb * tone.bloomScale;
   var c = mix(scene, blur, tone.bloomIntensity) * tone.balance;
+  let raw = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+  if (raw > KNEE) {
+    c *= KNEE * (1.0 + log(raw / KNEE)) / raw;
+  }
   let luminance = dot(c, vec3f(0.2126, 0.7152, 0.0722));
   // Saturate the mid-tones only: highlights keep their colour and roll off to white in the curve.
   let saturation = mix(tone.saturation, 1.0, smoothstep(0.6, 3.0, luminance));
