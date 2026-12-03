@@ -1,14 +1,18 @@
 // Sky of the realistic-ocean example: one full-screen triangle into the HDR target, drawn first and
-// without depth; the water covers everything below the horizon afterwards. sky-atmosphere's sky
-// and sun disc, with a layer of high thin clouds in front of the sky (behind the sun disc's glare).
+// without depth; the water covers everything below the horizon afterwards. sky-atmosphere's sky,
+// the high thin clouds at 7 km when `scene.extra.z` is 1, the sun disc, then volumetric-clouds'
+// cumulus (1.6 to 4.2 km) over all of it, the disc dimmed by the cloud in front of it.
 import { RealisticOceanScene, realisticOceanClouds, realisticOceanCloudDensity, realisticOceanExposure } from "../realistic-ocean.wgsl";
 import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereLuminance, skyAtmosphereSunDisc, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
+import { volumetricCloudsDiscVisibility, volumetricCloudsOver, volumetricCloudsSample } from "../../volumetric-clouds/volumetric-clouds.wgsl";
 
 @group(0) @binding(0) var<uniform> scene: RealisticOceanScene;
 @group(0) @binding(1) var<uniform> sky: SkyAtmosphere;
 @group(0) @binding(2) var transmittance: texture_2d<f32>;
 @group(0) @binding(3) var skyView: texture_2d<f32>;
 @group(0) @binding(4) var skySampler: sampler;
+@group(0) @binding(5) var cloudView: texture_2d<f32>;
+@group(0) @binding(6) var cloudSampler: sampler;
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -36,10 +40,16 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let sunDirection = normalize(sky.sunDirection);
   // Angle of one pixel: tan(half fov) over half the height, from the derivatives of the ray.
   let pixelAngle = max(length(dpdx(direction)), length(dpdy(direction)));
-  let base = skyAtmosphereLuminance(sky, skyView, skySampler, direction);
-  let clouded = realisticOceanClouds(scene, direction, pixelAngle, sunDirection, in.sunLight, in.ambient, base);
-  // Thin cloud dims the disc a little; the disc is about 14 000 times the sun's illuminance.
-  let disc = skyAtmosphereSunDisc(sky, transmittance, skySampler, direction)
-    * (1.0 - 0.5 * realisticOceanCloudDensity(scene, direction, pixelAngle));
-  return vec4f(min((clouded + disc) * in.exposure, vec3f(60000.0)), 1.0);
+  var behind = skyAtmosphereLuminance(sky, skyView, skySampler, direction);
+  var discDim = 1.0;
+  if (scene.extra.z > 0.5) {
+    behind = realisticOceanClouds(scene, direction, pixelAngle, sunDirection, in.sunLight, in.ambient, behind);
+    discDim = 1.0 - 0.5 * realisticOceanCloudDensity(scene, direction, pixelAngle);
+  }
+  // The cloud texel of this pixel (the full-screen triangle's ndc, y down in uv).
+  let cloud = volumetricCloudsSample(cloudView, cloudSampler, in.ndc * vec2f(0.5, -0.5) + 0.5);
+  // The disc is about 14 000 times the sun's illuminance: only clear sky lets it through.
+  let disc = skyAtmosphereSunDisc(sky, transmittance, skySampler, direction) * discDim * volumetricCloudsDiscVisibility(cloud);
+  let colour = volumetricCloudsOver(cloud, behind + disc);
+  return vec4f(min(colour * in.exposure, vec3f(60000.0)), 1.0);
 }

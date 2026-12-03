@@ -1,6 +1,6 @@
 # realistic-ocean
 
-Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-atmosphere](../sky-atmosphere) and [pyramid-bloom](../pyramid-bloom).
+Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, ray-marched cumulus over high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-atmosphere](../sky-atmosphere), [volumetric-clouds](../volumetric-clouds) and [pyramid-bloom](../pyramid-bloom).
 
 ## Use
 ```ts
@@ -22,6 +22,7 @@ frameLoop(gpu, (frame) => {
 | `windSpeed`, `windDirection` | 12, 18 degrees | Size and heading of the waves (and of the foam streaks). |
 | `foamThreshold` | 0.96 | Higher gives more whitecaps (Jacobian of the swell). |
 | `bloomIntensity` | 0.025 | Glow around the sun and the glitter. |
+| `cloudCoverage` | 0.5 | How much of the sky is cumulus, 0 to 1 (volumetric-clouds `coverage`). |
 All but `size` also go through `ocean.set({ ... })`; camera `fov` (vertical degrees) defaults to 40.
 ## Resize and cleanup
 ```ts
@@ -34,6 +35,6 @@ ocean.dispose();
 - Whitecaps are lit with a wrapped sun term and the crest glow is the glue's (`realisticOceanGlow`); ocean-shading draws reflection, glitter and body with `crestStrength: 0`.
 - The small cascades fade slowly (from 4 to 32 texels per pixel) so the sun path keeps its glints far out; what they no longer draw widens the glitter (`fftOceanCascadesSlopeVariance`, recomputed when the wind changes). The sky is reflected by a second, early-faded normal so it does not alias into noise (`realisticOceanSurface`).
 - The cascades turn the 15 m field fast: keep `time` under about ten minutes.
-- A frame takes about 1.7 ms at 1600 x 900 on an Apple M5 Max (three wave fields, 1.2 million vertices, about 50 texture samples per water pixel).
+- The water reflects the thin clouds only: the cumulus are not in the reflection and cast no shadow, so the views keep them off the sun and its path. A frame takes about 4.9 ms at 1600 x 900 on an Apple M5 Max, 3.2 ms of it the cumulus march at half resolution (three water fields, 1.2 million vertices, about 50 texture samples per water pixel).
 ## Check
 `pnpm registry:check realistic-ocean --demo <dir>`
