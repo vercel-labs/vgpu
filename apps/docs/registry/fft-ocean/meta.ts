@@ -19,6 +19,8 @@ export const meta = {
     ],
     typescript: 'fft-ocean.ts',
     demo: ['demo/surface.wgsl', 'demo/cascades-surface.wgsl', 'demo/buoys.wgsl', 'demo/render.ts', 'demo/readback-cost.ts'],
+    // The page (`/preview/primitives/fft-ocean`) and the card draw the same height view.
+    page: ['page.tsx', 'demo/renderer.ts', 'demo/height-view.ts', 'demo/height-view.wgsl'],
     tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'cascades-continuity.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'lost-variance-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
   },
   paper: {
