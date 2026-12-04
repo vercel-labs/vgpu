@@ -1,6 +1,6 @@
 /**
  * The card of `volumetric-clouds`: one frame of its page, the cloud layer over its sky looking up from
- * the horizon (pitch 25 degrees), sun 20 degrees high and 40 degrees to the right, coverage 0.6, at the
+ * the horizon (pitch 18 degrees), sun 20 degrees high and 40 degrees to the right, coverage 0.6, at the
  * page's first frame
  * (`demo/clouds-view.ts`, the drawing the page uses). Pre-rendered and committed
  * (`pnpm --filter docs registry:thumbs`). The result does not depend on earlier frames, so the time

@@ -29,8 +29,8 @@ export function direction(elevation: number, azimuth: number): Vec3 {
 }
 
 /** The `SkyDemoCamera` uniform: a camera at the observer that looks towards the sun's azimuth. */
-export function camera(aspect: number, exposure: number) {
-  const forward = direction(PITCH, SUN_AZIMUTH);
+export function camera(aspect: number, exposure: number, pitch = PITCH) {
+  const forward = direction(pitch, SUN_AZIMUTH);
   const world: Vec3 = [0, 1, 0];
   const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const right = cross(forward, world);
@@ -66,11 +66,12 @@ export async function createSkyPicture(gpu: Gpu, aspect: number, elevation: numb
     view,
     /**
      * Moves the sun to `elevation` degrees and sets the exposure, for pictures of aspect ratio
-     * `viewAspect` (default: the one given at creation); the caller encodes `sky` then draws `view`.
+     * `viewAspect` (default: the one given at creation) and a camera pitched `pitch` degrees up
+     * (default `PITCH`); the caller encodes `sky` then draws `view`.
      */
-    set(elevationDegrees: number, exposure: number, viewAspect = aspect): void {
+    set(elevationDegrees: number, exposure: number, viewAspect = aspect, pitch = PITCH): void {
       sky.set({ sunDirection: direction(elevationDegrees, SUN_AZIMUTH) });
-      view.set({ sky: skyAtmosphereUniform(sky), camera: camera(viewAspect, exposure) });
+      view.set({ sky: skyAtmosphereUniform(sky), camera: camera(viewAspect, exposure, pitch) });
     },
     dispose(): void {
       view.dispose();

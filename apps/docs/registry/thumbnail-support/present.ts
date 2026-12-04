@@ -13,8 +13,10 @@ import presentShader from './present.wgsl';
 export interface PresentOptions {
   /** Draw `right` from this column on (pixels). Default: the whole picture comes from `left`. */
   readonly split?: number;
-  /** Width of the dark line on the seam, pixels. Default 0. */
+  /** Width of the line on the seam, pixels. Default 0. */
   readonly divider?: number;
+  /** Grey of that line as a display value, 0 black to 1 white. Default 0. */
+  readonly dividerGrey?: number;
 }
 
 export interface Present {
@@ -33,7 +35,7 @@ export function createPresent(gpu: Gpu): Present {
           // An `-srgb` output encodes on write; anything else gets the bytes encoded here.
           encode: output.format.endsWith('-srgb') ? 0 : 1,
           divider: options.divider ?? 0,
-          _pad: 0,
+          dividerGrey: options.dividerGrey ?? 0,
         },
         left,
         right,

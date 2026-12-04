@@ -1,13 +1,13 @@
 /**
  * The raw output of `ocean-foam`, drawn the same way by its page (`../page.tsx`, through
- * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the foam map, 0 to 1 as
+ * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the foam map, 0 to 0.5 as
  * black to white, over the `fft-ocean` sea it creates at its defaults. Both start from the demo's
  * history (`simulateFoam`: 5 simulated seconds at 60 frames per second), so the page is not black
  * at first. The first `encode` draws the map at the end of that history without stepping; the card
  * is that first frame.
  *
  * Browser-safe: it imports only `vgpu` and the items. On the default sea the foam peaks near 0.48
- * (see `meta.ts`), so the brightest foam is mid grey.
+ * (see `meta.ts`), so the view takes 0.5 as white (`foam-view.wgsl`).
  */
 import { effect, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 

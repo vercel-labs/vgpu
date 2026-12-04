@@ -2,7 +2,8 @@
  * The view of `sky-atmosphere`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the demo's sky and sun
  * disc looking at the horizon towards the sun (`./picture.ts`), with the sun travelling slowly from
- * 40 degrees high to 6 degrees below the horizon and back, tone mapped by the demo's shader.
+ * 40 degrees high to 6 degrees below the horizon and back, tone mapped by the demo's shader, over a
+ * flat dark sea below the horizon.
  *
  * Browser-safe: it imports only `vgpu` and the item.
  */
@@ -10,7 +11,13 @@ import type { Frame, Gpu, Surface, Target } from 'vgpu';
 
 import { CAPTURES, createSkyPicture } from './picture';
 
-/** Highest and lowest sun, degrees; 40 is near the top of the 70 degree view pitched 10 up. */
+/**
+ * Camera pitch, degrees up: with the 70 degree view the horizon sits a third of the picture above the
+ * bottom (tan 13 / tan 35 = 0.33 of the half height below the centre), so the sky dominates.
+ */
+const PITCH = 13;
+
+/** Highest and lowest sun, degrees; 40 is near the top of the 70 degree view pitched 13 up. */
 const HIGHEST = 40;
 const LOWEST = -6;
 /** Seconds for the sun to go down and back up. */
@@ -61,7 +68,7 @@ export async function createSkyView(gpu: Gpu, output: Target | Surface): Promise
       // The shader tone maps and applies gamma itself: the output must not encode again.
       if (current.format.endsWith('-srgb')) throw new Error(`sky-atmosphere view: the output format ${current.format} would encode the display values twice.`);
       const elevation = sunElevation(time);
-      picture.set(elevation, exposureAt(elevation), current.size[0] / current.size[1]);
+      picture.set(elevation, exposureAt(elevation), current.size[0] / current.size[1], PITCH);
       picture.sky.encode(frame);
       frame.pass(current, picture.view);
     },

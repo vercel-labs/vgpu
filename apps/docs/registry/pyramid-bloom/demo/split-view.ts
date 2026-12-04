@@ -1,11 +1,13 @@
 /**
  * The view of `pyramid-bloom`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): a before/after split
- * in one picture. A few bright points and shapes on black (`./split-scene.wgsl`) go into an
- * `rgba16float` target; the left half shows that scene as it is, the right half the same scene
- * through the bloom at intensity 0.15 (`INTENSITY_ON`, the demo's "on"). Intensity 0 is the input
- * itself (`output = mix(input, bloom, intensity)`), so the left half needs no second bloom. Both are
- * clamped to 0..1 and encoded as sRGB (`../../thumbnail-support/present.ts`), split by a dark line.
+ * in one picture. A few bright points and shapes on black, mirrored about the middle
+ * (`./split-scene.wgsl`), go into an `rgba16float` target; the left half shows that scene as it is
+ * (sharp points), the right half the same scene through the bloom at intensity 0.15 (`INTENSITY_ON`,
+ * the demo's "on"), so the same points are seen with their glow. Intensity 0 is the input itself
+ * (`output = mix(input, bloom, intensity)`), so the left half needs no second bloom. Both are
+ * clamped to 0..1 and encoded as sRGB (`../../thumbnail-support/present.ts`), split by a thin mid
+ * grey line.
  *
  * Browser-safe: it imports only `vgpu`, the item and the shared present.
  */
@@ -20,8 +22,9 @@ import sceneShader from './split-scene.wgsl';
 /** The time of the card, seconds (the demo's capture time). */
 export const SPLIT_VIEW_TIME = CAPTURE_TIME;
 
-/** Width of the dark line between the halves, pixels. */
+/** Width of the line between the halves, pixels, and its grey (display value, 0.5 is mid grey). */
 const DIVIDER = 2;
+const DIVIDER_GREY = 0.5;
 
 /** Smallest output side the pyramid accepts: its first level is half the input and at least 2 px. */
 const MIN_SIDE = 4;
@@ -66,7 +69,7 @@ export async function createSplitView(gpu: Gpu, _output: Target | Surface): Prom
       shapes.set({ settings: { resolution: [width, height], time, _pad: 0 } });
       frame.pass(scene, shapes);
       bloom.encode(frame, scene, bloomed);
-      present.encode(frame, current, scene, bloomed, { split: Math.round(width / 2), divider: DIVIDER });
+      present.encode(frame, current, scene, bloomed, { split: Math.round(width / 2), divider: DIVIDER, dividerGrey: DIVIDER_GREY });
     },
     dispose() {
       present.dispose();

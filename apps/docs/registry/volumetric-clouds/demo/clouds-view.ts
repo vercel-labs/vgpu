@@ -2,9 +2,9 @@
  * The view of `volumetric-clouds`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the demo's preview
  * weather (`./picture.ts`: the cloud layer over the sky of `sky-atmosphere`, sun 20 degrees high and 40
- * to the right, coverage 0.6, the camera 4 m above the sea), looking up from the horizon (pitch 25
- * degrees instead of the preview's 8, so the horizon sits near the bottom), with the wind moving the
- * clouds.
+ * to the right, coverage 0.6, the camera 4 m above the sea), looking up from the horizon (pitch 18
+ * degrees instead of the preview's 8, so the sky fills the picture and the horizon sits a fifth above
+ * the bottom, over a flat dark sea), with the wind moving the clouds.
  *
  * Browser-safe: it imports only `vgpu` and the items.
  */
@@ -18,8 +18,8 @@ import { PREVIEW, PREVIEW_TIME, createCloudsPicture, type Capture } from './pict
  */
 export const CLOUDS_TIME_SCALE = 30;
 
-/** The page's sun, weather and camera: the preview's, pitched up so the sky fills the picture. */
-export const CLOUDS_VIEW: Capture = { ...PREVIEW, name: 'page', pitch: 25 };
+/** The page's sun, weather and camera: the preview's, pitched up so the sky fills most of the picture. */
+export const CLOUDS_VIEW: Capture = { ...PREVIEW, name: 'page', pitch: 18 };
 
 /** The time of the card, seconds of the page: the demo's preview, and the page's first frame. */
 export const CLOUDS_VIEW_TIME = PREVIEW_TIME;
