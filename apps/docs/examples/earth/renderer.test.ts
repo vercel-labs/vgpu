@@ -33,7 +33,7 @@ vi.mock("vgpu", () => ({
 }));
 vi.mock("lil-gui", () => ({
   default: class MockGui {
-    domElement = { style: {} };
+    domElement = { style: { setProperty: vi.fn() } };
 
     constructor(options: unknown) {
       guiMocks.construct(options);
@@ -43,6 +43,7 @@ vi.mock("lil-gui", () => ({
       guiMocks.add(object, property, ...args);
       const controller = {
         name: vi.fn(() => controller),
+        decimals: vi.fn(() => controller),
         onChange: vi.fn((change: (value: any) => void) => {
           guiMocks.changes.set(property, change);
           return controller;
@@ -50,6 +51,14 @@ vi.mock("lil-gui", () => ({
         updateDisplay: guiMocks.updateDisplay,
       };
       return controller;
+    }
+
+    addFolder() {
+      return this;
+    }
+
+    close() {
+      return this;
     }
 
     destroy() {
@@ -221,13 +230,16 @@ test("mounts lil-gui, handles input and resize, and delegates VGPU teardown", as
   await renderer.ready;
 
   expect(guiMocks.construct).toHaveBeenCalledWith({
-    title: "Earth",
+    title: "Controls",
     container: env.container,
-    width: 180,
+    width: 260,
   });
   const controlModel = guiMocks.add.mock.calls[0][0] as any;
-  guiMocks.changes.get("sunDegrees")?.(180);
-  expect(controlModel.autoRotate).toBe(false);
+  expect(controlModel).not.toHaveProperty("autoRotate");
+  // Dragging Earth's Rotate slider stops its auto rotate.
+  controlModel.spinAutoRotate = true;
+  guiMocks.changes.get("spinDegrees")?.(180);
+  expect(controlModel.spinAutoRotate).toBe(false);
   expect(guiMocks.updateDisplay).toHaveBeenCalledOnce();
   env.runFrame();
 
