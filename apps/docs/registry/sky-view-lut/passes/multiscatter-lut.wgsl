@@ -5,11 +5,11 @@
 // `sky.sunIlluminance` holds, and the sky-view pass applies the illuminance once.
 // Extracted from apps/docs/examples/atmosphere/multiscatter-lut.wgsl.
 import {
-  SKY_ATMOSPHERE_MULTI_SCATTER_SIZE, SKY_ATMOSPHERE_PI, SKY_ATMOSPHERE_PLANET_RADIUS_OFFSET,
-  SkyAtmosphere, skyAtmosphereFromSubUv, skyAtmosphereIntegrate,
-} from "../sky-atmosphere.wgsl";
+  SKY_VIEW_LUT_MULTI_SCATTER_SIZE, SKY_VIEW_LUT_PI, SKY_VIEW_LUT_PLANET_RADIUS_OFFSET,
+  SkyViewLut, skyViewLutFromSubUv, skyViewLutIntegrate,
+} from "../sky-view-lut.wgsl";
 
-@group(0) @binding(0) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(0) var<uniform> sky: SkyViewLut;
 @group(0) @binding(1) var transmittance: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var multiScatter: texture_storage_2d<rgba16float, write>;
@@ -25,22 +25,22 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) 
   var p = sky;
   p.sunIlluminance = vec3f(1.0);
   let uv = vec2f(
-    skyAtmosphereFromSubUv((f32(id.x) + 0.5) / SKY_ATMOSPHERE_MULTI_SCATTER_SIZE, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE),
-    skyAtmosphereFromSubUv((f32(id.y) + 0.5) / SKY_ATMOSPHERE_MULTI_SCATTER_SIZE, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE),
+    skyViewLutFromSubUv((f32(id.x) + 0.5) / SKY_VIEW_LUT_MULTI_SCATTER_SIZE, SKY_VIEW_LUT_MULTI_SCATTER_SIZE),
+    skyViewLutFromSubUv((f32(id.y) + 0.5) / SKY_VIEW_LUT_MULTI_SCATTER_SIZE, SKY_VIEW_LUT_MULTI_SCATTER_SIZE),
   );
   let sunZenithCos = clamp(uv.x * 2.0 - 1.0, -1.0, 1.0);
-  let viewHeight = p.groundRadius + saturate(uv.y + SKY_ATMOSPHERE_PLANET_RADIUS_OFFSET) * (p.atmosphereRadius - p.groundRadius);
+  let viewHeight = p.groundRadius + saturate(uv.y + SKY_VIEW_LUT_PLANET_RADIUS_OFFSET) * (p.atmosphereRadius - p.groundRadius);
   let sunDir = normalize(vec3f(0.0, sunZenithCos, -sqrt(saturate(1.0 - sunZenithCos * sunZenithCos))));
   let origin = vec3f(0.0, viewHeight, 0.0);
 
   let i = f32(local.z % 8u);
   let j = f32(local.z / 8u);
-  let theta = 2.0 * SKY_ATMOSPHERE_PI * (i + 0.5) / SQRT_DIRECTIONS;
+  let theta = 2.0 * SKY_VIEW_LUT_PI * (i + 0.5) / SQRT_DIRECTIONS;
   let phi = acos(1.0 - 2.0 * (j + 0.5) / SQRT_DIRECTIONS);
   let dir = vec3f(cos(theta) * sin(phi), cos(phi), sin(theta) * sin(phi));
 
   // No multi-scatter input yet: the transmittance texture stands in for the unused argument.
-  let result = skyAtmosphereIntegrate(p, origin, dir, sunDir, 20u, false, true, false, transmittance, transmittance, samp);
+  let result = skyViewLutIntegrate(p, origin, dir, sunDir, 20u, false, true, false, transmittance, transmittance, samp);
   // Sphere solid angle (4 pi) / 64 directions times the isotropic phase 1 / (4 pi): net 1 / 64.
   sharedLuminance[local.z] = result.luminance / f32(DIRECTIONS);
   sharedFraction[local.z] = result.scatteredFraction / f32(DIRECTIONS);

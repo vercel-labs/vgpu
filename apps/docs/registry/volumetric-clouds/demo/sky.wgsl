@@ -1,11 +1,11 @@
 // Demo and preview entry shader (fullscreen effect into an rgba8unorm target of the output size):
-// sky-atmosphere's sky and sun disc behind this item's clouds, a flat dark sea below the horizon
+// sky-view-lut's sky and sun disc behind this item's clouds, a flat dark sea below the horizon
 // (a backdrop, not water: dark blue-grey, tending to the horizon sky's colour at grazing angles),
 // tone mapped as 1 - exp(-exposure * L), then gamma 2.2. The output is display-encoded: render it
 // into a plain `rgba8unorm` target, not an sRGB one.
 import {
-  SkyAtmosphere, skyAtmosphereLuminance, skyAtmosphereRaySphere, skyAtmosphereSunDisc,
-} from "../../sky-atmosphere/sky-atmosphere.wgsl";
+  SkyViewLut, skyViewLutLuminance, skyViewLutRaySphere, skyViewLutSunDisc,
+} from "../../sky-view-lut/sky-view-lut.wgsl";
 import { volumetricCloudsDiscVisibility, volumetricCloudsOver, volumetricCloudsSample } from "../volumetric-clouds.wgsl";
 
 struct VolumetricCloudsDemoCamera {
@@ -16,7 +16,7 @@ struct VolumetricCloudsDemoCamera {
   rayUp: vec3f, _pad1: f32,
 }
 
-@group(0) @binding(0) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(0) var<uniform> sky: SkyViewLut;
 @group(0) @binding(1) var<uniform> camera: VolumetricCloudsDemoCamera;
 @group(0) @binding(2) var transmittance: texture_2d<f32>;
 @group(0) @binding(3) var skyView: texture_2d<f32>;
@@ -38,7 +38,7 @@ const SEA_FALLOFF: f32 = 12.0;
 
 // The sea along a ray whose y is `directionY` (negative): the sea colour, blended towards the
 // horizon sky's display colour as the ray grazes the surface (a Schlick-like falloff). The same
-// lines as `sky-atmosphere/demo/sky.wgsl`.
+// lines as `sky-view-lut/demo/sky.wgsl`.
 fn seaBackdrop(directionY: f32, horizon: vec3f) -> vec3f {
   let fresnel = SEA_F0 + (1.0 - SEA_F0) * pow(1.0 - saturate(-directionY), SEA_FALLOFF);
   return mix(SEA_COLOR, horizon, fresnel);
@@ -49,12 +49,12 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
   let direction = normalize(camera.rayForward + ndc.x * camera.rayRight + ndc.y * camera.rayUp);
   let origin = vec3f(0.0, sky.observerHeight, 0.0);
-  if (skyAtmosphereRaySphere(origin, direction, sky.groundRadius) >= 0.0) {
+  if (skyViewLutRaySphere(origin, direction, sky.groundRadius) >= 0.0) {
     let horizon = normalize(vec3f(direction.x, 0.0, direction.z));
-    return vec4f(seaBackdrop(direction.y, display(skyAtmosphereLuminance(sky, skyView, skySampler, horizon))), 1.0);
+    return vec4f(seaBackdrop(direction.y, display(skyViewLutLuminance(sky, skyView, skySampler, horizon))), 1.0);
   }
   let cloud = volumetricCloudsSample(cloudView, cloudSampler, uv);
-  let disc = skyAtmosphereSunDisc(sky, transmittance, skySampler, direction);
-  let behind = skyAtmosphereLuminance(sky, skyView, skySampler, direction) + disc * volumetricCloudsDiscVisibility(cloud);
+  let disc = skyViewLutSunDisc(sky, transmittance, skySampler, direction);
+  let behind = skyViewLutLuminance(sky, skyView, skySampler, direction) + disc * volumetricCloudsDiscVisibility(cloud);
   return vec4f(display(volumetricCloudsOver(cloud, behind)), 1.0);
 }

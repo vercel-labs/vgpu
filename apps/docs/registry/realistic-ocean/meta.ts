@@ -4,7 +4,7 @@ export const meta = {
   title: 'Realistic ocean',
   kind: 'example',
   category: 'water',
-  uses: ['fft-ocean', 'ocean-foam', 'ocean-shading', 'sky-atmosphere', 'volumetric-clouds', 'pyramid-bloom'],
+  uses: ['fft-ocean', 'ocean-foam', 'ocean-shading', 'sky-view-lut', 'volumetric-clouds', 'pyramid-bloom'],
   description:
     'Open sea to the horizon at golden hour under ray-marched cumulus (volumetric-clouds), from the water items of the registry and the glue they lack: three fft-ocean cascades (1000, 120 and 15 m) plus a micro octave of the smallest field for centimetre ripples, the small ones faded slowly (4 to 32 texels) so the sun keeps its sparkle far out, the slope variance they no longer draw widening the glitter (fftOceanCascadesLostVariance, oceanShadingFilteredRoughness) and a sky reflection from an early-faded mean normal blurred by what it leaves out, a turquoise subsurface glow through backlit sharp crests, ocean-foam whitecaps worn into wind-stretched lace with a bubble halo, high thin clouds in the sky (behind the cumulus) and its reflection, horizon haze, an exposure that follows the light of the sun and sky, pyramid bloom, a colour grade and Hill\'s ACES fit.',
   files: {
@@ -30,7 +30,7 @@ export const meta = {
       'exposure: 3 * E^(-1/3), E = luminance(sunLight * max(sunDirection.y, 0) + pi * ambient)',
       'tone map: mix(hdr, bloom * scale, 0.025) * (1.02, 1, 0.98), luminance L above 1.2 compressed to 1.2 (1 + ln(L / 1.2)), saturation 1.25 below a luminance of 0.6 (1 above 3), vignette 0.35, ACES fit (Hill 2016)',
     ],
-    note: 'The water is drawn with reversed z and an infinitely far plane (depth32float, compare greater, cleared to 0); the sky is a full-screen triangle drawn first without depth. Every colour written to the rgba16float target is clamped to 60000. ocean-shading draws the reflection, glitter and body with crestStrength 0; the glow, foam lighting (wrapped sun) and bubbles are the glue\'s. sky-atmosphere uses half the default Mie scattering and absorption.',
+    note: 'The water is drawn with reversed z and an infinitely far plane (depth32float, compare greater, cleared to 0); the sky is a full-screen triangle drawn first without depth. Every colour written to the rgba16float target is clamped to 60000. ocean-shading draws the reflection, glitter and body with crestStrength 0; the glow, foam lighting (wrapped sun) and bubbles are the glue\'s. sky-view-lut uses half the default Mie scattering and absorption.',
   },
   licence: 'MIT',
   provenance: 'Written by the repository agents on 2026-12-02 from the READMEs and exported WGSL of the five items, the cumulus added on 2026-12-03 from the README of volumetric-clouds; no other implementation was consulted. The glow lobe follows the idea of Barre-Brisebois and Bouchard (GDC 2011), the cell noise Worley (1996), the curve S. Hill\'s ACES fit (2016).',

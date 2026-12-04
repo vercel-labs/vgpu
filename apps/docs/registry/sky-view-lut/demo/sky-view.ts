@@ -1,5 +1,5 @@
 /**
- * The view of `sky-atmosphere`, drawn the same way by its page (`../page.tsx`, through
+ * The view of `sky-view-lut`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the demo's sky and sun
  * disc looking at the horizon towards the sun (`./picture.ts`), with the sun travelling slowly from
  * 40 degrees high to 6 degrees below the horizon and back, tone mapped by the demo's shader, over a
@@ -66,7 +66,7 @@ export async function createSkyView(gpu: Gpu, output: Target | Surface): Promise
   return {
     encode(frame, current, time) {
       // The shader tone maps and applies gamma itself: the output must not encode again.
-      if (current.format.endsWith('-srgb')) throw new Error(`sky-atmosphere view: the output format ${current.format} would encode the display values twice.`);
+      if (current.format.endsWith('-srgb')) throw new Error(`sky-view-lut view: the output format ${current.format} would encode the display values twice.`);
       const elevation = sunElevation(time);
       picture.set(elevation, exposureAt(elevation), current.size[0] / current.size[1], PITCH);
       picture.sky.encode(frame);

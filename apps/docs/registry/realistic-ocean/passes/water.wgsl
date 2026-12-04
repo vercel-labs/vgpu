@@ -11,7 +11,7 @@ import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, real
 import { FftOceanCascades, fftOceanCascadesDisplacement, fftOceanCascadesFadeRange, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
 import { OceanFoamLace, oceanFoamLace, oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
 import { OceanShading, OceanShadingLight, oceanShadingFresnel, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
-import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereHorizonBlend, skyAtmosphereLuminance, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
+import { SkyViewLut, skyViewLutAmbient, skyViewLutHorizonBlend, skyViewLutLuminance, skyViewLutSunLight } from "../../sky-view-lut/sky-view-lut.wgsl";
 
 const RINGS: u32 = 384u;
 const SEGMENTS: u32 = 512u;
@@ -31,7 +31,7 @@ const WHITECAP: f32 = 6.0;
 @group(0) @binding(6) var foamMap: texture_2d<f32>;
 @group(0) @binding(7) var foamSampler: sampler;
 @group(0) @binding(8) var<uniform> shading: OceanShading;
-@group(0) @binding(9) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(9) var<uniform> sky: SkyViewLut;
 @group(0) @binding(10) var transmittance: texture_2d<f32>;
 @group(0) @binding(11) var skyView: texture_2d<f32>;
 @group(0) @binding(12) var skySampler: sampler;
@@ -72,8 +72,8 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOut {
   out.clip = scene.viewProjection * vec4f(world, 1.0);
   out.world = world;
   out.rest = rest;
-  out.sunLight = skyAtmosphereSunLight(sky, transmittance, skySampler);
-  out.ambient = skyAtmosphereAmbient(sky, skyView, skySampler);
+  out.sunLight = skyViewLutSunLight(sky, transmittance, skySampler);
+  out.ambient = skyViewLutAmbient(sky, skyView, skySampler);
   out.exposure = realisticOceanExposure(scene, normalize(sky.sunDirection), out.sunLight, out.ambient);
   return out;
 }
@@ -134,7 +134,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     // A floor, so a pixel whose facets all turn away (steep ripples at grazing) reflects the
     // horizon at grazing Fresnel instead of nothing.
     let wi = max(nv, 0.0) + 1e-3;
-    skySum += wi * oceanShadingFresnel(max(nv, 1e-4), shading.f0) * skyAtmosphereLuminance(sky, skyView, skySampler, ri2);
+    skySum += wi * oceanShadingFresnel(max(nv, 1e-4), shading.f0) * skyViewLutLuminance(sky, skyView, skySampler, ri2);
     weightSum += wi;
   }
   let skyR = skySum / (max(weightSum, 1e-4) * fresnel);
@@ -153,7 +153,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   var color = mix(water, foamLit, foam);
 
   // Haze: far water fades into the sky just above the horizon in the same direction.
-  color = skyAtmosphereHorizonBlend(sky, skyView, skySampler, color, -view, distance, scene.hazeDistance);
+  color = skyViewLutHorizonBlend(sky, skyView, skySampler, color, -view, distance, scene.hazeDistance);
 
   // The glitter is not clamped (up to 26 650 times the sunlight): keep it inside rgba16float.
   return vec4f(min(color * in.exposure, vec3f(60000.0)), 1.0);

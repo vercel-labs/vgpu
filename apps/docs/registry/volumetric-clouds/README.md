@@ -1,6 +1,6 @@
 # volumetric-clouds
 
-One layer of ray-marched clouds, 1.6 to 4.2 km up, lit by the sun and the sky of `sky-atmosphere`, drawn into a small texture that you put behind your scene. It follows A. Schneider and N. Vos, ["The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn"](https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn) (SIGGRAPH 2015).
+One layer of ray-marched clouds, 1.6 to 4.2 km up, lit by the sun and the sky of `sky-view-lut`, drawn into a small texture that you put behind your scene. It follows A. Schneider and N. Vos, ["The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn"](https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn) (SIGGRAPH 2015).
 ## Use
 ```wgsl
 import { volumetricCloudsDiscVisibility, volumetricCloudsOver, volumetricCloudsSample } from "./volumetric-clouds.wgsl";
@@ -10,7 +10,7 @@ let colour = volumetricCloudsOver(cloud, skyColour + sunDisc * volumetricCloudsD
 ```
 ```ts
 import { createVolumetricClouds } from "./volumetric-clouds";
-const clouds = await createVolumetricClouds(gpu, { sky, size: [width, height] }); // async: it compiles five shaders; `sky` comes from `createSkyAtmosphere`
+const clouds = await createVolumetricClouds(gpu, { sky, size: [width, height] }); // async: it compiles five shaders; `sky` comes from `createSkyViewLut`
 const scene = effect(gpu, shader, { set: { cloudView: clouds.view, cloudSampler: clouds.sampler } });
 frameLoop(gpu, (frame) => {
   sky.encode(frame); // first: the clouds read its tables

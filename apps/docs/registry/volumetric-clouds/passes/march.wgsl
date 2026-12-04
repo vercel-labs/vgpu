@@ -3,12 +3,12 @@
 // transmittance of the cloud layer in a. Extracted from apps/docs/examples/atmosphere/clouds-march.wgsl
 // with the example's temporal lattice, jitter, scene clip and aerial table left out (contract
 // section 1). No depth texture is read.
-import { SkyAtmosphere } from "../../sky-atmosphere/sky-atmosphere.wgsl";
+import { SkyViewLut } from "../../sky-view-lut/sky-view-lut.wgsl";
 import { VolumetricCloudsLayer, VolumetricCloudsRay, volumetricCloudsMarch, volumetricCloudsNoise } from "../volumetric-clouds.wgsl";
 
 @group(0) @binding(0) var<uniform> layer: VolumetricCloudsLayer;
 @group(0) @binding(1) var<uniform> ray: VolumetricCloudsRay;
-@group(0) @binding(2) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(2) var<uniform> sky: SkyViewLut;
 @group(0) @binding(3) var shapeNoise: texture_3d<f32>;
 @group(0) @binding(4) var detailNoise: texture_3d<f32>;
 @group(0) @binding(5) var weatherMap: texture_2d<f32>;

@@ -33,7 +33,7 @@ import weatherExample from '../../examples/atmosphere/weather-map.wgsl';
 import { cameraUniforms } from '../../examples/atmosphere/camera';
 import { applyState, bakeLuts, createGraph, encodeSkyView, encodeSunShadow, renderGraph } from '../../examples/atmosphere/renderer';
 import { PRESETS } from '../../examples/atmosphere/tuning';
-import { createSkyAtmosphere } from '../sky-atmosphere/sky-atmosphere';
+import { createSkyViewLut } from '../sky-view-lut/sky-view-lut';
 import curlShader from './passes/curl-noise.wgsl';
 import detailShader from './passes/detail-noise.wgsl';
 import shapeShader from './passes/shape-noise.wgsl';
@@ -249,7 +249,7 @@ describe('volumetric-clouds against apps/docs/examples/atmosphere (extraction, n
 
       const camera = cameraUniforms(state, size);
       const tanHalf = camera.tanHalfFov;
-      const sky = await createSkyAtmosphere(g, { sunDirection: graph.sunDirection as Vec3, altitude: 80 });
+      const sky = await createSkyViewLut(g, { sunDirection: graph.sunDirection as Vec3, altitude: 80 });
       const clouds = await createVolumetricClouds(g, { sky, size, coverage: 0.45, detail: 1, type: 0, seed: 0 });
       frame(g, (current) => {
         sky.encode(current);
@@ -324,7 +324,7 @@ describe('volumetric-clouds against apps/docs/examples/atmosphere (extraction, n
       rayRight: camera.right.map((v: number) => v * camera.tanHalfFov * camera.aspect) as Vec3,
       rayUp: camera.up.map((v: number) => v * camera.tanHalfFov) as Vec3,
     };
-    const sky = await createSkyAtmosphere(g, { sunDirection: graph.sunDirection as Vec3, altitude: 80 });
+    const sky = await createSkyViewLut(g, { sunDirection: graph.sunDirection as Vec3, altitude: 80 });
     const clouds = await createVolumetricClouds(g, { sky, size, coverage: 0.45 });
     frame(g, (current) => {
       sky.encode(current);

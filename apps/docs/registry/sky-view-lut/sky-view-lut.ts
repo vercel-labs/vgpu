@@ -1,5 +1,5 @@
 /**
- * Sky atmosphere wiring: the three lookup tables and the passes around `sky-atmosphere.wgsl`.
+ * Sky-view LUT atmosphere wiring: the three lookup tables and the passes around `sky-view-lut.wgsl`.
  *
  * Source: S. Hillaire, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique",
  * EGSR 2020 (https://sebh.github.io/publications/egsr2020.pdf).
@@ -30,7 +30,7 @@ import transmittanceShader from './passes/transmittance-lut.wgsl';
 type Vec3 = readonly [number, number, number];
 
 /** The medium, in the units of the paper: per km for scattering and absorption, km for lengths. */
-export interface SkyAtmosphereMedium {
+export interface SkyViewLutMedium {
   /** Radius of the planet, km. Default 6360. */
   groundRadius: number;
   /** Radius of the top of the atmosphere, km. Default 6460. */
@@ -57,7 +57,7 @@ export interface SkyAtmosphereMedium {
   groundAlbedo: Vec3;
 }
 
-export interface SkyAtmosphereOptions {
+export interface SkyViewLutOptions {
   /** From the observer towards the sun, y up. Normalised for you. Required. */
   sunDirection: readonly [number, number, number];
   /**
@@ -70,13 +70,13 @@ export interface SkyAtmosphereOptions {
   /** Angular radius of the sun disc, radians. Default 0.004651 (0.2665 degrees). */
   sunAngularRadius?: number;
   /** Fields of the medium to change; the others keep the defaults. */
-  medium?: Partial<SkyAtmosphereMedium>;
+  medium?: Partial<SkyViewLutMedium>;
 }
 
 /** What `set` accepts: every field is optional and the ones left out keep their value. */
-export type SkyAtmosphereValues = Partial<SkyAtmosphereOptions>;
+export type SkyViewLutValues = Partial<SkyViewLutOptions>;
 
-export interface SkyAtmosphere {
+export interface SkyViewLut {
   /**
    * Adds the passes that are out of date to `frame`: three after the first call and after a
    * medium change, the sky-view pass after a sun direction, altitude or sun illuminance change,
@@ -90,9 +90,9 @@ export interface SkyAtmosphere {
   /**
    * Merges the values into the current ones (`medium` field by field) and takes effect at the next
    * `encode`. Throws a `RangeError` that names the field and changes nothing when a value is not
-   * valid. After it, set `skyAtmosphereUniform(sky)` on your own uniform again.
+   * valid. After it, set `skyViewLutUniform(sky)` on your own uniform again.
    */
-  set(values: SkyAtmosphereValues): void;
+  set(values: SkyViewLutValues): void;
   /**
    * Releases the three tables and the passes. Calling it again does nothing. Call it only after the
    * frame that encoded this item has been submitted.
@@ -108,8 +108,8 @@ export interface SkyAtmosphere {
   readonly sampler: GPUSampler;
 }
 
-/** The value for a uniform of type `SkyAtmosphere` (see `sky-atmosphere.wgsl`): 128 bytes. */
-export interface SkyAtmosphereUniformValue {
+/** The value for a uniform of type `SkyViewLut` (see `sky-view-lut.wgsl`): 128 bytes. */
+export interface SkyViewLutUniformValue {
   rayleighScattering: [number, number, number];
   rayleighScaleHeight: number;
   mieScattering: [number, number, number];
@@ -131,18 +131,18 @@ export interface SkyAtmosphereUniformValue {
   _pad1: number;
 }
 
-export const SKY_ATMOSPHERE_TRANSMITTANCE_SIZE = [256, 64] as const;
-export const SKY_ATMOSPHERE_MULTI_SCATTER_SIZE = 32 as const;
-export const SKY_ATMOSPHERE_SKY_VIEW_SIZE = [192, 108] as const;
+export const SKY_VIEW_LUT_TRANSMITTANCE_SIZE = [256, 64] as const;
+export const SKY_VIEW_LUT_MULTI_SCATTER_SIZE = 32 as const;
+export const SKY_VIEW_LUT_SKY_VIEW_SIZE = [192, 108] as const;
 
 const FORMAT = 'rgba16float' as const;
-const PREFIX = 'sky-atmosphere';
+const PREFIX = 'sky-view-lut';
 /** The camera never goes below a metre: the table's horizon mapping degenerates on the ground. */
 const MIN_ALTITUDE = 1;
 const DEFAULT_ALTITUDE = 2;
 const DEFAULT_SUN_ANGULAR_RADIUS = 0.004651;
 
-const DEFAULT_MEDIUM: Readonly<SkyAtmosphereMedium> = {
+const DEFAULT_MEDIUM: Readonly<SkyViewLutMedium> = {
   groundRadius: 6360,
   atmosphereRadius: 6460,
   rayleighScattering: [0.005802, 0.013558, 0.0331],
@@ -180,12 +180,12 @@ interface State {
   altitude: number;
   sunIlluminance: [number, number, number];
   sunAngularRadius: number;
-  medium: SkyAtmosphereMedium;
+  medium: SkyViewLutMedium;
 }
 
 /** The values the tables were last encoded with. */
 interface Rendered {
-  medium: SkyAtmosphereMedium;
+  medium: SkyViewLutMedium;
   /** The sky-view pass reads `sunDirection.y` only: the table is relative to the sun's azimuth. */
   sunY: number;
   /** `observerHeight` as the shader sees it (f32, km): an altitude change under 0.49 m changes nothing. */
@@ -193,14 +193,14 @@ interface Rendered {
   sunIlluminance: [number, number, number];
 }
 
-/** Reads the current values of an item, for `skyAtmosphereUniform`. Not part of the interface. */
-const readers = new WeakMap<object, () => SkyAtmosphereUniformValue>();
+/** Reads the current values of an item, for `skyViewLutUniform`. Not part of the interface. */
+const readers = new WeakMap<object, () => SkyViewLutUniformValue>();
 
 /**
  * Creates the three tables and compiles their pipelines. Resolves once the two render pipelines and
  * the compute pipeline are compiled, so the first `encode` creates none inside a frame.
  */
-export async function createSkyAtmosphere(gpu: Gpu, options: SkyAtmosphereOptions): Promise<SkyAtmosphere> {
+export async function createSkyViewLut(gpu: Gpu, options: SkyViewLutOptions): Promise<SkyViewLut> {
   let state = resolveState(undefined, options);
 
   const effects: Effect[] = [];
@@ -225,18 +225,18 @@ export async function createSkyAtmosphere(gpu: Gpu, options: SkyAtmosphereOption
   let skyViewPass: Effect;
   try {
     const uniform = uniformValue(state);
-    transmittance = own(targets, target(gpu, { size: SKY_ATMOSPHERE_TRANSMITTANCE_SIZE, format: FORMAT, label: `${PREFIX}-transmittance` }));
+    transmittance = own(targets, target(gpu, { size: SKY_VIEW_LUT_TRANSMITTANCE_SIZE, format: FORMAT, label: `${PREFIX}-transmittance` }));
     multiScatter = own(
       textures,
       texture(gpu, {
         kind: '2d',
         usage: ['texture_binding', 'storage_binding'],
-        size: [SKY_ATMOSPHERE_MULTI_SCATTER_SIZE, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE],
+        size: [SKY_VIEW_LUT_MULTI_SCATTER_SIZE, SKY_VIEW_LUT_MULTI_SCATTER_SIZE],
         format: FORMAT,
         label: `${PREFIX}-multiscatter`,
       }),
     );
-    skyView = own(targets, target(gpu, { size: SKY_ATMOSPHERE_SKY_VIEW_SIZE, format: FORMAT, label: `${PREFIX}-sky-view` }));
+    skyView = own(targets, target(gpu, { size: SKY_VIEW_LUT_SKY_VIEW_SIZE, format: FORMAT, label: `${PREFIX}-sky-view` }));
 
     transmittancePass = own(effects, effect(gpu, transmittanceShader, { label: `${PREFIX}-transmittance`, set: { sky: uniform } }));
     multiScatterPass = own(
@@ -272,7 +272,7 @@ export async function createSkyAtmosphere(gpu: Gpu, options: SkyAtmosphereOption
     if (disposed) throw new Error(`${PREFIX}: ${where} called after dispose(): the item was disposed.`);
   }
 
-  const instance: SkyAtmosphere = {
+  const instance: SkyViewLut = {
     encode(frame) {
       live('encode');
       const mediumStale = rendered === undefined || !sameMedium(rendered.medium, state.medium);
@@ -290,7 +290,7 @@ export async function createSkyAtmosphere(gpu: Gpu, options: SkyAtmosphereOption
         multiScatterPass.set({ sky: uniform });
         // One workgroup per texel; its 64 threads integrate the 64 directions.
         frame.computePass({ label: `${PREFIX}-multiscatter` }, (pass) => {
-          pass.dispatch(multiScatterPass, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE, SKY_ATMOSPHERE_MULTI_SCATTER_SIZE, 1);
+          pass.dispatch(multiScatterPass, SKY_VIEW_LUT_MULTI_SCATTER_SIZE, SKY_VIEW_LUT_MULTI_SCATTER_SIZE, 1);
         });
       }
       skyViewPass.set({ sky: uniform });
@@ -318,20 +318,20 @@ export async function createSkyAtmosphere(gpu: Gpu, options: SkyAtmosphereOption
     sampler: samp,
   };
   readers.set(instance, () => {
-    live('skyAtmosphereUniform');
+    live('skyViewLutUniform');
     return uniformValue(state);
   });
   return instance;
 }
 
 /**
- * The value for a uniform of type `SkyAtmosphere` (see `sky-atmosphere.wgsl`) at the item's current
+ * The value for a uniform of type `SkyViewLut` (see `sky-view-lut.wgsl`) at the item's current
  * values, as a new plain object. Call it again and `set` it on your uniform after every `sky.set(...)`:
  * nothing detects a stale one.
  */
-export function skyAtmosphereUniform(sky: SkyAtmosphere): SkyAtmosphereUniformValue {
+export function skyViewLutUniform(sky: SkyViewLut): SkyViewLutUniformValue {
   const read = readers.get(sky);
-  if (!read) throw new Error(`${PREFIX}: skyAtmosphereUniform needs an item made by createSkyAtmosphere.`);
+  if (!read) throw new Error(`${PREFIX}: skyViewLutUniform needs an item made by createSkyViewLut.`);
   return read();
 }
 
@@ -359,7 +359,7 @@ function observerHeightOf(state: State): number {
   return Math.fround(state.medium.groundRadius + state.altitude / 1000);
 }
 
-function uniformValue(state: State): SkyAtmosphereUniformValue {
+function uniformValue(state: State): SkyViewLutUniformValue {
   const { medium } = state;
   return {
     rayleighScattering: [...medium.rayleighScattering],
@@ -388,7 +388,7 @@ function uniformValue(state: State): SkyAtmosphereUniformValue {
  * whole. Without a current state, the defaults fill what `values` leaves out. Throws a `RangeError`
  * and returns nothing when any value is not valid.
  */
-function resolveState(current: State | undefined, values: SkyAtmosphereValues): State {
+function resolveState(current: State | undefined, values: SkyViewLutValues): State {
   // Only a new direction is normalised: normalising the stored unit vector again could move it by
   // one rounding error and make `set({})` look like a sun change.
   if (values.sunDirection === undefined && current === undefined) fieldError('sunDirection', 'is required', undefined);
@@ -420,7 +420,7 @@ function resolveState(current: State | undefined, values: SkyAtmosphereValues): 
   return next;
 }
 
-function checkMedium(medium: SkyAtmosphereMedium): SkyAtmosphereMedium {
+function checkMedium(medium: SkyViewLutMedium): SkyViewLutMedium {
   for (const key of MEDIUM_SCALAR_FIELDS) assertFiniteNumber(`medium.${key}`, medium[key]);
   for (const key of MEDIUM_VEC3_FIELDS) checkVec3(`medium.${key}`, medium[key]);
   if (medium.groundRadius <= 0) fieldError('medium.groundRadius', 'must be above 0', medium.groundRadius);
@@ -469,7 +469,7 @@ function fieldError(field: string, rule: string, got: unknown): never {
   throw new RangeError(`${PREFIX}: ${field} ${rule}${got === undefined ? '' : `, got ${shown}`}.`);
 }
 
-function cloneMedium(medium: Readonly<SkyAtmosphereMedium>): SkyAtmosphereMedium {
+function cloneMedium(medium: Readonly<SkyViewLutMedium>): SkyViewLutMedium {
   return {
     ...medium,
     rayleighScattering: [...medium.rayleighScattering],
@@ -484,7 +484,7 @@ function sameVec3(a: Vec3, b: Vec3): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
-function sameMedium(a: SkyAtmosphereMedium, b: SkyAtmosphereMedium): boolean {
+function sameMedium(a: SkyViewLutMedium, b: SkyViewLutMedium): boolean {
   return (
     MEDIUM_SCALAR_FIELDS.every((key) => a[key] === b[key]) &&
     MEDIUM_VEC3_FIELDS.every((key) => sameVec3(a[key], b[key]))

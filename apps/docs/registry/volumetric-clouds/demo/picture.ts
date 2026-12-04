@@ -1,6 +1,6 @@
 /**
  * What the volumetric-clouds demo draws, shared by `render.ts` (the PNGs, the grain and the timings) and
- * by `../render-thumbnail.ts` (the preview): the sky and the sun disc of `sky-atmosphere`, this item's
+ * by `../render-thumbnail.ts` (the preview): the sky and the sun disc of `sky-view-lut`, this item's
  * clouds composed over it and a flat dark sea below the horizon (`sky.wgsl`), seen by a camera 4 m above
  * the sea.
  *
@@ -9,12 +9,12 @@
  */
 import { effect, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 
-import { createSkyAtmosphere, skyAtmosphereUniform } from '../../sky-atmosphere/sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform } from '../../sky-view-lut/sky-view-lut';
 import { createVolumetricClouds, type VolumetricClouds, type VolumetricCloudsCamera } from '../volumetric-clouds';
 import skyShader from './sky.wgsl';
 
 export * from '../volumetric-clouds';
-export { createSkyAtmosphere, skyAtmosphereUniform } from '../../sky-atmosphere/sky-atmosphere';
+export { createSkyViewLut, skyViewLutUniform } from '../../sky-view-lut/sky-view-lut';
 
 type Vec3 = [number, number, number];
 
@@ -81,7 +81,7 @@ export const sunDirectionOf = (capture: Capture): Vec3 => direction(capture.sunE
 export async function createCloudsPicture(gpu: Gpu, size: readonly [number, number], capture: Capture) {
   let aspect = size[0] / size[1];
   let current = capture;
-  const sky = await createSkyAtmosphere(gpu, { sunDirection: sunDirectionOf(capture), altitude: CAMERA_HEIGHT });
+  const sky = await createSkyViewLut(gpu, { sunDirection: sunDirectionOf(capture), altitude: CAMERA_HEIGHT });
   let clouds: VolumetricClouds;
   try {
     clouds = await createVolumetricClouds(gpu, { sky, size, coverage: capture.coverage, detail: capture.detail });
@@ -113,7 +113,7 @@ export async function createCloudsPicture(gpu: Gpu, size: readonly [number, numb
       clouds.set({ coverage: next.coverage, detail: next.detail });
       camera = cameraOf(next, aspect);
       view.set({
-        sky: skyAtmosphereUniform(sky),
+        sky: skyViewLutUniform(sky),
         camera: {
           rayForward: camera.rayForward,
           exposure: next.exposure,

@@ -5,7 +5,7 @@
  *
  *   fft-ocean        3 compute passes + 3 bakes    the three wave cascades at `time`
  *   ocean-foam       one pass                      whitecaps of the swell, faded by `deltaSeconds`
- *   sky-atmosphere   0 to 3 passes                 only when the sun or the camera height changed
+ *   sky-view-lut   0 to 3 passes                 only when the sun or the camera height changed
  *   volumetric-clouds one pass (4 more the first time) cumulus marched at half resolution
  *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z; the
  *                                                  volumetric clouds over the sky (sun disc dimmed
@@ -28,8 +28,8 @@ import type { OceanFoam } from '../ocean-foam/ocean-foam';
 import { oceanShadingUniform } from '../ocean-shading/ocean-shading';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import type { PyramidBloom } from '../pyramid-bloom/pyramid-bloom';
-import { createSkyAtmosphere, skyAtmosphereUniform } from '../sky-atmosphere/sky-atmosphere';
-import type { SkyAtmosphere } from '../sky-atmosphere/sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
+import type { SkyViewLut } from '../sky-view-lut/sky-view-lut';
 import { createVolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
 import type { VolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
 import skyShader from './passes/sky.wgsl';
@@ -151,7 +151,7 @@ const SATURATION = 1.25;
 const BALANCE: [number, number, number] = [1.02, 1, 0.98];
 const VIGNETTE = 0.35;
 /**
- * sky-atmosphere: half the Earth default's Mie (haze) scattering and absorption, a clear maritime
+ * sky-view-lut: half the Earth default's Mie (haze) scattering and absorption, a clear maritime
  * air, so the sky deepens to blue above the warm horizon instead of staying grey.
  */
 const MIE_SCATTERING: [number, number, number] = [0.001998, 0.001998, 0.001998];
@@ -192,7 +192,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     softness: FOAM_SOFTNESS,
     lifetime: FOAM_LIFETIME,
   });
-  const sky: SkyAtmosphere = await createSkyAtmosphere(gpu, {
+  const sky: SkyViewLut = await createSkyViewLut(gpu, {
     sunDirection: options.sunDirection,
     altitude: 4,
     medium: { mieScattering: MIE_SCATTERING, mieAbsorption: MIE_ABSORPTION },
@@ -269,7 +269,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
         altitude = height;
         sky.set({ altitude });
       }
-      const skyValue = skyAtmosphereUniform(sky);
+      const skyValue = skyViewLutUniform(sky);
       const scene = sceneUniform(camera, size, exposure, slopeVariance, values.time);
 
       ocean.encode(frame, values.time);

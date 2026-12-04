@@ -1,7 +1,7 @@
 /**
  * The view of `volumetric-clouds`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the demo's preview
- * weather (`./picture.ts`: the cloud layer over the sky of `sky-atmosphere`, sun 20 degrees high and 40
+ * weather (`./picture.ts`: the cloud layer over the sky of `sky-view-lut`, sun 20 degrees high and 40
  * to the right, coverage 0.6, the camera 4 m above the sea), looking up from the horizon (pitch 18
  * degrees instead of the preview's 8, so the sky fills the picture and the horizon sits a fifth above
  * the bottom, over a flat dark sea), with the wind moving the clouds.

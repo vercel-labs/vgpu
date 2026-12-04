@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { referenceSky, skyTransmittance } from '../sky-atmosphere/reference';
+import { referenceSky, skyTransmittance } from '../sky-view-lut/reference';
 import {
   aerial,
   groundBounceTerm,

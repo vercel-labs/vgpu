@@ -1,4 +1,4 @@
-// Volumetric cumulus/stratus clouds between 1.6 and 4.2 km, lit by sky-atmosphere's sun and sky.
+// Volumetric cumulus/stratus clouds between 1.6 and 4.2 km, lit by sky-view-lut's sun and sky.
 // A. Schneider and N. Vos, "The Real-Time Volumetric Cloudscapes of Horizon: Zero Dawn" (SIGGRAPH
 // 2015) for the noise, weather, height gradient, coverage remap and erosion; M. Wrenninge, "Oz: The
 // Great and Volumetric" (SIGGRAPH 2013) for the multiple-scattering octaves; S. Hillaire (SIGGRAPH
@@ -9,8 +9,8 @@
 // centre at the origin and y up. Directions are unit vectors; `dir` points from the eye outwards and
 // `sunDirection` towards the sun. Radiance is relative to the sky's sunIlluminance, linear.
 import {
-  SkyAtmosphere, skyAtmosphereLuminance, skyAtmosphereRaySphere, skyAtmosphereTransmittance,
-} from "../sky-atmosphere/sky-atmosphere.wgsl";
+  SkyViewLut, skyViewLutLuminance, skyViewLutRaySphere, skyViewLutTransmittance,
+} from "../sky-view-lut/sky-view-lut.wgsl";
 
 // 64 bytes; same field order as the example's `Clouds`, with `shadows` and `pad1` replaced by
 // `offsetX` and `offsetZ` (the camera's horizontal position, km, a lookup offset). Km.
@@ -259,7 +259,7 @@ fn volumetricCloudsRaySphereBoth(origin: vec3f, dir: vec3f, radius: f32) -> vec2
 // Entry/exit of the cloud shell for a camera below, inside or above it; invalid when the ray hits
 // the planet. `end` is capped at start + 70 km.
 export fn volumetricCloudsRange(layer: VolumetricCloudsLayer, origin: vec3f, dir: vec3f) -> VolumetricCloudsRange {
-  if (skyAtmosphereRaySphere(origin, dir, layer.groundRadius) >= 0.0) {
+  if (skyViewLutRaySphere(origin, dir, layer.groundRadius) >= 0.0) {
     return VolumetricCloudsRange(0.0, 0.0, false);
   }
   let viewHeight = length(origin);
@@ -373,7 +373,7 @@ export fn volumetricCloudsNoise(texel: vec2i) -> f32 {
 // from `origin` (km, planet-centric) in unit `dir`; (0, 0, 0, 1) when empty. `noise` in [0, 1)
 // offsets the first sample. The sky's sun, illuminance and tables light the clouds.
 export fn volumetricCloudsMarch(
-  layer: VolumetricCloudsLayer, sky: SkyAtmosphere,
+  layer: VolumetricCloudsLayer, sky: SkyViewLut,
   shape: texture_3d<f32>, detail: texture_3d<f32>, weather: texture_2d<f32>, curl: texture_2d<f32>, noiseSampler: sampler,
   transmittance: texture_2d<f32>, skyView: texture_2d<f32>, skySampler: sampler,
   origin: vec3f, dir: vec3f, noise: f32,
@@ -396,9 +396,9 @@ export fn volumetricCloudsMarch(
     let h = horizontal / sqrt(horizontalSquared);
     ambientDirection = vec3f(-k * h.y, 0.5, k * h.x);
   }
-  let skyAmbient = skyAtmosphereLuminance(sky, skyView, skySampler, ambientDirection);
+  let skyAmbient = skyViewLutLuminance(sky, skyView, skySampler, ambientDirection);
   let groundBounce = 0.15 * sky.sunIlluminance
-    * skyAtmosphereTransmittance(sky, transmittance, skySampler, groundRadius, sunDirection.y)
+    * skyViewLutTransmittance(sky, transmittance, skySampler, groundRadius, sunDirection.y)
     * max(sunDirection.y, 0.0) / VOLUMETRIC_CLOUDS_PI;
 
   // Rays near the horizon cross far more cloud than rays near the zenith: the budget follows the elevation.
@@ -438,8 +438,8 @@ export fn volumetricCloudsMarch(
     let sunZenithCos = dot(up, sunDirection);
     // Planet shadow: after sunset only clouds whose own horizon still shows the sun stay lit.
     let earthShadow = select(1.0, 0.0, sunDirection.y < 0.06
-      && skyAtmosphereRaySphere(position + up * VOLUMETRIC_CLOUDS_PLANET_RADIUS_OFFSET, sunDirection, groundRadius) >= 0.0);
-    let sunTransmittance = skyAtmosphereTransmittance(sky, transmittance, skySampler, groundRadius + altitude, sunZenithCos) * earthShadow;
+      && skyViewLutRaySphere(position + up * VOLUMETRIC_CLOUDS_PLANET_RADIUS_OFFSET, sunDirection, groundRadius) >= 0.0);
+    let sunTransmittance = skyViewLutTransmittance(sky, transmittance, skySampler, groundRadius + altitude, sunZenithCos) * earthShadow;
     let opticalDepth = volumetricCloudsLightOpticalDepth(layer, shape, detail, weather, curl, noiseSampler, position, sunDirection, t, noise);
     let sunScatter = volumetricCloudsMultiScatter(opticalDepth, phases);
     // The sky lights a sample through the cloud above it; the sun's optical depth stands in for it
@@ -465,13 +465,13 @@ export fn volumetricCloudsMarch(
   let mu0 = dot(origin, dir) / r0;
   let rd = sqrt(meanDepth * meanDepth + 2.0 * r0 * mu0 * meanDepth + r0 * r0);
   let mud = (r0 * mu0 + meanDepth) / rd;
-  let totalTransmittance = skyAtmosphereTransmittance(sky, transmittance, skySampler, r0, mu0);
-  let beyond = skyAtmosphereTransmittance(sky, transmittance, skySampler, rd, mud);
+  let totalTransmittance = skyViewLutTransmittance(sky, transmittance, skySampler, r0, mu0);
+  let beyond = skyViewLutTransmittance(sky, transmittance, skySampler, rd, mud);
   let airTransmittance = clamp(totalTransmittance / max(beyond, vec3f(1e-6)), vec3f(0.0), vec3f(1.0));
   let haze = clamp((1.0 - airTransmittance) / max(1.0 - totalTransmittance, vec3f(1e-4)), vec3f(0.0), vec3f(1.0));
   let raised = vec3f(dir.x, max(dir.y, 0.0), dir.z);
   let skyDirection = raised / max(length(raised), 1e-6);
-  let skyRadiance = skyAtmosphereLuminance(sky, skyView, skySampler, skyDirection);
+  let skyRadiance = skyViewLutLuminance(sky, skyView, skySampler, skyDirection);
   let color = luminance * airTransmittance + skyRadiance * haze * opacity;
   return vec4f(min(color, vec3f(VOLUMETRIC_CLOUDS_HALF_MAX)), cloudTransmittance);
 }

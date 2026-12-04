@@ -8,10 +8,10 @@
  * `sampleImage`: linear, repeating), and answers the functions the shader exports: density (3.3),
  * range (3.4), phase and multiple scattering (3.5), light optical depth (3.6), march noise (3.7),
  * the integration of one ray (3.8) and the aerial perspective (3.9). The two lookups of
- * `sky-atmosphere` go through `../sky-atmosphere/reference.ts`, fed with the tables read back from
+ * `sky-view-lut` go through `../sky-view-lut/reference.ts`, fed with the tables read back from
  * the GPU (`skyFromTables`).
  */
-import { sampleTable, skyLuminance, skyTransmittance, DEFAULT_MEDIUM, type ReferenceSky, type Table } from '../sky-atmosphere/reference';
+import { sampleTable, skyLuminance, skyTransmittance, DEFAULT_MEDIUM, type ReferenceSky, type Table } from '../sky-view-lut/reference';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -397,7 +397,7 @@ export function raySphereBoth(o: Vec3, d: Vec3, r: number): [number, number] {
   return [(-b - root) / 2, (-b + root) / 2];
 }
 
-/** Nearest non-negative intersection of the ray with a sphere at the origin; -1 when there is none (`skyAtmosphereRaySphere`). */
+/** Nearest non-negative intersection of the ray with a sphere at the origin; -1 when there is none (`skyViewLutRaySphere`). */
 export function rayHit(o: Vec3, d: Vec3, r: number): number {
   const b = dot(o, d);
   const c = dot(o, o) - r * r;
@@ -518,8 +518,8 @@ export function marchNoise(texel: [number, number]): number {
 // --- the sky lookups ---
 
 /**
- * A `ReferenceSky` of `sky-atmosphere`'s reference whose transmittance and sky-view tables are the ones
- * read back from the GPU (`rgba16float` read as floats). `uniform` is `skyAtmosphereUniform(sky)`.
+ * A `ReferenceSky` of `sky-view-lut`'s reference whose transmittance and sky-view tables are the ones
+ * read back from the GPU (`rgba16float` read as floats). `uniform` is `skyViewLutUniform(sky)`.
  */
 export function skyFromTables(
   uniform: { sunDirection: number[]; sunIlluminance: number[]; observerHeight: number; sunAngularRadius: number },

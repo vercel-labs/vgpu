@@ -2,7 +2,7 @@
 // tone mapped as 1 - exp(-exposure * L), then gamma 2.2. The output is already display-encoded:
 // render it into an `rgba8unorm` target, not an sRGB one. Below the horizon is a flat dark sea, a
 // backdrop and not water: a dark blue-grey that tends to the horizon sky's colour at grazing angles.
-import { SkyAtmosphere, skyAtmosphereLuminance, skyAtmosphereSunDisc } from "../sky-atmosphere.wgsl";
+import { SkyViewLut, skyViewLutLuminance, skyViewLutSunDisc } from "../sky-view-lut.wgsl";
 
 struct SkyDemoCamera {
   // Unit view direction, world axes, y up. tanHalfFov: tan(vertical field of view / 2).
@@ -13,7 +13,7 @@ struct SkyDemoCamera {
   up: vec3f, exposure: f32,
 }
 
-@group(0) @binding(0) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(0) var<uniform> sky: SkyViewLut;
 @group(0) @binding(1) var<uniform> camera: SkyDemoCamera;
 @group(0) @binding(2) var transmittance: texture_2d<f32>;
 @group(0) @binding(3) var skyView: texture_2d<f32>;
@@ -48,9 +48,9 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   );
   let clamped = vec3f(direction.x, max(direction.y, 0.0), direction.z);
   let skyDirection = clamped / max(length(clamped), 1e-6);
-  let luminance = skyAtmosphereLuminance(sky, skyView, samp, skyDirection);
+  let luminance = skyViewLutLuminance(sky, skyView, samp, skyDirection);
   if (direction.y < 0.0) {
     return vec4f(seaBackdrop(direction.y, display(luminance)), 1.0);
   }
-  return vec4f(display(luminance + skyAtmosphereSunDisc(sky, transmittance, samp, direction)), 1.0);
+  return vec4f(display(luminance + skyViewLutSunDisc(sky, transmittance, samp, direction)), 1.0);
 }

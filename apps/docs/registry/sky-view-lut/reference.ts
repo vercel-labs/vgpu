@@ -1,5 +1,5 @@
 /**
- * CPU reference of the `sky-atmosphere` registry item, written from sections 3 and 5 of its contract
+ * CPU reference of the `sky-view-lut` registry item, written from sections 3 and 5 of its contract
  * (S. Hillaire, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", EGSR 2020)
  * and not from the WGSL. Everything is float64, in kilometres, planet centre at the origin, y up.
  *
@@ -537,7 +537,7 @@ export function skySunLight(sky: ReferenceSky): Vec3 {
 }
 
 /**
- * `skyAtmosphereHorizonBlend` from its formula: `surface` mixed into the sky seen along
+ * `skyViewLutHorizonBlend` from its formula: `surface` mixed into the sky seen along
  * normalize(direction.x, 0.003, direction.z) by 1 - 2^(-distance / halfDistance). `surface` itself when
  * `distance <= 0` or `halfDistance <= 0`; a direction with no horizontal part takes the sun's azimuth
  * (+x when the sun has none either).
@@ -555,7 +555,7 @@ export function skyHorizonBlend(sky: ReferenceSky, surface: Vec3, direction: Vec
   return add(scale(surface, 1 - replaced), scale(horizon, replaced));
 }
 
-/** The five directions of `skyAtmosphereAmbient`: the zenith and four at 30 degrees above the horizon. */
+/** The five directions of `skyViewLutAmbient`: the zenith and four at 30 degrees above the horizon. */
 export function ambientDirections(sky: ReferenceSky): Vec3[] {
   const [sx, , sz] = sky.sunDirection;
   const azimuth = sx * sx + sz * sz < 1e-12 ? 0 : Math.atan2(sz, sx);

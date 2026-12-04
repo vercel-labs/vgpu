@@ -3,7 +3,7 @@
  *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/volumetric-clouds/demo/render.ts <output-dir>
  *
- * Draws `sky-atmosphere` and this item's clouds with `sky.wgsl` (the clouds composed over the sky and the
+ * Draws `sky-view-lut` and this item's clouds with `sky.wgsl` (the clouds composed over the sky and the
  * sun disc, a flat dark sea below the horizon, tone mapped as `1 - exp(-exposure * L)` and gamma 2.2) for a
  * camera 4 m above the sea, vertical field of view 60 degrees, into 1280 x 720 `rgba8unorm` targets, and
  * writes to <output-dir>:

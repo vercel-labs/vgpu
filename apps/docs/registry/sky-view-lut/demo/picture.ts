@@ -1,5 +1,5 @@
 /**
- * What the sky-atmosphere demo draws, shared by `render.ts` (the PNGs and the frame time) and by
+ * What the sky-view-lut demo draws, shared by `render.ts` (the PNGs and the frame time) and by
  * `../render-thumbnail.ts` (the preview): the sky and the sun disc of `sky.wgsl` for a camera that looks
  * at the horizon towards the sun (vertical field of view 70 degrees, pitched 10 degrees up).
  *
@@ -7,7 +7,7 @@
  */
 import { effect, type Gpu } from 'vgpu';
 
-import { createSkyAtmosphere, skyAtmosphereUniform } from '../sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut';
 import skyShader from './sky.wgsl';
 
 export const FIELD_OF_VIEW = 70;
@@ -52,9 +52,9 @@ export function camera(aspect: number, exposure: number, pitch = PITCH) {
  * gamma 2.2 itself, so it draws into a plain `rgba8unorm` target.
  */
 export async function createSkyPicture(gpu: Gpu, aspect: number, elevation: number) {
-  const sky = await createSkyAtmosphere(gpu, { sunDirection: direction(elevation, SUN_AZIMUTH) });
+  const sky = await createSkyViewLut(gpu, { sunDirection: direction(elevation, SUN_AZIMUTH) });
   const view = effect(gpu, skyShader, {
-    label: 'sky-atmosphere-demo-sky',
+    label: 'sky-view-lut-demo-sky',
     set: {
       transmittance: sky.transmittance,
       skyView: sky.skyView,
@@ -71,7 +71,7 @@ export async function createSkyPicture(gpu: Gpu, aspect: number, elevation: numb
      */
     set(elevationDegrees: number, exposure: number, viewAspect = aspect, pitch = PITCH): void {
       sky.set({ sunDirection: direction(elevationDegrees, SUN_AZIMUTH) });
-      view.set({ sky: skyAtmosphereUniform(sky), camera: camera(viewAspect, exposure, pitch) });
+      view.set({ sky: skyViewLutUniform(sky), camera: camera(viewAspect, exposure, pitch) });
     },
     dispose(): void {
       view.dispose();

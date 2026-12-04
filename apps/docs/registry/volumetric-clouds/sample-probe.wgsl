@@ -19,7 +19,7 @@
 //   14 march(layer, sky, origin = f.xyz, dir = g.xyz, noise = f.w) -> f
 //   15 weather(layer, xz = f.xy) -> f
 //   16 over(cloud = f, behind = g.xyz) -> f.xyz, discVisibility(cloud = f) -> g.x
-import { SkyAtmosphere } from "../sky-atmosphere/sky-atmosphere.wgsl";
+import { SkyViewLut } from "../sky-view-lut/sky-view-lut.wgsl";
 import {
   VolumetricCloudsLayer,
   volumetricCloudsDensity,
@@ -47,7 +47,7 @@ struct ProbeItem { f: vec4f, g: vec4f, u: vec4u }
 struct Probe { mode: u32, count: u32, _pad0: u32, _pad1: u32 }
 
 @group(0) @binding(0) var<uniform> layer: VolumetricCloudsLayer;
-@group(0) @binding(1) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(1) var<uniform> sky: SkyViewLut;
 @group(0) @binding(2) var shapeNoise: texture_3d<f32>;
 @group(0) @binding(3) var detailNoise: texture_3d<f32>;
 @group(0) @binding(4) var weatherMap: texture_2d<f32>;

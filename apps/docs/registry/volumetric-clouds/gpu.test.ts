@@ -6,7 +6,7 @@
  *
  * The item's own noise textures have no `copy_src` usage and cannot be read back, so the tests run the
  * item's `passes/*.wgsl` into textures of their own (`createNoise`): the same shaders, dispatches and
- * format as `encode`, so the same bytes. The reference march reads those bytes and the `sky-atmosphere`
+ * format as `encode`, so the same bytes. The reference march reads those bytes and the `sky-view-lut`
  * tables read back from the GPU, so only the cloud maths is under test.
  *
  * Every tolerance is a multiple of the largest error measured; the tests print the measurement
@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compute, frame, init, sampler, storage, texture } from 'vgpu/node';
 import type { Compute, StorageBuffer, Texture } from 'vgpu/node';
 
-import { createSkyAtmosphere, skyAtmosphereUniform, type SkyAtmosphere } from '../sky-atmosphere/sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform, type SkyViewLut } from '../sky-view-lut/sky-view-lut';
 import {
   CURL_SIZE,
   DETAIL_SIZE,
@@ -208,20 +208,20 @@ async function createNoise(g: NodeGpu): Promise<NoiseFixture> {
   };
 }
 
-// --- the sky: the item under test lights itself with `sky-atmosphere`'s tables ---
+// --- the sky: the item under test lights itself with `sky-view-lut`'s tables ---
 
 const SUN_AZIMUTH = 40;
 const CAMERA_HEIGHT = 4;
 
 /** The reference sky built from the tables read back from `sky` (encode it first). */
-async function referenceSkyOf(sky: SkyAtmosphere): Promise<ReferenceSkyOf> {
+async function referenceSkyOf(sky: SkyViewLut): Promise<ReferenceSkyOf> {
   const transmittance = await sky.transmittance.color.readFloats({ mipLevel: 0, region: 'all' });
   const skyView = await sky.skyView.color.readFloats({ mipLevel: 0, region: 'all' });
-  return skyFromTables(skyAtmosphereUniform(sky), tableFromFloats(256, 64, transmittance), tableFromFloats(192, 108, skyView));
+  return skyFromTables(skyViewLutUniform(sky), tableFromFloats(256, 64, transmittance), tableFromFloats(192, 108, skyView));
 }
 
 /** Moves the sun of `sky` to `elevation` degrees at the test azimuth (and illuminance) and encodes its tables. */
-async function setSun(g: NodeGpu, sky: SkyAtmosphere, elevation: number, illuminance: Vec3 = [1, 1, 1]): Promise<ReferenceSkyOf> {
+async function setSun(g: NodeGpu, sky: SkyViewLut, elevation: number, illuminance: Vec3 = [1, 1, 1]): Promise<ReferenceSkyOf> {
   sky.set({ sunDirection: unit(elevation, SUN_AZIMUTH), sunIlluminance: illuminance });
   frame(g, (current) => sky.encode(current));
   await g.settled();
@@ -262,14 +262,14 @@ interface ProbeOutput {
 }
 
 interface Prober {
-  run(mode: number, items: ProbeInput[], layer: Layer, sky: SkyAtmosphere): Promise<ProbeOutput[]>;
+  run(mode: number, items: ProbeInput[], layer: Layer, sky: SkyViewLut): Promise<ProbeOutput[]>;
   dispose(): void;
 }
 
 const ITEM_BYTES = 48;
 const PROBE_CAPACITY = 20000;
 
-function createProber(g: NodeGpu, noise: NoiseFixture, sky: SkyAtmosphere): Prober {
+function createProber(g: NodeGpu, noise: NoiseFixture, sky: SkyViewLut): Prober {
   const kernel = compute(g, probeShader, { label: 'volumetric-clouds-sample-probe' });
   const input: StorageBuffer = storage(g, PROBE_CAPACITY * ITEM_BYTES, 'read');
   const output: StorageBuffer = storage(g, PROBE_CAPACITY * ITEM_BYTES, 'read-write');
@@ -294,7 +294,7 @@ function createProber(g: NodeGpu, noise: NoiseFixture, sky: SkyAtmosphere): Prob
       input.write(buffer);
       kernel.set({
         layer,
-        sky: skyAtmosphereUniform(skyForUniform),
+        sky: skyViewLutUniform(skyForUniform),
         shapeNoise: noise.textures.shape,
         detailNoise: noise.textures.detail,
         weatherMap: noise.textures.weather,
@@ -325,7 +325,7 @@ function createProber(g: NodeGpu, noise: NoiseFixture, sky: SkyAtmosphere): Prob
 
 // --- shared fixtures, built once ---
 
-let sky: SkyAtmosphere | undefined;
+let sky: SkyViewLut | undefined;
 let noise: NoiseFixture | undefined;
 let prober: Prober | undefined;
 let referenceSky: ReferenceSkyOf | undefined;
@@ -399,7 +399,7 @@ const NOISE_SHA256 = {
 describe('volumetric-clouds on the GPU: noise, exported functions, density and march', () => {
   beforeAll(async () => {
     if (!gpu) return;
-    sky = await createSkyAtmosphere(gpu, { sunDirection: unit(20, SUN_AZIMUTH), altitude: CAMERA_HEIGHT });
+    sky = await createSkyViewLut(gpu, { sunDirection: unit(20, SUN_AZIMUTH), altitude: CAMERA_HEIGHT });
     frame(gpu, (current) => sky!.encode(current));
     await gpu.settled();
     referenceSky = await referenceSkyOf(sky);

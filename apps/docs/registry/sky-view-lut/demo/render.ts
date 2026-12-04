@@ -1,7 +1,7 @@
 /**
- * Headless render of the sky atmosphere.
+ * Headless render of the sky-view LUT atmosphere.
  *
- *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/sky-atmosphere/demo/render.ts <output-dir>
+ *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/sky-view-lut/demo/render.ts <output-dir>
  *
  * Renders the sky and the sun disc of `sky.wgsl` for a camera that looks at the horizon towards the
  * sun (vertical field of view 70 degrees, pitched 10 degrees up, so the horizon is in the lower part of the
@@ -34,7 +34,7 @@ const { importBundled } = (await import(
 )) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
 const { CAPTURES, SUN_AZIMUTH, createSkyPicture, direction } = (await importBundled(
   new URL('./picture.ts', import.meta.url),
-  'sky-atmosphere-demo',
+  'sky-view-lut-demo',
 )) as typeof import('./picture');
 
 const WIDTH = 960;
@@ -63,7 +63,7 @@ function adapterName(device: GPUDevice): string {
 
 const gpu = await init();
 try {
-  const output = target(gpu, { size: [WIDTH, HEIGHT], format: 'rgba8unorm', label: 'sky-atmosphere-demo-output' });
+  const output = target(gpu, { size: [WIDTH, HEIGHT], format: 'rgba8unorm', label: 'sky-view-lut-demo-output' });
   const { sky, view, set, dispose } = await createSkyPicture(gpu, WIDTH / HEIGHT, CAPTURES[0]!.elevation);
 
   mkdirSync(outputDir, { recursive: true });

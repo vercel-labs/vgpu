@@ -92,8 +92,8 @@ vi.mock('vgpu', async (importOriginal) => {
   };
 });
 
-import { createSkyAtmosphere, skyAtmosphereUniform } from '../sky-atmosphere/sky-atmosphere';
-import type { SkyAtmosphere } from '../sky-atmosphere/sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
+import type { SkyViewLut } from '../sky-view-lut/sky-view-lut';
 import { createVolumetricClouds } from './volumetric-clouds';
 import type {
   VolumetricClouds,
@@ -180,11 +180,11 @@ const CAMERA: VolumetricCloudsCamera = {
 const OUTPUT: [number, number] = [1280, 720];
 
 let gpu: Gpu;
-let sky: SkyAtmosphere;
+let sky: SkyViewLut;
 
 beforeEach(async () => {
   gpu = await init();
-  sky = await createSkyAtmosphere(gpu, { sunDirection: SUN, altitude: 4 });
+  sky = await createSkyViewLut(gpu, { sunDirection: SUN, altitude: 4 });
   spies.frame.mockClear();
   spies.frameLoop.mockClear();
   spies.dispatch.mockClear();
@@ -442,8 +442,8 @@ describe('validation', () => {
     expect(spies.textures).toHaveLength(0);
   });
 
-  it('creation lets the error of a sky that is not from createSkyAtmosphere through, creating nothing', async () => {
-    await expect(createVolumetricClouds(gpu, { sky: {} as SkyAtmosphere, size: OUTPUT })).rejects.toThrow(/createSkyAtmosphere/);
+  it('creation lets the error of a sky that is not from createSkyViewLut through, creating nothing', async () => {
+    await expect(createVolumetricClouds(gpu, { sky: {} as SkyViewLut, size: OUTPUT })).rejects.toThrow(/createSkyViewLut/);
     await expect(createVolumetricClouds(gpu, { size: OUTPUT } as unknown as VolumetricCloudsOptions)).rejects.toThrow();
     expect(spies.textures).toHaveLength(0);
     expect(spies.targets).toHaveLength(0);
@@ -746,7 +746,7 @@ describe('the uniforms written', () => {
     const clouds = await createEncoded();
     sky.set({ sunDirection: [0, 1, 0], sunIlluminance: [2, 3, 4] });
     const written = marchOf(encodeOnce(clouds)).bindings.sky;
-    expect(written).toEqual(skyAtmosphereUniform(sky));
+    expect(written).toEqual(skyViewLutUniform(sky));
     expect((written as { sunIlluminance: number[] }).sunIlluminance).toEqual([2, 3, 4]);
     clouds.dispose();
   });
@@ -868,7 +868,7 @@ describe('dispose', () => {
   it('does not touch the sky', async () => {
     const clouds = await createEncoded();
     clouds.dispose();
-    expect(() => skyAtmosphereUniform(sky)).not.toThrow();
+    expect(() => skyViewLutUniform(sky)).not.toThrow();
     const { frame: recorder, passes } = recordingFrame();
     sky.encode(recorder);
     expect(passes.length).toBeGreaterThan(0);

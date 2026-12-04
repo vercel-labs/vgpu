@@ -1,19 +1,19 @@
-/** Registry record of the sky atmosphere util. */
+/** Registry record of the sky-view LUT atmosphere util. */
 export const meta = {
-  name: 'sky-atmosphere',
-  title: 'Sky atmosphere',
+  name: 'sky-view-lut',
+  title: 'Sky-view LUT atmosphere',
   kind: 'util',
   category: 'sky',
   description:
     'A physically based clear sky for an observer near the ground: the colour of the sky in any direction, the sun disc, the sunlight that reaches the observer, a cheap sky ambient and a not-physical blend of a distant surface into the sky above the horizon, for any sun direction from day to twilight. WGSL functions that read three lookup tables with no bindings, internal render and compute passes that bake the tables, and TypeScript that creates them and encodes only the passes that are out of date into the experience\'s own frame.',
   files: {
-    wgsl: 'sky-atmosphere.wgsl',
+    wgsl: 'sky-view-lut.wgsl',
     passes: ['passes/transmittance-lut.wgsl', 'passes/multiscatter-lut.wgsl', 'passes/sky-view-lut.wgsl'],
-    typescript: 'sky-atmosphere.ts',
+    typescript: 'sky-view-lut.ts',
     demo: ['demo/sky.wgsl', 'demo/render.ts'],
-    // The page (`/preview/primitives/sky-atmosphere`) and the card draw the same view.
+    // The page (`/preview/primitives/sky-view-lut`) and the card draw the same view.
     page: ['page.tsx', 'demo/sky-view.ts', 'demo/picture.ts', 'demo/sky.wgsl'],
-    tests: ['sky-atmosphere.test.ts', 'gpu.test.ts', 'reference.ts', 'sample-probe.wgsl'],
+    tests: ['sky-view-lut.test.ts', 'gpu.test.ts', 'reference.ts', 'sample-probe.wgsl'],
   },
   paper: {
     title: 'A Scalable and Production Ready Sky and Atmosphere Rendering Technique',
@@ -36,7 +36,7 @@ export const meta = {
       'sun disc = E T(observerHeight, direction.y) / (2 pi (1 - cos a)) inside the disc, edge smoothed over the outer 10%; sun light = E T(observerHeight, max(sunDirection.y, muH)) smoothstep(muH - a, muH + a, sunDirection.y)',
       'horizon blend (not physical, this item\'s own design, not from the paper): out = mix(surface, L(normalize(direction.x, 0.003, direction.z)), 1 - 2^(-distance / halfDistance)), L the sky luminance; surface when distance <= 0 or halfDistance <= 0; a direction with no horizontal part (squared length under 1e-12) takes the sun\'s azimuth, +x when the sun has none',
     ],
-    note: 'The three tables are rgba16float and sampled with one linear, clamp-to-edge sampler. Radiance is relative to `sunIlluminance` and is not tone mapped. The sky below the horizon is only the air between the observer and the ground, without the ground itself: the caller covers it. The sun disc radiance is about 14000 times `sunIlluminance`, past what a half-float target holds at exposure 1: clamp it in the caller, and a clamp only prevents infinity: how a bloom treats a disc of about 10 pixels at that value was not measured. The horizon blend is an artistic fade, not aerial perspective: a physical version leaves the horizon a sharp line from a camera a few metres above the sea (water 7.9 km away keeps 85% of its light), so this blend, from the example realistic-ocean, gives the soft one. The smoothed edge removes energy: the disc integrates to about 90.5% of `skyAtmosphereSunLight` (0.81 + 0.19 / 2). Unlike the example, the multi-scatter table ignores the uniform\'s illuminance (the example squares it in the sky); the two agree for the default [1, 1, 1].',
+    note: 'The three tables are rgba16float and sampled with one linear, clamp-to-edge sampler. Radiance is relative to `sunIlluminance` and is not tone mapped. The sky below the horizon is only the air between the observer and the ground, without the ground itself: the caller covers it. The sun disc radiance is about 14000 times `sunIlluminance`, past what a half-float target holds at exposure 1: clamp it in the caller, and a clamp only prevents infinity: how a bloom treats a disc of about 10 pixels at that value was not measured. The horizon blend is an artistic fade, not aerial perspective: a physical version leaves the horizon a sharp line from a camera a few metres above the sea (water 7.9 km away keeps 85% of its light), so this blend, from the example realistic-ocean, gives the soft one. The smoothed edge removes energy: the disc integrates to about 90.5% of `skyViewLutSunLight` (0.81 + 0.19 / 2). Unlike the example, the multi-scatter table ignores the uniform\'s illuminance (the example squares it in the sky); the two agree for the default [1, 1, 1].',
   },
   licence: 'MIT',
   provenance:

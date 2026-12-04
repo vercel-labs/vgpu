@@ -1,5 +1,5 @@
 /**
- * Tests of the `sky-atmosphere` item on the native adapter. The three tables and the exported WGSL
+ * Tests of the `sky-view-lut` item on the native adapter. The three tables and the exported WGSL
  * functions (run through `sample-probe.wgsl`) are compared with `reference.ts`, a CPU reference written
  * from sections 3 and 5 of the contract and not from the WGSL, and the physical checks of contract
  * section 6 run on the GPU output. The first `describe` needs no adapter: it checks the reference
@@ -33,7 +33,7 @@ import {
   type Vec3,
 } from './reference';
 import probeShader from './sample-probe.wgsl';
-import { createSkyAtmosphere, skyAtmosphereUniform, type SkyAtmosphere } from './sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform, type SkyViewLut } from './sky-view-lut';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
 
@@ -271,7 +271,7 @@ const flatten = (rows: ArrayLike<number>[]): number[] => rows.flatMap((row) => [
 // --- running the item and the probe ---
 
 /** Encodes the item in a frame of its own, submits it and waits for the GPU. */
-async function encodeSky(g: NodeGpu, sky: SkyAtmosphere): Promise<void> {
+async function encodeSky(g: NodeGpu, sky: SkyViewLut): Promise<void> {
   frame(g, (current) => sky.encode(current));
   await g.settled();
 }
@@ -284,9 +284,9 @@ interface BlendInput {
 }
 
 interface Prober {
-  run(sky: SkyAtmosphere, mode: number, items: number[][]): Promise<Vec3[]>;
-  /** `skyAtmosphereHorizonBlend` of each input. */
-  blend(sky: SkyAtmosphere, inputs: BlendInput[]): Promise<Vec3[]>;
+  run(sky: SkyViewLut, mode: number, items: number[][]): Promise<Vec3[]>;
+  /** `skyViewLutHorizonBlend` of each input. */
+  blend(sky: SkyViewLut, inputs: BlendInput[]): Promise<Vec3[]>;
   dispose(): void;
 }
 
@@ -300,13 +300,13 @@ const MODE_HORIZON_BLEND = 6;
 
 /** `sample-probe.wgsl` on a 64 x 1 rgba32float target. */
 function createProber(g: NodeGpu): Prober {
-  const probe = effect(g, probeShader, { label: 'sky-atmosphere-sample-probe' });
-  const output = target(g, { size: [64, 1], format: 'rgba32float', label: 'sky-atmosphere-probe-output' });
-  const draw = async (sky: SkyAtmosphere, mode: number, items: number[][], surfaces: number[][]): Promise<Vec3[]> => {
+  const probe = effect(g, probeShader, { label: 'sky-view-lut-sample-probe' });
+  const output = target(g, { size: [64, 1], format: 'rgba32float', label: 'sky-view-lut-probe-output' });
+  const draw = async (sky: SkyViewLut, mode: number, items: number[][], surfaces: number[][]): Promise<Vec3[]> => {
     expect(items.length).toBeLessThanOrEqual(64);
     const pad = (rows: number[][]) => Array.from({ length: 64 }, (_, i) => [rows[i]?.[0] ?? 0, rows[i]?.[1] ?? 0, rows[i]?.[2] ?? 0, rows[i]?.[3] ?? 0]);
     probe.set({
-      sky: skyAtmosphereUniform(sky),
+      sky: skyViewLutUniform(sky),
       transmittance: sky.transmittance,
       skyView: sky.skyView,
       samp: sky.sampler,
@@ -387,7 +387,7 @@ const SKY_VIEW_TEXELS: [number, number][] = [
 ];
 
 /** The transmittance table of the item against the CPU integral at each texel's own (r, mu). */
-async function checkTransmittanceTexels(sky: SkyAtmosphere, medium: ReferenceMedium, label: string): Promise<void> {
+async function checkTransmittanceTexels(sky: SkyViewLut, medium: ReferenceMedium, label: string): Promise<void> {
   const pixels = await sky.transmittance.color.readFloats({ mipLevel: 0, region: 'all' });
   const got: number[] = [];
   const want: number[] = [];
@@ -403,7 +403,7 @@ async function checkTransmittanceTexels(sky: SkyAtmosphere, medium: ReferenceMed
   expectClose(`${label} transmittance texels`, got, want, TRANSMITTANCE_TEXEL, (k) => `texel ${JSON.stringify(T_TEXELS[Math.floor(k / 3)])} channel ${k % 3}`);
 }
 
-async function checkPsiTexels(sky: SkyAtmosphere, medium: ReferenceMedium, label: string): Promise<void> {
+async function checkPsiTexels(sky: SkyViewLut, medium: ReferenceMedium, label: string): Promise<void> {
   const texels = await prober!.run(sky, MODE_PSI_TEXEL, PSI_TEXELS.map(([i, j]) => [i, j, 0]));
   const table = mediumTablesOf(medium).multiScatter;
   const got = flatten(texels);
@@ -411,13 +411,13 @@ async function checkPsiTexels(sky: SkyAtmosphere, medium: ReferenceMedium, label
   expectClose(`${label} multi-scatter texels`, got, want, MULTI_SCATTER, (k) => `texel ${JSON.stringify(PSI_TEXELS[Math.floor(k / 3)])} channel ${k % 3}`);
 }
 
-let shared: SkyAtmosphere | undefined;
+let shared: SkyViewLut | undefined;
 let prober: Prober | undefined;
 
-describe('sky-atmosphere tables and functions on the GPU', () => {
+describe('sky-view-lut tables and functions on the GPU', () => {
   beforeAll(async () => {
     if (!gpu) return;
-    shared = await createSkyAtmosphere(gpu, { sunDirection: SUNS[1]!.direction });
+    shared = await createSkyViewLut(gpu, { sunDirection: SUNS[1]!.direction });
     prober = createProber(gpu);
     await encodeSky(gpu, shared);
   });
@@ -465,7 +465,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
 
   // --- exported functions ---
 
-  mathTest('skyAtmosphereLuminance at 8 directions matches the CPU sky for 3 suns', async (g) => {
+  mathTest('skyViewLutLuminance at 8 directions matches the CPU sky for 3 suns', async (g) => {
     for (const sun of SUNS) {
       shared!.set({ sunDirection: sun.direction });
       await encodeSky(g, shared!);
@@ -477,7 +477,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     }
   });
 
-  mathTest('skyAtmosphereLuminance looks straight up (no horizontal part) like the CPU sky', async (g) => {
+  mathTest('skyViewLutLuminance looks straight up (no horizontal part) like the CPU sky', async (g) => {
     for (const sun of SUNS) {
       shared!.set({ sunDirection: sun.direction });
       await encodeSky(g, shared!);
@@ -487,7 +487,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     }
   });
 
-  mathTest('skyAtmosphereSunDisc: inside, edge, outside and below the horizon match the CPU for 3 suns', async (g) => {
+  mathTest('skyViewLutSunDisc: inside, edge, outside and below the horizon match the CPU for 3 suns', async (g) => {
     for (const sun of SUNS) {
       shared!.set({ sunDirection: sun.direction });
       await encodeSky(g, shared!);
@@ -529,7 +529,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     return -Math.sqrt((r0 - 6360) * (r0 + 6360)) / r0;
   };
 
-  mathTest('skyAtmosphereSunLight matches the CPU for 3 suns and across the horizon', async () => {
+  mathTest('skyViewLutSunLight matches the CPU for 3 suns and across the horizon', async () => {
     const ref = reference({ sunDirection: SUNS[0]!.direction });
     const elevations = [...SUNS.map((s) => s.elevation), -6, -1, -0.35, -0.2, -0.1, 0, 0.1, 0.2, 0.35, 1, 3, 30, 90];
     const items = elevations.map((e) => f32(unit(e, SUN_AZIMUTH)));
@@ -538,7 +538,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     expectClose('sun light', flatten(got), flatten(want), SUN_LIGHT, (k) => `elevation ${elevations[Math.floor(k / 3)]} channel ${k % 3}`);
   });
 
-  mathTest('skyAtmosphereAmbient matches the mean of five CPU luminance values for 3 suns', async (g) => {
+  mathTest('skyViewLutAmbient matches the mean of five CPU luminance values for 3 suns', async (g) => {
     for (const sun of SUNS) {
       shared!.set({ sunDirection: sun.direction });
       await encodeSky(g, shared!);
@@ -559,7 +559,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     };
   };
 
-  mathTest('skyAtmosphereHorizonBlend at 50 inputs matches the CPU twin for 2 suns', async (g) => {
+  mathTest('skyViewLutHorizonBlend at 50 inputs matches the CPU twin for 2 suns', async (g) => {
     for (const sun of [SUNS[1]!, SUNS[2]!]) {
       shared!.set({ sunDirection: sun.direction });
       await encodeSky(g, shared!);
@@ -583,7 +583,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     }
   });
 
-  mathTest('skyAtmosphereHorizonBlend: the surface at 0, half the sky at one half distance, 1/16 of the surface at four', async (g) => {
+  mathTest('skyViewLutHorizonBlend: the surface at 0, half the sky at one half distance, 1/16 of the surface at four', async (g) => {
     shared!.set({ sunDirection: SUNS[1]!.direction });
     await encodeSky(g, shared!);
     const surface: Vec3 = [4, 2, 1];
@@ -604,7 +604,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     expect(Math.abs(horizon![0] - surface[0]) / surface[0]).toBeGreaterThan(0.1);
   });
 
-  mathTest('skyAtmosphereHorizonBlend: no distance or no half distance keeps the surface, any other input stays finite', async (g) => {
+  mathTest('skyViewLutHorizonBlend: no distance or no half distance keeps the surface, any other input stays finite', async (g) => {
     shared!.set({ sunDirection: SUNS[1]!.direction });
     await encodeSky(g, shared!);
     const surface: Vec3 = [4, 2, 1];
@@ -738,7 +738,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
     const unitPsi = flatten(await prober!.run(shared!, MODE_PSI_TEXEL, psiTexels));
 
     // A sky created with the illuminance from the start, so a multi-scatter table built with it shows.
-    const bright = await createSkyAtmosphere(g, { sunDirection: sun.direction, sunIlluminance: [3, 3, 3] });
+    const bright = await createSkyViewLut(g, { sunDirection: sun.direction, sunIlluminance: [3, 3, 3] });
     try {
       await encodeSky(g, bright);
       const brightLuminance = await prober!.run(bright, MODE_LUMINANCE, directions);
@@ -769,7 +769,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
 
   mathTest('an observer at 1500 m: luminance, sun disc and sun light match the CPU', async (g) => {
     const sun = SUNS[1]!;
-    const high = await createSkyAtmosphere(g, { sunDirection: sun.direction, altitude: 1500 });
+    const high = await createSkyViewLut(g, { sunDirection: sun.direction, altitude: 1500 });
     try {
       await encodeSky(g, high);
       const ref = reference({ sunDirection: sun.direction, altitude: 1500 });
@@ -799,7 +799,7 @@ describe('sky-atmosphere tables and functions on the GPU', () => {
       groundAlbedo: [0.5, 0.2, 0.1],
       atmosphereRadius: 6480,
     };
-    const changed = await createSkyAtmosphere(g, { sunDirection: sun.direction });
+    const changed = await createSkyViewLut(g, { sunDirection: sun.direction });
     try {
       await encodeSky(g, changed);
       changed.set({ medium });

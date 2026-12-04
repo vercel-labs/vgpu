@@ -1,5 +1,5 @@
 /**
- * The card of `sky-atmosphere`: one frame of its page, the sky looking at the horizon with the sun 10
+ * The card of `sky-view-lut`: one frame of its page, the sky looking at the horizon with the sun 10
  * degrees high on its way down (`demo/sky-view.ts`, the drawing the page uses). Pre-rendered and
  * committed (`pnpm --filter docs registry:thumbs`).
  */

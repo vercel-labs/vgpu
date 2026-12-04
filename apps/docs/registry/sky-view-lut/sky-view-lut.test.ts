@@ -92,8 +92,8 @@ vi.mock('vgpu', async (importOriginal) => {
   };
 });
 
-import { createSkyAtmosphere, skyAtmosphereUniform } from './sky-atmosphere';
-import type { SkyAtmosphere, SkyAtmosphereMedium, SkyAtmosphereOptions, SkyAtmosphereUniformValue } from './sky-atmosphere';
+import { createSkyViewLut, skyViewLutUniform } from './sky-view-lut';
+import type { SkyViewLut, SkyViewLutMedium, SkyViewLutOptions, SkyViewLutUniformValue } from './sky-view-lut';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -151,12 +151,12 @@ function recordingFrame(): { frame: Frame; passes: RecordedPass[] } {
   return { frame: recorder as unknown as Frame, passes };
 }
 
-const TRANSMITTANCE = 'sky-atmosphere-transmittance';
-const MULTI_SCATTER = 'sky-atmosphere-multiscatter';
-const SKY_VIEW = 'sky-atmosphere-sky-view';
+const TRANSMITTANCE = 'sky-view-lut-transmittance';
+const MULTI_SCATTER = 'sky-view-lut-multiscatter';
+const SKY_VIEW = 'sky-view-lut-sky-view';
 
 /** The passes of one encode, as the label of each in order. */
-const encodeOnce = (sky: SkyAtmosphere): RecordedPass[] => {
+const encodeOnce = (sky: SkyViewLut): RecordedPass[] => {
   const { frame: recorder, passes } = recordingFrame();
   sky.encode(recorder);
   return passes;
@@ -165,13 +165,13 @@ const order = (passes: RecordedPass[]) => passes.map((pass) => pass.label);
 const FULL = [TRANSMITTANCE, MULTI_SCATTER, SKY_VIEW];
 const SKY_VIEW_ONLY = [SKY_VIEW];
 
-const uniformOf = (pass: RecordedPass): SkyAtmosphereUniformValue => {
+const uniformOf = (pass: RecordedPass): SkyViewLutUniformValue => {
   const bindings = pass.kind === 'compute' ? pass.dispatches[0]!.bindings : pass.bindings;
-  return bindings.sky as SkyAtmosphereUniformValue;
+  return bindings.sky as SkyViewLutUniformValue;
 };
 
-const SUN: SkyAtmosphereOptions['sunDirection'] = [0.3, 0.4, 0.5];
-const DEFAULT_MEDIUM: SkyAtmosphereMedium = {
+const SUN: SkyViewLutOptions['sunDirection'] = [0.3, 0.4, 0.5];
+const DEFAULT_MEDIUM: SkyViewLutMedium = {
   groundRadius: 6360,
   atmosphereRadius: 6460,
   rayleighScattering: [0.005802, 0.013558, 0.0331],
@@ -203,18 +203,18 @@ afterEach(() => {
   gpu.dispose();
 });
 
-async function create(options: Partial<SkyAtmosphereOptions> = {}): Promise<SkyAtmosphere> {
-  return createSkyAtmosphere(gpu, { sunDirection: SUN, ...options });
+async function create(options: Partial<SkyViewLutOptions> = {}): Promise<SkyViewLut> {
+  return createSkyViewLut(gpu, { sunDirection: SUN, ...options });
 }
 
 /** An encoded item, as a caller has after its first frame: the next encode with no change adds nothing. */
-async function createEncoded(options: Partial<SkyAtmosphereOptions> = {}): Promise<SkyAtmosphere> {
+async function createEncoded(options: Partial<SkyViewLutOptions> = {}): Promise<SkyViewLut> {
   const sky = await create(options);
   encodeOnce(sky);
   return sky;
 }
 
-describe('createSkyAtmosphere: construction', () => {
+describe('createSkyViewLut: construction', () => {
   it('is async, and all three pipelines are compiled when it resolves', async () => {
     const instrumentation = getMockGPUDeviceInstrumentation(gpu.gpu);
     const pending = create();
@@ -362,7 +362,7 @@ describe('encode: the passes of each state', () => {
 
   it('a medium change: all three passes again, in order', async () => {
     const sky = await createEncoded();
-    const changes: Partial<SkyAtmosphereMedium>[] = [
+    const changes: Partial<SkyViewLutMedium>[] = [
       { mieG: 0.5 },
       { rayleighScattering: [0.006, 0.0136, 0.0331] },
       { groundRadius: 6370, atmosphereRadius: 6470 },
@@ -420,7 +420,7 @@ describe('encode: the passes of each state', () => {
     const sky = await createEncoded();
     sky.set({ sunAngularRadius: 0.01 });
     expect(encodeOnce(sky)).toEqual([]);
-    expect(skyAtmosphereUniform(sky).sunAngularRadius).toBe(0.01);
+    expect(skyViewLutUniform(sky).sunAngularRadius).toBe(0.01);
     sky.dispose();
   });
 
@@ -429,7 +429,7 @@ describe('encode: the passes of each state', () => {
     sky.set({ sunDirection: [0, 4, 3] }); // y is 4 / 5 in both
     expect(encodeOnce(sky)).toEqual([]);
     // The uniform follows the new azimuth all the same, for the caller's own shaders.
-    expect(skyAtmosphereUniform(sky).sunDirection[0]).toBeCloseTo(0, 12);
+    expect(skyViewLutUniform(sky).sunDirection[0]).toBeCloseTo(0, 12);
     sky.dispose();
   });
 
@@ -495,18 +495,18 @@ describe('the values the passes receive', () => {
   it('raises an altitude under 1 m to 1 m', async () => {
     for (const altitude of [0, 0.5, -10]) {
       const sky = await create({ altitude });
-      expect(skyAtmosphereUniform(sky).observerHeight).toBeCloseTo(6360.001, 9);
+      expect(skyViewLutUniform(sky).observerHeight).toBeCloseTo(6360.001, 9);
       sky.dispose();
     }
   });
 
   it('merges `medium` field by field into the current medium', async () => {
     const sky = await createEncoded({ medium: { mieG: 0.5, rayleighScaleHeight: 7 } });
-    expect(skyAtmosphereUniform(sky)).toMatchObject({ mieG: 0.5, rayleighScaleHeight: 7, mieScaleHeight: 1.2 });
+    expect(skyViewLutUniform(sky)).toMatchObject({ mieG: 0.5, rayleighScaleHeight: 7, mieScaleHeight: 1.2 });
     sky.set({ medium: { mieScaleHeight: 2 } });
-    expect(skyAtmosphereUniform(sky)).toMatchObject({ mieG: 0.5, rayleighScaleHeight: 7, mieScaleHeight: 2 });
+    expect(skyViewLutUniform(sky)).toMatchObject({ mieG: 0.5, rayleighScaleHeight: 7, mieScaleHeight: 2 });
     sky.set({ altitude: 40 });
-    expect(skyAtmosphereUniform(sky)).toMatchObject({ mieG: 0.5, rayleighScaleHeight: 7, mieScaleHeight: 2 });
+    expect(skyViewLutUniform(sky)).toMatchObject({ mieG: 0.5, rayleighScaleHeight: 7, mieScaleHeight: 2 });
     sky.dispose();
   });
 
@@ -514,24 +514,24 @@ describe('the values the passes receive', () => {
     const sky = await create();
     sky.set({ sunDirection: [0, 0.1, 1], altitude: 33, sunIlluminance: [4, 3, 2], medium: { mieG: 0.6 } });
     const passes = encodeOnce(sky);
-    const [first, second, third] = passes.map(uniformOf) as [SkyAtmosphereUniformValue, SkyAtmosphereUniformValue, SkyAtmosphereUniformValue];
+    const [first, second, third] = passes.map(uniformOf) as [SkyViewLutUniformValue, SkyViewLutUniformValue, SkyViewLutUniformValue];
     expect(second).toEqual(first);
     expect(third).toEqual(first);
-    expect(first).toEqual(skyAtmosphereUniform(sky));
+    expect(first).toEqual(skyViewLutUniform(sky));
     sky.dispose();
   });
 
-  it('`skyAtmosphereUniform` returns a new plain object each time, with arrays the caller can change', async () => {
+  it('`skyViewLutUniform` returns a new plain object each time, with arrays the caller can change', async () => {
     const sky = await create();
-    const first = skyAtmosphereUniform(sky);
-    const second = skyAtmosphereUniform(sky);
+    const first = skyViewLutUniform(sky);
+    const second = skyViewLutUniform(sky);
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
     first.sunDirection[0] = 99;
     first.rayleighScattering[0] = 99;
     first.sunIlluminance[0] = 99;
     first.mieG = 99;
-    expect(skyAtmosphereUniform(sky)).toEqual(second);
+    expect(skyViewLutUniform(sky)).toEqual(second);
     expect(Object.keys(first).sort()).toEqual(
       [
         'rayleighScattering', 'rayleighScaleHeight', 'mieScattering', 'mieScaleHeight', 'mieAbsorption', 'mieG',
@@ -546,13 +546,13 @@ describe('the values the passes receive', () => {
     sky.set({ sunDirection: sun, sunIlluminance: illuminance });
     sun[1] = 0;
     illuminance[0] = 50;
-    expect(skyAtmosphereUniform(sky).sunDirection).toEqual([0, 1, 0]);
-    expect(skyAtmosphereUniform(sky).sunIlluminance).toEqual([1, 1, 1]);
+    expect(skyViewLutUniform(sky).sunDirection).toEqual([0, 1, 0]);
+    expect(skyViewLutUniform(sky).sunIlluminance).toEqual([1, 1, 1]);
     sky.dispose();
   });
 
   it('refuses an object that is not an item', () => {
-    expect(() => skyAtmosphereUniform({} as SkyAtmosphere)).toThrow(/sky-atmosphere/);
+    expect(() => skyViewLutUniform({} as SkyViewLut)).toThrow(/sky-view-lut/);
   });
 });
 
@@ -596,18 +596,18 @@ const BAD: { field: string; values: Record<string, unknown> }[] = [
 ];
 
 describe('validation', () => {
-  it('createSkyAtmosphere rejects a bad value with a RangeError that names the field, before creating anything', async () => {
+  it('createSkyViewLut rejects a bad value with a RangeError that names the field, before creating anything', async () => {
     for (const { field, values } of BAD) {
-      const error = await create(values as Partial<SkyAtmosphereOptions>).then(
+      const error = await create(values as Partial<SkyViewLutOptions>).then(
         () => undefined,
         (caught: unknown) => caught,
       );
       expect(error, JSON.stringify(values)).toBeInstanceOf(RangeError);
       const message = (error as RangeError).message;
-      expect(message.startsWith('sky-atmosphere: '), message).toBe(true);
+      expect(message.startsWith('sky-view-lut: '), message).toBe(true);
       expect(message, JSON.stringify(values)).toContain(field);
     }
-    await expect(createSkyAtmosphere(gpu, {} as SkyAtmosphereOptions)).rejects.toThrow(/^sky-atmosphere: sunDirection/);
+    await expect(createSkyViewLut(gpu, {} as SkyViewLutOptions)).rejects.toThrow(/^sky-view-lut: sunDirection/);
     expect(spies.targets).toHaveLength(0);
     expect(spies.textures).toHaveLength(0);
     expect(spies.passes).toHaveLength(0);
@@ -615,7 +615,7 @@ describe('validation', () => {
 
   it('set throws the same RangeError and changes nothing', async () => {
     const sky = await createEncoded();
-    const before = skyAtmosphereUniform(sky);
+    const before = skyViewLutUniform(sky);
     for (const { field, values } of BAD) {
       let error: unknown;
       try {
@@ -624,20 +624,20 @@ describe('validation', () => {
         error = caught;
       }
       expect(error, JSON.stringify(values)).toBeInstanceOf(RangeError);
-      expect((error as RangeError).message.startsWith('sky-atmosphere: ')).toBe(true);
+      expect((error as RangeError).message.startsWith('sky-view-lut: ')).toBe(true);
       expect((error as RangeError).message, JSON.stringify(values)).toContain(field);
     }
-    expect(skyAtmosphereUniform(sky)).toEqual(before);
+    expect(skyViewLutUniform(sky)).toEqual(before);
     expect(encodeOnce(sky)).toEqual([]);
     sky.dispose();
   });
 
   it('a bad field among good ones changes none of them', async () => {
     const sky = await createEncoded();
-    const before = skyAtmosphereUniform(sky);
+    const before = skyViewLutUniform(sky);
     expect(() => sky.set({ sunDirection: [0, 1, 0], altitude: 80, medium: { mieG: 0.3, mieScaleHeight: -1 } })).toThrow(/mieScaleHeight/);
     expect(() => sky.set({ sunDirection: [0, 1, 0], altitude: 80, sunIlluminance: [1, 1, -1] })).toThrow(/sunIlluminance/);
-    expect(skyAtmosphereUniform(sky)).toEqual(before);
+    expect(skyViewLutUniform(sky)).toEqual(before);
     expect(encodeOnce(sky)).toEqual([]);
     sky.dispose();
   });
@@ -766,7 +766,7 @@ describe('dispose', () => {
     expect(() => sky.encode(recorder)).toThrow(/disposed/);
     expect(() => sky.set({ altitude: 10 })).toThrow(/disposed/);
     expect(() => sky.set({})).toThrow(/disposed/);
-    expect(() => skyAtmosphereUniform(sky)).toThrow(/disposed/);
+    expect(() => skyViewLutUniform(sky)).toThrow(/disposed/);
     expect(passes).toHaveLength(0);
   });
 

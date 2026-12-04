@@ -1,6 +1,6 @@
 # realistic-ocean
 
-Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, ray-marched cumulus over high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-atmosphere](../sky-atmosphere), [volumetric-clouds](../volumetric-clouds) and [pyramid-bloom](../pyramid-bloom).
+Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, ray-marched cumulus over high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-view-lut](../sky-view-lut), [volumetric-clouds](../volumetric-clouds) and [pyramid-bloom](../pyramid-bloom).
 
 ## Use
 ```ts
