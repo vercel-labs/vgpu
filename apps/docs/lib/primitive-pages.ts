@@ -8,7 +8,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const primitivePageLoaders = {
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
-  'ocean-foam': () => import('../registry/ocean-foam/page'),
+  'jacobian-foam': () => import('../registry/jacobian-foam/page'),
   'ocean-shading': () => import('../registry/ocean-shading/page'),
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),

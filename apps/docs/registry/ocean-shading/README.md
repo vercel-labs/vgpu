@@ -29,7 +29,7 @@ draw.set({ shading: oceanShadingUniform({ roughness: 0.2, crestHeight: 1 }) });
 ## Keep in mind
 - Normalise `normal`, `view` and `sunDirection` after interpolation; `view` points from the surface to the eye.
 - `skyReflection` is the sky without the sun disc (the sun appears only as the glitter); `sunLight` is `skyViewLutSunLight` and `skyAmbient` is `skyViewLutAmbient` (sky irradiance / pi). With constants, set `sunLight` to 0 when the sun is below the horizon, or the crest glow stays on.
-- `foam` is an amount from 0 to 1. `FftOceanSample.foam` is not: use `oceanFoamSample`, or `saturate((0.9 - s.foam) / 0.325)`.
+- `foam` is an amount from 0 to 1. `FftOceanSample.foam` is not: use `jacobianFoamSample`, or `saturate((0.9 - s.foam) / 0.325)`.
 - The glitter is not clamped (up to `50 000 * sunLight` at roughness 0.12): keep `sunLight` near 1 and clamp before bloom (`min(colour, vec3f(60000.0))` only stops infinity on `rgba16float`); raise `roughness` to 0.3 or 0.4 when it flickers.
 - `oceanShadingFilteredRoughness` is never below `roughness` and at most 1; far from the camera it keeps the glitter from flickering where fading the small waves leaves a mirror (`demo/filtered-glitter.wgsl`), but at a low sun it is dimmer than the sparkle. A few multiplications.
 - One 48-byte uniform, no passes or textures; per pixel one sky lookup, and `sunLight` (1) and `skyAmbient` (5) cost more per pixel: compute them per vertex or per frame.

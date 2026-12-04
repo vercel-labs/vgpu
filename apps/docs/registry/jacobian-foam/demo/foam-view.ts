@@ -1,5 +1,5 @@
 /**
- * The raw output of `ocean-foam`, drawn the same way by its page (`../page.tsx`, through
+ * The raw output of `jacobian-foam`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the foam map, 0 to 0.5 as
  * black to white, over the `fft-ocean` sea it creates at its defaults. Both start from the demo's
  * history (`simulateFoam`: 5 simulated seconds at 60 frames per second), so the page is not black
@@ -31,7 +31,7 @@ export async function createFoamView(gpu: Gpu, options: { frames?: number } = {}
   const { ocean, foam } = simulation;
   const start = frames / FPS;
   try {
-    const view = effect(gpu, foamShader, { label: 'ocean-foam-view' });
+    const view = effect(gpu, foamShader, { label: 'jacobian-foam-view' });
     const draw = (frame: Frame, output: Target | Surface) => {
       const [width, height] = output.size;
       const side = Math.min(width, height);

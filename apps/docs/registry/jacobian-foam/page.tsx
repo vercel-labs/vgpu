@@ -8,9 +8,9 @@ import { createFoamView } from './demo/foam-view';
 /** The demo's history, then the live view. */
 const createView = (gpu: Gpu) => createFoamView(gpu);
 
-/** The page of `ocean-foam`: its raw output, the foam map in grey over the sea it follows, live. */
+/** The page of `jacobian-foam`: its raw output, the foam map in grey over the sea it follows, live. */
 export function Example() {
-  return <PageCanvas name="ocean-foam" createView={createView} />;
+  return <PageCanvas name="jacobian-foam" createView={createView} />;
 }
 
 export default Example;

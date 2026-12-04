@@ -70,7 +70,7 @@ vi.mock('vgpu', async (importOriginal) => {
   };
 });
 
-import { createOceanFoam, oceanFoamLaceUniform, type OceanFoam, type OceanFoamOptions } from './ocean-foam';
+import { createJacobianFoam, jacobianFoamLaceUniform, type JacobianFoam, type JacobianFoamOptions } from './jacobian-foam';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -121,12 +121,12 @@ const SCALE: [number, number, number] = [-14, 34, -14];
 let gpu: Gpu;
 let displacement: Target;
 
-function options(extra: Partial<OceanFoamOptions> = {}): OceanFoamOptions {
+function options(extra: Partial<JacobianFoamOptions> = {}): JacobianFoamOptions {
   return { displacement, patchSize: 265, scale: SCALE, ...extra };
 }
 
 /** Runs `count` encodes in one recording frame and returns the passes and the texture after each. */
-function run(foam: OceanFoam, deltas: number[]): { passes: RecordedPass[]; textures: Target[] } {
+function run(foam: JacobianFoam, deltas: number[]): { passes: RecordedPass[]; textures: Target[] } {
   const { frame: recorder, passes } = recordingFrame();
   const textures: Target[] = [];
   for (const delta of deltas) {
@@ -147,9 +147,9 @@ afterEach(() => {
   gpu.dispose();
 });
 
-describe('createOceanFoam: creation', () => {
+describe('createJacobianFoam: creation', () => {
   it('builds a 256 x 256 rg16float map by default and a linear repeat sampler', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     expect(foam.size).toBe(256);
     expect(foam.patchSize).toBe(265);
     expect([...foam.texture.size]).toEqual([256, 256]);
@@ -163,7 +163,7 @@ describe('createOceanFoam: creation', () => {
   });
 
   it('uses the requested size for both maps', async () => {
-    const foam = await createOceanFoam(gpu, options({ size: 64 }));
+    const foam = await createJacobianFoam(gpu, options({ size: 64 }));
     expect(foam.size).toBe(64);
     const { passes } = run(foam, [0, 0]);
     for (const pass of passes) {
@@ -175,14 +175,14 @@ describe('createOceanFoam: creation', () => {
 
   it('accepts a texture as well as a target for the displacement', async () => {
     const field = texture(gpu, { kind: '2d', size: [128, 128], format: 'rgba16float', usage: ['texture_binding', 'copy_dst'] });
-    const foam = await createOceanFoam(gpu, options({ displacement: field }));
+    const foam = await createJacobianFoam(gpu, options({ displacement: field }));
     const { passes } = run(foam, [0]);
     expect(passes[0]!.bindings.displacement).toBe(field);
     foam.dispose();
   });
 
   it('gives the pass the options and the documented defaults', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { passes } = run(foam, [1 / 60]);
     const { deltaSeconds, ...rest } = passes[0]!.params;
     expect(rest).toEqual({
@@ -196,17 +196,17 @@ describe('createOceanFoam: creation', () => {
     expect(deltaSeconds).toBeCloseTo(1 / 60, 12);
     foam.dispose();
 
-    const custom = await createOceanFoam(gpu, options({ threshold: 0.75, softness: 0.2, lifetime: 9, scale: [-3, 5, -7] }));
+    const custom = await createJacobianFoam(gpu, options({ threshold: 0.75, softness: 0.2, lifetime: 9, scale: [-3, 5, -7] }));
     const { passes: customPasses } = run(custom, [0]);
     expect(customPasses[0]!.params).toMatchObject({ threshold: 0.75, softness: 0.2, lifetime: 9, scale: [-3, 5, -7] });
     custom.dispose();
   });
 
   it('binds the displacement, the repeat-linear sampler and the previous map', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const first = foam.texture;
     const { passes } = run(foam, [0]);
-    expect(passes[0]!.label).toBe('ocean-foam-accumulate');
+    expect(passes[0]!.label).toBe('jacobian-foam-accumulate');
     expect(passes[0]!.bindings.displacement).toBe(displacement);
     expect(passes[0]!.bindings.displacementSampler).toBe(foam.sampler);
     expect(passes[0]!.bindings.previous).toBe(first);
@@ -214,31 +214,31 @@ describe('createOceanFoam: creation', () => {
   });
 
   it('rejects with a RangeError that names the field', async () => {
-    const cases: [Partial<OceanFoamOptions>, RegExp][] = [
-      [{ patchSize: 0 }, /^ocean-foam: patchSize/],
-      [{ patchSize: -1 }, /^ocean-foam: patchSize/],
-      [{ patchSize: Number.NaN }, /^ocean-foam: patchSize/],
-      [{ patchSize: Infinity }, /^ocean-foam: patchSize/],
-      [{ softness: 0 }, /^ocean-foam: softness/],
-      [{ softness: -0.1 }, /^ocean-foam: softness/],
-      [{ lifetime: 0 }, /^ocean-foam: lifetime/],
-      [{ lifetime: Number.NaN }, /^ocean-foam: lifetime/],
-      [{ threshold: Number.NaN }, /^ocean-foam: threshold/],
-      [{ threshold: Infinity }, /^ocean-foam: threshold/],
-      [{ size: 8 }, /^ocean-foam: size/],
-      [{ size: 4096 }, /^ocean-foam: size/],
-      [{ size: 100.5 }, /^ocean-foam: size/],
-      [{ size: Number.NaN }, /^ocean-foam: size/],
-      [{ scale: [1, 2] as unknown as [number, number, number] }, /^ocean-foam: scale/],
-      [{ scale: [1, 2, 3, 4] as unknown as [number, number, number] }, /^ocean-foam: scale/],
-      [{ scale: [1, Number.NaN, 3] }, /^ocean-foam: scale/],
-      [{ scale: [1, 2, Infinity] }, /^ocean-foam: scale/],
-      [{ scale: undefined as unknown as [number, number, number] }, /^ocean-foam: scale/],
-      [{ displacement: target(gpu, { size: [256, 128], format: 'rgba16float' }) }, /^ocean-foam: displacement/],
-      [{ displacement: undefined as unknown as Target }, /^ocean-foam: displacement/],
+    const cases: [Partial<JacobianFoamOptions>, RegExp][] = [
+      [{ patchSize: 0 }, /^jacobian-foam: patchSize/],
+      [{ patchSize: -1 }, /^jacobian-foam: patchSize/],
+      [{ patchSize: Number.NaN }, /^jacobian-foam: patchSize/],
+      [{ patchSize: Infinity }, /^jacobian-foam: patchSize/],
+      [{ softness: 0 }, /^jacobian-foam: softness/],
+      [{ softness: -0.1 }, /^jacobian-foam: softness/],
+      [{ lifetime: 0 }, /^jacobian-foam: lifetime/],
+      [{ lifetime: Number.NaN }, /^jacobian-foam: lifetime/],
+      [{ threshold: Number.NaN }, /^jacobian-foam: threshold/],
+      [{ threshold: Infinity }, /^jacobian-foam: threshold/],
+      [{ size: 8 }, /^jacobian-foam: size/],
+      [{ size: 4096 }, /^jacobian-foam: size/],
+      [{ size: 100.5 }, /^jacobian-foam: size/],
+      [{ size: Number.NaN }, /^jacobian-foam: size/],
+      [{ scale: [1, 2] as unknown as [number, number, number] }, /^jacobian-foam: scale/],
+      [{ scale: [1, 2, 3, 4] as unknown as [number, number, number] }, /^jacobian-foam: scale/],
+      [{ scale: [1, Number.NaN, 3] }, /^jacobian-foam: scale/],
+      [{ scale: [1, 2, Infinity] }, /^jacobian-foam: scale/],
+      [{ scale: undefined as unknown as [number, number, number] }, /^jacobian-foam: scale/],
+      [{ displacement: target(gpu, { size: [256, 128], format: 'rgba16float' }) }, /^jacobian-foam: displacement/],
+      [{ displacement: undefined as unknown as Target }, /^jacobian-foam: displacement/],
     ];
     for (const [extra, message] of cases) {
-      const attempt = createOceanFoam(gpu, options(extra));
+      const attempt = createJacobianFoam(gpu, options(extra));
       await expect(attempt).rejects.toBeInstanceOf(RangeError);
       await expect(attempt).rejects.toThrow(message);
     }
@@ -246,12 +246,12 @@ describe('createOceanFoam: creation', () => {
 
   it('accepts the limits: sizes 16 and 2048, any finite threshold', async () => {
     for (const size of [16, 2048]) {
-      const foam = await createOceanFoam(gpu, options({ size }));
+      const foam = await createJacobianFoam(gpu, options({ size }));
       expect(foam.size).toBe(size);
       foam.dispose();
     }
     for (const threshold of [-3, 0, 1e6]) {
-      const foam = await createOceanFoam(gpu, options({ threshold }));
+      const foam = await createJacobianFoam(gpu, options({ threshold }));
       foam.dispose();
     }
   });
@@ -259,7 +259,7 @@ describe('createOceanFoam: creation', () => {
   it('rejects with vgpu\'s own error for a displacement that cannot be filtered, and releases both maps', async () => {
     const unfilterable = target(gpu, { size: [256, 256], format: 'r32float' });
     const before = spies.pairs.length;
-    const attempt = createOceanFoam(gpu, options({ displacement: unfilterable }));
+    const attempt = createJacobianFoam(gpu, options({ displacement: unfilterable }));
     await expect(attempt).rejects.not.toBeInstanceOf(RangeError);
     await expect(attempt).rejects.toThrow(/filter/);
     expect(spies.pairs).toHaveLength(before + 1);
@@ -270,7 +270,7 @@ describe('createOceanFoam: creation', () => {
     const failing = vi.spyOn(gpu.gpu, 'createRenderPipelineAsync').mockRejectedValue(new Error('compile failed'));
     const before = spies.pairs.length;
     try {
-      await expect(createOceanFoam(gpu, options())).rejects.toThrow();
+      await expect(createJacobianFoam(gpu, options())).rejects.toThrow();
     } finally {
       failing.mockRestore();
     }
@@ -280,7 +280,7 @@ describe('createOceanFoam: creation', () => {
 
   it('keeps both maps of a working item alive until dispose', async () => {
     const before = spies.pairs.length;
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     run(foam, [0.1, 0.1]);
     expect(spies.pairs.at(-1)!.destroyed).toEqual([false, false]);
     foam.dispose();
@@ -289,7 +289,7 @@ describe('createOceanFoam: creation', () => {
   });
 
   it('does not call frame() or frameLoop()', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     run(foam, [0.1, 0.1]);
     foam.set({ lifetime: 2 });
     foam.reset();
@@ -299,7 +299,7 @@ describe('createOceanFoam: creation', () => {
   });
 
   it('never advances the clock, never opens a command encoder and never submits on its own', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const instrumentation = getMockGPUDeviceInstrumentation(gpu.gpu);
     expect(instrumentation).toBeDefined();
     const encodersBefore = instrumentation?.calls.createCommandEncoder;
@@ -317,7 +317,7 @@ describe('createOceanFoam: creation', () => {
 
   it('keeps a copy of the scale: mutating the caller\'s array changes nothing', async () => {
     const scale: [number, number, number] = [-14, 34, -14];
-    const foam = await createOceanFoam(gpu, options({ scale }));
+    const foam = await createJacobianFoam(gpu, options({ scale }));
     scale[0] = 99;
     foam.set({ scale });
     scale[2] = 77;
@@ -329,7 +329,7 @@ describe('createOceanFoam: creation', () => {
 
 describe('encode', () => {
   it('adds exactly one render pass, into a map that clears and fills every texel', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { frame: recorder, passes } = recordingFrame();
     foam.encode(recorder, 1 / 60);
     expect(passes).toHaveLength(1);
@@ -340,7 +340,7 @@ describe('encode', () => {
   });
 
   it('writes the other half of the pair than the one it reads, and texture is the one just written', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const initial = foam.texture;
     const { passes, textures } = run(foam, [0.1, 0.1, 0.1, 0.1, 0.1]);
     for (const [i, pass] of passes.entries()) {
@@ -361,7 +361,7 @@ describe('encode', () => {
   });
 
   it('keeps one texture between encodes: the getter does not change on its own', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const before = foam.texture;
     expect(foam.texture).toBe(before);
     run(foam, [0.1]);
@@ -372,7 +372,7 @@ describe('encode', () => {
   });
 
   it('two encodes in one frame are two steps; the second reads what the first wrote', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { passes } = run(foam, [1 / 60, 0]);
     expect(passes).toHaveLength(2);
     expect(passes[1]!.bindings.previous).toBe(passes[0]!.target);
@@ -382,19 +382,19 @@ describe('encode', () => {
   });
 
   it('passes deltaSeconds as given: 0, a normal step and one above 1', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { passes } = run(foam, [0, 0.25, 3.5]);
     expect(passes.map((pass) => pass.params.deltaSeconds)).toEqual([0, 0.25, 3.5]);
     foam.dispose();
   });
 
   it('throws a RangeError for a bad deltaSeconds before encoding anything, and keeps the pair', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { frame: recorder, passes } = recordingFrame();
     const before = foam.texture;
     for (const bad of [-0.001, Number.NaN, Infinity, -Infinity, undefined as unknown as number, '1' as unknown as number]) {
       expect(() => foam.encode(recorder, bad)).toThrow(RangeError);
-      expect(() => foam.encode(recorder, bad)).toThrow(/^ocean-foam: deltaSeconds/);
+      expect(() => foam.encode(recorder, bad)).toThrow(/^jacobian-foam: deltaSeconds/);
     }
     expect(passes).toHaveLength(0);
     expect(foam.texture).toBe(before);
@@ -404,7 +404,7 @@ describe('encode', () => {
   });
 
   it('does not swap the pair when the frame refuses the pass', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const before = foam.texture;
     const refusing = {
       pass() {
@@ -417,7 +417,7 @@ describe('encode', () => {
   });
 
   it('does not touch the displacement it was given', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const size = [...displacement.size];
     const colors = displacement.colors;
     run(foam, [0.1, 0.1]);
@@ -429,10 +429,10 @@ describe('encode', () => {
 
   it('throws when the displacement target was resized to a non-square size after creation', async () => {
     const resizable = target(gpu, { size: [64, 64], format: 'rgba16float' });
-    const foam = await createOceanFoam(gpu, options({ displacement: resizable }));
+    const foam = await createJacobianFoam(gpu, options({ displacement: resizable }));
     resizable.resize([64, 32]);
     const { frame: recorder, passes } = recordingFrame();
-    expect(() => foam.encode(recorder, 0.1)).toThrow(/^ocean-foam: displacement/);
+    expect(() => foam.encode(recorder, 0.1)).toThrow(/^jacobian-foam: displacement/);
     expect(passes).toHaveLength(0);
     foam.dispose();
   });
@@ -440,7 +440,7 @@ describe('encode', () => {
 
 describe('reset', () => {
   it('encodes nothing, and texture is still the map from before the reset', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { passes, textures } = run(foam, [0.1]);
     const before = foam.texture;
     foam.reset();
@@ -451,7 +451,7 @@ describe('reset', () => {
   });
 
   it('makes the next encode one pass that ignores the previous map, and only that one', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { frame: recorder, passes } = recordingFrame();
     foam.encode(recorder, 0.1);
     foam.encode(recorder, 0.1);
@@ -466,7 +466,7 @@ describe('reset', () => {
   });
 
   it('twice before an encode is the same as once', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     foam.reset();
     foam.reset();
     const { frame: recorder, passes } = recordingFrame();
@@ -477,7 +477,7 @@ describe('reset', () => {
   });
 
   it('a rejected encode does not use up the reset', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     foam.reset();
     const { frame: recorder, passes } = recordingFrame();
     expect(() => foam.encode(recorder, -1)).toThrow(RangeError);
@@ -489,7 +489,7 @@ describe('reset', () => {
 
 describe('set', () => {
   it('takes effect at the next encode, for each value', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const other = target(gpu, { size: [64, 64], format: 'rgba16float' });
     foam.set({ threshold: 0.9, softness: 0.1, lifetime: 12, scale: [-1, 2, -3], patchSize: 100, displacement: other });
     expect(foam.patchSize).toBe(100);
@@ -506,7 +506,7 @@ describe('set', () => {
   });
 
   it('changes only what it is given', async () => {
-    const foam = await createOceanFoam(gpu, options({ threshold: 0.7 }));
+    const foam = await createJacobianFoam(gpu, options({ threshold: 0.7 }));
     foam.set({ lifetime: 8 });
     foam.set({});
     const { passes } = run(foam, [0.1]);
@@ -515,7 +515,7 @@ describe('set', () => {
   });
 
   it('does not clear the map, add a pass or flag a reset', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const before = foam.texture;
     const { frame: recorder, passes } = recordingFrame();
     foam.encode(recorder, 0.1);
@@ -529,7 +529,7 @@ describe('set', () => {
   });
 
   it('allows a displacement of another size and a texture in place of a target', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const field = texture(gpu, { kind: '2d', size: [512, 512], format: 'rgba16float', usage: ['texture_binding', 'copy_dst'] });
     foam.set({ displacement: field });
     const { passes } = run(foam, [0.1]);
@@ -539,21 +539,21 @@ describe('set', () => {
   });
 
   it('throws a RangeError that names the field and changes nothing', async () => {
-    const foam = await createOceanFoam(gpu, options());
-    const cases: [Parameters<OceanFoam['set']>[0], RegExp][] = [
-      [{ patchSize: 0 }, /^ocean-foam: patchSize/],
-      [{ patchSize: -5 }, /^ocean-foam: patchSize/],
-      [{ patchSize: Number.NaN }, /^ocean-foam: patchSize/],
-      [{ softness: 0 }, /^ocean-foam: softness/],
-      [{ softness: Infinity }, /^ocean-foam: softness/],
-      [{ lifetime: 0 }, /^ocean-foam: lifetime/],
-      [{ lifetime: -2 }, /^ocean-foam: lifetime/],
-      [{ threshold: Number.NaN }, /^ocean-foam: threshold/],
-      [{ threshold: -Infinity }, /^ocean-foam: threshold/],
-      [{ scale: [1, 2, Number.NaN] }, /^ocean-foam: scale/],
-      [{ scale: [1, 2] as unknown as [number, number, number] }, /^ocean-foam: scale/],
-      [{ displacement: target(gpu, { size: [64, 32], format: 'rgba16float' }) }, /^ocean-foam: displacement/],
-      [{ size: 128 } as never, /^ocean-foam: size/],
+    const foam = await createJacobianFoam(gpu, options());
+    const cases: [Parameters<JacobianFoam['set']>[0], RegExp][] = [
+      [{ patchSize: 0 }, /^jacobian-foam: patchSize/],
+      [{ patchSize: -5 }, /^jacobian-foam: patchSize/],
+      [{ patchSize: Number.NaN }, /^jacobian-foam: patchSize/],
+      [{ softness: 0 }, /^jacobian-foam: softness/],
+      [{ softness: Infinity }, /^jacobian-foam: softness/],
+      [{ lifetime: 0 }, /^jacobian-foam: lifetime/],
+      [{ lifetime: -2 }, /^jacobian-foam: lifetime/],
+      [{ threshold: Number.NaN }, /^jacobian-foam: threshold/],
+      [{ threshold: -Infinity }, /^jacobian-foam: threshold/],
+      [{ scale: [1, 2, Number.NaN] }, /^jacobian-foam: scale/],
+      [{ scale: [1, 2] as unknown as [number, number, number] }, /^jacobian-foam: scale/],
+      [{ displacement: target(gpu, { size: [64, 32], format: 'rgba16float' }) }, /^jacobian-foam: displacement/],
+      [{ size: 128 } as never, /^jacobian-foam: size/],
     ];
     for (const [values, message] of cases) {
       expect(() => foam.set(values)).toThrow(RangeError);
@@ -576,7 +576,7 @@ describe('set', () => {
   });
 
   it('leaves a displacement that vgpu cannot filter to vgpu\'s own error, and changes nothing', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const unfilterable = target(gpu, { size: [256, 256], format: 'r32float' });
     let failure: unknown;
     try {
@@ -596,7 +596,7 @@ describe('set', () => {
   });
 
   it('accepts a size equal to the current one', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     expect(() => foam.set({ size: 256 } as never)).not.toThrow();
     foam.dispose();
   });
@@ -604,7 +604,7 @@ describe('set', () => {
 
 describe('dispose', () => {
   it('releases the effect and both maps', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { passes } = run(foam, [0.1, 0.1]);
     const halves = [passes[0]!.target, passes[1]!.target];
     const destroyed = vi.fn();
@@ -614,7 +614,7 @@ describe('dispose', () => {
   });
 
   it('disposes its effect', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const { frame: recorder } = recordingFrame();
     let effectRecord: { disposed: boolean } | undefined;
     const spyFrame = {
@@ -630,7 +630,7 @@ describe('dispose', () => {
   });
 
   it('does not touch the displacement, and a second dispose does nothing', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     const destroyed = vi.fn();
     displacement.onDestroy(destroyed);
     foam.dispose();
@@ -639,20 +639,20 @@ describe('dispose', () => {
   });
 
   it('makes encode, set, reset and texture throw an error that says it was disposed', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     foam.dispose();
     const { frame: recorder, passes } = recordingFrame();
-    expect(() => foam.encode(recorder, 0.1)).toThrow(/^ocean-foam: encode called after the item was disposed/);
-    expect(() => foam.set({ lifetime: 2 })).toThrow(/^ocean-foam: set called after the item was disposed/);
-    expect(() => foam.reset()).toThrow(/^ocean-foam: reset called after the item was disposed/);
-    expect(() => foam.texture).toThrow(/^ocean-foam: texture called after the item was disposed/);
+    expect(() => foam.encode(recorder, 0.1)).toThrow(/^jacobian-foam: encode called after the item was disposed/);
+    expect(() => foam.set({ lifetime: 2 })).toThrow(/^jacobian-foam: set called after the item was disposed/);
+    expect(() => foam.reset()).toThrow(/^jacobian-foam: reset called after the item was disposed/);
+    expect(() => foam.texture).toThrow(/^jacobian-foam: texture called after the item was disposed/);
     expect(passes).toHaveLength(0);
     expect(foam.size).toBe(256);
     expect(foam.patchSize).toBe(265);
   });
 
   it('is safe after the gpu was disposed first', async () => {
-    const foam = await createOceanFoam(gpu, options());
+    const foam = await createJacobianFoam(gpu, options());
     run(foam, [0.1]);
     gpu.dispose();
     expect(() => foam.dispose()).not.toThrow();
@@ -662,7 +662,7 @@ describe('dispose', () => {
 
 describe('integration with the mock frame', () => {
   it('encodes into a real frame the experience opened: one command encoder, and no frame() of its own', async () => {
-    const foam = await createOceanFoam(gpu, options({ size: 16 }));
+    const foam = await createJacobianFoam(gpu, options({ size: 16 }));
     const instrumentation = getMockGPUDeviceInstrumentation(gpu.gpu);
     const before = instrumentation?.calls.createCommandEncoder ?? 0;
     let written: Target | undefined;
@@ -677,9 +677,9 @@ describe('integration with the mock frame', () => {
   });
 });
 
-describe('oceanFoamLaceUniform', () => {
+describe('jacobianFoamLaceUniform', () => {
   it('defaults to the look of the realistic-ocean example: wind 18 degrees from +x, 0.8 m cells, stretch 1.8, softness 0.09', () => {
-    const value = oceanFoamLaceUniform();
+    const value = jacobianFoamLaceUniform();
     expect(value.windDirection[0]).toBeCloseTo(Math.cos(Math.PI / 10), 12);
     expect(value.windDirection[1]).toBeCloseTo(Math.sin(Math.PI / 10), 12);
     expect({ ...value, windDirection: undefined }).toEqual({
@@ -695,28 +695,28 @@ describe('oceanFoamLaceUniform', () => {
 
   it('has exactly the fields of the WGSL struct, in its order, and a unit wind', () => {
     // The WGSL: windDirection vec2f, cellSize, stretch, softness, three pads (32 bytes).
-    expect(Object.keys(oceanFoamLaceUniform())).toEqual(['windDirection', 'cellSize', 'stretch', 'softness', '_pad0', '_pad1', '_pad2']);
-    expect(Math.hypot(...oceanFoamLaceUniform().windDirection)).toBeCloseTo(1, 12);
+    expect(Object.keys(jacobianFoamLaceUniform())).toEqual(['windDirection', 'cellSize', 'stretch', 'softness', '_pad0', '_pad1', '_pad2']);
+    expect(Math.hypot(...jacobianFoamLaceUniform().windDirection)).toBeCloseTo(1, 12);
   });
 
   it('normalises the wind and keeps its heading', () => {
-    expect(oceanFoamLaceUniform({ windDirection: [3, 4] }).windDirection).toEqual([0.6, 0.8]);
-    expect(oceanFoamLaceUniform({ windDirection: [0, -250] }).windDirection).toEqual([0, -1]);
-    expect(oceanFoamLaceUniform({ windDirection: [-1e-200, 0] }).windDirection).toEqual([-1, 0]);
+    expect(jacobianFoamLaceUniform({ windDirection: [3, 4] }).windDirection).toEqual([0.6, 0.8]);
+    expect(jacobianFoamLaceUniform({ windDirection: [0, -250] }).windDirection).toEqual([0, -1]);
+    expect(jacobianFoamLaceUniform({ windDirection: [-1e-200, 0] }).windDirection).toEqual([-1, 0]);
     const unit: [number, number] = [Math.cos(Math.PI / 10), Math.sin(Math.PI / 10)];
-    const again = oceanFoamLaceUniform({ windDirection: unit }).windDirection;
+    const again = jacobianFoamLaceUniform({ windDirection: unit }).windDirection;
     // An example that passes its own unit wind through this must not move it by more than float32 rounding.
     expect(Math.fround(again[0])).toBe(Math.fround(unit[0]));
     expect(Math.fround(again[1])).toBe(Math.fround(unit[1]));
   });
 
   it('takes every option, and each one alone changes only its own field', () => {
-    const base = oceanFoamLaceUniform();
-    expect(oceanFoamLaceUniform({ cellSize: 2 })).toEqual({ ...base, cellSize: 2 });
-    expect(oceanFoamLaceUniform({ stretch: 3 })).toEqual({ ...base, stretch: 3 });
-    expect(oceanFoamLaceUniform({ stretch: 1 })).toEqual({ ...base, stretch: 1 });
-    expect(oceanFoamLaceUniform({ softness: 0.5 })).toEqual({ ...base, softness: 0.5 });
-    expect(oceanFoamLaceUniform({ cellSize: 2, stretch: 3, softness: 0.5, windDirection: [0, 2] })).toEqual({
+    const base = jacobianFoamLaceUniform();
+    expect(jacobianFoamLaceUniform({ cellSize: 2 })).toEqual({ ...base, cellSize: 2 });
+    expect(jacobianFoamLaceUniform({ stretch: 3 })).toEqual({ ...base, stretch: 3 });
+    expect(jacobianFoamLaceUniform({ stretch: 1 })).toEqual({ ...base, stretch: 1 });
+    expect(jacobianFoamLaceUniform({ softness: 0.5 })).toEqual({ ...base, softness: 0.5 });
+    expect(jacobianFoamLaceUniform({ cellSize: 2, stretch: 3, softness: 0.5, windDirection: [0, 2] })).toEqual({
       windDirection: [0, 1],
       cellSize: 2,
       stretch: 3,
@@ -729,14 +729,14 @@ describe('oceanFoamLaceUniform', () => {
 
   it('does not change or keep the array it was given, and returns a new value each time', () => {
     const wind: [number, number] = [3, 4];
-    const a = oceanFoamLaceUniform({ windDirection: wind });
+    const a = jacobianFoamLaceUniform({ windDirection: wind });
     expect(wind).toEqual([3, 4]);
     a.windDirection[0] = 9;
-    expect(oceanFoamLaceUniform({ windDirection: wind }).windDirection).toEqual([0.6, 0.8]);
-    expect(oceanFoamLaceUniform().windDirection).not.toBe(oceanFoamLaceUniform().windDirection);
+    expect(jacobianFoamLaceUniform({ windDirection: wind }).windDirection).toEqual([0.6, 0.8]);
+    expect(jacobianFoamLaceUniform().windDirection).not.toBe(jacobianFoamLaceUniform().windDirection);
   });
 
-  it('throws a RangeError that starts with "ocean-foam:" and names the option, for each wrong value', () => {
+  it('throws a RangeError that starts with "jacobian-foam:" and names the option, for each wrong value', () => {
     const wrong: [Partial<Record<'windDirection' | 'cellSize' | 'stretch' | 'softness', unknown>>, RegExp][] = [
       [{ windDirection: [0, 0] }, /windDirection/],
       [{ windDirection: [-0, 0] }, /windDirection/],
@@ -761,15 +761,15 @@ describe('oceanFoamLaceUniform', () => {
       [{ softness: Number.POSITIVE_INFINITY }, /softness/],
     ];
     for (const [options, name] of wrong) {
-      const call = () => oceanFoamLaceUniform(options as never);
+      const call = () => jacobianFoamLaceUniform(options as never);
       expect(call, JSON.stringify(options)).toThrow(RangeError);
-      expect(call, JSON.stringify(options)).toThrow(/^ocean-foam: /);
+      expect(call, JSON.stringify(options)).toThrow(/^jacobian-foam: /);
       expect(call, JSON.stringify(options)).toThrow(name);
     }
   });
 
   it('accepts the edges: stretch exactly 1, a tiny positive cellSize and softness, a very small non-zero wind', () => {
-    expect(() => oceanFoamLaceUniform({ stretch: 1, cellSize: Number.MIN_VALUE, softness: Number.MIN_VALUE })).not.toThrow();
-    expect(oceanFoamLaceUniform({ windDirection: [1e-300, 1e-300] }).windDirection[0]).toBeCloseTo(Math.SQRT1_2, 12);
+    expect(() => jacobianFoamLaceUniform({ stretch: 1, cellSize: Number.MIN_VALUE, softness: Number.MIN_VALUE })).not.toThrow();
+    expect(jacobianFoamLaceUniform({ windDirection: [1e-300, 1e-300] }).windDirection[0]).toBeCloseTo(Math.SQRT1_2, 12);
   });
 });

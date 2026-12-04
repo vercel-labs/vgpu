@@ -1,5 +1,5 @@
 /**
- * Ocean foam wiring: the render targets and the one pass around `ocean-foam.wgsl`.
+ * Jacobian foam wiring: the render targets and the one pass around `jacobian-foam.wgsl`.
  *
  * Where foam appears: J. Tessendorf, "Simulating Ocean Water", SIGGRAPH course notes 2001/2004,
  * section 4.6 (https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf): the
@@ -20,7 +20,7 @@
  * the clock, never presents and never submits on its own. `encode` adds exactly one render pass to
  * the frame it is given.
  *
- * `oceanFoamLaceUniform` fills the uniform of the WGSL function `oceanFoamLace`, which wears the
+ * `jacobianFoamLaceUniform` fills the uniform of the WGSL function `jacobianFoamLace`, which wears the
  * density this map holds into foam with threads and holes. The look is this repository's own design,
  * tuned by eye; its cell noise is S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996.
  */
@@ -29,7 +29,7 @@ import type { Effect, Frame, Gpu, PingPongTargets, Target, Texture } from 'vgpu'
 
 import accumulateShader from './passes/accumulate.wgsl';
 
-export interface OceanFoamOptions {
+export interface JacobianFoamOptions {
   /** A texture or target whose `rgb` is the unscaled displacement of the patch. Square, filterable, repeats. */
   displacement: Target | Texture;
   /** Side of the patch of sea the displacement covers, in metres. Above 0. */
@@ -49,7 +49,7 @@ export interface OceanFoamOptions {
   lifetime?: number;
 }
 
-export interface OceanFoam {
+export interface JacobianFoam {
   /**
    * Adds one render pass to `frame`: the next foam map from the previous one and the displacement.
    * `deltaSeconds` is the time since the previous `encode`, finite and at least 0 (0 leaves the
@@ -63,7 +63,7 @@ export interface OceanFoam {
    * fades at the current `lifetime`. After a new `displacement`, `patchSize` or `scale`, call
    * `reset()` when the old foam must not show. Takes effect at the next `encode`.
    */
-  set(values: Partial<Omit<OceanFoamOptions, 'size'>>): void;
+  set(values: Partial<Omit<JacobianFoamOptions, 'size'>>): void;
   /** Encodes nothing. The next `encode` treats the previous map as empty; `texture` keeps the old map until then. */
   reset(): void;
   /** Releases both maps and the pass. Calling it again does nothing. Call it after the frame that used it was submitted. */
@@ -91,7 +91,7 @@ const FORMAT = 'rg16float' as const;
  * Creates the pair of maps and compiles the pass. Resolves once the pass is compiled, so the first
  * `encode` can run inside a frame. Rejects with a `RangeError` for a wrong option.
  */
-export async function createOceanFoam(gpu: Gpu, options: OceanFoamOptions): Promise<OceanFoam> {
+export async function createJacobianFoam(gpu: Gpu, options: JacobianFoamOptions): Promise<JacobianFoam> {
   const size = options.size ?? DEFAULT_SIZE;
   assertSize(size);
   assertDisplacement(options.displacement);
@@ -114,11 +114,11 @@ export async function createOceanFoam(gpu: Gpu, options: OceanFoamOptions): Prom
     addressModeV: 'repeat',
   });
 
-  const pair: PingPongTargets = pingPong(gpu, size, size, { format: FORMAT, label: 'ocean-foam' });
+  const pair: PingPongTargets = pingPong(gpu, size, size, { format: FORMAT, label: 'jacobian-foam' });
   let accumulate: Effect | undefined;
   try {
     accumulate = effect(gpu, accumulateShader, {
-      label: 'ocean-foam-accumulate',
+      label: 'jacobian-foam-accumulate',
       set: {
         params: params(0, false),
         displacement,
@@ -154,14 +154,14 @@ export async function createOceanFoam(gpu: Gpu, options: OceanFoamOptions): Prom
   }
 
   function live(where: string): void {
-    if (disposed) throw new Error(`ocean-foam: ${where} called after the item was disposed.`);
+    if (disposed) throw new Error(`jacobian-foam: ${where} called after the item was disposed.`);
   }
 
   return {
     encode(frame, deltaSeconds) {
       live('encode');
       if (typeof deltaSeconds !== 'number' || !Number.isFinite(deltaSeconds) || deltaSeconds < 0) {
-        throw new RangeError(`ocean-foam: deltaSeconds must be a finite number of seconds, 0 or more, got ${deltaSeconds}.`);
+        throw new RangeError(`jacobian-foam: deltaSeconds must be a finite number of seconds, 0 or more, got ${deltaSeconds}.`);
       }
       // A target the caller resized after `set` may no longer be square.
       assertDisplacement(displacement);
@@ -175,7 +175,7 @@ export async function createOceanFoam(gpu: Gpu, options: OceanFoamOptions): Prom
       live('set');
       // Validate everything before applying anything, so a bad value changes nothing.
       if ('size' in values && (values as { size?: unknown }).size !== undefined && (values as { size?: unknown }).size !== size) {
-        throw new RangeError(`ocean-foam: size cannot be changed after creation (it is ${size}).`);
+        throw new RangeError(`jacobian-foam: size cannot be changed after creation (it is ${size}).`);
       }
       if (values.displacement !== undefined) assertDisplacement(values.displacement);
       if (values.patchSize !== undefined) assertPatchSize(values.patchSize);
@@ -216,8 +216,8 @@ export async function createOceanFoam(gpu: Gpu, options: OceanFoamOptions): Prom
   };
 }
 
-/** Options of `oceanFoamLaceUniform`; every one is optional. */
-export interface OceanFoamLaceOptions {
+/** Options of `jacobianFoamLaceUniform`; every one is optional. */
+export interface JacobianFoamLaceOptions {
   /** Direction the wind blows towards, world [x, z]; normalised for you. Not [0, 0]. Default [cos 18deg, sin 18deg]. */
   windDirection: readonly [number, number];
   /** Metres across one cell of the lace. Above 0. Default 0.8. */
@@ -228,8 +228,8 @@ export interface OceanFoamLaceOptions {
   softness: number;
 }
 
-/** The value for a uniform of type `OceanFoamLace` (see `ocean-foam.wgsl`). */
-export interface OceanFoamLaceValue {
+/** The value for a uniform of type `JacobianFoamLace` (see `jacobian-foam.wgsl`). */
+export interface JacobianFoamLaceValue {
   windDirection: [number, number];
   cellSize: number;
   stretch: number;
@@ -245,12 +245,12 @@ const LACE_STRETCH = 1.8;
 const LACE_SOFTNESS = 0.09;
 
 /**
- * The value `set()` accepts for a uniform of type `OceanFoamLace`: what `oceanFoamLace` needs to
+ * The value `set()` accepts for a uniform of type `JacobianFoamLace`: what `jacobianFoamLace` needs to
  * wear a foam density into lace. Defaults are the look of the `realistic-ocean` example. Throws a
- * `RangeError` (`ocean-foam: ...`) for a zero wind, a non-finite number, `cellSize` or `softness`
+ * `RangeError` (`jacobian-foam: ...`) for a zero wind, a non-finite number, `cellSize` or `softness`
  * not above 0, or `stretch` below 1.
  */
-export function oceanFoamLaceUniform(options: Partial<OceanFoamLaceOptions> = {}): OceanFoamLaceValue {
+export function jacobianFoamLaceUniform(options: Partial<JacobianFoamLaceOptions> = {}): JacobianFoamLaceValue {
   // Only `undefined` selects the default: a `null` is a mistake and is reported below.
   const wind = options.windDirection === undefined ? LACE_WIND : options.windDirection;
   const cellSize = options.cellSize === undefined ? LACE_CELL_SIZE : options.cellSize;
@@ -266,20 +266,20 @@ export function oceanFoamLaceUniform(options: Partial<OceanFoamLaceOptions> = {}
     !Number.isFinite(array[0]) ||
     !Number.isFinite(array[1])
   ) {
-    throw new RangeError(`ocean-foam: windDirection must be two finite numbers [x, z], got ${describe(wind)}.`);
+    throw new RangeError(`jacobian-foam: windDirection must be two finite numbers [x, z], got ${describe(wind)}.`);
   }
   const length = Math.hypot(wind[0], wind[1]);
   if (!(length > 0) || !Number.isFinite(length)) {
-    throw new RangeError(`ocean-foam: windDirection must not be zero, got ${describe(wind)}.`);
+    throw new RangeError(`jacobian-foam: windDirection must not be zero, got ${describe(wind)}.`);
   }
   if (!isFiniteNumber(cellSize) || cellSize <= 0) {
-    throw new RangeError(`ocean-foam: cellSize must be a finite number of metres above 0, got ${cellSize}.`);
+    throw new RangeError(`jacobian-foam: cellSize must be a finite number of metres above 0, got ${cellSize}.`);
   }
   if (!isFiniteNumber(stretch) || stretch < 1) {
-    throw new RangeError(`ocean-foam: stretch must be a finite number of at least 1, got ${stretch}.`);
+    throw new RangeError(`jacobian-foam: stretch must be a finite number of at least 1, got ${stretch}.`);
   }
   if (!isFiniteNumber(softness) || softness <= 0) {
-    throw new RangeError(`ocean-foam: softness must be a finite number above 0, got ${softness}.`);
+    throw new RangeError(`jacobian-foam: softness must be a finite number above 0, got ${softness}.`);
   }
   return {
     windDirection: [wind[0] / length, wind[1] / length],
@@ -313,7 +313,7 @@ function copyScale(value: readonly [number, number, number]): [number, number, n
     array.length !== 3 ||
     !Array.from(array as ArrayLike<unknown>).every((component) => typeof component === 'number' && Number.isFinite(component))
   ) {
-    throw new RangeError(`ocean-foam: scale must be three finite numbers [sx, sy, sz], got ${describe(value)}.`);
+    throw new RangeError(`jacobian-foam: scale must be three finite numbers [sx, sy, sz], got ${describe(value)}.`);
   }
   return [value[0], value[1], value[2]];
 }
@@ -321,38 +321,38 @@ function copyScale(value: readonly [number, number, number]): [number, number, n
 function assertDisplacement(value: Target | Texture): void {
   const dimensions = (value as { size?: ArrayLike<number> } | null | undefined)?.size;
   if (!dimensions || typeof dimensions.length !== 'number' || dimensions.length < 2) {
-    throw new RangeError('ocean-foam: displacement must be a texture or a target.');
+    throw new RangeError('jacobian-foam: displacement must be a texture or a target.');
   }
   if (!Number.isInteger(dimensions[0]) || dimensions[0]! < 1 || dimensions[0] !== dimensions[1]) {
-    throw new RangeError(`ocean-foam: displacement must be square, got ${dimensions[0]} x ${dimensions[1]}.`);
+    throw new RangeError(`jacobian-foam: displacement must be square, got ${dimensions[0]} x ${dimensions[1]}.`);
   }
 }
 
 function assertSize(value: number): void {
   if (!Number.isInteger(value) || value < MIN_SIZE || value > MAX_SIZE) {
-    throw new RangeError(`ocean-foam: size must be an integer from ${MIN_SIZE} to ${MAX_SIZE}, got ${value}.`);
+    throw new RangeError(`jacobian-foam: size must be an integer from ${MIN_SIZE} to ${MAX_SIZE}, got ${value}.`);
   }
 }
 
 function assertPatchSize(value: number): void {
   if (!isFiniteNumber(value) || value <= 0) {
-    throw new RangeError(`ocean-foam: patchSize must be a finite number above 0, got ${value}.`);
+    throw new RangeError(`jacobian-foam: patchSize must be a finite number above 0, got ${value}.`);
   }
 }
 
 function assertThreshold(value: number): void {
-  if (!isFiniteNumber(value)) throw new RangeError(`ocean-foam: threshold must be a finite number, got ${value}.`);
+  if (!isFiniteNumber(value)) throw new RangeError(`jacobian-foam: threshold must be a finite number, got ${value}.`);
 }
 
 function assertSoftness(value: number): void {
   if (!isFiniteNumber(value) || value <= 0) {
-    throw new RangeError(`ocean-foam: softness must be a finite number above 0, got ${value}.`);
+    throw new RangeError(`jacobian-foam: softness must be a finite number above 0, got ${value}.`);
   }
 }
 
 function assertLifetime(value: number): void {
   if (!isFiniteNumber(value) || value <= 0) {
-    throw new RangeError(`ocean-foam: lifetime must be a finite number of seconds above 0, got ${value}.`);
+    throw new RangeError(`jacobian-foam: lifetime must be a finite number of seconds above 0, got ${value}.`);
   }
 }
 

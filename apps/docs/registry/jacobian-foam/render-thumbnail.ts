@@ -1,5 +1,5 @@
 /**
- * The card of `ocean-foam`: one frame of its page, the foam map in grey after the demo's history of 5
+ * The card of `jacobian-foam`: one frame of its page, the foam map in grey after the demo's history of 5
  * simulated seconds (`meta.thumb.warmupFrames` frames at 60 per second; `demo/foam-view.ts`, the drawing
  * the page uses). Pre-rendered and committed (`pnpm --filter docs registry:thumbs`). The lit sea with
  * the foam on it is still drawn by `demo/picture.ts` for `demo/render.ts`.

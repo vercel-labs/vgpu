@@ -1,5 +1,5 @@
 /**
- * CPU reference of `ocean-foam`, written from `contract.md` sections 2 and 5 only (float64; the
+ * CPU reference of `jacobian-foam`, written from `contract.md` sections 2 and 5 only (float64; the
  * WGSL of this item was not read to write it). The GPU tests compare the shader with it.
  *
  * A displacement field is read back as texel values (`Field`): `data[(j * width + i) * stride + c]`,

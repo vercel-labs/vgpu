@@ -1,6 +1,6 @@
 // Water of the realistic-ocean example: one static disc of rings around the camera, displaced by
 // the swell and wave cascades of fft-ocean and shaded per pixel with all three cascades by
-// ocean-shading, plus a subsurface glow through backlit crests, ocean-foam's whitecaps worn into
+// ocean-shading, plus a subsurface glow through backlit crests, jacobian-foam's whitecaps worn into
 // lace, bubbles under the foam, the sky's (and its clouds') reflection and a haze to the horizon.
 //
 // Draw 6 * RINGS * SEGMENTS vertices, no vertex buffers, cull "none", reversed-z depth
@@ -9,7 +9,7 @@
 // sea is less than a tenth of a pixel below the horizon at a camera height of 4 m.
 import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, realisticOceanGlow, realisticOceanSurface } from "../realistic-ocean.wgsl";
 import { FftOceanCascades, fftOceanCascadesDisplacement, fftOceanCascadesFadeRange, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
-import { OceanFoamLace, oceanFoamLace, oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
+import { JacobianFoamLace, jacobianFoamLace, jacobianFoamSample } from "../../jacobian-foam/jacobian-foam.wgsl";
 import { OceanShading, OceanShadingLight, oceanShadingFresnel, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
 import { SkyViewLut, skyViewLutAmbient, skyViewLutHorizonBlend, skyViewLutLuminance, skyViewLutSunLight } from "../../sky-view-lut/sky-view-lut.wgsl";
 
@@ -35,7 +35,7 @@ const WHITECAP: f32 = 6.0;
 @group(0) @binding(10) var transmittance: texture_2d<f32>;
 @group(0) @binding(11) var skyView: texture_2d<f32>;
 @group(0) @binding(12) var skySampler: sampler;
-@group(0) @binding(13) var<uniform> lace: OceanFoamLace;
+@group(0) @binding(13) var<uniform> lace: JacobianFoamLace;
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -93,9 +93,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let n = surface.normal;
   let sunDirection = normalize(sky.sunDirection);
 
-  // Foam density: the ocean-foam map (swell breaking and its trail) and this instant's compression
+  // Foam density: the jacobian-foam map (swell breaking and its trail) and this instant's compression
   // of all drawn cascades (the shorter waves cresting).
-  let mapFoam = oceanFoamSample(foamMap, foamSampler, sea.patchSizes.x, in.rest);
+  let mapFoam = jacobianFoamSample(foamMap, foamSampler, sea.patchSizes.x, in.rest);
   // The compression of the swell and waves only: the amplified ripples would fold everywhere.
   let crests = fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, vec3f(surface.weights.xy, 0.0), in.rest);
   let instant = saturate((0.9 - crests.foam) / 0.14);
@@ -107,7 +107,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   // but the foam behind it is still squeezed into a pixel row.
   let flatLong = ax * distance / max(scene.cameraPosition.y, 1.0);
   let spread = min(1.0, WHITECAP / max(long, flatLong));
-  let foam = oceanFoamLace(lace, density, in.rest, sqrt(footprint * long)) * spread * (1.0 - smoothstep(800.0, 3000.0, distance));
+  let foam = jacobianFoamLace(lace, density, in.rest, sqrt(footprint * long)) * spread * (1.0 - smoothstep(800.0, 3000.0, distance));
 
   var material = shading;
   material.roughness = surface.roughness;

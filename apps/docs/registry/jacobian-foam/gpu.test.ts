@@ -1,5 +1,5 @@
 /**
- * Maths tests of `ocean-foam` on the native adapter. Every expected value comes from `reference.ts`
+ * Maths tests of `jacobian-foam` on the native adapter. Every expected value comes from `reference.ts`
  * (written from `contract.md` only, not from the WGSL) on the texel values read back from the
  * textures the test uploaded. `sample-probe.wgsl` runs the exported WGSL functions one by one.
  * Skipped with a message when no native adapter can be acquired.
@@ -9,7 +9,7 @@ import { effect, frame, init, sampler, target, texture } from 'vgpu/node';
 import type { Target, Texture } from 'vgpu';
 
 import { createFftOcean } from '../fft-ocean/fft-ocean';
-import { createOceanFoam, oceanFoamLaceUniform, type OceanFoam, type OceanFoamLaceOptions, type OceanFoamOptions } from './ocean-foam';
+import { createJacobianFoam, jacobianFoamLaceUniform, type JacobianFoam, type JacobianFoamLaceOptions, type JacobianFoamOptions } from './jacobian-foam';
 import {
   accumulateStep,
   coverageMap,
@@ -138,7 +138,7 @@ async function readFoam(foam: { texture: Target; size: number }): Promise<Float6
   return out;
 }
 
-const step = (g: NodeGpu, foam: OceanFoam, deltaSeconds: number): void => {
+const step = (g: NodeGpu, foam: JacobianFoam, deltaSeconds: number): void => {
   frame(g, (current) => foam.encode(current, deltaSeconds));
 };
 
@@ -156,7 +156,7 @@ const firstDifference = (a: ArrayLike<number>, b: ArrayLike<number>): number => 
 };
 
 interface Track {
-  readonly foam: OceanFoam;
+  readonly foam: JacobianFoam;
   readonly parameters: FoamParameters;
 }
 
@@ -164,11 +164,11 @@ interface Track {
 async function createFoam(
   g: NodeGpu,
   displacement: Target | Texture,
-  options: Partial<OceanFoamOptions> & { patchSize?: number } = {},
+  options: Partial<JacobianFoamOptions> & { patchSize?: number } = {},
 ): Promise<Track> {
   const patchSize = options.patchSize ?? 256;
   const scale = (options.scale ?? SCALE) as Scale;
-  const foam = await createOceanFoam(g, { displacement, patchSize, scale, ...options });
+  const foam = await createJacobianFoam(g, { displacement, patchSize, scale, ...options });
   return {
     foam,
     parameters: {
@@ -181,13 +181,13 @@ async function createFoam(
   };
 }
 
-const crossed = (g: NodeGpu) => upload(g, crossedSineField(256), 'ocean-foam-test-crossed');
+const crossed = (g: NodeGpu) => upload(g, crossedSineField(256), 'jacobian-foam-test-crossed');
 const worked = (g: NodeGpu) =>
-  upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 0.8, scaleComponent: -14 }), 'ocean-foam-test-worked');
+  upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 0.8, scaleComponent: -14 }), 'jacobian-foam-test-worked');
 /** A field that folds over a wide area: J = 1 + 2 cos(k x) goes down to -1, so c = 1 on a large part of the map. */
 const folding = (g: NodeGpu) =>
-  upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 2, scaleComponent: -14 }), 'ocean-foam-test-folding');
-const flat = (g: NodeGpu, width = 256) => upload(g, flatField(width), 'ocean-foam-test-flat');
+  upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 2, scaleComponent: -14 }), 'jacobian-foam-test-folding');
+const flat = (g: NodeGpu, width = 256) => upload(g, flatField(width), 'jacobian-foam-test-flat');
 
 describe('the instant coverage after one encode with deltaSeconds 0', () => {
   mathTest('the worked values of the contract: texel 15 has coverage 0.8955 and texel 0 has none, on the whole map as the reference says', async (g) => {
@@ -198,7 +198,7 @@ describe('the instant coverage after one encode with deltaSeconds 0', () => {
       const map = await readFoam(foam);
       const want = coverageMap(input.field, parameters, 256);
       const error = maxDifference(map, want);
-      console.info(`ocean-foam worked sine: max |map - reference| ${error.toExponential(2)}; texel 15 ${map[9 * 256 + 15]!.toFixed(6)} (hand value 0.895514), texel 0 ${map[9 * 256]!}`);
+      console.info(`jacobian-foam worked sine: max |map - reference| ${error.toExponential(2)}; texel 15 ${map[9 * 256 + 15]!.toFixed(6)} (hand value 0.895514), texel 0 ${map[9 * 256]!}`);
       expect(error).toBeLessThan(coverageTolerance(J_EXACT, 0.325));
       // The hand values, with room for the half-float rounding of the uploaded texels.
       expect(Math.abs(want[9 * 256 + 15]! - 0.895514)).toBeLessThan(5e-3);
@@ -228,7 +228,7 @@ describe('the instant coverage after one encode with deltaSeconds 0', () => {
         const tolerance = coverageTolerance(J_EXACT, parameters.softness);
         const partial = want.filter((v) => v > 0.02 && v < 0.98).length / want.length;
         console.info(
-          `ocean-foam crossed (${name}): max |map - reference| ${error.toExponential(2)} (tolerance ${tolerance.toExponential(2)}), mean ${mean(map).toFixed(4)} vs ${mean(want).toFixed(4)}, partial coverage on ${(100 * partial).toFixed(1)}%`,
+          `jacobian-foam crossed (${name}): max |map - reference| ${error.toExponential(2)} (tolerance ${tolerance.toExponential(2)}), mean ${mean(map).toFixed(4)} vs ${mean(want).toFixed(4)}, partial coverage on ${(100 * partial).toFixed(1)}%`,
         );
         expect(mean(want)).toBeGreaterThan(0.02); // not trivially empty
         expect(error).toBeLessThan(tolerance);
@@ -272,7 +272,7 @@ describe('the instant coverage after one encode with deltaSeconds 0', () => {
       data[i + 2] = z.data[i + 2]!;
       data[i + 3] = 1;
     }
-    const input = await upload(g, { data, width: 256, stride: 4 }, 'ocean-foam-test-seam');
+    const input = await upload(g, { data, width: 256, stride: 4 }, 'jacobian-foam-test-seam');
     const { foam, parameters } = await createFoam(g, input.texture);
     try {
       step(g, foam, 0);
@@ -286,7 +286,7 @@ describe('the instant coverage after one encode with deltaSeconds 0', () => {
         [255, 255],
       ] as const;
       const values = corners.map(([i, j]) => at(map, i, j));
-      console.info(`ocean-foam seam: corner texels ${values.map((v) => v.toFixed(4)).join(', ')}; reference ${corners.map(([i, j]) => at(want, i, j).toFixed(4)).join(', ')}`);
+      console.info(`jacobian-foam seam: corner texels ${values.map((v) => v.toFixed(4)).join(', ')}; reference ${corners.map(([i, j]) => at(want, i, j).toFixed(4)).join(', ')}`);
       expect(maxDifference(map, want)).toBeLessThan(coverageTolerance(J_EXACT, 0.325));
       for (const value of values) {
         expect(value).toBeGreaterThan(0.9);
@@ -330,14 +330,14 @@ describe('displacement textures of another size', () => {
   ];
   for (const { name, displacement, patchSize, size } of cases) {
     mathTest(`${name}: the map is the reference's coverage within the filtered tolerance`, async (g) => {
-      const input = await upload(g, crossedSineField(displacement, GENTLE), 'ocean-foam-test-other-size');
+      const input = await upload(g, crossedSineField(displacement, GENTLE), 'jacobian-foam-test-other-size');
       const { foam, parameters } = await createFoam(g, input.texture, { patchSize, size });
       try {
         step(g, foam, 0);
         const map = await readFoam(foam);
         const want = coverageMap(input.field, parameters, size);
         const error = maxDifference(map, want);
-        console.info(`ocean-foam ${name}: max |map - reference| ${error.toExponential(2)}, mean ${mean(map).toFixed(4)} vs ${mean(want).toFixed(4)}`);
+        console.info(`jacobian-foam ${name}: max |map - reference| ${error.toExponential(2)}, mean ${mean(map).toFixed(4)} vs ${mean(want).toFixed(4)}`);
         expect(mean(want)).toBeGreaterThan(0.02);
         expect(error).toBeLessThan(coverageTolerance(J_FILTERED, 0.325));
       } finally {
@@ -348,7 +348,7 @@ describe('displacement textures of another size', () => {
 
   mathTest('set({ displacement }) with a texture of another size: d is taken from the new width at the next encode', async (g) => {
     const big = await crossed(g);
-    const small = await upload(g, crossedSineField(128, GENTLE), 'ocean-foam-test-small');
+    const small = await upload(g, crossedSineField(128, GENTLE), 'jacobian-foam-test-small');
     const { foam, parameters } = await createFoam(g, big.texture, { patchSize: 200 });
     try {
       step(g, foam, 0);
@@ -388,7 +388,7 @@ describe('the fade', () => {
       const map = await readFoam(foam);
       const values = full.map((index) => map[index]!);
       const worst = Math.max(...values.map((v) => Math.abs(v - Math.exp(-0.25))));
-      console.info(`ocean-foam fade, 60 steps: ${mean(values).toFixed(5)} (want ${Math.exp(-0.25).toFixed(5)}), worst ${worst.toExponential(2)}`);
+      console.info(`jacobian-foam fade, 60 steps: ${mean(values).toFixed(5)} (want ${Math.exp(-0.25).toFixed(5)}), worst ${worst.toExponential(2)}`);
       expect(worst).toBeLessThan(2e-3);
       // Texels without any foam stay at 0.
       let stray = 0;
@@ -418,7 +418,7 @@ describe('the fade', () => {
         const values = full.map((index) => map[index]!);
         const want = Math.exp(-(steps * delta) / lifetime);
         const worst = Math.max(...values.map((v) => Math.abs(v / want - 1)));
-        console.info(`ocean-foam fade rate, ${steps} steps of ${delta.toFixed(5)} s, lifetime ${lifetime}: mean ${mean(values).toFixed(5)}, want ${want.toFixed(5)}, mean error ${((mean(values) / want - 1) * 100).toFixed(3)}%, worst ${(worst * 100).toFixed(3)}%`);
+        console.info(`jacobian-foam fade rate, ${steps} steps of ${delta.toFixed(5)} s, lifetime ${lifetime}: mean ${mean(values).toFixed(5)}, want ${want.toFixed(5)}, mean error ${((mean(values) / want - 1) * 100).toFixed(3)}%, worst ${(worst * 100).toFixed(3)}%`);
         expect(want).toBeCloseTo(0.08208, 4);
         expect(Math.abs(mean(values) / want - 1)).toBeLessThan(0.005);
         expect(worst).toBeLessThan(0.005);
@@ -447,8 +447,8 @@ describe('the fade', () => {
 
   mathTest('max keeps old foam where the new coverage is lower, and takes the new where it is higher (dt 0 and dt > 0)', async (g) => {
     // Two fields: the second is the first moved by half a wave, so their folds are in different places.
-    const a = await upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 1.1, scaleComponent: SCALE[0] }), 'ocean-foam-test-max-a');
-    const b = await upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 1.1, scaleComponent: SCALE[0], phase: Math.PI / 2 }), 'ocean-foam-test-max-b');
+    const a = await upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 1.1, scaleComponent: SCALE[0] }), 'jacobian-foam-test-max-a');
+    const b = await upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 1.1, scaleComponent: SCALE[0], phase: Math.PI / 2 }), 'jacobian-foam-test-max-b');
     const { foam, parameters } = await createFoam(g, a.texture);
     try {
       const sequence: { input: Uploaded; dt: number }[] = [
@@ -466,7 +466,7 @@ describe('the fade', () => {
         want = accumulateStep(want, input.field, parameters, 256, dt);
         const map = await readFoam(foam);
         const error = maxDifference(map, want);
-        console.info(`ocean-foam max step ${++checked} (dt ${dt}): max |map - reference| ${error.toExponential(2)}, mean ${mean(map).toFixed(4)}`);
+        console.info(`jacobian-foam max step ${++checked} (dt ${dt}): max |map - reference| ${error.toExponential(2)}, mean ${mean(map).toFixed(4)}`);
         expect(error).toBeLessThan(coverageTolerance(J_EXACT, 0.325) * 2);
       }
     } finally {
@@ -488,7 +488,7 @@ describe('the fade', () => {
       });
       const map = await readFoam(foam);
       const worst = Math.max(...full.map((index) => Math.abs(map[index]! - Math.exp(-1.5))));
-      console.info(`ocean-foam two encodes in a frame (dt 4 then 2): worst ${worst.toExponential(2)} from exp(-1.5)`);
+      console.info(`jacobian-foam two encodes in a frame (dt 4 then 2): worst ${worst.toExponential(2)} from exp(-1.5)`);
       expect(worst).toBeLessThan(2e-3);
     } finally {
       foam.dispose();
@@ -527,7 +527,7 @@ describe('the fade', () => {
 describe('reset', () => {
   mathTest('reset encodes nothing: texture keeps the old map until the next encode, whose result is the coverage alone', async (g) => {
     const a = await crossed(g);
-    const b = await upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 1.1, scaleComponent: SCALE[0], phase: Math.PI / 2 }), 'ocean-foam-test-reset-b');
+    const b = await upload(g, sineField({ width: 256, patchSize: 256, waves: 8, slope: 1.1, scaleComponent: SCALE[0], phase: Math.PI / 2 }), 'jacobian-foam-test-reset-b');
     const quiet = await flat(g);
     const { foam, parameters } = await createFoam(g, a.texture);
     try {
@@ -637,7 +637,7 @@ describe('the exported WGSL functions, one by one, through sample-probe.wgsl', (
     overrides: Partial<ProbeParameters>,
   ): Promise<Float32Array> {
     const output = target(g, { size: [PROBES, PROBES], format: 'rgba32float' });
-    const probe = effect(g, probeShader, { label: 'ocean-foam-sample-probe' });
+    const probe = effect(g, probeShader, { label: 'jacobian-foam-sample-probe' });
     try {
       probe.set({ ...inputs, probe: { ...defaults, ...overrides, _pad: 0 } });
       frame(g, (current) => current.pass(output, probe));
@@ -659,8 +659,8 @@ describe('the exported WGSL functions, one by one, through sample-probe.wgsl', (
     { name: 'a 128 texel displacement of a 200 m patch', width: 128, patchSize: 200, origin: 0.9, stride: 3.9, tolerance: J_FILTERED, gain: GENTLE },
   ];
   for (const { name, width, patchSize, origin, stride, tolerance, gain } of jacobianCases) {
-    mathTest(`oceanFoamJacobian ${name}: within ${tolerance} of the reference, and oceanFoamCoverage of it`, async (g) => {
-      const input = await upload(g, crossedSineField(width, gain), 'ocean-foam-probe-field');
+    mathTest(`jacobianFoamJacobian ${name}: within ${tolerance} of the reference, and jacobianFoamCoverage of it`, async (g) => {
+      const input = await upload(g, crossedSineField(width, gain), 'jacobian-foam-probe-field');
       const { foam } = await createFoam(g, input.texture, { patchSize, size: 16 });
       try {
         step(g, foam, 0);
@@ -685,7 +685,7 @@ describe('the exported WGSL functions, one by one, through sample-probe.wgsl', (
             highest = Math.max(highest, want);
           }
         }
-        console.info(`oceanFoamJacobian ${name}: max |J - reference| ${worst.toExponential(2)} (tolerance ${tolerance}); J in [${lowest.toFixed(2)}, ${highest.toFixed(2)}]; coverage from the GPU's J ${worstCoverage.toExponential(2)}`);
+        console.info(`jacobianFoamJacobian ${name}: max |J - reference| ${worst.toExponential(2)} (tolerance ${tolerance}); J in [${lowest.toFixed(2)}, ${highest.toFixed(2)}]; coverage from the GPU's J ${worstCoverage.toExponential(2)}`);
         expect(highest - lowest).toBeGreaterThan(0.8); // not a flat field
         expect(worst).toBeLessThan(tolerance);
         expect(worstCoverage).toBeLessThan(2e-6);
@@ -695,7 +695,7 @@ describe('the exported WGSL functions, one by one, through sample-probe.wgsl', (
     });
   }
 
-  mathTest('oceanFoamCoverage, oceanFoamFade, oceanFoamPack and oceanFoamUnpack match the reference', async (g) => {
+  mathTest('jacobianFoamCoverage, jacobianFoamFade, jacobianFoamPack and jacobianFoamUnpack match the reference', async (g) => {
     const input = await flat(g);
     const { foam } = await createFoam(g, input.texture, { size: 16 });
     try {
@@ -740,7 +740,7 @@ describe('the exported WGSL functions, one by one, through sample-probe.wgsl', (
     }
   });
 
-  mathTest('oceanFoamSample returns r + g of the map at a rest position, with repeat addressing: texel centres exact, between them within the filter tolerance, a whole patch away the same', async (g) => {
+  mathTest('jacobianFoamSample returns r + g of the map at a rest position, with repeat addressing: texel centres exact, between them within the filter tolerance, a whole patch away the same', async (g) => {
     const input = await crossed(g);
     const size = 128;
     const { foam, parameters } = await createFoam(g, input.texture, { size, patchSize: 256, threshold: 0.9, softness: 0.5 });
@@ -770,7 +770,7 @@ describe('the exported WGSL functions, one by one, through sample-probe.wgsl', (
             peak = Math.max(peak, want);
           }
         }
-        console.info(`oceanFoamSample ${name}: max |sample - reference| ${worst.toExponential(2)} (tolerance ${tolerance}), peak ${peak.toFixed(3)}`);
+        console.info(`jacobianFoamSample ${name}: max |sample - reference| ${worst.toExponential(2)} (tolerance ${tolerance}), peak ${peak.toFixed(3)}`);
         expect(peak).toBeGreaterThan(0.3);
         expect(worst).toBeLessThan(tolerance);
       }
@@ -836,7 +836,7 @@ describe('with the real fft-ocean item', () => {
     const rows: { threshold: number; run: OceanRun }[] = [];
     for (const threshold of [0.5, 0.75, 0.9, 1.0]) rows.push({ threshold, run: await runOcean(g, { threshold }) });
     console.info(
-      `ocean-foam real ocean, 120 frames at 60 / s, defaults, scale [-14, 34, -14], softness 0.325, lifetime 4 (min J ${rows[0]!.run.minJacobian.toFixed(3)}):\n` +
+      `jacobian-foam real ocean, 120 frames at 60 / s, defaults, scale [-14, 34, -14], softness 0.325, lifetime 4 (min J ${rows[0]!.run.minJacobian.toFixed(3)}):\n` +
         rows
           .map(({ threshold, run }) => `  threshold ${threshold}: C = ${run.C.toFixed(5)}, map mean ${run.mapMean.toFixed(5)} (${run.C > 0 ? (run.mapMean / run.C).toFixed(2) : 'n/a'} C), map max ${run.mapMax.toFixed(3)}`)
           .join('\n'),
@@ -852,7 +852,7 @@ describe('with the real fft-ocean item', () => {
     // Two times: C moves with the waves, so one time alone would pass or fail on the choice of the frame.
     for (const frames of [120, 300]) {
       const { C, mapMean, mapMax } = await runOcean(g, { frames });
-      console.info(`ocean-foam real ocean at the item's defaults after ${frames} frames: C ${C.toFixed(5)}, map mean ${mapMean.toFixed(5)}, map max ${mapMax.toFixed(3)}`);
+      console.info(`jacobian-foam real ocean at the item's defaults after ${frames} frames: C ${C.toFixed(5)}, map mean ${mapMean.toFixed(5)}, map max ${mapMax.toFixed(3)}`);
       expect(C, `C = ${C} at the default threshold after ${frames} frames (the table of the test above has the candidates)`).toBeGreaterThanOrEqual(0.005);
       expect(mapMean).toBeGreaterThanOrEqual(2 * C);
       expect(mapMean).toBeLessThanOrEqual(0.5);
@@ -862,13 +862,13 @@ describe('with the real fft-ocean item', () => {
   mathTest('foam is on the crests of the real sea with the signs [-choppy, height, -choppy], and in the troughs with the signs dropped', async (g) => {
     const right = await runOcean(g);
     const dropped = await runOcean(g, { scale: [14, 34, 14] });
-    console.info(`ocean-foam real ocean, coverage-weighted height (raw channel): [-14, 34, -14] ${right.crestHeight.toFixed(5)}, [14, 34, 14] ${dropped.crestHeight.toFixed(5)}`);
+    console.info(`jacobian-foam real ocean, coverage-weighted height (raw channel): [-14, 34, -14] ${right.crestHeight.toFixed(5)}, [14, 34, 14] ${dropped.crestHeight.toFixed(5)}`);
     expect(right.crestHeight).toBeGreaterThan(0);
     expect(dropped.crestHeight).toBeLessThan(0);
   }, 120_000);
 });
 
-describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl', () => {
+describe('jacobianFoamLace: the properties of its contract, through lace-probe.wgsl', () => {
   // A look, not a formula: there is no CPU twin. Each test states a property the contract promises and
   // measures it on the native adapter over a 64 m square of sea.
   const CELL = 0.8;
@@ -876,7 +876,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
   const ORIGIN: [number, number] = [-31.37, 12.41];
 
   interface LaceRun {
-    lace?: Partial<OceanFoamLaceOptions>;
+    lace?: Partial<JacobianFoamLaceOptions>;
     density?: number;
     /** Metres of water one pixel covers. */
     footprint: number;
@@ -889,7 +889,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
   /** One effect and one target reused for many runs: the result is the `r` channel, row-major. */
   function laceProbe(g: NodeGpu, width: number, height = width) {
     const output = target(g, { size: [width, height], format: 'rgba32float' });
-    const probe = effect(g, laceProbeShader, { label: 'ocean-foam-lace-probe' });
+    const probe = effect(g, laceProbeShader, { label: 'jacobian-foam-lace-probe' });
     const spacing = SQUARE / width;
     return {
       width,
@@ -898,7 +898,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
       async run(run: LaceRun): Promise<Float64Array> {
         probe.set({
           probe: {
-            lace: oceanFoamLaceUniform({ cellSize: CELL, ...run.lace }),
+            lace: jacobianFoamLaceUniform({ cellSize: CELL, ...run.lace }),
             origin: run.origin ?? ORIGIN,
             stepX: run.stepX ?? [spacing, 0],
             stepY: run.stepY ?? [0, spacing],
@@ -980,7 +980,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
 
   const around = (value: number, digits = 4): string => value.toFixed(digits);
 
-  mathTest('oceanFoamLace: density 0 gives exactly 0 at every footprint from 0.001 to 1000 cell sizes, for any wind', async (g) => {
+  mathTest('jacobianFoamLace: density 0 gives exactly 0 at every footprint from 0.001 to 1000 cell sizes, for any wind', async (g) => {
     const probe = laceProbe(g, 256);
     try {
       for (const wind of [[1, 0], [0, 1], [-0.6, 0.8]] as [number, number][]) {
@@ -994,7 +994,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 120_000);
 
-  mathTest('oceanFoamLace: the result stays within 0..1 and is finite for densities 0 to 1, at five footprints, and along a ramp of 256 densities', async (g) => {
+  mathTest('jacobianFoamLace: the result stays within 0..1 and is finite for densities 0 to 1, at five footprints, and along a ramp of 256 densities', async (g) => {
     const probe = laceProbe(g, 128);
     const ramp = laceProbe(g, 256, 128);
     let low = Infinity;
@@ -1014,7 +1014,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
         low = Math.min(low, lo);
         high = Math.max(high, hi);
       }
-      console.info(`oceanFoamLace range over every density and footprint tried: ${low} .. ${high}`);
+      console.info(`jacobianFoamLace range over every density and footprint tried: ${low} .. ${high}`);
       expect(low).toBeGreaterThanOrEqual(0);
       expect(high).toBeLessThanOrEqual(1);
     } finally {
@@ -1023,7 +1023,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 120_000);
 
-  mathTest('oceanFoamLace: averaged over 64 m at 0.01 m, more density never gives less foam, and at density 1 holes remain (0.5 < average < 1)', async (g) => {
+  mathTest('jacobianFoamLace: averaged over 64 m at 0.01 m, more density never gives less foam, and at density 1 holes remain (0.5 < average < 1)', async (g) => {
     const probe = laceProbe(g, 1024);
     try {
       const means: number[] = [];
@@ -1033,7 +1033,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
         means.push(average(values));
         if (density === 1) holes = values.filter((v) => v < 0.5).length / values.length;
       }
-      console.info(`oceanFoamLace average over 64 m x 64 m at 0.01 m, density 0.2..1.0: ${means.map((m) => around(m)).join(', ')}; at density 1, ${around(100 * holes, 2)}% of the area is below 0.5`);
+      console.info(`jacobianFoamLace average over 64 m x 64 m at 0.01 m, density 0.2..1.0: ${means.map((m) => around(m)).join(', ')}; at density 1, ${around(100 * holes, 2)}% of the area is below 0.5`);
       for (let i = 1; i < means.length; i++) expect(means[i]!, `density step ${i}`).toBeGreaterThanOrEqual(means[i - 1]! - 1e-9);
       expect(means[4]!).toBeLessThan(1);
       expect(means[4]!).toBeGreaterThan(0.5);
@@ -1045,13 +1045,13 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 120_000);
 
-  mathTest('oceanFoamLace: the same monotone growth with density holds far away, at 2 and at 100 cell sizes', async (g) => {
+  mathTest('jacobianFoamLace: the same monotone growth with density holds far away, at 2 and at 100 cell sizes', async (g) => {
     const probe = laceProbe(g, 256);
     try {
       for (const cells of [2, 100]) {
         const means: number[] = [];
         for (const density of [0.2, 0.4, 0.6, 0.8, 1.0]) means.push(average(await probe.run({ density, footprint: cells * CELL })));
-        console.info(`oceanFoamLace average at ${cells} cell sizes, density 0.2..1.0: ${means.map((m) => around(m)).join(', ')}`);
+        console.info(`jacobianFoamLace average at ${cells} cell sizes, density 0.2..1.0: ${means.map((m) => around(m)).join(', ')}`);
         for (let i = 1; i < means.length; i++) expect(means[i]!, `${cells} cells, step ${i}`).toBeGreaterThanOrEqual(means[i - 1]! - 1e-9);
         // Not vanished: dense foam seen from far away is still foam.
         expect(means[4]!).toBeGreaterThan(0.1);
@@ -1061,14 +1061,14 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 120_000);
 
-  mathTest('oceanFoamLace: at density 0.6 and 0.01 m the deviation is above 0.2; at 100 cell sizes it has become its mean (below 0.02), and the coarse lace in between still has structure', async (g) => {
+  mathTest('jacobianFoamLace: at density 0.6 and 0.01 m the deviation is above 0.2; at 100 cell sizes it has become its mean (below 0.02), and the coarse lace in between still has structure', async (g) => {
     const probe = laceProbe(g, 1024);
     try {
       const near = await probe.run({ density: 0.6, footprint: 0.01 });
       const coarse = await probe.run({ density: 0.6, footprint: 0.5 * CELL });
       const far = await probe.run({ density: 0.6, footprint: 100 * CELL });
       const [nearSd, coarseSd, farSd] = [deviation(near), deviation(coarse), deviation(far)];
-      console.info(`oceanFoamLace deviation at density 0.6: ${around(nearSd)} at 0.01 m, ${around(coarseSd)} at half a cell, ${around(farSd, 6)} at 100 cells; averages ${around(average(near))}, ${around(average(coarse))}, ${around(average(far))}`);
+      console.info(`jacobianFoamLace deviation at density 0.6: ${around(nearSd)} at 0.01 m, ${around(coarseSd)} at half a cell, ${around(farSd, 6)} at 100 cells; averages ${around(average(near))}, ${around(average(coarse))}, ${around(average(far))}`);
       expect(nearSd).toBeGreaterThan(0.2);
       expect(farSd).toBeLessThan(0.02);
       // Half a cell: the fine lace is gone but the lace of cells four times larger is not yet averaged away.
@@ -1095,7 +1095,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
           at = i;
         }
       }
-      console.info(`oceanFoamLace density ${density}: largest change between neighbouring footprints ${around(worst, 5)} at ${around(footprints[at]! / CELL, 3)} cells; average ${around(means[0]!)} near, ${around(means[199]!)} far`);
+      console.info(`jacobianFoamLace density ${density}: largest change between neighbouring footprints ${around(worst, 5)} at ${around(footprints[at]! / CELL, 3)} cells; average ${around(means[0]!)} near, ${around(means[199]!)} far`);
       return { worst, at: footprints[at]! / CELL, near: means[0]!, far: means[199]! };
     } finally {
       probe.dispose();
@@ -1103,7 +1103,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
   }
 
   for (const density of [0.3, 0.6]) {
-    mathTest(`oceanFoamLace: no jump with distance at density ${density}: 200 footprints from 0.001 to 1000 cell sizes change the average by less than 0.05 between neighbours`, async (g) => {
+    mathTest(`jacobianFoamLace: no jump with distance at density ${density}: 200 footprints from 0.001 to 1000 cell sizes change the average by less than 0.05 between neighbours`, async (g) => {
       const { worst, near, far } = await largestJump(g, density);
       expect(worst).toBeLessThan(0.05);
       // The far average is the same quantity as the near one, not a different look.
@@ -1115,13 +1115,13 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
   // the fine lace gives way to the coarse one (the average falls from 0.89 to 0.5 over about one footprint octave).
   // The lead accepted this step (2026-12-03): the look was tuned by eye in the example and the extraction keeps
   // it; the bound is 0.08 here, 0.05 at every other density.
-  mathTest('oceanFoamLace: at density 1 the largest jump with distance is the known step from the fine lace to the coarse one (0.060 measured, bound 0.08)', async (g) => {
+  mathTest('jacobianFoamLace: at density 1 the largest jump with distance is the known step from the fine lace to the coarse one (0.060 measured, bound 0.08)', async (g) => {
     const { worst, near, far } = await largestJump(g, 1);
     expect(worst).toBeLessThan(0.08);
     expect(Math.abs(far - near)).toBeLessThan(0.5);
   }, 120_000);
 
-  mathTest('oceanFoamLace: with stretch 3 the lace is at least twice as long along the wind as across it, and turning the wind by 90 degrees swaps them', async (g) => {
+  mathTest('jacobianFoamLace: with stretch 3 the lace is at least twice as long along the wind as across it, and turning the wind by 90 degrees swaps them', async (g) => {
     const probe = laceProbe(g, 1024);
     const options = { density: 0.6, footprint: 0.01 };
     try {
@@ -1142,7 +1142,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
       const turned = await lengths([c, t], { stepX: [s * c, s * t], stepY: [-s * t, s * c] });
       const round = await lengths([1, 0], world, 1);
       console.info(
-        `oceanFoamLace autocorrelation length (m), stretch 3: wind +x: along ${around(windX.x)}, across ${around(windX.y)}; wind +z: along ${around(windZ.y)}, across ${around(windZ.x)}; wind at 30 degrees, grid turned with it: along ${around(turned.x)}, across ${around(turned.y)}; stretch 1: x ${around(round.x)}, y ${around(round.y)}`,
+        `jacobianFoamLace autocorrelation length (m), stretch 3: wind +x: along ${around(windX.x)}, across ${around(windX.y)}; wind +z: along ${around(windZ.y)}, across ${around(windZ.x)}; wind at 30 degrees, grid turned with it: along ${around(turned.x)}, across ${around(turned.y)}; stretch 1: x ${around(round.x)}, y ${around(round.y)}`,
       );
       expect(windX.x).toBeGreaterThanOrEqual(2 * windX.y);
       expect(windZ.y).toBeGreaterThanOrEqual(2 * windZ.x);
@@ -1159,14 +1159,14 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 300_000);
 
-  mathTest('oceanFoamLace: cellSize scales the lace: twice the cell size, twice the correlation length (and the same average)', async (g) => {
+  mathTest('jacobianFoamLace: cellSize scales the lace: twice the cell size, twice the correlation length (and the same average)', async (g) => {
     const probe = laceProbe(g, 1024);
     try {
       const small = await probe.run({ density: 0.6, footprint: 0.01, lace: { cellSize: 0.8 } });
       const big = await probe.run({ density: 0.6, footprint: 0.01, lace: { cellSize: 1.6 } });
       const lengthSmall = correlationLength(small, 1024, 1024, 'y', probe.spacing);
       const lengthBig = correlationLength(big, 1024, 1024, 'y', probe.spacing);
-      console.info(`oceanFoamLace correlation length across the wind: ${around(lengthSmall)} m at cellSize 0.8, ${around(lengthBig)} m at 1.6 (ratio ${around(lengthBig / lengthSmall, 3)}); averages ${around(average(small))}, ${around(average(big))}`);
+      console.info(`jacobianFoamLace correlation length across the wind: ${around(lengthSmall)} m at cellSize 0.8, ${around(lengthBig)} m at 1.6 (ratio ${around(lengthBig / lengthSmall, 3)}); averages ${around(average(small))}, ${around(average(big))}`);
       expect(lengthBig / lengthSmall).toBeGreaterThan(1.7);
       expect(lengthBig / lengthSmall).toBeLessThan(2.3);
       expect(Math.abs(average(big) - average(small))).toBeLessThan(0.03);
@@ -1175,7 +1175,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 300_000);
 
-  mathTest('oceanFoamLace: softness is the width of the erosion edge: a tenth of it makes the result change several times faster with density', async (g) => {
+  mathTest('jacobianFoamLace: softness is the width of the erosion edge: a tenth of it makes the result change several times faster with density', async (g) => {
     const ramp = laceProbe(g, 256, 256);
     try {
       /** Mean over 256 positions of the steepest change of the result per unit density along the ramp. */
@@ -1192,7 +1192,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
       const sharp = await steepest(0.02);
       const normal = await steepest(0.09);
       const soft = await steepest(0.2);
-      console.info(`oceanFoamLace steepest slope against density, mean over 256 positions: softness 0.02 -> ${around(sharp, 3)}, 0.09 -> ${around(normal, 3)}, 0.2 -> ${around(soft, 3)}`);
+      console.info(`jacobianFoamLace steepest slope against density, mean over 256 positions: softness 0.02 -> ${around(sharp, 3)}, 0.09 -> ${around(normal, 3)}, 0.2 -> ${around(soft, 3)}`);
       expect(sharp).toBeGreaterThan(normal);
       expect(normal).toBeGreaterThan(soft);
       expect(sharp / soft).toBeGreaterThan(3);
@@ -1201,7 +1201,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
     }
   }, 120_000);
 
-  mathTest('oceanFoamLace: density is what erodes the lace: at the same positions, thinner foam shows on fewer of them and only where the lace is open', async (g) => {
+  mathTest('jacobianFoamLace: density is what erodes the lace: at the same positions, thinner foam shows on fewer of them and only where the lace is open', async (g) => {
     const probe = laceProbe(g, 512);
     try {
       const thin = await probe.run({ density: 0.4, footprint: 0.01 });
@@ -1215,7 +1215,7 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
         // Where thin foam shows, thick foam shows at least as much.
         if (thick[i]! < thin[i]! - 1e-6) violations++;
       }
-      console.info(`oceanFoamLace share of the area with foam: density 0.4 ${around(covered / thin.length)}, density 0.9 ${around(covers / thin.length)}; positions where more density gave less: ${violations}`);
+      console.info(`jacobianFoamLace share of the area with foam: density 0.4 ${around(covered / thin.length)}, density 0.9 ${around(covers / thin.length)}; positions where more density gave less: ${violations}`);
       expect(covers).toBeGreaterThan(1.5 * covered);
       expect(covered / thin.length).toBeGreaterThan(0.02);
       expect(violations).toBe(0);
@@ -1230,11 +1230,11 @@ describe('oceanFoamLace: the properties of its contract, through lace-probe.wgsl
   // the same. A change to the look changes them on purpose.
   const PINNED: readonly number[] = [0.6204579, 0.4672096, 0.3622115, 0.0076871, 0.1384042, 0.3889369, 0.1202103, 0.3269722];
 
-  mathTest('oceanFoamLace: eight values of the result are pinned to 1e-5 (the hash is an integer one, the same on every GPU)', async (g) => {
+  mathTest('jacobianFoamLace: eight values of the result are pinned to 1e-5 (the hash is an integer one, the same on every GPU)', async (g) => {
     const probe = laceProbe(g, 8, 1);
     try {
       const values = await probe.run({ mode: 2, footprint: 0, origin: [2.3, -4.1], stepX: [3.7, 1.1], lace: { windDirection: [0.8, 0.6], stretch: 2.2, softness: 0.07 } });
-      console.info(`oceanFoamLace pinned values: [${Array.from(values, (v) => v.toFixed(7)).join(', ')}]`);
+      console.info(`jacobianFoamLace pinned values: [${Array.from(values, (v) => v.toFixed(7)).join(', ')}]`);
       expect(PINNED).toHaveLength(8);
       for (let i = 0; i < 8; i++) expect(Math.abs(values[i]! - PINNED[i]!), `value ${i}`).toBeLessThan(1e-5);
     } finally {

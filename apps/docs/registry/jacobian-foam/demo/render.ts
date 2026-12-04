@@ -1,16 +1,16 @@
 /**
- * Headless render of the ocean foam.
+ * Headless render of the Jacobian foam.
  *
- *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/ocean-foam/demo/render.ts <output-dir> [threshold]
+ *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/jacobian-foam/demo/render.ts <output-dir> [threshold]
  *
  * Runs `fft-ocean` at its defaults (patch 265 m) with `scale [-14, 34, -14]` for 5 simulated seconds
  * (300 frames at 60 per second, `ocean.encode(frame, i / 60)` then `foam.encode(frame, 1 / 60)`), and
  * shows two top-down 768 x 768 greyscale views of one patch (image x = world x, rows = world z, rest
  * positions: foam is stored per rest position), both at the last frame:
  *
- *   ocean-foam-coverage.png      the instant coverage c: a second item, `reset()` then `encode(frame, 0)`
- *   ocean-foam-map-5s.png        the foam map after 5 s: the trail that fades over `lifetime`
- *   ocean-foam-side-by-side.png  both, 1536 x 768, coverage on the left
+ *   jacobian-foam-coverage.png      the instant coverage c: a second item, `reset()` then `encode(frame, 0)`
+ *   jacobian-foam-map-5s.png        the foam map after 5 s: the trail that fades over `lifetime`
+ *   jacobian-foam-side-by-side.png  both, 1536 x 768, coverage on the left
  *
  * The pixel byte is 255 * foam. `threshold` (optional) replaces the item's default so a candidate default
  * can be looked at; without it the demo uses the item as it ships.
@@ -23,7 +23,7 @@
  *   median frame ms: foam.encode <a>, empty frame <b>, ocean.encode <c>
  *   adapter: <name>
  *
- * `demo/picture.ts` (the simulation, also used by `render-thumbnail.ts`), `fft-ocean.ts` and `ocean-foam.ts` import
+ * `demo/picture.ts` (the simulation, also used by `render-thumbnail.ts`), `fft-ocean.ts` and `jacobian-foam.ts` import
  * `.wgsl` modules, which Node cannot load, so the demo bundles them with esbuild and the repository's WGSL transform first (the transform the docs
  * app uses) and imports the result from `node_modules/.cache`.
  */
@@ -44,7 +44,7 @@ const { importBundled } = (await import(
 )) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
 const { FPS, SIMULATED_SECONDS, simulateFoam } = (await importBundled(
   new URL('./picture.ts', import.meta.url),
-  'ocean-foam-demo',
+  'jacobian-foam-demo',
 )) as typeof import('./picture');
 
 const VIEW = 768;
@@ -91,8 +91,8 @@ try {
   mkdirSync(outputDir, { recursive: true });
   // 5 simulated seconds; the instant coverage is encoded in the last frame, after the displacement.
   const { ocean, foam, instant } = await simulateFoam(gpu, { threshold, instant: true });
-  const output = target(gpu, { size: [VIEW, VIEW], format: 'rgba8unorm', label: 'ocean-foam-demo-view' });
-  const view = effect(gpu, viewShader, { label: 'ocean-foam-demo-view' });
+  const output = target(gpu, { size: [VIEW, VIEW], format: 'rgba8unorm', label: 'jacobian-foam-demo-view' });
+  const view = effect(gpu, viewShader, { label: 'jacobian-foam-demo-view' });
 
   const show = async (item: { texture: Target; sampler: GPUSampler }) => {
     view.set({ view: { tiles: 1, gain: 1, _pad: [0, 0] }, map: item.texture, mapSampler: item.sampler });
@@ -112,15 +112,15 @@ try {
     writeFileSync(file, bytes);
     console.log(`wrote ${file}`);
   };
-  write('ocean-foam-coverage.png', greyscale(coverage, VIEW, VIEW));
-  write('ocean-foam-map-5s.png', greyscale(trail, VIEW, VIEW));
+  write('jacobian-foam-coverage.png', greyscale(coverage, VIEW, VIEW));
+  write('jacobian-foam-map-5s.png', greyscale(trail, VIEW, VIEW));
 
   const both = new Uint8Array(2 * VIEW * VIEW * 4);
   for (let row = 0; row < VIEW; row++) {
     both.set(coverage.subarray(row * VIEW * 4, (row + 1) * VIEW * 4), row * 2 * VIEW * 4);
     both.set(trail.subarray(row * VIEW * 4, (row + 1) * VIEW * 4), (row * 2 + 1) * VIEW * 4);
   }
-  write('ocean-foam-side-by-side.png', greyscale(both, 2 * VIEW, VIEW));
+  write('jacobian-foam-side-by-side.png', greyscale(both, 2 * VIEW, VIEW));
   console.log(
     `threshold ${threshold ?? 'default'}: mean of the image, instant coverage ${meanGrey(coverage).toFixed(5)}, foam map after ${SIMULATED_SECONDS} s ${meanGrey(trail).toFixed(5)}`,
   );

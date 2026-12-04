@@ -14,7 +14,7 @@ export interface PageView {
   /**
    * Draws the view at `time` seconds over the whole `output`; `deltaSeconds` is the time since the
    * previous call. The first frame gets `time` 0 and `deltaSeconds` 0; then `time` is the sum of the
-   * steps, so a view that integrates (`ocean-foam`) and one that reads the time stay in step.
+   * steps, so a view that integrates (`jacobian-foam`) and one that reads the time stay in step.
    */
   encode(frame: Frame, output: Surface, time: number, deltaSeconds: number): void;
   dispose(): void;

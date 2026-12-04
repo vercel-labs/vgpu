@@ -4,7 +4,7 @@
  * One `encode(frame, { time, deltaSeconds, camera }, output)` adds, in order:
  *
  *   fft-ocean               3 compute passes + 3 bakes        the three wave cascades at `time`
- *   ocean-foam              one pass                          whitecaps of the swell, faded by `deltaSeconds`
+ *   jacobian-foam              one pass                          whitecaps of the swell, faded by `deltaSeconds`
  *   sky-view-lut            0 to 3 passes                     only when the sun or the camera height changed
  *   raymarched-cloud-layer  one pass (4 more the first time)  cumulus marched at half resolution
  *   HDR pass                sky triangle + water disc         rgba16float + depth32float, reversed z; the
@@ -23,8 +23,8 @@ import type { Draw, Effect, Frame, Gpu, Surface, Target } from 'vgpu';
 
 import { createFftOceanCascades, fftOceanCascadesSlopeVariance, fftOceanCascadesUniform } from '../fft-ocean/fft-ocean';
 import type { FftOceanCascades } from '../fft-ocean/fft-ocean';
-import { createOceanFoam, oceanFoamLaceUniform } from '../ocean-foam/ocean-foam';
-import type { OceanFoam } from '../ocean-foam/ocean-foam';
+import { createJacobianFoam, jacobianFoamLaceUniform } from '../jacobian-foam/jacobian-foam';
+import type { JacobianFoam } from '../jacobian-foam/jacobian-foam';
 import { oceanShadingUniform } from '../ocean-shading/ocean-shading';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import type { PyramidBloom } from '../pyramid-bloom/pyramid-bloom';
@@ -58,7 +58,7 @@ export interface RealisticOceanOptions {
   windSpeed?: number;
   /** Direction the waves travel towards, [x, z] (fft-ocean). Default [cos 18deg, sin 18deg]. */
   windDirection?: readonly [number, number];
-  /** Jacobian of the swell below which foam starts (ocean-foam `threshold`). Default 0.96. */
+  /** Jacobian of the swell below which foam starts (jacobian-foam `threshold`). Default 0.96. */
   foamThreshold?: number;
   /** Mix of the bloom into the picture (pyramid-bloom `intensity`). Default 0.025. */
   bloomIntensity?: number;
@@ -114,7 +114,7 @@ const PATCH_SIZES: [number, number, number] = [1000, 120, 15];
 const SMALL_WAVE_CUTOFF = 0.02;
 const HEIGHT_SCALE = 34;
 const CHOPPY_SCALE = 16;
-/** ocean-foam on the swell field: map of 1024 texels (1 m), foam on the steepest few per cent, 5 s trail. */
+/** jacobian-foam on the swell field: map of 1024 texels (1 m), foam on the steepest few per cent, 5 s trail. */
 const FOAM_SIZE = 1024;
 const FOAM_SOFTNESS = 0.06;
 const FOAM_LIFETIME = 5;
@@ -169,9 +169,9 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   let exposure = options.exposure ?? DEFAULTS.exposure;
   let bloomIntensity = options.bloomIntensity ?? DEFAULTS.bloomIntensity;
   let altitude = -1;
-  // The foam's lace (ocean-foam's `oceanFoamLace`) at its defaults (0.8 m cells, 1.8 times longer
+  // The foam's lace (jacobian-foam's `jacobianFoamLace`) at its defaults (0.8 m cells, 1.8 times longer
   // along the wind, softness 0.09), stretched along the waves' wind.
-  let lace = oceanFoamLaceUniform({ windDirection: options.windDirection ?? DEFAULT_WIND_DIRECTION });
+  let lace = jacobianFoamLaceUniform({ windDirection: options.windDirection ?? DEFAULT_WIND_DIRECTION });
 
   const ocean: FftOceanCascades = await createFftOceanCascades(gpu, {
     patchSizes: PATCH_SIZES,
@@ -183,7 +183,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   // default wind 0.004315, 0.006575, 0.008201); computed again whenever `set` changes the sea.
   let slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
   const seaValue = () => fftOceanCascadesUniform(ocean, { height: HEIGHT_SCALE, choppy: CHOPPY_SCALE, weights: [1, 1, 0] });
-  const foam: OceanFoam = await createOceanFoam(gpu, {
+  const foam: JacobianFoam = await createJacobianFoam(gpu, {
     displacement: ocean.cascades[0].texture,
     patchSize: ocean.patchSizes[0],
     scale: [-CHOPPY_SCALE, HEIGHT_SCALE, -CHOPPY_SCALE],
@@ -312,7 +312,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
           ...(next.windSpeed !== undefined ? { windSpeed: next.windSpeed } : {}),
           ...(next.windDirection ? { windDirection: next.windDirection } : {}),
         });
-        if (next.windDirection) lace = oceanFoamLaceUniform({ windDirection: next.windDirection });
+        if (next.windDirection) lace = jacobianFoamLaceUniform({ windDirection: next.windDirection });
         slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
         foam.reset();
       }

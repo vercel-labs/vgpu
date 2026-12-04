@@ -1,12 +1,12 @@
 // Demo entry shader for the preview: a 256 x 256 cell grid covering 400 m x 400 m (centred on the
 // origin, xz plane), displaced by the fft-ocean field with `fftOceanSample`, lit by one directional
-// light, with the foam of `ocean-foam` drawn on it: the map's density worn into lace by
-// `oceanFoamLace`. The foam is read at the rest position, the same p given to `fftOceanSample`. No sky: the background is the clear colour. Output is linear RGB; write
+// light, with the foam of `jacobian-foam` drawn on it: the map's density worn into lace by
+// `jacobianFoamLace`. The foam is read at the rest position, the same p given to `fftOceanSample`. No sky: the background is the clear colour. Output is linear RGB; write
 // it to an sRGB target.
 //
 // Draw 6 * 256 * 256 vertices, no vertex buffers, cull "none", with a depth buffer.
 import { FftOceanSurface, fftOceanSample } from "../../fft-ocean/fft-ocean.wgsl";
-import { OceanFoamLace, oceanFoamLace, oceanFoamSample } from "../ocean-foam.wgsl";
+import { JacobianFoamLace, jacobianFoamLace, jacobianFoamSample } from "../jacobian-foam.wgsl";
 
 const GRID: u32 = 256u;
 const EXTENT: f32 = 400.0;
@@ -34,8 +34,8 @@ struct FoamSurfaceUniforms {
 // Linear, repeat (the item's `sampler`).
 @group(0) @binding(4) var foamSampler: sampler;
 @group(0) @binding(5) var<uniform> scene: FoamSurfaceUniforms;
-// `oceanFoamLaceUniform()` of the item.
-@group(0) @binding(6) var<uniform> lace: OceanFoamLace;
+// `jacobianFoamLaceUniform()` of the item.
+@group(0) @binding(6) var<uniform> lace: JacobianFoamLace;
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -82,8 +82,8 @@ fn fs_main(@location(0) world: vec3f, @location(1) rest: vec2f) -> @location(0) 
   let ax = length(dpdx(rest));
   let ay = length(dpdy(rest));
   let footprint = sqrt(sqrt(max(ax * ay, 1e-8)) * max(ax, ay));
-  let density = saturate(scene.foamGain * oceanFoamSample(foamMap, foamSampler, ocean.patchSize, rest));
-  let foam = oceanFoamLace(lace, density, rest, footprint);
+  let density = saturate(scene.foamGain * jacobianFoamSample(foamMap, foamSampler, ocean.patchSize, rest));
+  let foam = jacobianFoamLace(lace, density, rest, footprint);
   color = mix(color, FOAM * (0.55 + 0.45 * max(dot(n, l), 0.0)), foam);
   return vec4f(color, 1.0);
 }

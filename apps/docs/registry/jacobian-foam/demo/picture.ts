@@ -1,5 +1,5 @@
 /**
- * What the ocean-foam demo draws, shared by `render.ts` (the PNGs and the timings) and by
+ * What the jacobian-foam demo draws, shared by `render.ts` (the PNGs and the timings) and by
  * `../render-thumbnail.ts` (the preview): `fft-ocean` at its defaults with the foam running for 5
  * simulated seconds at 60 frames per second, and `surface.wgsl`, which draws that sea lit, seen from
  * above at an angle, with the foam on it.
@@ -11,10 +11,10 @@ import { draw, frame, type Frame, type Gpu, type Target } from 'vgpu';
 
 import { createFftOcean, fftOceanSurfaceUniform, type FftOcean } from '../../fft-ocean/fft-ocean';
 import { viewProjection } from '../../fft-ocean/demo/picture';
-import { createOceanFoam, oceanFoamLaceUniform, type OceanFoam } from '../ocean-foam';
+import { createJacobianFoam, jacobianFoamLaceUniform, type JacobianFoam } from '../jacobian-foam';
 import surfaceShader from './surface.wgsl';
 
-export { createFftOcean, createOceanFoam };
+export { createFftOcean, createJacobianFoam };
 
 export const SIMULATED_SECONDS = 5;
 export const FPS = 60;
@@ -28,9 +28,9 @@ const GRID = 256;
 export interface FoamSimulation {
   readonly ocean: FftOcean;
   /** The foam map after the simulated time: the trail that fades over `lifetime`. */
-  readonly foam: OceanFoam;
+  readonly foam: JacobianFoam;
   /** The instant coverage: a second item, `reset()` then `encode(frame, 0)` in the last frame. Only with `instant: true`. */
-  readonly instant?: OceanFoam;
+  readonly instant?: JacobianFoam;
 }
 
 /**
@@ -49,8 +49,8 @@ export async function simulateFoam(
     scale: SCALE,
     ...(options.threshold === undefined ? {} : { threshold: options.threshold }),
   };
-  const foam = await createOceanFoam(gpu, foamOptions);
-  const instant = options.instant ? await createOceanFoam(gpu, foamOptions) : undefined;
+  const foam = await createJacobianFoam(gpu, foamOptions);
+  const instant = options.instant ? await createJacobianFoam(gpu, foamOptions) : undefined;
   // The instant coverage is encoded in the last frame, after the displacement.
   for (let index = 0; index < frames; index++) {
     frame(gpu, (current: Frame) => {
@@ -71,14 +71,14 @@ export function createFoamSurface(gpu: Gpu, simulation: FoamSimulation, aspect: 
     shader: surfaceShader,
     vertices: 6 * GRID * GRID,
     cull: 'none',
-    label: 'ocean-foam-demo-surface',
+    label: 'jacobian-foam-demo-surface',
     set: {
       ocean: fftOceanSurfaceUniform(simulation.ocean),
       field: simulation.ocean.texture,
       fieldSampler: simulation.ocean.sampler,
       foamMap: simulation.foam.texture as Target,
       foamSampler: simulation.foam.sampler,
-      lace: oceanFoamLaceUniform(),
+      lace: jacobianFoamLaceUniform(),
       scene: {
         viewProjection: viewProjection(aspect, SURFACE_EYE, SURFACE_CENTRE),
         cameraPosition: SURFACE_EYE,
