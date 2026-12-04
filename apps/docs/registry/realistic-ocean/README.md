@@ -1,6 +1,6 @@
 # realistic-ocean
 
-Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, ray-marched cumulus over high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-view-lut](../sky-view-lut), [volumetric-clouds](../volumetric-clouds) and [pyramid-bloom](../pyramid-bloom).
+Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, ray-marched cumulus over high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [ocean-foam](../ocean-foam), [ocean-shading](../ocean-shading), [sky-view-lut](../sky-view-lut), [raymarched-cloud-layer](../raymarched-cloud-layer) and [pyramid-bloom](../pyramid-bloom).
 
 ## Use
 ```ts
@@ -22,7 +22,7 @@ frameLoop(gpu, (frame) => {
 | `windSpeed`, `windDirection` | 12, 18 degrees | Size and heading of the waves (and of the foam streaks). |
 | `foamThreshold` | 0.96 | Higher gives more whitecaps (Jacobian of the swell). |
 | `bloomIntensity` | 0.025 | Glow around the sun and the glitter. |
-| `cloudCoverage` | 0.5 | How much of the sky is cumulus, 0 to 1 (volumetric-clouds `coverage`). |
+| `cloudCoverage` | 0.5 | How much of the sky is cumulus, 0 to 1 (raymarched-cloud-layer `coverage`). |
 All but `size` also go through `ocean.set({ ... })`; camera `fov` (vertical degrees) defaults to 40.
 ## Resize and cleanup
 ```ts

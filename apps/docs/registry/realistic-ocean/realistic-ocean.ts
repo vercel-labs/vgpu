@@ -3,16 +3,16 @@
  *
  * One `encode(frame, { time, deltaSeconds, camera }, output)` adds, in order:
  *
- *   fft-ocean        3 compute passes + 3 bakes    the three wave cascades at `time`
- *   ocean-foam       one pass                      whitecaps of the swell, faded by `deltaSeconds`
- *   sky-view-lut   0 to 3 passes                 only when the sun or the camera height changed
- *   volumetric-clouds one pass (4 more the first time) cumulus marched at half resolution
- *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z; the
- *                                                  volumetric clouds over the sky (sun disc dimmed
- *                                                  behind them), high thin clouds in the reflection
- *   pyramid-bloom    downsample and upsample chains (`encodeBloom`)
- *   tone map         one pass into `output`        bloom mix, grade (saturation, white balance,
- *                                                  vignette), Hill's ACES fit
+ *   fft-ocean               3 compute passes + 3 bakes        the three wave cascades at `time`
+ *   ocean-foam              one pass                          whitecaps of the swell, faded by `deltaSeconds`
+ *   sky-view-lut            0 to 3 passes                     only when the sun or the camera height changed
+ *   raymarched-cloud-layer  one pass (4 more the first time)  cumulus marched at half resolution
+ *   HDR pass                sky triangle + water disc         rgba16float + depth32float, reversed z; the
+ *                                                             raymarched clouds over the sky (sun disc dimmed
+ *                                                             behind them), high thin clouds in the reflection
+ *   pyramid-bloom           downsample and upsample chains (`encodeBloom`)
+ *   tone map                one pass into `output`            bloom mix, grade (saturation, white balance,
+ *                                                             vignette), Hill's ACES fit
  *
  * The caller owns the frame: this module never calls `frame()` or `frameLoop()`, never reads the
  * clock and never submits. `time` is in seconds; the foam is the one part with history (see
@@ -30,8 +30,8 @@ import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import type { PyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
 import type { SkyViewLut } from '../sky-view-lut/sky-view-lut';
-import { createVolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
-import type { VolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
+import { createRaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
+import type { RaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
 import skyShader from './passes/sky.wgsl';
 import toneMapShader from './passes/tonemap.wgsl';
 import waterShader from './passes/water.wgsl';
@@ -62,7 +62,7 @@ export interface RealisticOceanOptions {
   foamThreshold?: number;
   /** Mix of the bloom into the picture (pyramid-bloom `intensity`). Default 0.025. */
   bloomIntensity?: number;
-  /** How much of the sky is volumetric cloud, 0 to 1 (volumetric-clouds `coverage`). Default 0.5. */
+  /** How much of the sky is volumetric cloud, 0 to 1 (raymarched-cloud-layer `coverage`). Default 0.5. */
   cloudCoverage?: number;
 }
 
@@ -99,7 +99,7 @@ const DEFAULTS = {
   bloomIntensity: 0.025,
   cloudCoverage: 0.5,
 };
-/** volumetric-clouds: which patch of its weather sits in the hero view. */
+/** raymarched-cloud-layer: which patch of its weather sits in the hero view. */
 const CLOUD_SEED = 3;
 /**
  * fft-ocean cascades: a 1000 m swell (the default 265 m repeats visibly towards the horizon), waves
@@ -197,7 +197,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     altitude: 4,
     medium: { mieScattering: MIE_SCATTERING, mieAbsorption: MIE_ABSORPTION },
   });
-  const clouds: VolumetricClouds = await createVolumetricClouds(gpu, {
+  const clouds: RaymarchedCloudLayer = await createRaymarchedCloudLayer(gpu, {
     sky,
     size,
     coverage: options.cloudCoverage ?? DEFAULTS.cloudCoverage,

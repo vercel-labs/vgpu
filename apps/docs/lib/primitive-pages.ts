@@ -11,8 +11,8 @@ export const primitivePageLoaders = {
   'ocean-foam': () => import('../registry/ocean-foam/page'),
   'ocean-shading': () => import('../registry/ocean-shading/page'),
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
+  'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
-  'volumetric-clouds': () => import('../registry/volumetric-clouds/page'),
 } satisfies Record<string, ExampleComponentLoader>;
 
 export type PrimitivePageName = keyof typeof primitivePageLoaders;

@@ -1,10 +1,10 @@
 // Sky of the realistic-ocean example: one full-screen triangle into the HDR target, drawn first and
 // without depth; the water covers everything below the horizon afterwards. sky-view-lut's sky,
-// the high thin clouds at 7 km when `scene.extra.z` is 1, the sun disc, then volumetric-clouds'
+// the high thin clouds at 7 km when `scene.extra.z` is 1, the sun disc, then raymarched-cloud-layer'
 // cumulus (1.6 to 4.2 km) over all of it, the disc dimmed by the cloud in front of it.
 import { RealisticOceanScene, realisticOceanClouds, realisticOceanCloudDensity, realisticOceanExposure } from "../realistic-ocean.wgsl";
 import { SkyViewLut, skyViewLutAmbient, skyViewLutLuminance, skyViewLutSunDisc, skyViewLutSunLight } from "../../sky-view-lut/sky-view-lut.wgsl";
-import { volumetricCloudsDiscVisibility, volumetricCloudsOver, volumetricCloudsSample } from "../../volumetric-clouds/volumetric-clouds.wgsl";
+import { raymarchedCloudLayerDiscVisibility, raymarchedCloudLayerOver, raymarchedCloudLayerSample } from "../../raymarched-cloud-layer/raymarched-cloud-layer.wgsl";
 
 @group(0) @binding(0) var<uniform> scene: RealisticOceanScene;
 @group(0) @binding(1) var<uniform> sky: SkyViewLut;
@@ -47,9 +47,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     discDim = 1.0 - 0.5 * realisticOceanCloudDensity(scene, direction, pixelAngle);
   }
   // The cloud texel of this pixel (the full-screen triangle's ndc, y down in uv).
-  let cloud = volumetricCloudsSample(cloudView, cloudSampler, in.ndc * vec2f(0.5, -0.5) + 0.5);
+  let cloud = raymarchedCloudLayerSample(cloudView, cloudSampler, in.ndc * vec2f(0.5, -0.5) + 0.5);
   // The disc is about 14 000 times the sun's illuminance: only clear sky lets it through.
-  let disc = skyViewLutSunDisc(sky, transmittance, skySampler, direction) * discDim * volumetricCloudsDiscVisibility(cloud);
-  let colour = volumetricCloudsOver(cloud, behind + disc);
+  let disc = skyViewLutSunDisc(sky, transmittance, skySampler, direction) * discDim * raymarchedCloudLayerDiscVisibility(cloud);
+  let colour = raymarchedCloudLayerOver(cloud, behind + disc);
   return vec4f(min(colour * in.exposure, vec3f(60000.0)), 1.0);
 }

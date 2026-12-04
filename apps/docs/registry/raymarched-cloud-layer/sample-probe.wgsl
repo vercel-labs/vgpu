@@ -1,4 +1,4 @@
-// Entry shader of the GPU test of the exported functions of `volumetric-clouds.wgsl` (gpu.test.ts).
+// Entry shader of the GPU test of the exported functions of `raymarched-cloud-layer.wgsl` (gpu.test.ts).
 // One invocation per probe: invocation i answers `inputs[i]` and writes `outputs[i]`. An item holds
 // two float vectors and one integer vector (integers go through `u` so no bit pattern is ever read as
 // a float). `probe.mode` picks the function:
@@ -21,32 +21,32 @@
 //   16 over(cloud = f, behind = g.xyz) -> f.xyz, discVisibility(cloud = f) -> g.x
 import { SkyViewLut } from "../sky-view-lut/sky-view-lut.wgsl";
 import {
-  VolumetricCloudsLayer,
-  volumetricCloudsDensity,
-  volumetricCloudsDiscVisibility,
-  volumetricCloudsHashCell,
-  volumetricCloudsHeightFraction,
-  volumetricCloudsHeightGradient,
-  volumetricCloudsHenyeyGreenstein,
-  volumetricCloudsLightOpticalDepth,
-  volumetricCloudsMarch,
-  volumetricCloudsMultiScatter,
-  volumetricCloudsNoise,
-  volumetricCloudsOctavePhases,
-  volumetricCloudsOver,
-  volumetricCloudsPcg3d,
-  volumetricCloudsPerlin3,
-  volumetricCloudsPerlinFbm,
-  volumetricCloudsRange,
-  volumetricCloudsRemap,
-  volumetricCloudsWeather,
-  volumetricCloudsWorley3,
-} from "./volumetric-clouds.wgsl";
+  RaymarchedCloudLayerLayer,
+  raymarchedCloudLayerDensity,
+  raymarchedCloudLayerDiscVisibility,
+  raymarchedCloudLayerHashCell,
+  raymarchedCloudLayerHeightFraction,
+  raymarchedCloudLayerHeightGradient,
+  raymarchedCloudLayerHenyeyGreenstein,
+  raymarchedCloudLayerLightOpticalDepth,
+  raymarchedCloudLayerMarch,
+  raymarchedCloudLayerMultiScatter,
+  raymarchedCloudLayerNoise,
+  raymarchedCloudLayerOctavePhases,
+  raymarchedCloudLayerOver,
+  raymarchedCloudLayerPcg3d,
+  raymarchedCloudLayerPerlin3,
+  raymarchedCloudLayerPerlinFbm,
+  raymarchedCloudLayerRange,
+  raymarchedCloudLayerRemap,
+  raymarchedCloudLayerWeather,
+  raymarchedCloudLayerWorley3,
+} from "./raymarched-cloud-layer.wgsl";
 
 struct ProbeItem { f: vec4f, g: vec4f, u: vec4u }
 struct Probe { mode: u32, count: u32, _pad0: u32, _pad1: u32 }
 
-@group(0) @binding(0) var<uniform> layer: VolumetricCloudsLayer;
+@group(0) @binding(0) var<uniform> layer: RaymarchedCloudLayerLayer;
 @group(0) @binding(1) var<uniform> sky: SkyViewLut;
 @group(0) @binding(2) var shapeNoise: texture_3d<f32>;
 @group(0) @binding(3) var detailNoise: texture_3d<f32>;
@@ -70,60 +70,60 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var out = ProbeItem(vec4f(0.0), vec4f(0.0), vec4u(0u));
   switch probe.mode {
     case 0u: {
-      out.u = vec4u(volumetricCloudsPcg3d(item.u.xyz), 0u);
+      out.u = vec4u(raymarchedCloudLayerPcg3d(item.u.xyz), 0u);
     }
     case 1u: {
-      out.f = vec4f(volumetricCloudsHashCell(bitcast<vec3i>(item.u.xyz), i32(item.u.w)), 0.0);
+      out.f = vec4f(raymarchedCloudLayerHashCell(bitcast<vec3i>(item.u.xyz), i32(item.u.w)), 0.0);
     }
     case 2u: {
-      out.f.x = volumetricCloudsNoise(bitcast<vec2i>(item.u.xy));
+      out.f.x = raymarchedCloudLayerNoise(bitcast<vec2i>(item.u.xy));
     }
     case 3u: {
-      out.f.x = volumetricCloudsPerlin3(item.f.xyz, item.g.x);
+      out.f.x = raymarchedCloudLayerPerlin3(item.f.xyz, item.g.x);
     }
     case 4u: {
-      out.f.x = volumetricCloudsWorley3(item.f.xyz, item.g.x);
+      out.f.x = raymarchedCloudLayerWorley3(item.f.xyz, item.g.x);
     }
     case 5u: {
-      out.f.x = volumetricCloudsPerlinFbm(item.f.xyz, item.g.x, i32(item.u.x));
+      out.f.x = raymarchedCloudLayerPerlinFbm(item.f.xyz, item.g.x, i32(item.u.x));
     }
     case 6u: {
-      out.f.x = volumetricCloudsRemap(item.f.x, item.f.y, item.f.z, item.f.w, item.g.x);
+      out.f.x = raymarchedCloudLayerRemap(item.f.x, item.f.y, item.f.z, item.f.w, item.g.x);
     }
     case 7u: {
-      out.f.x = volumetricCloudsHeightGradient(item.f.x, item.f.y);
-      out.g.x = volumetricCloudsHeightFraction(layer, item.g.x);
+      out.f.x = raymarchedCloudLayerHeightGradient(item.f.x, item.f.y);
+      out.g.x = raymarchedCloudLayerHeightFraction(layer, item.g.x);
     }
     case 8u: {
-      let phases = volumetricCloudsOctavePhases(item.f.x);
+      let phases = raymarchedCloudLayerOctavePhases(item.f.x);
       out.f = vec4f(phases[0], phases[1], phases[2], phases[3]);
       out.g = vec4f(phases[4], phases[5], 0.0, 0.0);
     }
     case 9u: {
-      out.f.x = volumetricCloudsMultiScatter(item.f.y, volumetricCloudsOctavePhases(item.f.x));
+      out.f.x = raymarchedCloudLayerMultiScatter(item.f.y, raymarchedCloudLayerOctavePhases(item.f.x));
     }
     case 10u: {
-      out.f.x = volumetricCloudsHenyeyGreenstein(item.f.x, item.f.y);
+      out.f.x = raymarchedCloudLayerHenyeyGreenstein(item.f.x, item.f.y);
     }
     case 11u: {
-      let r = volumetricCloudsRange(layer, item.f.xyz, item.g.xyz);
+      let r = raymarchedCloudLayerRange(layer, item.f.xyz, item.g.xyz);
       out.f = vec4f(r.start, r.end, select(0.0, 1.0, r.valid), 0.0);
     }
     case 12u: {
-      out.f.x = volumetricCloudsDensity(layer, shapeNoise, detailNoise, weatherMap, curlNoise, noiseSampler, item.f.xyz, item.g.x, item.g.y, item.u.x != 0u);
+      out.f.x = raymarchedCloudLayerDensity(layer, shapeNoise, detailNoise, weatherMap, curlNoise, noiseSampler, item.f.xyz, item.g.x, item.g.y, item.u.x != 0u);
     }
     case 13u: {
-      out.f.x = volumetricCloudsLightOpticalDepth(layer, shapeNoise, detailNoise, weatherMap, curlNoise, noiseSampler, item.f.xyz, item.g.xyz, item.f.w, item.g.w);
+      out.f.x = raymarchedCloudLayerLightOpticalDepth(layer, shapeNoise, detailNoise, weatherMap, curlNoise, noiseSampler, item.f.xyz, item.g.xyz, item.f.w, item.g.w);
     }
     case 14u: {
-      out.f = volumetricCloudsMarch(layer, sky, shapeNoise, detailNoise, weatherMap, curlNoise, noiseSampler, transmittance, skyView, skySampler, item.f.xyz, item.g.xyz, item.f.w);
+      out.f = raymarchedCloudLayerMarch(layer, sky, shapeNoise, detailNoise, weatherMap, curlNoise, noiseSampler, transmittance, skyView, skySampler, item.f.xyz, item.g.xyz, item.f.w);
     }
     case 15u: {
-      out.f = volumetricCloudsWeather(weatherMap, noiseSampler, layer, item.f.xy);
+      out.f = raymarchedCloudLayerWeather(weatherMap, noiseSampler, layer, item.f.xy);
     }
     default: {
-      out.f = vec4f(volumetricCloudsOver(item.f, item.g.xyz), 0.0);
-      out.g.x = volumetricCloudsDiscVisibility(item.f);
+      out.f = vec4f(raymarchedCloudLayerOver(item.f, item.g.xyz), 0.0);
+      out.g.x = raymarchedCloudLayerDiscVisibility(item.f);
     }
   }
   outputs[index] = out;

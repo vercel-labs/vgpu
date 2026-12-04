@@ -1,10 +1,10 @@
 /**
- * Extraction check of the `volumetric-clouds` item (contract 7.4, native adapter): what the item takes from
+ * Extraction check of the `raymarched-cloud-layer` item (contract 7.4, native adapter): what the item takes from
  * `apps/docs/examples/atmosphere` is compared with the example itself, running both on the same GPU.
  *
  *  1. the four noise textures written by `passes/*.wgsl` are byte-identical to the ones written by the
  *     example's passes;
- *  2. `volumetricCloudsDensity` equals the example's `cloudDensity` on the same textures at 4096 points, for
+ *  2. `raymarchedCloudLayerDensity` equals the example's `cloudDensity` on the same textures at 4096 points, for
  *     three configurations (seeds 0, 8 and 3, wind, detail, type), and the camera offset is the same as moving
  *     the position;
  *  3. the alpha of the item's view equals the alpha of the example's first frame (noon preset, 384 x 216
@@ -39,7 +39,7 @@ import detailShader from './passes/detail-noise.wgsl';
 import shapeShader from './passes/shape-noise.wgsl';
 import weatherShader from './passes/weather-map.wgsl';
 import probeShader from './extraction-probe.wgsl';
-import { createVolumetricClouds } from './volumetric-clouds';
+import { createRaymarchedCloudLayer } from './raymarched-cloud-layer';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
 type Sampler = ReturnType<typeof sampler>;
@@ -135,7 +135,7 @@ const GROUPS: [number, number, number][] = [
   [16, 16, 1],
 ];
 
-describe('volumetric-clouds against apps/docs/examples/atmosphere (extraction, native adapter)', () => {
+describe('raymarched-cloud-layer against apps/docs/examples/atmosphere (extraction, native adapter)', () => {
   let mine: NoiseSet | undefined;
   let theirs: NoiseSet | undefined;
   let noiseSampler: Sampler | undefined;
@@ -189,7 +189,7 @@ describe('volumetric-clouds against apps/docs/examples/atmosphere (extraction, n
     print('noise vs the example', JSON.stringify(report));
   });
 
-  gpuTest(`volumetricCloudsDensity equals the example's cloudDensity at 4096 points within ${DENSITY_TOLERANCE}, and the offset equals moving the position`, async (g) => {
+  gpuTest(`raymarchedCloudLayerDensity equals the example's cloudDensity at 4096 points within ${DENSITY_TOLERANCE}, and the offset equals moving the position`, async (g) => {
     const probeOut = target(g, { size: [64, 64], format: 'rgba32float', label: 'extraction-density' });
     const probe = effect(g, probeShader, { label: 'extraction-density-probe' });
     const configurations = [
@@ -250,7 +250,7 @@ describe('volumetric-clouds against apps/docs/examples/atmosphere (extraction, n
       const camera = cameraUniforms(state, size);
       const tanHalf = camera.tanHalfFov;
       const sky = await createSkyViewLut(g, { sunDirection: graph.sunDirection as Vec3, altitude: 80 });
-      const clouds = await createVolumetricClouds(g, { sky, size, coverage: 0.45, detail: 1, type: 0, seed: 0 });
+      const clouds = await createRaymarchedCloudLayer(g, { sky, size, coverage: 0.45, detail: 1, type: 0, seed: 0 });
       frame(g, (current) => {
         sky.encode(current);
         clouds.encode(current, {
@@ -325,7 +325,7 @@ describe('volumetric-clouds against apps/docs/examples/atmosphere (extraction, n
       rayUp: camera.up.map((v: number) => v * camera.tanHalfFov) as Vec3,
     };
     const sky = await createSkyViewLut(g, { sunDirection: graph.sunDirection as Vec3, altitude: 80 });
-    const clouds = await createVolumetricClouds(g, { sky, size, coverage: 0.45 });
+    const clouds = await createRaymarchedCloudLayer(g, { sky, size, coverage: 0.45 });
     frame(g, (current) => {
       sky.encode(current);
       clouds.encode(current, { time: 0, camera: rays });

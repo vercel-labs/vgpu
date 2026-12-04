@@ -1,7 +1,7 @@
 /**
- * Headless render of the volumetric clouds.
+ * Headless render of the raymarched cloud layer.
  *
- *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/volumetric-clouds/demo/render.ts <output-dir>
+ *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/docs/registry/raymarched-cloud-layer/demo/render.ts <output-dir>
  *
  * Draws `sky-view-lut` and this item's clouds with `sky.wgsl` (the clouds composed over the sky and the
  * sun disc, a flat dark sea below the horizon, tone mapped as `1 - exp(-exposure * L)` and gamma 2.2) for a
@@ -43,7 +43,7 @@ const { importBundled } = (await import(
 )) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
 const { CAPTURES, PREVIEW, createCloudsPicture } = (await importBundled(
   new URL('./picture.ts', import.meta.url),
-  'volumetric-clouds-demo',
+  'raymarched-cloud-layer-demo',
 )) as typeof import('./picture');
 
 type Capture = import('./picture').Capture;
@@ -171,7 +171,7 @@ try {
   gpu = await init();
 }
 try {
-  const output = target(gpu, { size: [WIDTH, HEIGHT], format: 'rgba8unorm', label: 'volumetric-clouds-demo-output' });
+  const output = target(gpu, { size: [WIDTH, HEIGHT], format: 'rgba8unorm', label: 'raymarched-cloud-layer-demo-output' });
   const picture = await createCloudsPicture(gpu, [WIDTH, HEIGHT], CAPTURES[0]!);
   mkdirSync(outputDir, { recursive: true });
 

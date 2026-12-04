@@ -1,16 +1,16 @@
-# volumetric-clouds
+# raymarched-cloud-layer
 
 One layer of ray-marched clouds, 1.6 to 4.2 km up, lit by the sun and the sky of `sky-view-lut`, drawn into a small texture that you put behind your scene. It follows A. Schneider and N. Vos, ["The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn"](https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn) (SIGGRAPH 2015).
 ## Use
 ```wgsl
-import { volumetricCloudsDiscVisibility, volumetricCloudsOver, volumetricCloudsSample } from "./volumetric-clouds.wgsl";
+import { raymarchedCloudLayerDiscVisibility, raymarchedCloudLayerOver, raymarchedCloudLayerSample } from "./raymarched-cloud-layer.wgsl";
 @group(0) @binding(0) var cloudView: texture_2d<f32>; @group(0) @binding(1) var cloudSampler: sampler; // `clouds.view`, `clouds.sampler`
-let cloud = volumetricCloudsSample(cloudView, cloudSampler, fragCoord.xy / outputSize); // rgb: light of the clouds, a: how much of what is behind shows
-let colour = volumetricCloudsOver(cloud, skyColour + sunDisc * volumetricCloudsDiscVisibility(cloud)); // skyColour * cloud.a + cloud.rgb: clouds go over the sky, under everything else
+let cloud = raymarchedCloudLayerSample(cloudView, cloudSampler, fragCoord.xy / outputSize); // rgb: light of the clouds, a: how much of what is behind shows
+let colour = raymarchedCloudLayerOver(cloud, skyColour + sunDisc * raymarchedCloudLayerDiscVisibility(cloud)); // skyColour * cloud.a + cloud.rgb: clouds go over the sky, under everything else
 ```
 ```ts
-import { createVolumetricClouds } from "./volumetric-clouds";
-const clouds = await createVolumetricClouds(gpu, { sky, size: [width, height] }); // async: it compiles five shaders; `sky` comes from `createSkyViewLut`
+import { createRaymarchedCloudLayer } from "./raymarched-cloud-layer";
+const clouds = await createRaymarchedCloudLayer(gpu, { sky, size: [width, height] }); // async: it compiles five shaders; `sky` comes from `createSkyViewLut`
 const scene = effect(gpu, shader, { set: { cloudView: clouds.view, cloudSampler: clouds.sampler } });
 frameLoop(gpu, (frame) => {
   sky.encode(frame); // first: the clouds read its tables
@@ -37,4 +37,4 @@ clouds.dispose(); // after the last frame that encoded it was submitted
 - Every pixel of the small texture is marched every frame, in one render pass, with no history: the result depends only on `time` and the camera, and it has a little fixed grain. It costs 2.3 ms of GPU time at 1280 x 720 and `renderScale` 2 (Apple M5 Max) and grows with the pixels; `size` need not be the canvas size.
 - With `sunIlluminance` above about 190,000 the brightest cloud edges clip; keep `time` and `seed` under 1e7.
 ## Check
-`pnpm exec vitest run apps/docs/registry/volumetric-clouds`
+`pnpm exec vitest run apps/docs/registry/raymarched-cloud-layer`

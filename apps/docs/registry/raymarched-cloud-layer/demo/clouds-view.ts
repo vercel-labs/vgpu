@@ -1,5 +1,5 @@
 /**
- * The view of `volumetric-clouds`, drawn the same way by its page (`../page.tsx`, through
+ * The view of `raymarched-cloud-layer`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`): the demo's preview
  * weather (`./picture.ts`: the cloud layer over the sky of `sky-view-lut`, sun 20 degrees high and 40
  * to the right, coverage 0.6, the camera 4 m above the sea), looking up from the horizon (pitch 18
@@ -36,7 +36,7 @@ export async function createCloudsView(gpu: Gpu, output: Target | Surface): Prom
   return {
     encode(frame, current, time) {
       // The shader tone maps and applies gamma itself: the output must not encode again.
-      if (current.format.endsWith('-srgb')) throw new Error(`volumetric-clouds view: the output format ${current.format} would encode the display values twice.`);
+      if (current.format.endsWith('-srgb')) throw new Error(`raymarched-cloud-layer view: the output format ${current.format} would encode the display values twice.`);
       // The canvas resizes itself before the frame; the clouds' texture and the camera follow it.
       if (current.size[0] !== size[0] || current.size[1] !== size[1]) {
         size = [...current.size];

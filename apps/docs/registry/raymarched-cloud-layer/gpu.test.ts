@@ -1,7 +1,7 @@
 /**
- * Tests of the `volumetric-clouds` item on the native adapter (contract 7.2 and 7.3). The four noise
+ * Tests of the `raymarched-cloud-layer` item on the native adapter (contract 7.2 and 7.3). The four noise
  * passes, the exported WGSL functions (run through `sample-probe.wgsl`) and the whole march of
- * `createVolumetricClouds` are compared with `reference.ts`, a CPU reference written from section 3 of
+ * `createRaymarchedCloudLayer` are compared with `reference.ts`, a CPU reference written from section 3 of
  * the contract and not from the WGSL, and the physical checks run on the GPU output.
  *
  * The item's own noise textures have no `copy_src` usage and cannot be read back, so the tests run the
@@ -69,7 +69,7 @@ import detailShader from './passes/detail-noise.wgsl';
 import shapeShader from './passes/shape-noise.wgsl';
 import weatherShader from './passes/weather-map.wgsl';
 import probeShader from './sample-probe.wgsl';
-import { createVolumetricClouds, type VolumetricClouds, type VolumetricCloudsOptions } from './volumetric-clouds';
+import { createRaymarchedCloudLayer, type RaymarchedCloudLayer, type RaymarchedCloudLayerOptions } from './raymarched-cloud-layer';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
 type ReferenceSkyOf = ReturnType<typeof skyFromTables>;
@@ -270,7 +270,7 @@ const ITEM_BYTES = 48;
 const PROBE_CAPACITY = 20000;
 
 function createProber(g: NodeGpu, noise: NoiseFixture, sky: SkyViewLut): Prober {
-  const kernel = compute(g, probeShader, { label: 'volumetric-clouds-sample-probe' });
+  const kernel = compute(g, probeShader, { label: 'raymarched-cloud-layer-sample-probe' });
   const input: StorageBuffer = storage(g, PROBE_CAPACITY * ITEM_BYTES, 'read');
   const output: StorageBuffer = storage(g, PROBE_CAPACITY * ITEM_BYTES, 'read-write');
   const noiseSampler = sampler(g, {
@@ -396,7 +396,7 @@ const NOISE_SHA256 = {
   curl: '26fef88b0dcab7c308c6f563ac27e3633fb8d5b385ba509a51b13bcd12dd9ef8',
 };
 
-describe('volumetric-clouds on the GPU: noise, exported functions, density and march', () => {
+describe('raymarched-cloud-layer on the GPU: noise, exported functions, density and march', () => {
   beforeAll(async () => {
     if (!gpu) return;
     sky = await createSkyViewLut(gpu, { sunDirection: unit(20, SUN_AZIMUTH), altitude: CAMERA_HEIGHT });
@@ -825,17 +825,17 @@ describe('volumetric-clouds on the GPU: noise, exported functions, density and m
     }
   });
 
-  // --- the item: `createVolumetricClouds` against the CPU, view texel by view texel ---
+  // --- the item: `createRaymarchedCloudLayer` against the CPU, view texel by view texel ---
 
   const aspectOf = (size: readonly [number, number]): number => size[0] / size[1];
 
   /** A cloud item on `sky` with a small view (large texels: a half-texel error in the ray is a visible change). */
-  async function createItem(g: NodeGpu, options: Partial<VolumetricCloudsOptions> = {}): Promise<VolumetricClouds> {
-    return createVolumetricClouds(g, { sky: sky!, size: [96, 54], renderScale: 1, ...options });
+  async function createItem(g: NodeGpu, options: Partial<RaymarchedCloudLayerOptions> = {}): Promise<RaymarchedCloudLayer> {
+    return createRaymarchedCloudLayer(g, { sky: sky!, size: [96, 54], renderScale: 1, ...options });
   }
 
   /** Encodes the sky and the item in one frame and reads `view` back (rgba, premultiplied rgb then transmittance). */
-  async function renderView(g: NodeGpu, clouds: VolumetricClouds, time: number, camera: Camera): Promise<Float32Array> {
+  async function renderView(g: NodeGpu, clouds: RaymarchedCloudLayer, time: number, camera: Camera): Promise<Float32Array> {
     frame(g, (current) => {
       sky!.encode(current);
       clouds.encode(current, { time, camera });

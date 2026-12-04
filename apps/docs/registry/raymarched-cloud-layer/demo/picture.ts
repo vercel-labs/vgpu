@@ -1,5 +1,5 @@
 /**
- * What the volumetric-clouds demo draws, shared by `render.ts` (the PNGs, the grain and the timings) and
+ * What the raymarched-cloud-layer demo draws, shared by `render.ts` (the PNGs, the grain and the timings) and
  * by `../render-thumbnail.ts` (the preview): the sky and the sun disc of `sky-view-lut`, this item's
  * clouds composed over it and a flat dark sea below the horizon (`sky.wgsl`), seen by a camera 4 m above
  * the sea.
@@ -10,10 +10,10 @@
 import { effect, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 
 import { createSkyViewLut, skyViewLutUniform } from '../../sky-view-lut/sky-view-lut';
-import { createVolumetricClouds, type VolumetricClouds, type VolumetricCloudsCamera } from '../volumetric-clouds';
+import { createRaymarchedCloudLayer, type RaymarchedCloudLayer, type RaymarchedCloudLayerCamera } from '../raymarched-cloud-layer';
 import skyShader from './sky.wgsl';
 
-export * from '../volumetric-clouds';
+export * from '../raymarched-cloud-layer';
 export { createSkyViewLut, skyViewLutUniform } from '../../sky-view-lut/sky-view-lut';
 
 type Vec3 = [number, number, number];
@@ -64,7 +64,7 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0
 const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
 
 /** The camera of a capture: `rayRight` and `rayUp` are scaled by the field of view and the aspect ratio, as the item expects. */
-export function cameraOf(capture: Capture, aspect: number): VolumetricCloudsCamera {
+export function cameraOf(capture: Capture, aspect: number): RaymarchedCloudLayerCamera {
   const yaw = capture.yaw ?? 0;
   const forward = direction(capture.pitch, yaw);
   const right = cross(forward, [0, 1, 0]);
@@ -82,15 +82,15 @@ export async function createCloudsPicture(gpu: Gpu, size: readonly [number, numb
   let aspect = size[0] / size[1];
   let current = capture;
   const sky = await createSkyViewLut(gpu, { sunDirection: sunDirectionOf(capture), altitude: CAMERA_HEIGHT });
-  let clouds: VolumetricClouds;
+  let clouds: RaymarchedCloudLayer;
   try {
-    clouds = await createVolumetricClouds(gpu, { sky, size, coverage: capture.coverage, detail: capture.detail });
+    clouds = await createRaymarchedCloudLayer(gpu, { sky, size, coverage: capture.coverage, detail: capture.detail });
   } catch (error) {
     sky.dispose();
     throw error;
   }
   const view = effect(gpu, skyShader, {
-    label: 'volumetric-clouds-demo-sky',
+    label: 'raymarched-cloud-layer-demo-sky',
     set: {
       transmittance: sky.transmittance,
       skyView: sky.skyView,

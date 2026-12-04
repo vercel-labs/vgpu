@@ -1,5 +1,5 @@
 /**
- * CPU reference of the `volumetric-clouds` registry item, written from sections 2, 3 and 5 of its
+ * CPU reference of the `raymarched-cloud-layer` registry item, written from sections 2, 3 and 5 of its
  * contract and not from the WGSL. Everything is float64 unless a line says f32 (`Math.fround`), in
  * kilometres, planet centre at the origin, y up.
  *
@@ -75,7 +75,7 @@ export const DETAIL_SIZE = 32;
 export const WEATHER_SIZE = 1024;
 export const CURL_SIZE = 128;
 
-/** The `VolumetricCloudsLayer` uniform, in km. */
+/** The `RaymarchedCloudLayerLayer` uniform, in km. */
 export interface Layer {
   bottom: number;
   top: number;
@@ -327,7 +327,7 @@ export function weatherAt(layer: Layer, noise: NoiseTextures, xz: [number, numbe
   );
 }
 
-/** `volumetricCloudsDensity`: in [0, density]. `position` in km, planet-centric. */
+/** `raymarchedCloudLayerDensity`: in [0, density]. `position` in km, planet-centric. */
 export function density(layer: Layer, noise: NoiseTextures, position: Vec3, altitude: number, viewDistance: number, cheap: boolean): number {
   const rawHf = heightFraction(layer, altitude);
   if (rawHf <= 0 || rawHf >= 1) return 0;
@@ -464,7 +464,7 @@ export function multiScatter(od: number, phases: number[]): number {
 
 // --- light optical depth (contract 3.6) ---
 
-/** `volumetricCloudsLightOpticalDepth`, already times 32. `noise` is the march noise of the ray. */
+/** `raymarchedCloudLayerLightOpticalDepth`, already times 32. `noise` is the march noise of the ray. */
 export function lightOpticalDepth(layer: Layer, noise: NoiseTextures, position: Vec3, sun: Vec3, viewDistance: number, marchNoise: number): number {
   let t = 0;
   let sum = 0;
@@ -595,7 +595,7 @@ export interface MarchResult {
 /** The empty texel. */
 export const EMPTY: Vec4 = [0, 0, 0, 1];
 
-/** `volumetricCloudsMarch` for one ray; `noise` is the march noise of its texel. */
+/** `raymarchedCloudLayerMarch` for one ray; `noise` is the march noise of its texel. */
 export function march(layer: Layer, noise: NoiseTextures, sky: ReferenceSky, o: Vec3, dir: Vec3, marchNoiseValue: number): MarchResult {
   const E = sky.sunIlluminance;
   const L = sky.sunDirection;

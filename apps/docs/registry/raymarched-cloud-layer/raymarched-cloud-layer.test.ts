@@ -94,14 +94,14 @@ vi.mock('vgpu', async (importOriginal) => {
 
 import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
 import type { SkyViewLut } from '../sky-view-lut/sky-view-lut';
-import { createVolumetricClouds } from './volumetric-clouds';
+import { createRaymarchedCloudLayer } from './raymarched-cloud-layer';
 import type {
-  VolumetricClouds,
-  VolumetricCloudsCamera,
-  VolumetricCloudsLayerValue,
-  VolumetricCloudsOptions,
-  VolumetricCloudsRayValue,
-} from './volumetric-clouds';
+  RaymarchedCloudLayer,
+  RaymarchedCloudLayerCamera,
+  RaymarchedCloudLayerLayerValue,
+  RaymarchedCloudLayerOptions,
+  RaymarchedCloudLayerRayValue,
+} from './raymarched-cloud-layer';
 
 type Gpu = Awaited<ReturnType<typeof init>>;
 
@@ -163,15 +163,15 @@ function recordingFrame(): { frame: Frame; passes: RecordedPass[] } {
 const same = (actual: unknown, expected: unknown, what: string) => expect(Object.is(actual, expected), what).toBe(true);
 const different = (actual: unknown, expected: unknown, what: string) => expect(Object.is(actual, expected), what).toBe(false);
 
-const SHAPE = 'volumetric-clouds-shape-noise';
-const DETAIL = 'volumetric-clouds-detail-noise';
-const WEATHER = 'volumetric-clouds-weather-map';
-const CURL = 'volumetric-clouds-curl-noise';
-const MARCH = 'volumetric-clouds-march';
+const SHAPE = 'raymarched-cloud-layer-shape-noise';
+const DETAIL = 'raymarched-cloud-layer-detail-noise';
+const WEATHER = 'raymarched-cloud-layer-weather-map';
+const CURL = 'raymarched-cloud-layer-curl-noise';
+const MARCH = 'raymarched-cloud-layer-march';
 const NOISE = [SHAPE, DETAIL, WEATHER, CURL];
 
 const SUN: [number, number, number] = [0.3, 0.4, 0.5];
-const CAMERA: VolumetricCloudsCamera = {
+const CAMERA: RaymarchedCloudLayerCamera = {
   position: [12.5, 4, -30],
   rayForward: [0.1, 0.2, -0.97],
   rayRight: [1.1, 0, 0.1],
@@ -200,14 +200,14 @@ afterEach(() => {
   gpu.dispose();
 });
 
-async function create(options: Partial<VolumetricCloudsOptions> = {}): Promise<VolumetricClouds> {
-  return createVolumetricClouds(gpu, { sky, size: OUTPUT, ...options });
+async function create(options: Partial<RaymarchedCloudLayerOptions> = {}): Promise<RaymarchedCloudLayer> {
+  return createRaymarchedCloudLayer(gpu, { sky, size: OUTPUT, ...options });
 }
 
 /** The passes of one encode into a fresh recording frame. */
 const encodeOnce = (
-  clouds: VolumetricClouds,
-  values: { time?: number; camera?: Partial<VolumetricCloudsCamera> } = {},
+  clouds: RaymarchedCloudLayer,
+  values: { time?: number; camera?: Partial<RaymarchedCloudLayerCamera> } = {},
 ): RecordedPass[] => {
   const { frame: recorder, passes } = recordingFrame();
   clouds.encode(recorder, { time: values.time ?? 0, camera: { ...CAMERA, ...values.camera } });
@@ -216,17 +216,17 @@ const encodeOnce = (
 const order = (passes: RecordedPass[]) => passes.map((pass) => pass.label);
 
 /** An item as a caller has it after its first frame: the next encode is the march only. */
-async function createEncoded(options: Partial<VolumetricCloudsOptions> = {}): Promise<VolumetricClouds> {
+async function createEncoded(options: Partial<RaymarchedCloudLayerOptions> = {}): Promise<RaymarchedCloudLayer> {
   const clouds = await create(options);
   encodeOnce(clouds);
   return clouds;
 }
 
 const marchOf = (passes: RecordedPass[]) => passes.find((pass) => pass.label === MARCH) as Extract<RecordedPass, { kind: 'render' }>;
-const layerOf = (passes: RecordedPass[]) => marchOf(passes).bindings.layer as VolumetricCloudsLayerValue;
-const rayOf = (passes: RecordedPass[]) => marchOf(passes).bindings.ray as VolumetricCloudsRayValue;
+const layerOf = (passes: RecordedPass[]) => marchOf(passes).bindings.layer as RaymarchedCloudLayerLayerValue;
+const rayOf = (passes: RecordedPass[]) => marchOf(passes).bindings.ray as RaymarchedCloudLayerRayValue;
 
-describe('createVolumetricClouds: construction', () => {
+describe('createRaymarchedCloudLayer: construction', () => {
   it('is async, and all five pipelines are compiled when it resolves', async () => {
     const instrumentation = getMockGPUDeviceInstrumentation(gpu.gpu);
     const renderBefore = instrumentation?.calls.createRenderPipelineAsync ?? 0;
@@ -373,14 +373,14 @@ describe('validation', () => {
   ];
 
   it.each(BAD_VALUES)('creation rejects %s = %s with a RangeError that names the field and the value, creating nothing', async (field, value) => {
-    const message = await createVolumetricClouds(gpu, { sky, size: OUTPUT, [field]: value }).then(
+    const message = await createRaymarchedCloudLayer(gpu, { sky, size: OUTPUT, [field]: value }).then(
       () => 'resolved',
       (error: unknown) => {
         expect(error).toBeInstanceOf(RangeError);
         return (error as RangeError).message;
       },
     );
-    expect(message.startsWith('volumetric-clouds: ')).toBe(true);
+    expect(message.startsWith('raymarched-cloud-layer: ')).toBe(true);
     expect(message).toContain(field);
     expect(message).toContain(String(value));
     expect(spies.textures).toHaveLength(0);
@@ -391,7 +391,7 @@ describe('validation', () => {
   it.each(BAD_VALUES.filter(([field]) => field !== 'renderScale'))('set rejects %s = %s and changes nothing', async (field, value) => {
     const clouds = await createEncoded({ coverage: 0.6, detail: 1.2, type: 0.4, seed: 5 });
     const message = messageOf(() => clouds.set({ [field]: value }));
-    expect(message.startsWith('volumetric-clouds: ')).toBe(true);
+    expect(message.startsWith('raymarched-cloud-layer: ')).toBe(true);
     expect(message).toContain(field);
     expect(message).toContain(String(value));
     const layer = layerOf(encodeOnce(clouds));
@@ -423,28 +423,28 @@ describe('validation', () => {
     [[Number.NaN, 720]],
     [[-4, 720]],
   ] as [number[]][])('creation rejects size %j', async (size) => {
-    const message = await createVolumetricClouds(gpu, { sky, size: size as unknown as [number, number] }).then(
+    const message = await createRaymarchedCloudLayer(gpu, { sky, size: size as unknown as [number, number] }).then(
       () => 'resolved',
       (error: unknown) => {
         expect(error).toBeInstanceOf(RangeError);
         return (error as RangeError).message;
       },
     );
-    expect(message.startsWith('volumetric-clouds: ')).toBe(true);
+    expect(message.startsWith('raymarched-cloud-layer: ')).toBe(true);
     expect(message).toContain('size');
     expect(spies.textures).toHaveLength(0);
   });
 
   it('creation rejects a size above the largest 2D texture of the device', async () => {
     const max = gpu.device.limits.maxTextureDimension2D;
-    await expect(createVolumetricClouds(gpu, { sky, size: [max + 1, 100] })).rejects.toThrow(/volumetric-clouds: size/);
-    await expect(createVolumetricClouds(gpu, { sky, size: [100, max + 1] })).rejects.toThrow(RangeError);
+    await expect(createRaymarchedCloudLayer(gpu, { sky, size: [max + 1, 100] })).rejects.toThrow(/raymarched-cloud-layer: size/);
+    await expect(createRaymarchedCloudLayer(gpu, { sky, size: [100, max + 1] })).rejects.toThrow(RangeError);
     expect(spies.textures).toHaveLength(0);
   });
 
   it('creation lets the error of a sky that is not from createSkyViewLut through, creating nothing', async () => {
-    await expect(createVolumetricClouds(gpu, { sky: {} as SkyViewLut, size: OUTPUT })).rejects.toThrow(/createSkyViewLut/);
-    await expect(createVolumetricClouds(gpu, { size: OUTPUT } as unknown as VolumetricCloudsOptions)).rejects.toThrow();
+    await expect(createRaymarchedCloudLayer(gpu, { sky: {} as SkyViewLut, size: OUTPUT })).rejects.toThrow(/createSkyViewLut/);
+    await expect(createRaymarchedCloudLayer(gpu, { size: OUTPUT } as unknown as RaymarchedCloudLayerOptions)).rejects.toThrow();
     expect(spies.textures).toHaveLength(0);
     expect(spies.targets).toHaveLength(0);
   });
@@ -462,7 +462,7 @@ describe('validation', () => {
       () => clouds.resize([100, 100], Number.NaN),
     ]) {
       const message = messageOf(call);
-      expect(message.startsWith('volumetric-clouds: ')).toBe(true);
+      expect(message.startsWith('raymarched-cloud-layer: ')).toBe(true);
       expect(message).toMatch(/size|renderScale/);
     }
     expect([...clouds.view.size]).toEqual([640, 360]);
@@ -476,7 +476,7 @@ describe('validation', () => {
     for (const time of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       const { frame: recorder, passes } = recordingFrame();
       expect(() => clouds.encode(recorder, { time, camera: CAMERA })).toThrow(RangeError);
-      expect(() => clouds.encode(recorder, { time, camera: CAMERA })).toThrow(/volumetric-clouds: time/);
+      expect(() => clouds.encode(recorder, { time, camera: CAMERA })).toThrow(/raymarched-cloud-layer: time/);
       expect(passes).toEqual([]);
     }
     // The noise was not marked as made, and the frame that failed is not marked as encoded.
@@ -612,7 +612,7 @@ describe('encode: the passes of each frame', () => {
     const values = { time: 0, camera: CAMERA };
     clouds.encode(recorder, values);
     expect(passes).toHaveLength(5);
-    expect(() => clouds.encode(recorder, values)).toThrow(new Error('volumetric-clouds: encode called twice in one frame.'));
+    expect(() => clouds.encode(recorder, values)).toThrow(new Error('raymarched-cloud-layer: encode called twice in one frame.'));
     expect(passes).toHaveLength(5);
     // A new frame is fine.
     expect(order(encodeOnce(clouds))).toEqual([MARCH]);
@@ -884,9 +884,9 @@ describe('dispose', () => {
     const clouds = await create();
     clouds.dispose();
     const { frame: recorder, passes } = recordingFrame();
-    expect(() => clouds.encode(recorder, { time: 0, camera: CAMERA })).toThrow(new Error('volumetric-clouds: encode called after dispose().'));
-    expect(() => clouds.set({ coverage: 0.5 })).toThrow(new Error('volumetric-clouds: set called after dispose().'));
-    expect(() => clouds.resize([100, 100])).toThrow(new Error('volumetric-clouds: resize called after dispose().'));
+    expect(() => clouds.encode(recorder, { time: 0, camera: CAMERA })).toThrow(new Error('raymarched-cloud-layer: encode called after dispose().'));
+    expect(() => clouds.set({ coverage: 0.5 })).toThrow(new Error('raymarched-cloud-layer: set called after dispose().'));
+    expect(() => clouds.resize([100, 100])).toThrow(new Error('raymarched-cloud-layer: resize called after dispose().'));
     expect(passes).toEqual([]);
   });
 

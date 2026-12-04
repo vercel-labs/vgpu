@@ -1,13 +1,13 @@
-/** Registry record of the volumetric clouds util. */
+/** Registry record of the raymarched cloud layer util. */
 export const meta = {
-  name: 'volumetric-clouds',
-  title: 'Volumetric clouds',
+  name: 'raymarched-cloud-layer',
+  title: 'Raymarched cloud layer',
   kind: 'util',
   category: 'sky',
   description:
     'One layer of ray-marched cumulus and stratus between 1.6 and 4.2 km, lit by the sun and the sky of sky-view-lut, drawn at a reduced resolution into an rgba16float texture (premultiplied light and transmittance) that the experience composes behind its scene. WGSL functions for the noise, the density, the light and the march with no bindings, internal compute passes that generate the four noise textures on the first frame and a render pass that marches every texel every frame, and TypeScript that creates them and encodes the passes into the experience\'s own frame.',
   files: {
-    wgsl: 'volumetric-clouds.wgsl',
+    wgsl: 'raymarched-cloud-layer.wgsl',
     passes: [
       'passes/shape-noise.wgsl',
       'passes/detail-noise.wgsl',
@@ -15,11 +15,11 @@ export const meta = {
       'passes/curl-noise.wgsl',
       'passes/march.wgsl',
     ],
-    typescript: 'volumetric-clouds.ts',
+    typescript: 'raymarched-cloud-layer.ts',
     demo: ['demo/sky.wgsl', 'demo/picture.ts', 'demo/render.ts'],
-    // The page (`/preview/primitives/volumetric-clouds`) and the card draw the same view.
+    // The page (`/preview/primitives/raymarched-cloud-layer`) and the card draw the same view.
     page: ['page.tsx', 'demo/clouds-view.ts', 'demo/picture.ts', 'demo/sky.wgsl'],
-    tests: ['volumetric-clouds.test.ts', 'gpu.test.ts', 'extraction.test.ts', 'reference.test.ts', 'reference.ts', 'sample-probe.wgsl', 'extraction-probe.wgsl'],
+    tests: ['raymarched-cloud-layer.test.ts', 'gpu.test.ts', 'extraction.test.ts', 'reference.test.ts', 'reference.ts', 'sample-probe.wgsl', 'extraction-probe.wgsl'],
   },
   paper: {
     title: 'The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn',

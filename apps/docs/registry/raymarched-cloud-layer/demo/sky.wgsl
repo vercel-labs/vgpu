@@ -6,9 +6,9 @@
 import {
   SkyViewLut, skyViewLutLuminance, skyViewLutRaySphere, skyViewLutSunDisc,
 } from "../../sky-view-lut/sky-view-lut.wgsl";
-import { volumetricCloudsDiscVisibility, volumetricCloudsOver, volumetricCloudsSample } from "../volumetric-clouds.wgsl";
+import { raymarchedCloudLayerDiscVisibility, raymarchedCloudLayerOver, raymarchedCloudLayerSample } from "../raymarched-cloud-layer.wgsl";
 
-struct VolumetricCloudsDemoCamera {
+struct RaymarchedCloudLayerDemoCamera {
   // Unit view direction; exposure: scale applied before the tone map.
   rayForward: vec3f, exposure: f32,
   // Right and up of the image, already scaled by tan(fovY / 2) * aspect and tan(fovY / 2).
@@ -17,7 +17,7 @@ struct VolumetricCloudsDemoCamera {
 }
 
 @group(0) @binding(0) var<uniform> sky: SkyViewLut;
-@group(0) @binding(1) var<uniform> camera: VolumetricCloudsDemoCamera;
+@group(0) @binding(1) var<uniform> camera: RaymarchedCloudLayerDemoCamera;
 @group(0) @binding(2) var transmittance: texture_2d<f32>;
 @group(0) @binding(3) var skyView: texture_2d<f32>;
 @group(0) @binding(4) var skySampler: sampler;
@@ -53,8 +53,8 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     let horizon = normalize(vec3f(direction.x, 0.0, direction.z));
     return vec4f(seaBackdrop(direction.y, display(skyViewLutLuminance(sky, skyView, skySampler, horizon))), 1.0);
   }
-  let cloud = volumetricCloudsSample(cloudView, cloudSampler, uv);
+  let cloud = raymarchedCloudLayerSample(cloudView, cloudSampler, uv);
   let disc = skyViewLutSunDisc(sky, transmittance, skySampler, direction);
-  let behind = skyViewLutLuminance(sky, skyView, skySampler, direction) + disc * volumetricCloudsDiscVisibility(cloud);
-  return vec4f(display(volumetricCloudsOver(cloud, behind)), 1.0);
+  let behind = skyViewLutLuminance(sky, skyView, skySampler, direction) + disc * raymarchedCloudLayerDiscVisibility(cloud);
+  return vec4f(display(raymarchedCloudLayerOver(cloud, behind)), 1.0);
 }
