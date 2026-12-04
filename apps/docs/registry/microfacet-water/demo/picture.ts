@@ -1,15 +1,15 @@
 /**
- * What the ocean-shading demo draws, shared by `render.ts` (the PNGs and the frame time) and by
+ * What the microfacet-water demo draws, shared by `render.ts` (the PNGs and the frame time) and by
  * `../render-thumbnail.ts` (the preview): a Gerstner sea under a two-colour gradient sky and a sun
  * 10 degrees above the horizon, the camera looking towards the sun from 8 m, shaded with
- * `oceanShadingColor` in linear radiance at the scale `sunLight ~ 1` (so the glitter is far above 1).
+ * `microfacetWaterColor` in linear radiance at the scale `sunLight ~ 1` (so the glitter is far above 1).
  *
  * `render.ts` bundles this file (Node cannot load the `.wgsl` import) and imports the result.
  */
 import { draw, frame, target, type Frame, type Gpu, type Target } from 'vgpu';
 
 import { DEFAULT_WAVES, gerstnerUniform } from '../../gerstner-waves/gerstner';
-import { oceanShadingUniform } from '../ocean-shading';
+import { microfacetWaterUniform } from '../microfacet-water';
 import surfaceShader from './surface.wgsl';
 
 export const TIME = 0;
@@ -116,8 +116,8 @@ export interface ShadingPicture {
 }
 
 export function createShadingPicture(gpu: Gpu, aspect: number): ShadingPicture {
-  const sky = draw(gpu, { shader: surfaceShader, vertices: 3, entry: { vertex: 'vs_sky', fragment: 'fs_sky' }, label: 'ocean-shading-sky' });
-  const sea = draw(gpu, { shader: surfaceShader, vertices: SEA_VERTICES, entry: { vertex: 'vs_main', fragment: 'fs_main' }, label: 'ocean-shading-sea' });
+  const sky = draw(gpu, { shader: surfaceShader, vertices: 3, entry: { vertex: 'vs_sky', fragment: 'fs_sky' }, label: 'microfacet-water-sky' });
+  const sea = draw(gpu, { shader: surfaceShader, vertices: SEA_VERTICES, entry: { vertex: 'vs_main', fragment: 'fs_main' }, label: 'microfacet-water-sea' });
 
   const scene = (foam: number, time: number, sceneAspect: number) => {
     const matrix = viewProjection(sceneAspect);
@@ -131,7 +131,7 @@ export function createShadingPicture(gpu: Gpu, aspect: number): ShadingPicture {
   };
   sea.set({
     waves: gerstnerUniform({ waves: DEFAULT_WAVES }),
-    shading: oceanShadingUniform({ crestHeight: CREST_HEIGHT }),
+    shading: microfacetWaterUniform({ crestHeight: CREST_HEIGHT }),
   });
 
   const encode: ShadingPicture['encode'] = (current, output, foam, withSky, time = TIME, sceneAspect = aspect) => {

@@ -1,4 +1,4 @@
-// Demo entry shader for ocean-shading: a gerstner-waves sea shaded with `oceanShadingColor` under a
+// Demo entry shader for microfacet-water: a gerstner-waves sea shaded with `microfacetWaterColor` under a
 // two-colour gradient sky and a sun 10 degrees above the horizon, towards -z. Output is linear
 // radiance at the scale sunLight ~ 1, no exposure or tone mapping.
 //
@@ -10,7 +10,7 @@
 // The sea grid follows `cameraPosition.xz`: rows from SEA_FAR metres ahead (-z) to SEA_BEHIND
 // metres behind the eye, so the camera should look roughly towards -z, with a far plane beyond
 // SEA_FAR.
-import { OceanShading, OceanShadingLight, oceanShadingColor, oceanShadingReflect } from "../ocean-shading.wgsl";
+import { MicrofacetWater, MicrofacetWaterLight, microfacetWaterColor, microfacetWaterReflect } from "../microfacet-water.wgsl";
 import { GerstnerWaves, gerstnerSample } from "../../gerstner-waves/gerstner.wgsl";
 
 const SEA_COLUMNS: u32 = 256u;
@@ -39,7 +39,7 @@ const SKY_AMBIENT: vec3f = vec3f(0.30, 0.26, 0.24) * 0.2 + vec3f(0.05, 0.10, 0.2
 const SUN_DISC_COS: f32 = 0.99994517;
 const SUN_DISC_RADIANCE: f32 = 50.0;
 
-struct OceanShadingDemoScene {
+struct MicrofacetWaterDemoScene {
   // Column-major projection * view, clip space with z in [0, 1] (WebGPU).
   viewProjection: mat4x4f,
   // Inverse of viewProjection; the sky pass unprojects pixels with it.
@@ -53,8 +53,8 @@ struct OceanShadingDemoScene {
 }
 
 @group(0) @binding(0) var<uniform> waves: GerstnerWaves;
-@group(0) @binding(1) var<uniform> shading: OceanShading;
-@group(0) @binding(2) var<uniform> scene: OceanShadingDemoScene;
+@group(0) @binding(1) var<uniform> shading: MicrofacetWater;
+@group(0) @binding(2) var<uniform> scene: MicrofacetWaterDemoScene;
 
 // Sky radiance without the sun disc. Directions below the horizon see the horizon colour.
 fn skyRadiance(direction: vec3f) -> vec3f {
@@ -132,13 +132,13 @@ fn fs_main(@location(0) rest: vec2f) -> @location(0) vec4f {
   let fade = smoothstep(NORMAL_FADE_START, NORMAL_FADE_END, length(toEye));
   let normal = normalize(mix(s.normal, vec3f(0.0, 1.0, 0.0), fade));
   let view = normalize(toEye);
-  let light = OceanShadingLight(
+  let light = MicrofacetWaterLight(
     SUN_DIRECTION,
     SUN_LIGHT,
-    skyRadiance(oceanShadingReflect(normal, view)),
+    skyRadiance(microfacetWaterReflect(normal, view)),
     SKY_AMBIENT,
   );
   // The sea is not translated, so the height above rest is the displaced y.
-  let color = oceanShadingColor(shading, light, normal, view, s.position.y, scene.foam);
+  let color = microfacetWaterColor(shading, light, normal, view, s.position.y, scene.foam);
   return vec4f(color, 1.0);
 }

@@ -1,5 +1,5 @@
 /**
- * Every exported function of `ocean-shading.wgsl` against its CPU twin (`ocean-shading.ts`), on the
+ * Every exported function of `microfacet-water.wgsl` against its CPU twin (`microfacet-water.ts`), on the
  * native adapter, through `sample-probe.wgsl`:
  *   (a) the worked values of the contract, also against the hand-computed numbers,
  *   (b) 200 pseudo-random inputs with a fixed seed,
@@ -13,15 +13,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { effect, frame, init, target } from 'vgpu/node';
 
 import {
-  OCEAN_SHADING_DEFAULTS,
-  oceanShadingColorCpu,
-  oceanShadingFilteredRoughnessCpu,
-  oceanShadingFresnelCpu,
-  oceanShadingReflectCpu,
-  oceanShadingSunSpecularCpu,
-  oceanShadingWaterCpu,
-  type OceanShadingOptions,
-} from './ocean-shading';
+  MICROFACET_WATER_DEFAULTS,
+  microfacetWaterColorCpu,
+  microfacetWaterFilteredRoughnessCpu,
+  microfacetWaterFresnelCpu,
+  microfacetWaterReflectCpu,
+  microfacetWaterSunSpecularCpu,
+  microfacetWaterWaterCpu,
+  type MicrofacetWaterOptions,
+} from './microfacet-water';
 import {
   MODE_COLOR,
   MODE_FRESNEL,
@@ -45,11 +45,11 @@ const TOLERANCE = 1e-3;
 const LOBE_TOLERANCE = 1e-2;
 
 const MODES = [
-  { name: 'oceanShadingFresnel', mode: MODE_FRESNEL, channels: 1 },
-  { name: 'oceanShadingReflect', mode: MODE_REFLECT, channels: 3 },
-  { name: 'oceanShadingSunSpecular', mode: MODE_SUN_SPECULAR, channels: 3 },
-  { name: 'oceanShadingWater', mode: MODE_WATER, channels: 3 },
-  { name: 'oceanShadingColor', mode: MODE_COLOR, channels: 3 },
+  { name: 'microfacetWaterFresnel', mode: MODE_FRESNEL, channels: 1 },
+  { name: 'microfacetWaterReflect', mode: MODE_REFLECT, channels: 3 },
+  { name: 'microfacetWaterSunSpecular', mode: MODE_SUN_SPECULAR, channels: 3 },
+  { name: 'microfacetWaterWater', mode: MODE_WATER, channels: 3 },
+  { name: 'microfacetWaterColor', mode: MODE_COLOR, channels: 3 },
 ] as const;
 
 let gpu: NodeGpu | undefined;
@@ -71,15 +71,15 @@ function cpu(mode: number, c: ProbeCase): number[] {
   const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   switch (mode) {
     case MODE_FRESNEL:
-      return [oceanShadingFresnelCpu(dot(c.normal, c.view), c.shading.f0)];
+      return [microfacetWaterFresnelCpu(dot(c.normal, c.view), c.shading.f0)];
     case MODE_REFLECT:
-      return oceanShadingReflectCpu(c.normal, c.view);
+      return microfacetWaterReflectCpu(c.normal, c.view);
     case MODE_SUN_SPECULAR:
-      return oceanShadingSunSpecularCpu(c.shading, c.normal, c.view, c.light.sunDirection, c.light.sunLight);
+      return microfacetWaterSunSpecularCpu(c.shading, c.normal, c.view, c.light.sunDirection, c.light.sunLight);
     case MODE_WATER:
-      return oceanShadingWaterCpu(c.shading, c.light, c.normal, c.view, c.height);
+      return microfacetWaterWaterCpu(c.shading, c.light, c.normal, c.view, c.height);
     default:
-      return oceanShadingColorCpu(c.shading, c.light, c.normal, c.view, c.height, c.foam);
+      return microfacetWaterColorCpu(c.shading, c.light, c.normal, c.view, c.height, c.foam);
   }
 }
 
@@ -123,7 +123,7 @@ async function compare(
     }
   });
   console.info(
-    `[ocean-shading gpu] ${name}: worst |gpu - cpu| = ${measured.worstAbsolute.toExponential(2)}, ` +
+    `[microfacet-water gpu] ${name}: worst |gpu - cpu| = ${measured.worstAbsolute.toExponential(2)}, ` +
       `worst relative = ${measured.worstRelative.toExponential(2)}, ` +
       `tolerance use = ${measured.worstUse.toFixed(3)}, largest value ${measured.largest.toPrecision(4)} (${cases.length} cases)`,
   );
@@ -142,7 +142,7 @@ function gpuTest(name: string, body: (g: NodeGpu) => Promise<void>): void {
 
 // --- (a) worked values -----------------------------------------------------------------------------
 
-const defaults: OceanShadingOptions = { ...OCEAN_SHADING_DEFAULTS };
+const defaults: MicrofacetWaterOptions = { ...MICROFACET_WATER_DEFAULTS };
 const lightOf = (sunDirection: Vec3, sunLight: Vec3 = [1, 1, 1], reflection = 0.2, ambient = 0.1) => ({
   sunDirection,
   sunLight,
@@ -312,7 +312,7 @@ const variants: ProbeCase[] = [
   make({ ...waterInput, shading: { ...defaults, scatterColor: [0.3, 0.1, 0.02] }, light: { ...waterInput.light, skyReflection: [0.9, 0.3, 0.1] } }),
 ];
 
-describe('ocean-shading.wgsl against its CPU twin', () => {
+describe('microfacet-water.wgsl against its CPU twin', () => {
   describe('(a) the worked values of the contract', () => {
     for (const w of worked) {
       gpuTest(`${w.name}: the hand-computed value`, async (g) => {
@@ -364,7 +364,7 @@ describe('ocean-shading.wgsl against its CPU twin', () => {
         light: { sunDirection: UP, sunLight: [0, 0, 0], skyReflection: [0, 0, 0], skyAmbient: [1, 1, 1] },
       });
       const texels = await runProbe(g, [behind], MODE_WATER);
-      const expected = 1 - oceanShadingFresnelCpu(1e-4, 0.02);
+      const expected = 1 - microfacetWaterFresnelCpu(1e-4, 0.02);
       expect(expected).toBeGreaterThan(4e-4);
       expect(Math.abs(texels[0]! - expected)).toBeLessThanOrEqual(1e-3 * expected + 1e-6);
     });
@@ -418,7 +418,7 @@ describe('ocean-shading.wgsl against its CPU twin', () => {
       cases.forEach((_, i) => {
         if (Math.max(specular[i * 4]!, specular[i * 4 + 1]!, specular[i * 4 + 2]!) > 0.01) large++;
       });
-      console.info(`[ocean-shading gpu] lobe cases with a specular above 0.01: ${large} of ${cases.length}`);
+      console.info(`[microfacet-water gpu] lobe cases with a specular above 0.01: ${large} of ${cases.length}`);
       expect(large).toBeGreaterThan(40);
     });
   });
@@ -485,12 +485,12 @@ describe('ocean-shading.wgsl against its CPU twin', () => {
   });
 });
 
-// --- oceanShadingFilteredRoughness ---------------------------------------------------------------------
+// --- microfacetWaterFilteredRoughness ---------------------------------------------------------------------
 
 /** Runs `roughness-probe.wgsl` on up to 100 `[roughness, lostVariance]` pairs. */
 async function runRoughness(g: NodeGpu, pairs: readonly (readonly [number, number])[]): Promise<Float32Array> {
   const output = target(g, { size: [100, 1], format: 'rgba32float' });
-  const probe = effect(g, roughnessProbeShader, { label: 'ocean-shading-roughness-probe' });
+  const probe = effect(g, roughnessProbeShader, { label: 'microfacet-water-roughness-probe' });
   try {
     const padded = Array.from({ length: 100 }, (_, i) => pairs[i] ?? pairs[0]!);
     probe.set({ batch: { inputs: padded.map(([roughness, lostVariance]) => [roughness, lostVariance, 0, 0]) } });
@@ -501,7 +501,7 @@ async function runRoughness(g: NodeGpu, pairs: readonly (readonly [number, numbe
   }
 }
 
-describe('oceanShadingFilteredRoughness against its CPU twin', () => {
+describe('microfacetWaterFilteredRoughness against its CPU twin', () => {
   // The worked values of the contract, the limits, then pseudo-random pairs: 100 in all.
   const fixed: [number, number][] = [
     [0.2, 0],
@@ -535,14 +535,14 @@ describe('oceanShadingFilteredRoughness against its CPU twin', () => {
     let worst = 0;
     let largest = 0;
     pairs.forEach(([roughness, lostVariance], i) => {
-      const wanted = oceanShadingFilteredRoughnessCpu(Math.fround(roughness), Math.fround(lostVariance));
+      const wanted = microfacetWaterFilteredRoughnessCpu(Math.fround(roughness), Math.fround(lostVariance));
       const actual = texels[i * 4]!;
       expect(Number.isFinite(actual), `${roughness}, ${lostVariance}`).toBe(true);
       worst = Math.max(worst, Math.abs(actual - wanted) / wanted);
       largest = Math.max(largest, wanted);
       expect(Math.abs(actual - wanted), `${roughness}, ${lostVariance}: gpu ${actual} against ${wanted}`).toBeLessThanOrEqual(1e-5 * wanted);
     });
-    console.info(`[ocean-shading gpu] oceanShadingFilteredRoughness: worst relative |gpu - cpu| ${worst.toExponential(2)} over ${pairs.length} inputs (tolerance 1e-5), largest ${largest.toFixed(3)}`);
+    console.info(`[microfacet-water gpu] microfacetWaterFilteredRoughness: worst relative |gpu - cpu| ${worst.toExponential(2)} over ${pairs.length} inputs (tolerance 1e-5), largest ${largest.toFixed(3)}`);
     expect(largest).toBeGreaterThan(1);
   });
 

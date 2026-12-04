@@ -1,10 +1,10 @@
 // Demo and picture-test entry shader for the filtered glitter: the flat sea y = 0, its normals from
-// the three fields of fft-ocean (`fftOceanCascadesSample`), shaded with `oceanShadingColor`. The
+// the three fields of fft-ocean (`fftOceanCascadesSample`), shaded with `microfacetWaterColor`. The
 // same code draws three versions, picked by `scene.mode`:
 //   0 (A, "sparkle"): all three fields at full strength everywhere; the uniform's roughness.
 //   1 (B, faded):      fields 1 and 2 faded by the pixel's footprint; the uniform's roughness.
 //   2 (C, filtered):   faded as B; roughness widened by the slope variance B no longer draws
-//                      (`fftOceanCascadesLostVariance` -> `oceanShadingFilteredRoughness`).
+//                      (`fftOceanCascadesLostVariance` -> `microfacetWaterFilteredRoughness`).
 //   3 (diagnostics):   vec4f(footprint, fade.y, fade.z, lostVariance); sky pixels vec4f(-1, 0, 0, 0).
 // Field 0 always keeps weight 1 (`vec3f(1.0, fade.yz)`), so it never counts as lost.
 //
@@ -14,7 +14,7 @@
 // y = 0 (the flat grid of the contract, evaluated per pixel); a ray that does not reach it sees the
 // sky. Output is linear radiance at the scale of `sunLight`, no exposure or tone mapping.
 // `skyStrength` 0 removes every sky term (background, skyReflection, skyAmbient).
-import { OceanShading, OceanShadingLight, oceanShadingColor, oceanShadingFilteredRoughness, oceanShadingReflect } from "../ocean-shading.wgsl";
+import { MicrofacetWater, MicrofacetWaterLight, microfacetWaterColor, microfacetWaterFilteredRoughness, microfacetWaterReflect } from "../microfacet-water.wgsl";
 import { FftOceanCascades, fftOceanCascadesFade, fftOceanCascadesLostVariance, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
 
 // A ray reaches the water when its direction points down by more than this (y of a unit vector).
@@ -57,7 +57,7 @@ struct FilteredGlitterScene {
 @group(0) @binding(2) var field1: texture_2d<f32>;
 @group(0) @binding(3) var field2: texture_2d<f32>;
 @group(0) @binding(4) var fieldSampler: sampler;
-@group(0) @binding(5) var<uniform> shading: OceanShading;
+@group(0) @binding(5) var<uniform> shading: MicrofacetWater;
 @group(0) @binding(6) var<uniform> scene: FilteredGlitterScene;
 
 fn skyRadiance(direction: vec3f) -> vec3f {
@@ -133,18 +133,18 @@ fn fs_main(@location(0) ndc: vec2f) -> @location(0) vec4f {
   if (scene.mode == 0u) {
     weights = vec3f(1.0);
   } else if (scene.mode == 2u) {
-    shaded.roughness = oceanShadingFilteredRoughness(shading.roughness, lost);
+    shaded.roughness = microfacetWaterFilteredRoughness(shading.roughness, lost);
   }
 
   let s = fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, weights, p);
   let view = -direction;
-  let light = OceanShadingLight(
+  let light = MicrofacetWaterLight(
     scene.sunDirection,
     scene.sunLight,
-    scene.skyStrength * skyRadiance(oceanShadingReflect(s.normal, view)),
+    scene.skyStrength * skyRadiance(microfacetWaterReflect(s.normal, view)),
     scene.skyStrength * SKY_AMBIENT,
   );
   // Flat plane: height above rest 0 (no crest glow), no foam.
-  let color = oceanShadingColor(shaded, light, s.normal, view, 0.0, 0.0);
+  let color = microfacetWaterColor(shaded, light, s.normal, view, 0.0, 0.0);
   return vec4f(color, 1.0);
 }

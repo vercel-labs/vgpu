@@ -1,5 +1,5 @@
 /**
- * The view of `ocean-shading`, drawn the same way by its page (`../page.tsx`, through
+ * The view of `microfacet-water`, drawn the same way by its page (`../page.tsx`, through
  * `../../page-support/`) and by its committed card (`../render-thumbnail.ts`). The item is functions
  * with no output of its own, so it is shown on the demo's surface (`./picture.ts`): the Gerstner
  * sea under the gradient sky and a sun 10 degrees above the horizon, camera fixed, waves moving. The

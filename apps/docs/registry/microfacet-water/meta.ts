@@ -1,18 +1,18 @@
-/** Registry record of the ocean shading util. */
+/** Registry record of the microfacet water util. */
 export const meta = {
-  name: 'ocean-shading',
-  title: 'Ocean shading',
+  name: 'microfacet-water',
+  title: 'Microfacet water',
   kind: 'util',
   category: 'water',
   description:
     'Colour of deep open water at one point of its surface, given the normal, the view direction, the sun, the sky and a foam amount: Fresnel reflection of the sky, sun glitter, light scattered back out of the water body, and a diffuse foam layer. A roughness that includes the slope variance of waves too small to draw, so glitter far from the camera widens instead of flickering. WGSL structs and functions with no uniforms, plus the same formulas in TypeScript.',
   files: {
-    wgsl: 'ocean-shading.wgsl',
-    typescript: 'ocean-shading.ts',
+    wgsl: 'microfacet-water.wgsl',
+    typescript: 'microfacet-water.ts',
     demo: ['demo/surface.wgsl', 'demo/filtered-glitter.wgsl', 'demo/render.ts'],
-    // The page (`/preview/primitives/ocean-shading`) and the card draw the same view.
+    // The page (`/preview/primitives/microfacet-water`) and the card draw the same view.
     page: ['page.tsx', 'demo/shading-view.ts', 'demo/picture.ts', 'demo/surface.wgsl'],
-    tests: ['ocean-shading.test.ts', 'gpu.test.ts', 'filtered-glitter.test.ts', 'probe.ts', 'sample-probe.wgsl', 'roughness-probe.wgsl'],
+    tests: ['microfacet-water.test.ts', 'gpu.test.ts', 'filtered-glitter.test.ts', 'probe.ts', 'sample-probe.wgsl', 'roughness-probe.wgsl'],
   },
   // One source per term; the last term is this item's own approximation.
   sources: [
@@ -71,7 +71,7 @@ export const meta = {
       'colour = mix(water, foamColor (skyAmbient + sunLight nl / pi), sat(foam))',
       'filteredRoughness = min((roughness^4 + 2 max(lostVariance, 0))^(1/4), max(roughness, 1)), lostVariance a mean per-axis slope variance; alpha^2 = roughness^4 grows by the total (two-axis) variance 2 lostVariance',
     ],
-    note: 'The light scattered back out of the water body (body and crest) is this item\'s own approximation, not a paper\'s: the water is treated as a diffuse volume of colour scatterColor lit by sky and sun, plus a glow of wave tops when the sun is behind them. `oceanShadingFilteredRoughness` does not import fft-ocean: the caller connects the two (`demo/filtered-glitter.wgsl`). In the picture test the filtered result keeps the flicker of the faded sea to about a fifth of the sparkle but its sun reflection is 20 to 35% dimmer than the sparkle at low sun, where Smith masking, which the wider lobe also changes, matters. The specular is not clamped: its largest value, reached when a wave is seen edge-on (nv << nl << roughness^2) with the sun just above the surface, is sunLight / (2 pi roughness^6), about 50 000 * sunLight at roughness 0.12 and 2 400 * sunLight at 0.2.',
+    note: 'The light scattered back out of the water body (body and crest) is this item\'s own approximation, not a paper\'s: the water is treated as a diffuse volume of colour scatterColor lit by sky and sun, plus a glow of wave tops when the sun is behind them. `microfacetWaterFilteredRoughness` does not import fft-ocean: the caller connects the two (`demo/filtered-glitter.wgsl`). In the picture test the filtered result keeps the flicker of the faded sea to about a fifth of the sparkle but its sun reflection is 20 to 35% dimmer than the sparkle at low sun, where Smith masking, which the wider lobe also changes, matters. The specular is not clamped: its largest value, reached when a wave is seen edge-on (nv << nl << roughness^2) with the sun just above the surface, is sunLight / (2 pi roughness^6), about 50 000 * sunLight at roughness 0.12 and 2 400 * sunLight at 0.2.',
   },
   licence: 'MIT',
   provenance:

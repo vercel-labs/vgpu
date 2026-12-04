@@ -25,7 +25,7 @@ import { createFftOceanCascades, fftOceanCascadesSlopeVariance, fftOceanCascades
 import type { FftOceanCascades } from '../fft-ocean/fft-ocean';
 import { createJacobianFoam, jacobianFoamLaceUniform } from '../jacobian-foam/jacobian-foam';
 import type { JacobianFoam } from '../jacobian-foam/jacobian-foam';
-import { oceanShadingUniform } from '../ocean-shading/ocean-shading';
+import { microfacetWaterUniform } from '../microfacet-water/microfacet-water';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import type { PyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
@@ -122,7 +122,7 @@ const FOAM_LIFETIME = 5;
 const HAZE_DISTANCE = 2500;
 /** Base glitter roughness for the ripples below the smallest cascade's cutoff (alpha = 0.048). */
 const ROUGHNESS = 0.22;
-/** ocean-shading: deep blue-green water body; the crest glow is drawn by the glue instead. */
+/** microfacet-water: deep blue-green water body; the crest glow is drawn by the glue instead. */
 const SCATTER_COLOR: [number, number, number] = [0.0028, 0.0145, 0.019];
 const FOAM_COLOR: [number, number, number] = [0.9, 0.92, 0.93];
 /** Subsurface glow through backlit crests: turquoise, per unit sunlight. */
@@ -238,7 +238,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
       field2: ocean.cascades[2].texture,
       fieldSampler: ocean.sampler,
       foamSampler: foam.sampler,
-      shading: oceanShadingUniform({ roughness: ROUGHNESS, scatterColor: SCATTER_COLOR, foamColor: FOAM_COLOR, crestStrength: 0 }),
+      shading: microfacetWaterUniform({ roughness: ROUGHNESS, scatterColor: SCATTER_COLOR, foamColor: FOAM_COLOR, crestStrength: 0 }),
       transmittance: sky.transmittance,
       skyView: sky.skyView,
       skySampler: sky.sampler,

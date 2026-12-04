@@ -5,7 +5,7 @@ Makes an endlessly repeating sea: a 256 x 256 grid of wave displacements, update
 ```wgsl
 import { FftOceanSurface, fftOceanSample } from "./fft-ocean.wgsl"; // (field, fieldSampler, ocean, p) -> .position, .normal, .foam
 @group(0) @binding(0) var<uniform> ocean: FftOceanSurface; @group(0) @binding(1) var field: texture_2d<f32>; @group(0) @binding(2) var fieldSampler: sampler;
-// Three fields: `fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, w * vec3f(1.0, fftOceanCascadesFade(sea, metresPerPixel).yz), p)` (a field is drawn in full up to 4 of its texels per pixel and is gone at 32; `fftOceanCascadesFadeRange(sea, metresPerPixel, start, end)` takes the two limits in texels), `sea: FftOceanCascades`, `w` = (1, 1, 1) shades, `sea.weights` only displaces; the part a pixel no longer draws is `fftOceanCascadesLostVariance(variance, w.yz fades)` (`variance` a `vec3f` of yours, `w` the fade fractions, field 0 kept at 1), which `oceanShadingFilteredRoughness` turns into a wider highlight
+// Three fields: `fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, w * vec3f(1.0, fftOceanCascadesFade(sea, metresPerPixel).yz), p)` (a field is drawn in full up to 4 of its texels per pixel and is gone at 32; `fftOceanCascadesFadeRange(sea, metresPerPixel, start, end)` takes the two limits in texels), `sea: FftOceanCascades`, `w` = (1, 1, 1) shades, `sea.weights` only displaces; the part a pixel no longer draws is `fftOceanCascadesLostVariance(variance, w.yz fades)` (`variance` a `vec3f` of yours, `w` the fade fractions, field 0 kept at 1), which `microfacetWaterFilteredRoughness` turns into a wider highlight
 ```
 ```ts
 import { createFftOcean, createFftOceanReader, fftOceanSurfaceUniform } from "./fft-ocean";

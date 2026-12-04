@@ -4,10 +4,10 @@
  * adapter (skipped with a message when none can be acquired):
  *   A  all three fields at full strength everywhere, the uniform's roughness ("sparkle");
  *   B  fields 1 and 2 faded by the pixel's footprint (`fftOceanCascadesFade`), the uniform's roughness;
- *   C  as B, with `oceanShadingFilteredRoughness` of the variance B no longer draws.
+ *   C  as B, with `microfacetWaterFilteredRoughness` of the variance B no longer draws.
  *
  * Stated set-up. Picture 640 x 360 `rgba16float`, vertical field of view 50 degrees, `sunLight` 1, every sky
- * term 0, `oceanShadingUniform()` (roughness 0.2), the three default cascades, height scale 34, field 0 kept
+ * term 0, `microfacetWaterUniform()` (roughness 0.2), the three default cascades, height scale 34, field 0 kept
  * at weight 1 (`vec3f(1, fade.yz)`). The sun is straight ahead of the camera. The footprint is the square root
  * of a pixel's area on the water. A region of the sun's reflection is the set of pixels whose mirror image in a
  * flat sea (the eye ray with its y reversed) is within 12 degrees of the sun. The glitter is about 18 degrees wide
@@ -33,7 +33,7 @@ import { draw, frame, init, target } from 'vgpu/node';
 
 import { createFftOceanCascades, fftOceanCascadesSlopeVariance, fftOceanCascadesUniform, type FftOceanCascades } from '../fft-ocean/fft-ocean';
 import shader from './demo/filtered-glitter.wgsl';
-import { oceanShadingUniform } from './ocean-shading';
+import { microfacetWaterUniform } from './microfacet-water';
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
 type Vec3 = [number, number, number];
@@ -220,7 +220,7 @@ async function createScene(g: NodeGpu, camera: Camera): Promise<Scene> {
         field1: sea.cascades[1].texture,
         field2: sea.cascades[2].texture,
         fieldSampler: sea.sampler,
-        shading: oceanShadingUniform(),
+        shading: microfacetWaterUniform(),
         scene: {
           inverseViewProjection: Float32Array.from(view.inverseViewProjection),
           cameraPosition: view.eye,

@@ -1,21 +1,21 @@
-# ocean-shading
+# microfacet-water
 
 Gives the colour of deep water at one point of its surface: sky reflection, sun glitter, the water's own colour and foam.
 It follows Schlick's Fresnel, the GGX glitter of [Walter et al. (2007)](https://doi.org/10.2312/EGWR/EGSR07/195-206) and [Heitz (2014)](https://jcgt.org/published/0003/02/03/).
 
 ## Use
 ```wgsl
-import { OceanShading, OceanShadingLight, oceanShadingColor, oceanShadingReflect } from "./ocean-shading.wgsl";
-@group(0) @binding(1) var<uniform> shading: OceanShading;
+import { MicrofacetWater, MicrofacetWaterLight, microfacetWaterColor, microfacetWaterReflect } from "./microfacet-water.wgsl";
+@group(0) @binding(1) var<uniform> shading: MicrofacetWater;
 let view = normalize(scene.cameraPosition - s.position); // surface to eye
-let light = OceanShadingLight(sunDirection, sunLight, skyRadiance(oceanShadingReflect(normal, view)), skyAmbient);
-let color = oceanShadingColor(shading, light, normal, view, s.position.y, foam); // linear radiance
-// Waves too small to draw widen the glitter: `var rough = shading; rough.roughness = oceanShadingFilteredRoughness(shading.roughness, lostVariance);` then shade with `rough`
+let light = MicrofacetWaterLight(sunDirection, sunLight, skyRadiance(microfacetWaterReflect(normal, view)), skyAmbient);
+let color = microfacetWaterColor(shading, light, normal, view, s.position.y, foam); // linear radiance
+// Waves too small to draw widen the glitter: `var rough = shading; rough.roughness = microfacetWaterFilteredRoughness(shading.roughness, lostVariance);` then shade with `rough`
 // `lostVariance` is their mean per-axis slope variance, e.g. `fftOceanCascadesLostVariance` of fft-ocean (the caller connects the two)
 ```
 ```ts
-import { oceanShadingUniform } from "./ocean-shading";
-draw.set({ shading: oceanShadingUniform({ roughness: 0.2, crestHeight: 1 }) });
+import { microfacetWaterUniform } from "./microfacet-water";
+draw.set({ shading: microfacetWaterUniform({ roughness: 0.2, crestHeight: 1 }) });
 ```
 ## Options
 | Name | Default | What it changes |
@@ -31,9 +31,9 @@ draw.set({ shading: oceanShadingUniform({ roughness: 0.2, crestHeight: 1 }) });
 - `skyReflection` is the sky without the sun disc (the sun appears only as the glitter); `sunLight` is `skyViewLutSunLight` and `skyAmbient` is `skyViewLutAmbient` (sky irradiance / pi). With constants, set `sunLight` to 0 when the sun is below the horizon, or the crest glow stays on.
 - `foam` is an amount from 0 to 1. `FftOceanSample.foam` is not: use `jacobianFoamSample`, or `saturate((0.9 - s.foam) / 0.325)`.
 - The glitter is not clamped (up to `50 000 * sunLight` at roughness 0.12): keep `sunLight` near 1 and clamp before bloom (`min(colour, vec3f(60000.0))` only stops infinity on `rgba16float`); raise `roughness` to 0.3 or 0.4 when it flickers.
-- `oceanShadingFilteredRoughness` is never below `roughness` and at most 1; far from the camera it keeps the glitter from flickering where fading the small waves leaves a mirror (`demo/filtered-glitter.wgsl`), but at a low sun it is dimmer than the sparkle. A few multiplications.
+- `microfacetWaterFilteredRoughness` is never below `roughness` and at most 1; far from the camera it keeps the glitter from flickering where fading the small waves leaves a mirror (`demo/filtered-glitter.wgsl`), but at a low sun it is dimmer than the sparkle. A few multiplications.
 - One 48-byte uniform, no passes or textures; per pixel one sky lookup, and `sunLight` (1) and `skyAmbient` (5) cost more per pixel: compute them per vertex or per frame.
 ## Check
 ```sh
-pnpm exec vitest run apps/docs/registry/ocean-shading
+pnpm exec vitest run apps/docs/registry/microfacet-water
 ```

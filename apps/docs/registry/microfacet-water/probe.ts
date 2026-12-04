@@ -5,11 +5,11 @@
 import { effect, target, type init } from 'vgpu/node';
 
 import {
-  oceanShadingUniform,
-  type OceanShadingLight,
-  type OceanShadingOptions,
-  type OceanShadingValue,
-} from './ocean-shading';
+  microfacetWaterUniform,
+  type MicrofacetWaterLight,
+  type MicrofacetWaterOptions,
+  type MicrofacetWaterValue,
+} from './microfacet-water';
 import probeShader from './sample-probe.wgsl';
 
 type Vec3 = [number, number, number];
@@ -27,8 +27,8 @@ export const MODE_COLOR = 4;
 export const MODE_MEMBERS = 5;
 
 export interface ProbeCase {
-  shading: OceanShadingOptions;
-  light: OceanShadingLight;
+  shading: MicrofacetWaterOptions;
+  light: MicrofacetWaterLight;
   normal: Vec3;
   view: Vec3;
   height: number;
@@ -75,7 +75,7 @@ function caseValue(c: ProbeCase) {
     _pad2: 0,
     skyAmbient: c.light.skyAmbient,
     _pad3: 0,
-    shading: oceanShadingUniform(c.shading),
+    shading: microfacetWaterUniform(c.shading),
   };
 }
 
@@ -83,13 +83,13 @@ const outputs = new WeakMap<object, ReturnType<typeof target>>();
 
 /**
  * Evaluates `mode` on every case and returns four floats per case (the texel the shader wrote).
- * `members` is the `OceanShading` uniform read back by `MODE_MEMBERS`.
+ * `members` is the `MicrofacetWater` uniform read back by `MODE_MEMBERS`.
  */
 export async function runProbe(
   gpu: NodeGpu,
   cases: readonly ProbeCase[],
   mode: number,
-  members: OceanShadingValue = oceanShadingUniform(),
+  members: MicrofacetWaterValue = microfacetWaterUniform(),
 ): Promise<Float32Array> {
   let output = outputs.get(gpu);
   if (!output) {
@@ -97,7 +97,7 @@ export async function runProbe(
     output = target(gpu, { size: [BATCH, 1], format: 'rgba32float' });
     outputs.set(gpu, output);
   }
-  const pass = effect(gpu, probeShader, { label: 'ocean-shading-probe' });
+  const pass = effect(gpu, probeShader, { label: 'microfacet-water-probe' });
   const result = new Float32Array(cases.length * 4);
   try {
     for (let start = 0; start < cases.length; start += BATCH) {
@@ -158,7 +158,7 @@ function aroundAxis(axis: Vec3, angle: number, azimuth: number): Vec3 {
   ];
 }
 
-function randomShading(random: () => number): OceanShadingOptions {
+function randomShading(random: () => number): MicrofacetWaterOptions {
   const between = (low: number, high: number) => low + (high - low) * random();
   return {
     scatterColor: [between(0, 0.1), between(0, 0.1), between(0, 0.2)],
@@ -170,7 +170,7 @@ function randomShading(random: () => number): OceanShadingOptions {
   };
 }
 
-function randomLight(random: () => number, sunDirection: Vec3): OceanShadingLight {
+function randomLight(random: () => number, sunDirection: Vec3): MicrofacetWaterLight {
   const between = (low: number, high: number) => low + (high - low) * random();
   return {
     sunDirection,

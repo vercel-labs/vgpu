@@ -1,9 +1,9 @@
 /**
- * Headless render of a Gerstner sea shaded with `ocean-shading`.
+ * Headless render of a Gerstner sea shaded with `microfacet-water`.
  *
- *   node apps/docs/registry/ocean-shading/demo/render.ts <output-dir>
+ *   node apps/docs/registry/microfacet-water/demo/render.ts <output-dir>
  *
- * Writes `ocean-shading.png` and `ocean-shading-foam.png` (960 x 540) to <output-dir>: the same
+ * Writes `microfacet-water.png` and `microfacet-water-foam.png` (960 x 540) to <output-dir>: the same
  * sea under a two-colour gradient sky and a sun 10 degrees above the horizon, without foam and with
  * `foam = 0.5` everywhere. The camera looks towards the sun. The shader works in linear radiance at
  * the scale `sunLight ~ 1`; the PNG is that radiance clipped to 0..1 and encoded as sRGB, with no
@@ -18,14 +18,14 @@
  * bound of what the item costs there. The sea fades its normal to up between 30 and 300 m, so the
  * waves smaller than a pixel do not turn the horizon into a speckle.
  *
- * It then writes `ocean-shading-filtered-glitter.png` (1280 x 720): the same flat sea, whose normals come
+ * It then writes `microfacet-water-filtered-glitter.png` (1280 x 720): the same flat sea, whose normals come
  * from the three fields of `fft-ocean` (`filtered-glitter.wgsl`), seen from 20 m towards a sun 8 degrees up,
  * in three panels of 427 pixels at one instant (t = 20 s). Left, "A  SPARKLE": the two small fields drawn
  * at full strength everywhere. A still cannot show flicker: the speckle is what moves from frame to frame.
  * Middle, "B  FADED: TOO SMOOTH": the small fields faded as a pixel outgrows their texels, the glitter a
  * mirror's. Right, "C  FADED + FILTERED ROUGHNESS": the same fade, and the slope variance of what was faded
  * (`fftOceanCascadesSlopeVariance`, `fftOceanCascadesLostVariance`) widens the highlight
- * (`oceanShadingFilteredRoughness`). Linear radiance, clipped and encoded as sRGB like the other pictures.
+ * (`microfacetWaterFilteredRoughness`). Linear radiance, clipped and encoded as sRGB like the other pictures.
  * Prints the mean luminance of each panel.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,15 +40,15 @@ import { draw, frame, init, target } from 'vgpu/node';
 // Node loads `.ts` files by their real name; the docs tsconfig does not allow that spelling in a
 // static import, so load the sibling modules dynamically and keep their types. `picture.ts` imports a
 // `.wgsl` file, which Node cannot load, so it is bundled first.
-const { oceanShadingUniform } = (await import(
-  new URL('../ocean-shading.ts', import.meta.url).href
-)) as typeof import('../ocean-shading');
+const { microfacetWaterUniform } = (await import(
+  new URL('../microfacet-water.ts', import.meta.url).href
+)) as typeof import('../microfacet-water');
 const { importBundled } = (await import(
   new URL('../../thumbnail-support/bundle-module.mjs', import.meta.url).href
 )) as { importBundled: (entry: URL, name: string) => Promise<unknown> };
 const {
   FAR, FOV_DEGREES, NEAR, createShadingPicture, createShadingTarget, cross, dot, invert, multiply, normalize, sub,
-} = (await importBundled(new URL('./picture.ts', import.meta.url), 'ocean-shading-demo')) as typeof import('./picture');
+} = (await importBundled(new URL('./picture.ts', import.meta.url), 'microfacet-water-demo')) as typeof import('./picture');
 type Vec3 = import('./picture').Vec3;
 
 const { docsWgslPlugin } = (await import(
@@ -123,7 +123,7 @@ const GLITTER_LABELS = ['A  SPARKLE', 'B  FADED: TOO SMOOTH', 'C  FADED + FILTER
 async function loadFftOcean(): Promise<typeof import('../../fft-ocean/fft-ocean')> {
   const entry = fileURLToPath(new URL('../../fft-ocean/fft-ocean.ts', import.meta.url));
   const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-  const cache = path.join(repositoryRoot, 'node_modules', '.cache', 'ocean-shading-demo');
+  const cache = path.join(repositoryRoot, 'node_modules', '.cache', 'microfacet-water-demo');
   const result = await build({
     entryPoints: [entry],
     bundle: true,
@@ -232,15 +232,15 @@ try {
 
   mkdirSync(outputDir, { recursive: true });
   const plain = await render(0, true);
-  writePng(path.join(outputDir, 'ocean-shading.png'), plain);
+  writePng(path.join(outputDir, 'microfacet-water.png'), plain);
   const image = largest(plain);
   console.log(`largest value of the image: ${image.value.toFixed(2)} at (${image.x}, ${image.y})`);
   const seaOnly = largest(await render(0, false));
   console.log(`largest value of the sea: ${seaOnly.value.toFixed(2)} at (${seaOnly.x}, ${seaOnly.y})`);
-  writePng(path.join(outputDir, 'ocean-shading-foam.png'), await render(0.5, true));
+  writePng(path.join(outputDir, 'microfacet-water-foam.png'), await render(0.5, true));
 
   // The whole demo frame (sky and sea), wall-clock around the draws and `gpu.settled()`. The item has no
-  // pass: this is the cost of the 6 * 256 * 512 vertex sea with `oceanShadingColor` in every pixel.
+  // pass: this is the cost of the 6 * 256 * 512 vertex sea with `microfacetWaterColor` in every pixel.
   const timings: number[] = [];
   for (let index = 0; index < WARMUP_FRAMES + FRAMES; index++) {
     const start = performance.now();
@@ -261,14 +261,14 @@ try {
     const variance = fftOceanCascadesSlopeVariance(cascades, { height: GLITTER_HEIGHT_SCALE });
     const elevation = (GLITTER_SUN_ELEVATION * Math.PI) / 180;
     const panels = GLITTER_LABELS.map((_, mode) => {
-      const pass = draw(gpu, { shader: glitterShader, vertices: 3, label: `ocean-shading-filtered-glitter-${mode}` });
+      const pass = draw(gpu, { shader: glitterShader, vertices: 3, label: `microfacet-water-filtered-glitter-${mode}` });
       pass.set({
         sea: fftOceanCascadesUniform(cascades, { height: GLITTER_HEIGHT_SCALE }),
         field0: cascades.cascades[0].texture,
         field1: cascades.cascades[1].texture,
         field2: cascades.cascades[2].texture,
         fieldSampler: cascades.sampler,
-        shading: oceanShadingUniform(),
+        shading: microfacetWaterUniform(),
         scene: {
           inverseViewProjection: Float32Array.from(glitterInverseViewProjection(GLITTER_PANEL_WIDTH / GLITTER_HEIGHT)),
           cameraPosition: GLITTER_EYE,
@@ -314,7 +314,7 @@ try {
       }
     }
     GLITTER_LABELS.forEach((label, panel) => drawLabel(picture.data, GLITTER_WIDTH, panel * GLITTER_PANEL_WIDTH + 12, 12, label, 2));
-    const file = path.join(outputDir, 'ocean-shading-filtered-glitter.png');
+    const file = path.join(outputDir, 'microfacet-water-filtered-glitter.png');
     writeFileSync(file, PNG.sync.write(picture));
     console.log(`wrote ${file}`);
   } finally {

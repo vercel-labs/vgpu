@@ -1,5 +1,5 @@
 /**
- * The colour of deep open water, on the CPU. The same formulas as `ocean-shading.wgsl`, written
+ * The colour of deep open water, on the CPU. The same formulas as `microfacet-water.wgsl`, written
  * from contract section 3 (not from the shader) so the two can be compared. Doubles, no validation,
  * no normalisation: the caller passes unit vectors.
  *
@@ -21,7 +21,7 @@
 
 type Vec3 = [number, number, number];
 
-export interface OceanShadingOptions {
+export interface MicrofacetWaterOptions {
   /** Colour of the water body, linear. */
   scatterColor: Vec3;
   /** Perceptual roughness of the surface, 0.08 to 1. The GGX `a` is its square. */
@@ -36,25 +36,25 @@ export interface OceanShadingOptions {
   crestHeight: number;
 }
 
-/** The value `set()` accepts for a uniform of type `OceanShading`. */
-export interface OceanShadingValue extends OceanShadingOptions {
+/** The value `set()` accepts for a uniform of type `MicrofacetWater`. */
+export interface MicrofacetWaterValue extends MicrofacetWaterOptions {
   _pad0: 0;
   _pad1: 0;
 }
 
-/** What the caller measured for one pixel; the TypeScript form of `OceanShadingLight`. */
-export interface OceanShadingLight {
+/** What the caller measured for one pixel; the TypeScript form of `MicrofacetWaterLight`. */
+export interface MicrofacetWaterLight {
   /** Unit vector from the surface towards the sun. */
   sunDirection: Vec3;
   /** Sun illuminance on a surface facing it. */
   sunLight: Vec3;
-  /** Sky radiance (no sun disc) from the direction `oceanShadingReflect` returns. */
+  /** Sky radiance (no sun disc) from the direction `microfacetWaterReflect` returns. */
   skyReflection: Vec3;
   /** Sky irradiance on a horizontal surface divided by pi (no sun). */
   skyAmbient: Vec3;
 }
 
-export const OCEAN_SHADING_DEFAULTS: Readonly<OceanShadingOptions> = Object.freeze({
+export const MICROFACET_WATER_DEFAULTS: Readonly<MicrofacetWaterOptions> = Object.freeze({
   scatterColor: Object.freeze([0.004, 0.016, 0.047]) as unknown as Vec3,
   roughness: 0.2,
   foamColor: Object.freeze([0.85, 0.85, 0.85]) as unknown as Vec3,
@@ -67,30 +67,30 @@ const ROUGHNESS_MIN = 0.08;
 
 function checkNumber(name: string, value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new RangeError(`oceanShadingUniform: ${name} must be a finite number, got ${String(value)}.`);
+    throw new RangeError(`microfacetWaterUniform: ${name} must be a finite number, got ${String(value)}.`);
   }
   return value;
 }
 
 function checkColor(name: string, value: unknown): Vec3 {
   if (!Array.isArray(value) || value.length !== 3) {
-    throw new RangeError(`oceanShadingUniform: ${name} must be three numbers, got ${JSON.stringify(value)}.`);
+    throw new RangeError(`microfacetWaterUniform: ${name} must be three numbers, got ${JSON.stringify(value)}.`);
   }
   const channels = value.map((channel, index) => {
     const number = checkNumber(`${name}[${index}]`, channel);
-    if (number < 0) throw new RangeError(`oceanShadingUniform: ${name}[${index}] must not be negative, got ${number}.`);
+    if (number < 0) throw new RangeError(`microfacetWaterUniform: ${name}[${index}] must not be negative, got ${number}.`);
     return number;
   });
   return [channels[0]!, channels[1]!, channels[2]!];
 }
 
 /**
- * The `OceanShading` uniform for `set()`: the defaults overridden by `options`. Throws a
+ * The `MicrofacetWater` uniform for `set()`: the defaults overridden by `options`. Throws a
  * `RangeError` naming the field for a value the shader cannot compute within its tolerance.
  * Returns new arrays on every call.
  */
-export function oceanShadingUniform(options: Partial<OceanShadingOptions> = {}): OceanShadingValue {
-  const d = OCEAN_SHADING_DEFAULTS;
+export function microfacetWaterUniform(options: Partial<MicrofacetWaterOptions> = {}): MicrofacetWaterValue {
+  const d = MICROFACET_WATER_DEFAULTS;
   const scatterColor = checkColor('scatterColor', options.scatterColor ?? d.scatterColor);
   const foamColor = checkColor('foamColor', options.foamColor ?? d.foamColor);
   const roughness = checkNumber('roughness', options.roughness ?? d.roughness);
@@ -98,12 +98,12 @@ export function oceanShadingUniform(options: Partial<OceanShadingOptions> = {}):
   const crestStrength = checkNumber('crestStrength', options.crestStrength ?? d.crestStrength);
   const crestHeight = checkNumber('crestHeight', options.crestHeight ?? d.crestHeight);
   if (roughness < ROUGHNESS_MIN || roughness > 1) {
-    throw new RangeError(`oceanShadingUniform: roughness must be between ${ROUGHNESS_MIN} and 1, got ${roughness}.`);
+    throw new RangeError(`microfacetWaterUniform: roughness must be between ${ROUGHNESS_MIN} and 1, got ${roughness}.`);
   }
-  if (f0 < 0 || f0 > 1) throw new RangeError(`oceanShadingUniform: f0 must be between 0 and 1, got ${f0}.`);
+  if (f0 < 0 || f0 > 1) throw new RangeError(`microfacetWaterUniform: f0 must be between 0 and 1, got ${f0}.`);
   // The shader divides by the f32 value: 1e-46 is above 0 as a double and is 0 as an f32.
-  if (Math.fround(crestHeight) <= 0) throw new RangeError(`oceanShadingUniform: crestHeight must be above 0, got ${crestHeight}.`);
-  if (crestStrength < 0) throw new RangeError(`oceanShadingUniform: crestStrength must not be negative, got ${crestStrength}.`);
+  if (Math.fround(crestHeight) <= 0) throw new RangeError(`microfacetWaterUniform: crestHeight must be above 0, got ${crestHeight}.`);
+  if (crestStrength < 0) throw new RangeError(`microfacetWaterUniform: crestStrength must not be negative, got ${crestStrength}.`);
   return { scatterColor, roughness, foamColor, f0, crestStrength, crestHeight, _pad0: 0, _pad1: 0 };
 }
 
@@ -113,12 +113,12 @@ const saturate = (x: number): number => Math.min(Math.max(x, 0), 1);
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Schlick's approximation, `cosTheta` clamped to 0..1. */
-export function oceanShadingFresnelCpu(cosTheta: number, f0: number): number {
+export function microfacetWaterFresnelCpu(cosTheta: number, f0: number): number {
   return f0 + (1 - f0) * (1 - saturate(cosTheta)) ** 5;
 }
 
 /** `reflect(-view, normal)`; a result below the horizon is lifted to `y = 0.02` and renormalised. */
-export function oceanShadingReflectCpu(normal: Vec3, view: Vec3): Vec3 {
+export function microfacetWaterReflectCpu(normal: Vec3, view: Vec3): Vec3 {
   const d = 2 * dot(normal, view);
   const x = d * normal[0] - view[0];
   const y = d * normal[1] - view[1];
@@ -129,7 +129,7 @@ export function oceanShadingReflectCpu(normal: Vec3, view: Vec3): Vec3 {
 }
 
 /**
- * The CPU twin of `oceanShadingFilteredRoughness`: a roughness that includes waves too small to draw,
+ * The CPU twin of `microfacetWaterFilteredRoughness`: a roughness that includes waves too small to draw,
  * `min((roughness^4 + 2 max(lostVariance, 0))^(1/4), max(roughness, 1))` (two square roots). `lostVariance`
  * is a mean per-axis slope variance (`fftOceanCascadesLostVariance`). Never below `roughness`; at most 1
  * unless `roughness` is already above 1, which comes back unchanged. No input check, throws nothing.
@@ -137,14 +137,14 @@ export function oceanShadingReflectCpu(normal: Vec3, view: Vec3): Vec3 {
  * GGX's `alpha = roughness^2`, so `alpha^2 = roughness^4` grows by the total (two-axis) slope variance
  * `2 lostVariance`: Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing" (I3D 2019).
  */
-export function oceanShadingFilteredRoughnessCpu(roughness: number, lostVariance: number): number {
+export function microfacetWaterFilteredRoughnessCpu(roughness: number, lostVariance: number): number {
   const r2 = roughness * roughness;
   return Math.min(Math.sqrt(Math.sqrt(r2 * r2 + 2 * Math.max(lostVariance, 0))), Math.max(roughness, 1));
 }
 
 /** Sun glitter, a radiance: `sunLight * D * Vis * F * nl`; `[0, 0, 0]` when the sun is below the surface or `V = -L`. */
-export function oceanShadingSunSpecularCpu(
-  options: OceanShadingOptions,
+export function microfacetWaterSunSpecularCpu(
+  options: MicrofacetWaterOptions,
   normal: Vec3,
   view: Vec3,
   sunDirection: Vec3,
@@ -164,14 +164,14 @@ export function oceanShadingSunSpecularCpu(
   const t = nh * nh * (a2 - 1) + 1;
   const d = a2 / (Math.PI * t * t);
   const vis = 0.5 / (nl * Math.sqrt(nv * nv * (1 - a2) + a2) + nv * Math.sqrt(nl * nl * (1 - a2) + a2));
-  const scale = d * vis * oceanShadingFresnelCpu(vh, options.f0) * nl;
+  const scale = d * vis * microfacetWaterFresnelCpu(vh, options.f0) * nl;
   return [sunLight[0] * scale, sunLight[1] * scale, sunLight[2] * scale];
 }
 
 /** The water without foam: reflected sky and sun, plus the light scattered back out of the water body. */
-export function oceanShadingWaterCpu(
-  options: OceanShadingOptions,
-  light: OceanShadingLight,
+export function microfacetWaterWaterCpu(
+  options: MicrofacetWaterOptions,
+  light: MicrofacetWaterLight,
   normal: Vec3,
   view: Vec3,
   height: number,
@@ -180,8 +180,8 @@ export function oceanShadingWaterCpu(
   const nv = Math.max(dot(normal, view), 1e-4);
   const nlRaw = dot(normal, sunDirection);
   const nl = saturate(nlRaw);
-  const fresnel = oceanShadingFresnelCpu(nv, options.f0);
-  const specular = oceanShadingSunSpecularCpu(options, normal, view, sunDirection, sunLight);
+  const fresnel = microfacetWaterFresnelCpu(nv, options.f0);
+  const specular = microfacetWaterSunSpecularCpu(options, normal, view, sunDirection, sunLight);
   const towardsSun = saturate(-dot(view, sunDirection));
   const crestShape =
     options.crestStrength *
@@ -198,15 +198,15 @@ export function oceanShadingWaterCpu(
 }
 
 /** The water with a diffuse white foam layer of amount `foam` (0 none, 1 full) mixed over it. */
-export function oceanShadingColorCpu(
-  options: OceanShadingOptions,
-  light: OceanShadingLight,
+export function microfacetWaterColorCpu(
+  options: MicrofacetWaterOptions,
+  light: MicrofacetWaterLight,
   normal: Vec3,
   view: Vec3,
   height: number,
   foam: number,
 ): Vec3 {
-  const water = oceanShadingWaterCpu(options, light, normal, view, height);
+  const water = microfacetWaterWaterCpu(options, light, normal, view, height);
   const nl = saturate(dot(normal, light.sunDirection));
   const amount = saturate(foam);
   const result: Vec3 = [0, 0, 0];

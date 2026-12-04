@@ -1,5 +1,5 @@
 /**
- * The card of `ocean-shading`: one frame of its page, the demo's sea under the gradient sky with the
+ * The card of `microfacet-water`: one frame of its page, the demo's sea under the gradient sky with the
  * sun 10 degrees above the horizon and its glitter, at t = 0 (`demo/shading-view.ts`, the drawing the
  * page uses). Pre-rendered and committed (`pnpm --filter docs registry:thumbs`).
  */

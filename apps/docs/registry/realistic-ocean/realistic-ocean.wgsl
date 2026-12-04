@@ -3,7 +3,7 @@
 // `passes/` declare the bindings.
 //
 // Conventions: world y up, metres; the sea's rest level is y = 0. Directions are unit vectors.
-// `view` (ocean-shading) points from the surface to the eye; the sky's `direction` points away
+// `view` (microfacet-water) points from the surface to the eye; the sky's `direction` points away
 // from the eye. Colours are linear radiance relative to the sky's `sunIlluminance`.
 //
 // The sea is three fft-ocean cascades (`createFftOceanCascades`): a swell field, a field of waves
@@ -11,11 +11,11 @@
 // carries the first two; every pixel shades with all three, each faded out once a pixel covers
 // many of its texels (`fftOceanCascadesFadeRange`), and the slope variance of what is faded
 // out widens the glitter instead (`fftOceanCascadesLostVariance` of fft-ocean, then
-// `oceanShadingFilteredRoughness` of ocean-shading), so the highlight widens with distance instead
+// `microfacetWaterFilteredRoughness` of microfacet-water), so the highlight widens with distance instead
 // of breaking into single pixels.
 
 import { FftOceanCascades, fftOceanCascadesFadeRange, fftOceanCascadesLostVariance, fftOceanCascadesSample } from "../fft-ocean/fft-ocean.wgsl";
-import { oceanShadingFilteredRoughness } from "../ocean-shading/ocean-shading.wgsl";
+import { microfacetWaterFilteredRoughness } from "../microfacet-water/microfacet-water.wgsl";
 
 const RO_PI: f32 = 3.141592653589793;
 
@@ -32,7 +32,7 @@ export struct RealisticOceanScene {
   hazeDistance: f32,
   // Camera up * tan(vertical half field of view).
   rayUp: vec3f,
-  // Base glitter roughness (perceptual, ocean-shading's), for the ripples no cascade carries.
+  // Base glitter roughness (perceptual, microfacet-water's), for the ripples no cascade carries.
   roughness: f32,
   rayForward: vec3f,
   // Exposure at an illuminance of 1.
@@ -95,7 +95,7 @@ export fn realisticOceanNoise(p: vec2f) -> f32 {
 
 export struct RealisticOceanSurface {
   normal: vec3f,
-  // Perceptual roughness for ocean-shading (a = roughness^2).
+  // Perceptual roughness for microfacet-water (a = roughness^2).
   roughness: f32,
   // Jacobian of the horizontal displacement of the drawn cascades (1 flat, < 1 compressed).
   jacobian: f32,
@@ -124,7 +124,7 @@ const SMALL_FADE_END: f32 = 32.0;
 // is drawn with `gain_i * fade_i`, so its variance is gain_i^2 * slopeVariance_i and its weight in
 // `fftOceanCascadesLostVariance` the fade; the micro octave (the example's own, not a cascade) adds
 // its own lost part, gain^2 (1 - fade^2) times the smallest field's variance, before
-// `oceanShadingFilteredRoughness` turns the sum into the glitter's roughness.
+// `microfacetWaterFilteredRoughness` turns the sum into the glitter's roughness.
 export fn realisticOceanSurface(
   field0: texture_2d<f32>, field1: texture_2d<f32>, field2: texture_2d<f32>, samp: sampler,
   sea: FftOceanCascades, scene: RealisticOceanScene, p: vec2f, area: f32, long: f32) -> RealisticOceanSurface {
@@ -173,7 +173,7 @@ export fn realisticOceanSurface(
   out.skyLost = fftOceanCascadesLostVariance(gain * gain * scene.slopeVariance, fadeSky)
     + scene.micro.w * scene.micro.w * (1.0 - fadeMicroSky * fadeMicroSky) * scene.slopeVariance.z;
   out.normal = normalize(vec3f(-slope.x, 1.0, -slope.y));
-  out.roughness = oceanShadingFilteredRoughness(scene.roughness, lost);
+  out.roughness = microfacetWaterFilteredRoughness(scene.roughness, lost);
   out.jacobian = s.foam;
   out.weights = w;
   return out;
