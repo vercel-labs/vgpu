@@ -9,6 +9,8 @@ export const meta = {
     wgsl: 'gerstner.wgsl',
     typescript: 'gerstner.ts',
     demo: ['demo/particles.wgsl', 'demo/render.ts'],
+    // The page (`/preview/primitives/gerstner-waves`) and the card draw the same view.
+    page: ['page.tsx', 'demo/height-view.ts', 'demo/height-view.wgsl'],
   },
   paper: {
     title: 'A Simple Model of Ocean Waves',

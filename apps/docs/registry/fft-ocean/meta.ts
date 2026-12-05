@@ -19,6 +19,8 @@ export const meta = {
     ],
     typescript: 'fft-ocean.ts',
     demo: ['demo/surface.wgsl', 'demo/cascades-surface.wgsl', 'demo/buoys.wgsl', 'demo/render.ts', 'demo/readback-cost.ts'],
+    // The page (`/preview/primitives/fft-ocean`) and the card draw the same height view.
+    page: ['page.tsx', 'demo/height-view.ts', 'demo/height-view.wgsl'],
     tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'cascades-continuity.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'lost-variance-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
   },
   paper: {
@@ -46,7 +48,7 @@ export const meta = {
       'cascade displacement = sum over i of weight_i * (-X_i choppy, Y_i height, -Z_i choppy) of field i at p / patchSize_i; normal and Jacobian from the sum of each field\'s own forward differences, step patchSize_i / 256; fade_i = 1 - smoothstep(start, end, footprint / (patchSize_i / 256)), with (start, end) = (4, 32) texels for `fftOceanCascadesFade` and any pair for `fftOceanCascadesFadeRange`',
       // Slope variance (`fftOceanSlopeVariance`, `fftOceanCascadesLostVariance`).
       'E|h(k, t)|^2 = P(k) + P(-k) (h0 = sqrt(P / 2) g, g two independent N(0, 1) numbers); mean per-axis slope variance of the scaled height of one field: v = height^2 / N^4 * sum over the 65,536 cells of 0.5 |k|^2 (P(k) + P(-k)), P(-k) evaluated at the true -k (1 / N^4 is Parseval for the 1 / N^2 inverse transform; half the total slope variance, the two axes are not equal)',
-      'lost variance of cascades drawn at the fractions w_i of full strength (the fade, 0..1): sum over i of v_i (1 - clamp(w_i, 0, 1)^2); added to the microfacet roughness by ocean-shading (alpha\'^2 = alpha^2 + 2 v)',
+      'lost variance of cascades drawn at the fractions w_i of full strength (the fade, 0..1): sum over i of v_i (1 - clamp(w_i, 0, 1)^2); added to the microfacet roughness by microfacet-water (alpha\'^2 = alpha^2 + 2 v)',
     ],
     note: 'Cells with |k| < 1e-4 carry no energy, so the field has a mean of zero. The field repeats every patchSize metres. Random numbers come from an integer hash, so the field is the same up to float rounding for the same options. Cascades: splitting the spectrum into bands and the `1 / patchSize^2` factor (equation 42 has no factor for the area of a cell of wave numbers; here it sits in `amplitude_i`) are this item\'s design, and so are the 0.07 against the wind and `patchSize / 2000`, which come from the example and not from the paper; the cascades add the short waves near the camera and do not remove the repeat of the swell seen from far away, which needs a larger `patchSizes[0]`. The three fields use seeds 0, 1 and 2 so that they are independent, and the 7 m field\'s fastest wave turns at 39.9 rad/s against 6.49 for the 265 m field, so the time it is given needs about ten minutes of float precision instead of an hour. The waves travel along `windDirection` (the spectrum is given the negated direction), and a positive choppy scale pulls points together on the crests. The slope variance is an expectation over the random numbers (any seed), computed from the options last given to `set`, in doubles, and cached per field; it is the variance of the exact derivative, 1 to 7% above that of the forward differences the shader draws, and the horizontal (choppy) displacement is ignored. `passes/bake.wgsl` reads a storage buffer in a fragment shader and was not run in WebGPU compatibility mode.',
   },

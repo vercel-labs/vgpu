@@ -135,9 +135,13 @@ const proxy = createProxy({
 // of the geistdocs rewrite just like `/models/**` and `/ort/**` above.
 // `/prism-gpu-benchmarks/**` is the same class of homepage-only static data. Auto quality fetches
 // one pinned detect-gpu vendor table from this prefix after the first production frame.
+// REGISTRY-PREVIEWS: the committed `public/registry/<item>.card.png` / `.hero.png` are excluded by
+// extension, like `public/examples/**` above (and for the same reason: `/registry` may become a
+// localized page). Observed on `next dev`: 404 with `x-middleware-rewrite:
+// /en/registry/fft-ocean.card.png` before this entry.
 export const config = {
   matcher: [
-    "/((?!api(?:/|$)|openapi.json$|opengraph-image(?:/|$)|\\.well-known/api-catalog(?:/|$)|\\.well-known/vercel/flags(?:/|$)|.well-known/vgpu-examples.json(?:/|$)|preview/|models/|ort/|hero/|prism-gpu-benchmarks/|examples/.+\\.(?:png|jpe?g|webp|avif|gif|svg|ico|mp4|webm|mesh|exr)$|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!api(?:/|$)|openapi.json$|opengraph-image(?:/|$)|\\.well-known/api-catalog(?:/|$)|\\.well-known/vercel/flags(?:/|$)|.well-known/vgpu-examples.json(?:/|$)|preview/|models/|ort/|hero/|prism-gpu-benchmarks/|examples/.+\\.(?:png|jpe?g|webp|avif|gif|svg|ico|mp4|webm|mesh|exr)$|registry/.+\\.png$|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
   ],
 };
 

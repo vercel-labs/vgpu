@@ -3,16 +3,16 @@
  *
  * One `encode(frame, { time, deltaSeconds, camera }, output)` adds, in order:
  *
- *   fft-ocean        3 compute passes + 3 bakes    the three wave cascades at `time`
- *   ocean-foam       one pass                      whitecaps of the swell, faded by `deltaSeconds`
- *   sky-atmosphere   0 to 3 passes                 only when the sun or the camera height changed
- *   volumetric-clouds one pass (4 more the first time) cumulus marched at half resolution
- *   HDR pass         sky triangle + water disc     rgba16float + depth32float, reversed z; the
- *                                                  volumetric clouds over the sky (sun disc dimmed
- *                                                  behind them), high thin clouds in the reflection
- *   pyramid-bloom    downsample and upsample chains (`encodeBloom`)
- *   tone map         one pass into `output`        bloom mix, grade (saturation, white balance,
- *                                                  vignette), Hill's ACES fit
+ *   fft-ocean               3 compute passes + 3 bakes        the three wave cascades at `time`
+ *   jacobian-foam              one pass                          whitecaps of the swell, faded by `deltaSeconds`
+ *   sky-view-lut            0 to 3 passes                     only when the sun or the camera height changed
+ *   raymarched-cloud-layer  one pass (4 more the first time)  cumulus marched at half resolution
+ *   HDR pass                sky triangle + water disc         rgba16float + depth32float, reversed z; the
+ *                                                             raymarched clouds over the sky (sun disc dimmed
+ *                                                             behind them), high thin clouds in the reflection
+ *   pyramid-bloom           downsample and upsample chains (`encodeBloom`)
+ *   tone map                one pass into `output`            bloom mix, grade (saturation, white balance,
+ *                                                             vignette), Hill's ACES fit
  *
  * The caller owns the frame: this module never calls `frame()` or `frameLoop()`, never reads the
  * clock and never submits. `time` is in seconds; the foam is the one part with history (see
@@ -23,15 +23,15 @@ import type { Draw, Effect, Frame, Gpu, Surface, Target } from 'vgpu';
 
 import { createFftOceanCascades, fftOceanCascadesSlopeVariance, fftOceanCascadesUniform } from '../fft-ocean/fft-ocean';
 import type { FftOceanCascades } from '../fft-ocean/fft-ocean';
-import { createOceanFoam, oceanFoamLaceUniform } from '../ocean-foam/ocean-foam';
-import type { OceanFoam } from '../ocean-foam/ocean-foam';
-import { oceanShadingUniform } from '../ocean-shading/ocean-shading';
+import { createJacobianFoam, jacobianFoamLaceUniform } from '../jacobian-foam/jacobian-foam';
+import type { JacobianFoam } from '../jacobian-foam/jacobian-foam';
+import { microfacetWaterUniform } from '../microfacet-water/microfacet-water';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import type { PyramidBloom } from '../pyramid-bloom/pyramid-bloom';
-import { createSkyAtmosphere, skyAtmosphereUniform } from '../sky-atmosphere/sky-atmosphere';
-import type { SkyAtmosphere } from '../sky-atmosphere/sky-atmosphere';
-import { createVolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
-import type { VolumetricClouds } from '../volumetric-clouds/volumetric-clouds';
+import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
+import type { SkyViewLut } from '../sky-view-lut/sky-view-lut';
+import { createRaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
+import type { RaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
 import skyShader from './passes/sky.wgsl';
 import toneMapShader from './passes/tonemap.wgsl';
 import waterShader from './passes/water.wgsl';
@@ -58,11 +58,11 @@ export interface RealisticOceanOptions {
   windSpeed?: number;
   /** Direction the waves travel towards, [x, z] (fft-ocean). Default [cos 18deg, sin 18deg]. */
   windDirection?: readonly [number, number];
-  /** Jacobian of the swell below which foam starts (ocean-foam `threshold`). Default 0.96. */
+  /** Jacobian of the swell below which foam starts (jacobian-foam `threshold`). Default 0.96. */
   foamThreshold?: number;
   /** Mix of the bloom into the picture (pyramid-bloom `intensity`). Default 0.025. */
   bloomIntensity?: number;
-  /** How much of the sky is volumetric cloud, 0 to 1 (volumetric-clouds `coverage`). Default 0.5. */
+  /** How much of the sky is volumetric cloud, 0 to 1 (raymarched-cloud-layer `coverage`). Default 0.5. */
   cloudCoverage?: number;
 }
 
@@ -99,7 +99,7 @@ const DEFAULTS = {
   bloomIntensity: 0.025,
   cloudCoverage: 0.5,
 };
-/** volumetric-clouds: which patch of its weather sits in the hero view. */
+/** raymarched-cloud-layer: which patch of its weather sits in the hero view. */
 const CLOUD_SEED = 3;
 /**
  * fft-ocean cascades: a 1000 m swell (the default 265 m repeats visibly towards the horizon), waves
@@ -114,7 +114,7 @@ const PATCH_SIZES: [number, number, number] = [1000, 120, 15];
 const SMALL_WAVE_CUTOFF = 0.02;
 const HEIGHT_SCALE = 34;
 const CHOPPY_SCALE = 16;
-/** ocean-foam on the swell field: map of 1024 texels (1 m), foam on the steepest few per cent, 5 s trail. */
+/** jacobian-foam on the swell field: map of 1024 texels (1 m), foam on the steepest few per cent, 5 s trail. */
 const FOAM_SIZE = 1024;
 const FOAM_SOFTNESS = 0.06;
 const FOAM_LIFETIME = 5;
@@ -122,7 +122,7 @@ const FOAM_LIFETIME = 5;
 const HAZE_DISTANCE = 2500;
 /** Base glitter roughness for the ripples below the smallest cascade's cutoff (alpha = 0.048). */
 const ROUGHNESS = 0.22;
-/** ocean-shading: deep blue-green water body; the crest glow is drawn by the glue instead. */
+/** microfacet-water: deep blue-green water body; the crest glow is drawn by the glue instead. */
 const SCATTER_COLOR: [number, number, number] = [0.0028, 0.0145, 0.019];
 const FOAM_COLOR: [number, number, number] = [0.9, 0.92, 0.93];
 /** Subsurface glow through backlit crests: turquoise, per unit sunlight. */
@@ -151,7 +151,7 @@ const SATURATION = 1.25;
 const BALANCE: [number, number, number] = [1.02, 1, 0.98];
 const VIGNETTE = 0.35;
 /**
- * sky-atmosphere: half the Earth default's Mie (haze) scattering and absorption, a clear maritime
+ * sky-view-lut: half the Earth default's Mie (haze) scattering and absorption, a clear maritime
  * air, so the sky deepens to blue above the warm horizon instead of staying grey.
  */
 const MIE_SCATTERING: [number, number, number] = [0.001998, 0.001998, 0.001998];
@@ -169,9 +169,9 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   let exposure = options.exposure ?? DEFAULTS.exposure;
   let bloomIntensity = options.bloomIntensity ?? DEFAULTS.bloomIntensity;
   let altitude = -1;
-  // The foam's lace (ocean-foam's `oceanFoamLace`) at its defaults (0.8 m cells, 1.8 times longer
+  // The foam's lace (jacobian-foam's `jacobianFoamLace`) at its defaults (0.8 m cells, 1.8 times longer
   // along the wind, softness 0.09), stretched along the waves' wind.
-  let lace = oceanFoamLaceUniform({ windDirection: options.windDirection ?? DEFAULT_WIND_DIRECTION });
+  let lace = jacobianFoamLaceUniform({ windDirection: options.windDirection ?? DEFAULT_WIND_DIRECTION });
 
   const ocean: FftOceanCascades = await createFftOceanCascades(gpu, {
     patchSizes: PATCH_SIZES,
@@ -183,7 +183,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
   // default wind 0.004315, 0.006575, 0.008201); computed again whenever `set` changes the sea.
   let slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
   const seaValue = () => fftOceanCascadesUniform(ocean, { height: HEIGHT_SCALE, choppy: CHOPPY_SCALE, weights: [1, 1, 0] });
-  const foam: OceanFoam = await createOceanFoam(gpu, {
+  const foam: JacobianFoam = await createJacobianFoam(gpu, {
     displacement: ocean.cascades[0].texture,
     patchSize: ocean.patchSizes[0],
     scale: [-CHOPPY_SCALE, HEIGHT_SCALE, -CHOPPY_SCALE],
@@ -192,12 +192,12 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
     softness: FOAM_SOFTNESS,
     lifetime: FOAM_LIFETIME,
   });
-  const sky: SkyAtmosphere = await createSkyAtmosphere(gpu, {
+  const sky: SkyViewLut = await createSkyViewLut(gpu, {
     sunDirection: options.sunDirection,
     altitude: 4,
     medium: { mieScattering: MIE_SCATTERING, mieAbsorption: MIE_ABSORPTION },
   });
-  const clouds: VolumetricClouds = await createVolumetricClouds(gpu, {
+  const clouds: RaymarchedCloudLayer = await createRaymarchedCloudLayer(gpu, {
     sky,
     size,
     coverage: options.cloudCoverage ?? DEFAULTS.cloudCoverage,
@@ -238,7 +238,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
       field2: ocean.cascades[2].texture,
       fieldSampler: ocean.sampler,
       foamSampler: foam.sampler,
-      shading: oceanShadingUniform({ roughness: ROUGHNESS, scatterColor: SCATTER_COLOR, foamColor: FOAM_COLOR, crestStrength: 0 }),
+      shading: microfacetWaterUniform({ roughness: ROUGHNESS, scatterColor: SCATTER_COLOR, foamColor: FOAM_COLOR, crestStrength: 0 }),
       transmittance: sky.transmittance,
       skyView: sky.skyView,
       skySampler: sky.sampler,
@@ -269,7 +269,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
         altitude = height;
         sky.set({ altitude });
       }
-      const skyValue = skyAtmosphereUniform(sky);
+      const skyValue = skyViewLutUniform(sky);
       const scene = sceneUniform(camera, size, exposure, slopeVariance, values.time);
 
       ocean.encode(frame, values.time);
@@ -312,7 +312,7 @@ export async function createRealisticOcean(gpu: Gpu, options: RealisticOceanOpti
           ...(next.windSpeed !== undefined ? { windSpeed: next.windSpeed } : {}),
           ...(next.windDirection ? { windDirection: next.windDirection } : {}),
         });
-        if (next.windDirection) lace = oceanFoamLaceUniform({ windDirection: next.windDirection });
+        if (next.windDirection) lace = jacobianFoamLaceUniform({ windDirection: next.windDirection });
         slopeVariance = fftOceanCascadesSlopeVariance(ocean, { height: HEIGHT_SCALE });
         foam.reset();
       }

@@ -1,6 +1,6 @@
 // Water of the realistic-ocean example: one static disc of rings around the camera, displaced by
 // the swell and wave cascades of fft-ocean and shaded per pixel with all three cascades by
-// ocean-shading, plus a subsurface glow through backlit crests, ocean-foam's whitecaps worn into
+// microfacet-water, plus a subsurface glow through backlit crests, jacobian-foam's whitecaps worn into
 // lace, bubbles under the foam, the sky's (and its clouds') reflection and a haze to the horizon.
 //
 // Draw 6 * RINGS * SEGMENTS vertices, no vertex buffers, cull "none", reversed-z depth
@@ -9,9 +9,9 @@
 // sea is less than a tenth of a pixel below the horizon at a camera height of 4 m.
 import { RealisticOceanScene, realisticOceanClouds, realisticOceanExposure, realisticOceanGlow, realisticOceanSurface } from "../realistic-ocean.wgsl";
 import { FftOceanCascades, fftOceanCascadesDisplacement, fftOceanCascadesFadeRange, fftOceanCascadesSample } from "../../fft-ocean/fft-ocean.wgsl";
-import { OceanFoamLace, oceanFoamLace, oceanFoamSample } from "../../ocean-foam/ocean-foam.wgsl";
-import { OceanShading, OceanShadingLight, oceanShadingFresnel, oceanShadingReflect, oceanShadingWater } from "../../ocean-shading/ocean-shading.wgsl";
-import { SkyAtmosphere, skyAtmosphereAmbient, skyAtmosphereHorizonBlend, skyAtmosphereLuminance, skyAtmosphereSunLight } from "../../sky-atmosphere/sky-atmosphere.wgsl";
+import { JacobianFoamLace, jacobianFoamLace, jacobianFoamSample } from "../../jacobian-foam/jacobian-foam.wgsl";
+import { MicrofacetWater, MicrofacetWaterLight, microfacetWaterFresnel, microfacetWaterReflect, microfacetWaterWater } from "../../microfacet-water/microfacet-water.wgsl";
+import { SkyViewLut, skyViewLutAmbient, skyViewLutHorizonBlend, skyViewLutLuminance, skyViewLutSunLight } from "../../sky-view-lut/sky-view-lut.wgsl";
 
 const RINGS: u32 = 384u;
 const SEGMENTS: u32 = 512u;
@@ -30,12 +30,12 @@ const WHITECAP: f32 = 6.0;
 @group(0) @binding(5) var fieldSampler: sampler;
 @group(0) @binding(6) var foamMap: texture_2d<f32>;
 @group(0) @binding(7) var foamSampler: sampler;
-@group(0) @binding(8) var<uniform> shading: OceanShading;
-@group(0) @binding(9) var<uniform> sky: SkyAtmosphere;
+@group(0) @binding(8) var<uniform> shading: MicrofacetWater;
+@group(0) @binding(9) var<uniform> sky: SkyViewLut;
 @group(0) @binding(10) var transmittance: texture_2d<f32>;
 @group(0) @binding(11) var skyView: texture_2d<f32>;
 @group(0) @binding(12) var skySampler: sampler;
-@group(0) @binding(13) var<uniform> lace: OceanFoamLace;
+@group(0) @binding(13) var<uniform> lace: JacobianFoamLace;
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -72,8 +72,8 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOut {
   out.clip = scene.viewProjection * vec4f(world, 1.0);
   out.world = world;
   out.rest = rest;
-  out.sunLight = skyAtmosphereSunLight(sky, transmittance, skySampler);
-  out.ambient = skyAtmosphereAmbient(sky, skyView, skySampler);
+  out.sunLight = skyViewLutSunLight(sky, transmittance, skySampler);
+  out.ambient = skyViewLutAmbient(sky, skyView, skySampler);
   out.exposure = realisticOceanExposure(scene, normalize(sky.sunDirection), out.sunLight, out.ambient);
   return out;
 }
@@ -93,9 +93,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let n = surface.normal;
   let sunDirection = normalize(sky.sunDirection);
 
-  // Foam density: the ocean-foam map (swell breaking and its trail) and this instant's compression
+  // Foam density: the jacobian-foam map (swell breaking and its trail) and this instant's compression
   // of all drawn cascades (the shorter waves cresting).
-  let mapFoam = oceanFoamSample(foamMap, foamSampler, sea.patchSizes.x, in.rest);
+  let mapFoam = jacobianFoamSample(foamMap, foamSampler, sea.patchSizes.x, in.rest);
   // The compression of the swell and waves only: the amplified ripples would fold everywhere.
   let crests = fftOceanCascadesSample(field0, field1, field2, fieldSampler, sea, vec3f(surface.weights.xy, 0.0), in.rest);
   let instant = saturate((0.9 - crests.foam) / 0.14);
@@ -107,7 +107,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   // but the foam behind it is still squeezed into a pixel row.
   let flatLong = ax * distance / max(scene.cameraPosition.y, 1.0);
   let spread = min(1.0, WHITECAP / max(long, flatLong));
-  let foam = oceanFoamLace(lace, density, in.rest, sqrt(footprint * long)) * spread * (1.0 - smoothstep(800.0, 3000.0, distance));
+  let foam = jacobianFoamLace(lace, density, in.rest, sqrt(footprint * long)) * spread * (1.0 - smoothstep(800.0, 3000.0, distance));
 
   var material = shading;
   material.roughness = surface.roughness;
@@ -115,9 +115,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let halo = saturate(density * 1.6) * (1.0 - foam);
   material.scatterColor = shading.scatterColor + scene.bubbles.rgb * halo;
 
-  let fresnel = oceanShadingFresnel(max(dot(n, view), 1e-4), shading.f0);
+  let fresnel = microfacetWaterFresnel(max(dot(n, view), 1e-4), shading.f0);
   let ns = surface.skyNormal;
-  let r = oceanShadingReflect(ns, view);
+  let r = microfacetWaterReflect(ns, view);
   // The sky is reflected by the pixel's mean normal (`skyNormal`), and the waves it leaves out
   // scatter it: average the Fresnel-weighted sky over four facets tilted by their slope deviation, each weighted by how
   // much of it faces the eye (facets turned away are hidden). Without this the far water mirrors
@@ -129,31 +129,31 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     let a = f32(i) * (0.5 * PI);
     let ni = normalize(ns - sigma * vec3f(cos(a), 0.0, sin(a)));
     let nv = dot(ni, view);
-    let ri = oceanShadingReflect(ni, view);
+    let ri = microfacetWaterReflect(ni, view);
     let ri2 = normalize(vec3f(ri.x, max(ri.y, 0.01), ri.z));
     // A floor, so a pixel whose facets all turn away (steep ripples at grazing) reflects the
     // horizon at grazing Fresnel instead of nothing.
     let wi = max(nv, 0.0) + 1e-3;
-    skySum += wi * oceanShadingFresnel(max(nv, 1e-4), shading.f0) * skyAtmosphereLuminance(sky, skyView, skySampler, ri2);
+    skySum += wi * microfacetWaterFresnel(max(nv, 1e-4), shading.f0) * skyViewLutLuminance(sky, skyView, skySampler, ri2);
     weightSum += wi;
   }
   let skyR = skySum / (max(weightSum, 1e-4) * fresnel);
   let blur = 0.03 + 4.0 * max(length(dpdx(r)), length(dpdy(r))) + 2.0 * sigma;
   let reflected = realisticOceanClouds(scene, r, blur, sunDirection, in.sunLight, in.ambient, skyR);
-  let light = OceanShadingLight(sunDirection, in.sunLight, reflected, in.ambient);
-  var water = oceanShadingWater(material, light, n, view, in.world.y);
+  let light = MicrofacetWaterLight(sunDirection, in.sunLight, reflected, in.ambient);
+  var water = microfacetWaterWater(material, light, n, view, in.world.y);
   // The glow of crests near the camera; far crests have lost the detail that shapes it.
   let glowNear = 1.0 - smoothstep(150.0, 600.0, distance);
   water += (1.0 - fresnel) * glowNear * realisticOceanGlow(scene, n, view, sunDirection, in.sunLight, in.world.y, 0.9, crests.foam);
 
   // Foam scatters light through its depth, so a whitecap on a slope facing away from a low sun is
-  // still lit (wrapped: half the sunlight at grazing); ocean-shading lights it as a flat surface.
+  // still lit (wrapped: half the sunlight at grazing); microfacet-water lights it as a flat surface.
   let wrap = saturate(0.5 + 0.5 * dot(n, sunDirection));
   let foamLit = shading.foamColor * (in.ambient * 1.2 + in.sunLight * (wrap / PI));
   var color = mix(water, foamLit, foam);
 
   // Haze: far water fades into the sky just above the horizon in the same direction.
-  color = skyAtmosphereHorizonBlend(sky, skyView, skySampler, color, -view, distance, scene.hazeDistance);
+  color = skyViewLutHorizonBlend(sky, skyView, skySampler, color, -view, distance, scene.hazeDistance);
 
   // The glitter is not clamped (up to 26 650 times the sunlight): keep it inside rgba16float.
   return vec4f(min(color * in.exposure, vec3f(60000.0)), 1.0);

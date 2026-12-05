@@ -202,7 +202,7 @@ export fn fftOceanCascadesFade(sea: FftOceanCascades, footprint: f32) -> vec3f {
 // field drawn at fraction w keeps w^2 of its slope variance, the rest is lost (independent scales
 // add their slope variances, Olano and Baker, "LEAN Mapping", 2010). Weights outside 0..1 are
 // clamped, so the result is never negative for variance >= 0. Feed the result to
-// `oceanShadingFilteredRoughness` of ocean-shading.
+// `microfacetWaterFilteredRoughness` of microfacet-water.
 export fn fftOceanCascadesLostVariance(variance: vec3f, weights: vec3f) -> f32 {
   let w = clamp(weights, vec3f(0.0), vec3f(1.0));
   return dot(variance, vec3f(1.0) - w * w);

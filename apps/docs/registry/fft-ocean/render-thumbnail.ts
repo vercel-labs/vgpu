@@ -1,21 +1,12 @@
 /**
- * The preview of `fft-ocean`: the lit sea of the three wave cascades, the camera 3 m above the mean
- * water level looking at the horizon (the right half of the demo's `ocean-cascades-3m.png`, at
- * t = 1.5 s). Pre-rendered and committed (`pnpm --filter docs registry:thumbs`); nothing runs the
- * shader to show it.
+ * The card of `fft-ocean`: one frame of its page, the height of one field in grey at t = 1.5 s
+ * (`demo/height-view.ts`, the drawing the page uses). Pre-rendered and committed
+ * (`pnpm --filter docs registry:thumbs`). The lit sea of the three cascades is still drawn by
+ * `demo/picture.ts` for `demo/render.ts`.
  */
 import { frame, type Gpu, type Target } from 'vgpu';
 
-import { createPresent } from '../thumbnail-support/present';
-import {
-  CASCADES_TIME,
-  CASCADES_VIEWS,
-  HEIGHT_SCALE,
-  createCascadesDraw,
-  createFftOceanCascades,
-  createSeaTarget,
-  fftOceanCascadesUniform,
-} from './demo/picture';
+import { HEIGHT_VIEW_TIME, createHeightView } from './demo/height-view';
 
 export interface ThumbnailOptions {
   readonly dt?: number;
@@ -24,26 +15,11 @@ export interface ThumbnailOptions {
 }
 
 export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
-  const sea = await createFftOceanCascades(gpu);
-  const picture = createSeaTarget(gpu, output.size, 'fft-ocean-thumbnail');
-  const present = createPresent(gpu);
-  const cascades = createCascadesDraw(gpu, CASCADES_VIEWS[0]!, output.size[0] / output.size[1], 'fft-ocean-thumbnail-cascades', {
-    sea: fftOceanCascadesUniform(sea, { height: HEIGHT_SCALE }),
-    fields: [sea.cascades[0].texture, sea.cascades[1].texture, sea.cascades[2].texture],
-    sampler: sea.sampler,
-    shadeWeights: [1, 1, 1],
-    fade: 1,
-  });
+  const view = await createHeightView(gpu);
   try {
-    frame(gpu, (current) => {
-      sea.encode(current, options.time ?? CASCADES_TIME);
-      current.pass(picture, cascades);
-      present.encode(current, output, picture);
-    });
+    frame(gpu, (current) => view.encode(current, output, options.time ?? HEIGHT_VIEW_TIME));
     await gpu.settled();
   } finally {
-    cascades.dispose();
-    present.dispose();
-    sea.dispose();
+    view.dispose();
   }
 }
