@@ -304,7 +304,7 @@ describe('the field as a function of time and options', () => {
       ocean.dispose();
       rotated.dispose();
     }
-  });
+  }, 180_000); // about 3e8 operations of cross-correlation on the CPU: it passed 50 s once on a loaded machine
 });
 
 // --- fftOceanSample through the probe shader ---
