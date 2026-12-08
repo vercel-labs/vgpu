@@ -602,8 +602,8 @@ function collections() {
         const imports = names.map((name, index) => `import { meta as meta${index} } from '../registry/${name}/meta.ts';`).join('\n');
         const { items } = await loadDocsData(`${imports}\nexport const items = [${names.map((name, index) => `{ id: ${JSON.stringify(name)}, meta: meta${index} }`).join(', ')}];`);
         for (const item of items) {
-          if (item.meta.name !== item.id) throw new Error(`registry/${item.id}/meta.ts names the item '${item.meta.name}'.`);
-          if (item.meta.kind !== 'util' && item.meta.kind !== 'example') throw new Error(`registry/${item.id}/meta.ts has kind '${item.meta.kind}', expected 'util' or 'example'.`);
+          if (item.meta.slug !== item.id) throw new Error(`registry/${item.id}/meta.ts has slug '${item.meta.slug}', which must equal the folder name.`);
+          if (!['example', 'primitive', 'material'].includes(item.meta.kind)) throw new Error(`registry/${item.id}/meta.ts has kind '${item.meta.kind}', expected 'example', 'primitive' or 'material'.`);
         }
         return items;
       },

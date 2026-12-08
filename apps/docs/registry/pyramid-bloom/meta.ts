@@ -1,8 +1,8 @@
-/** Registry record of the pyramid bloom util. */
+/** Registry record of the pyramid bloom primitive. */
 export const meta = {
-  name: 'pyramid-bloom',
+  slug: 'pyramid-bloom',
   title: 'Pyramid bloom',
-  kind: 'util',
+  kind: 'primitive',
   category: 'bloom',
   description:
     'HDR bloom from a downsample/upsample pyramid: a 13-tap downsample with optional firefly suppression, a 3 x 3 tent upsample added level by level, and a composite. WGSL filter functions with no bindings, internal pass shaders, and TypeScript that creates the targets and encodes the passes into the experience\'s own frame.',

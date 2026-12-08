@@ -1,4 +1,4 @@
-// Colour of deep open water at one point of its surface. Pure util module: structs and functions
+// Colour of deep open water at one point of its surface. Pure primitive module: structs and functions
 // only; the entry shader declares the uniform, typed with `MicrofacetWater`, and builds an
 // `MicrofacetWaterLight` per pixel.
 //

@@ -1,8 +1,8 @@
-/** Registry record of the raymarched cloud layer util. */
+/** Registry record of the raymarched cloud layer primitive. */
 export const meta = {
-  name: 'raymarched-cloud-layer',
+  slug: 'raymarched-cloud-layer',
   title: 'Raymarched cloud layer',
-  kind: 'util',
+  kind: 'primitive',
   category: 'sky',
   description:
     'One layer of ray-marched cumulus and stratus between 1.6 and 4.2 km, lit by the sun and the sky of sky-view-lut, drawn at a reduced resolution into an rgba16float texture (premultiplied light and transmittance) that the experience composes behind its scene. WGSL functions for the noise, the density, the light and the march with no bindings, internal compute passes that generate the four noise textures on the first frame and a render pass that marches every texel every frame, and TypeScript that creates them and encodes the passes into the experience\'s own frame.',

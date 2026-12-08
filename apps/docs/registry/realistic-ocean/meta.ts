@@ -1,6 +1,6 @@
 /** Registry record of the realistic ocean example. */
 export const meta = {
-  name: 'realistic-ocean',
+  slug: 'realistic-ocean',
   title: 'Realistic ocean',
   kind: 'example',
   category: 'water',

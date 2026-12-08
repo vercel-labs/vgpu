@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock, frame, getMockGPUDeviceInstrumentation, init, target } from 'vgpu/mock';
 import type { Frame, Target } from 'vgpu/mock';
 
-// The util imports `frame` and `frameLoop` from 'vgpu'. Wrap them so the tests can prove it never
+// The primitive imports `frame` and `frameLoop` from 'vgpu'. Wrap them so the tests can prove it never
 // calls either: the experience owns the frame. (The tests import from 'vgpu/mock', a separate
 // module id, so their own frames are not counted.)
 //
-// The same wrapper records every effect the util creates, with its label and the bindings it was
+// The same wrapper records every effect the primitive creates, with its label and the bindings it was
 // given (at creation and through `set`), so the tests can tell which effect renders into which
 // target and what it samples.
 interface EffectRecord {
@@ -299,7 +299,7 @@ describe('createPyramidBloom: encode', () => {
     frame(gpu, (current) => {
       bloom.encode(current, input, output);
     });
-    // One frame, one command encoder: the util added no encoder of its own.
+    // One frame, one command encoder: the primitive added no encoder of its own.
     expect(instrumentation?.calls.createCommandEncoder).toBe(before + 1);
     expect(spies.frame).not.toHaveBeenCalled();
     bloom.dispose();

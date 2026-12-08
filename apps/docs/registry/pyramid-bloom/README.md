@@ -28,7 +28,7 @@ bloom.dispose(); // frees only what bloom made; scene and output stay yours
 - The output is linear light and is not tone-mapped: map it to the screen yourself.
 - The mix makes lit mid-tones slightly darker, because the blur replaces part of the picture.
 - After `resize`, read `bloom.texture` again.
-- The input must have the size given to the util; otherwise `encode` throws and names `resize`.
+- The input must have the size given to the primitive; otherwise `encode` throws and names `resize`.
 - `fireflySuppression` stops one very bright pixel from flickering, but large bright areas glow less.
 ## Check
 ```sh

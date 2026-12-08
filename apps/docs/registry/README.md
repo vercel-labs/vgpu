@@ -1,9 +1,15 @@
 # Shader registry
 
 Each folder here is one item, named after its technique (`gerstner-waves`, `pyramid-bloom`). An
-item is WGSL helper functions and structs with no uniforms; the shader that uses it declares the
-uniforms. An item that needs several passes also exports the TypeScript that wires them, and the
-code that uses it only runs it inside its own frame.
+item's identifier is its `slug` in `meta.ts`, and it equals the folder name. A primitive is WGSL
+helper functions and structs with no uniforms; the shader that uses it declares the uniforms. A
+primitive that needs several passes also exports the TypeScript that wires them, and the code that
+uses it only runs it inside its own frame.
+
+An item's `kind` in `meta.ts` is `primitive` (a reusable building block, described above),
+`example` (a complete scene made from primitives and the glue between them, like
+`realistic-ocean`) or `material` (reserved for a later kind of item; none exists yet).
+`pnpm registry:check` rejects any other `kind` and any `slug` that is not the folder name.
 
 ## Rules every item follows
 

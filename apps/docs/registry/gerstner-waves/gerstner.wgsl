@@ -1,5 +1,5 @@
 // Gerstner (trochoidal) waves, after Fournier and Reeves 1986, "A Simple Model of Ocean Waves"
-// (https://doi.org/10.1145/15886.15894). Pure util module: structs and functions only; the entry
+// (https://doi.org/10.1145/15886.15894). Pure primitive module: structs and functions only; the entry
 // shader declares the uniform, typed with `GerstnerWaves`.
 //
 // For wave i with unit direction D, wavelength L and steepness Q:

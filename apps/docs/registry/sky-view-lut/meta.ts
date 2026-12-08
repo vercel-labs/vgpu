@@ -1,8 +1,8 @@
-/** Registry record of the sky-view LUT atmosphere util. */
+/** Registry record of the sky-view LUT atmosphere primitive. */
 export const meta = {
-  name: 'sky-view-lut',
+  slug: 'sky-view-lut',
   title: 'Sky-view LUT atmosphere',
-  kind: 'util',
+  kind: 'primitive',
   category: 'sky',
   description:
     'A physically based clear sky for an observer near the ground: the colour of the sky in any direction, the sun disc, the sunlight that reaches the observer, a cheap sky ambient and a not-physical blend of a distant surface into the sky above the horizon, for any sun direction from day to twilight. WGSL functions that read three lookup tables with no bindings, internal render and compute passes that bake the tables, and TypeScript that creates them and encodes only the passes that are out of date into the experience\'s own frame.',

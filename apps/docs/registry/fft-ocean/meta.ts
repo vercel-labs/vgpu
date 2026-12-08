@@ -1,8 +1,8 @@
-/** Registry record of the FFT ocean util. */
+/** Registry record of the FFT ocean primitive. */
 export const meta = {
-  name: 'fft-ocean',
+  slug: 'fft-ocean',
   title: 'FFT ocean',
-  kind: 'util',
+  kind: 'primitive',
   category: 'water',
   description:
     'A 256 x 256 ocean displacement field from a Phillips spectrum and an inverse FFT, computed in the experience\'s own frame and baked to an rgba16float texture that repeats; or three such fields of different patch size (wave cascades), each carrying one band of wave numbers, added in the shader for short waves near the camera. WGSL functions that sample the field for displaced position, normal and foam with no bindings, the slope variance of each field (CPU, from its spectrum) and the part of it a shader no longer draws (for the roughness of the glitter), internal compute and bake passes, and TypeScript that creates the buffers, encodes the passes and, on request, reads the field to the CPU at a low rate so TypeScript can ask for the water height and normal at a world point.',

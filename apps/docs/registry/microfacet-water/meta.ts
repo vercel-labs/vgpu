@@ -1,8 +1,8 @@
-/** Registry record of the microfacet water util. */
+/** Registry record of the microfacet water primitive. */
 export const meta = {
-  name: 'microfacet-water',
+  slug: 'microfacet-water',
   title: 'Microfacet water',
-  kind: 'util',
+  kind: 'primitive',
   category: 'water',
   description:
     'Colour of deep open water at one point of its surface, given the normal, the view direction, the sun, the sky and a foam amount: Fresnel reflection of the sky, sun glitter, light scattered back out of the water body, and a diffuse foam layer. A roughness that includes the slope variance of waves too small to draw, so glitter far from the camera widens instead of flickering. WGSL structs and functions with no uniforms, plus the same formulas in TypeScript.',

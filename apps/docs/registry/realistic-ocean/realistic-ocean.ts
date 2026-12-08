@@ -104,7 +104,7 @@ const CLOUD_SEED = 3;
 /**
  * fft-ocean cascades: a 1000 m swell (the default 265 m repeats visibly towards the horizon), waves
  * from 154 m down to 18 m in a 120 m field and ripples from 2.3 m down to about 0.2 m in a 15 m one
- * (ratios 8.3 and 8, inside the util's 2..9). Patch sizes do not divide each other.
+ * (ratios 8.3 and 8, inside the primitive's 2..9). Patch sizes do not divide each other.
  */
 const PATCH_SIZES: [number, number, number] = [1000, 120, 15];
 /**

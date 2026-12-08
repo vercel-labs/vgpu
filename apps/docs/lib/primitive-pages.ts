@@ -2,7 +2,7 @@ import type { ExampleComponentLoader } from './example-components';
 
 /**
  * The `page` of each registry primitive that has one: a component following
- * `ExampleComponentModule`, mounted at `/preview/primitives/<name>`. Kept apart from
+ * `ExampleComponentModule`, mounted at `/preview/primitives/<slug>`. Kept apart from
  * `exampleComponentLoaders`: primitives are not gallery examples and are not in `example-slugs.ts`.
  */
 export const primitivePageLoaders = {
@@ -19,6 +19,6 @@ export type PrimitivePageName = keyof typeof primitivePageLoaders;
 
 export const primitivePageNames = Object.keys(primitivePageLoaders) as PrimitivePageName[];
 
-export function isPrimitivePageName(name: string): name is PrimitivePageName {
-  return Object.hasOwn(primitivePageLoaders, name);
+export function isPrimitivePageName(slug: string): slug is PrimitivePageName {
+  return Object.hasOwn(primitivePageLoaders, slug);
 }

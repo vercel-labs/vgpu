@@ -1,9 +1,9 @@
 // FFT ocean sampling, after J. Tessendorf, "Simulating Ocean Water", SIGGRAPH course notes
 // 2001/2004 (https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf).
-// Extracted from the surface shader of apps/docs/examples/fft-ocean-surface. Pure util module:
+// Extracted from the surface shader of apps/docs/examples/fft-ocean-surface. Pure primitive module:
 // functions only; the entry shader declares the field texture, the sampler and the uniforms.
 //
-// `field` is the util's 256 x 256 rgba16float texture: xyz = unscaled displacement (X, Y, Z) of the
+// `field` is the primitive's 256 x 256 rgba16float texture: xyz = unscaled displacement (X, Y, Z) of the
 // patch, texel (x, z) = cell (x, z) of the field. `samp` must filter linearly and repeat in both
 // directions; the patch tiles. A rest position p = (x, z) in metres maps to uv = p / patchSize, so
 // the centre of texel (i, j) lies at p = ((i + 0.5), (j + 0.5)) * patchSize / 256, and p = (0, 0)

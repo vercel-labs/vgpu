@@ -1,4 +1,4 @@
-// Demo entry shader: the particle ocean of the gerstner-waves util, written as linear HDR into an
+// Demo entry shader: the particle ocean of the gerstner-waves primitive, written as linear HDR into an
 // `rgba16float` target so the bloom has something to spread. A 256 x 256 grid of particles spans
 // 40 m x 40 m; draw 6 vertices x 65536 instances, no vertex buffers. Instances run from the far row
 // (z = -20) to the near row (z = +20), so with a camera at +z the draw order is back to front and no

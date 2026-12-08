@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock, frame, getMockGPUDeviceInstrumentation, init, sampler, target, texture } from 'vgpu/mock';
 import type { Frame, Target } from 'vgpu/mock';
 
-// The util imports `frame`, `frameLoop` and `effect` from 'vgpu'. Wrap them so the tests can prove it
+// The primitive imports `frame`, `frameLoop` and `effect` from 'vgpu'. Wrap them so the tests can prove it
 // never calls the first two (the experience owns the frame) and so they can tell which effect
 // renders into which target and with which bindings. (The tests import from 'vgpu/mock', a separate
 // module id, so their own frames are not counted.)
@@ -15,7 +15,7 @@ const spies = vi.hoisted(() => ({
   frame: vi.fn(),
   frameLoop: vi.fn(),
   effects: new WeakMap<object, { label: string; bindings: Record<string, unknown>; disposed: boolean }>(),
-  // Every pair of maps the util asked vgpu for, with whether each half was destroyed.
+  // Every pair of maps the primitive asked vgpu for, with whether each half was destroyed.
   pairs: [] as { destroyed: [boolean, boolean] }[],
 }));
 vi.mock('vgpu', async (importOriginal) => {

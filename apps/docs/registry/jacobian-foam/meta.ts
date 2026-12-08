@@ -1,8 +1,8 @@
-/** Registry record of the Jacobian foam util. */
+/** Registry record of the Jacobian foam primitive. */
 export const meta = {
-  name: 'jacobian-foam',
+  slug: 'jacobian-foam',
   title: 'Jacobian foam',
-  kind: 'util',
+  kind: 'primitive',
   category: 'water',
   description:
     'Foam that appears where waves break and stays for a few seconds while it fades. A pass turns a displacement texture that repeats (the one `fft-ocean` produces, or any other) into a foam map that repeats over the same patch, 0 (no foam) to 1 (full foam): WGSL functions for the Jacobian of the horizontal displacement, the coverage of an instant, the fade, the two-part packing and the sampling of the map, with no bindings; an internal accumulate pass; and TypeScript that owns the pair of rg16float maps, encodes one pass per call into the experience\'s own frame and exposes the map written by the last call. A second part, `jacobianFoamLace` with its `JacobianFoamLace` uniform and `jacobianFoamLaceUniform`, turns the density the map holds into visible foam: threads and holes that erode as the foam thins, stretched along the wind, fading to a coarser lace and then to their mean with distance so nothing aliases.',

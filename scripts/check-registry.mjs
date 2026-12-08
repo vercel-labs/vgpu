@@ -63,9 +63,27 @@ export function checkReadme(itemDir) {
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
 }
 
-/** Check 3: meta.ts exists. */
+const kinds = ["example", "primitive", "material"];
+
+/** The string value of `key: "..."` in the source of a meta.ts, or undefined when there is none. */
+function metaField(meta, key) {
+  return new RegExp(`\\b${key}:\\s*["']([^"']*)["']`).exec(meta)?.[1];
+}
+
+/** Check 3: meta.ts exists, its `slug` is the folder name and its `kind` is example, primitive or material. */
 export function checkMeta(itemDir) {
-  return existsSync(join(itemDir, "meta.ts")) ? ok("meta.ts") : fail("meta.ts is missing");
+  const file = join(itemDir, "meta.ts");
+  if (!existsSync(file)) return fail("meta.ts is missing");
+  const item = basename(itemDir);
+  const meta = readFileSync(file, "utf8");
+  const slug = metaField(meta, "slug");
+  const kind = metaField(meta, "kind");
+  const problems = [];
+  if (slug === undefined) problems.push(`${item}/meta.ts has no slug`);
+  else if (slug !== item) problems.push(`${item}/meta.ts has slug '${slug}', which must equal the folder name '${item}'`);
+  if (kind === undefined) problems.push(`${item}/meta.ts has no kind`);
+  else if (!kinds.includes(kind)) problems.push(`${item}/meta.ts has kind '${kind}', expected ${kinds.slice(0, -1).join(", ")} or ${kinds.at(-1)}`);
+  return problems.length === 0 ? ok(`meta.ts (slug '${slug}', kind '${kind}')`) : fail(problems.join("; "));
 }
 
 /**
@@ -77,7 +95,7 @@ export function checkThumbnail(itemDir, previewDir = previewRoot) {
   const problems = [];
   if (!existsSync(join(itemDir, "render-thumbnail.ts"))) problems.push("render-thumbnail.ts is missing");
   const meta = existsSync(join(itemDir, "meta.ts")) ? readFileSync(join(itemDir, "meta.ts"), "utf8") : "";
-  const kind = /\bkind:\s*["'](util|example)["']/.exec(meta)?.[1];
+  const kind = metaField(meta, "kind");
   const sizes = kind === "example" ? ["card", "hero"] : ["card"];
   for (const size of sizes) {
     if (!existsSync(join(previewDir, `${item}.${size}.png`))) problems.push(`public/registry/${item}.${size}.png is missing`);

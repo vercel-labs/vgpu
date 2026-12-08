@@ -1,5 +1,5 @@
 // Jacobian foam: where waves break, and a trail that fades for a few seconds afterwards.
-// Pure util module: structs and functions only; the entry shader declares the textures, samplers and uniforms.
+// Pure primitive module: structs and functions only; the entry shader declares the textures, samplers and uniforms.
 //
 // Where foam appears: J. Tessendorf, "Simulating Ocean Water", SIGGRAPH course notes 2001/2004,
 // section 4.6 "Choppy waves" (https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf):

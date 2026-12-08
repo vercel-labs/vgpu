@@ -1,8 +1,8 @@
-/** Registry record of the Gerstner waves util. */
+/** Registry record of the Gerstner waves primitive. */
 export const meta = {
-  name: 'gerstner-waves',
+  slug: 'gerstner-waves',
   title: 'Gerstner waves',
-  kind: 'util',
+  kind: 'primitive',
   description:
     'Sum-of-Gerstner-waves ocean surface: displaced position and analytic normal for any point of the horizontal plane. WGSL structs and functions with no uniforms, plus the same formula in TypeScript.',
   files: {

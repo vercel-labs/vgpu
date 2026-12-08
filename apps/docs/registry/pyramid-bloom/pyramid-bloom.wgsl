@@ -1,5 +1,5 @@
 // Pyramid bloom filters, after J. Jimenez 2014, "Next Generation Post Processing in Call of Duty:
-// Advanced Warfare" (https://advances.realtimerendering.com/s2014/index.html). Pure util module:
+// Advanced Warfare" (https://advances.realtimerendering.com/s2014/index.html). Pure primitive module:
 // functions only; the entry shaders declare the texture, the sampler and the uniforms.
 //
 // Colours are linear HDR RGB. `samp` must be a bilinear, clamp-to-edge sampler. `texel` is the size

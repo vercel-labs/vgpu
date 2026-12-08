@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock, frame, getMockGPUDeviceInstrumentation, init, target } from 'vgpu/mock';
 import type { Frame, Target } from 'vgpu/mock';
 
-// The util imports `frame`, `frameLoop`, `compute`, `effect` and `storage` from 'vgpu'. Wrap them so
+// The primitive imports `frame`, `frameLoop`, `compute`, `effect` and `storage` from 'vgpu'. Wrap them so
 // the tests can prove what it does with them: it never calls `frame()` or `frameLoop()` (the
 // experience owns the frame), never calls a standalone `dispatch()` or `draw()` (those submit on
 // their own), and releases every buffer it creates. (The tests import from 'vgpu/mock', a separate

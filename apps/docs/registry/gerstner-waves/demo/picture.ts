@@ -1,7 +1,7 @@
 /**
  * What the Gerstner demo draws, shared by `render.ts` (the PNGs and the frame time) and by
  * `../render-thumbnail.ts` (the preview): a 256 x 256 grid of particles over 40 m x 40 m, displaced by
- * the util and coloured by height, seen from (0, 9, 22) looking at the origin.
+ * the primitive and coloured by height, seen from (0, 9, 22) looking at the origin.
  *
  * `render.ts` bundles this file (Node cannot load the `.wgsl` import) and imports the result.
  */

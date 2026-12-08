@@ -1,5 +1,5 @@
 // Demo entry shader: a 256 x 256 grid of particles spanning 40 m x 40 m, displaced by the
-// Gerstner util and coloured by height. Draw 6 vertices x 65536 instances, no vertex buffers.
+// Gerstner primitive and coloured by height. Draw 6 vertices x 65536 instances, no vertex buffers.
 // Instances run from the far row (z = -20) to the near row (z = +20), so with the fixed camera
 // at +z the draw order is back to front and no depth buffer is needed.
 // The fragment returns linear RGB; the target must encode it as sRGB.
