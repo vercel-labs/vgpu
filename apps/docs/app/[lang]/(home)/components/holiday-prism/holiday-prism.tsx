@@ -39,9 +39,9 @@ const BACKDROPS: readonly { readonly id: PrismBackdrop; readonly label: string }
     { id: "snow", label: "Snow" },
   ];
 
-const DEFAULT_BACKDROP: PrismBackdrop = "snow";
+const DEFAULT_BACKDROP: PrismBackdrop = "wall";
 
-/** `?wall=wall` or `?wall=white` picks a backdrop; otherwise snow. */
+/** `?wall=white` or `?wall=snow` picks a backdrop; otherwise the wall. */
 function backdropFromUrl(): PrismBackdrop {
   const asked = new URLSearchParams(window.location.search).get("wall");
   return BACKDROPS.find((backdrop) => backdrop.id === asked)?.id ?? DEFAULT_BACKDROP;

@@ -193,7 +193,7 @@ const PARAMS = {
    */
   windowShake: { speed: 1000, turn: 0.4, turns: 2, strength: 0.3 },
   /** How much closer the prism crops the winter picture than the globe did. */
-  pictureZoom: 1.3,
+  pictureZoom: 1.12,
   smokePuffs: 56,
   /** Largest depth-of-field blur radius, as a fraction of the canvas height. */
   focusBlur: 0.011,
@@ -209,6 +209,11 @@ const PARAMS = {
   /** Eye travel in world units at the edge of the canvas. */
   parallax: [0.34, 0.16] as const,
   pointerEase: 4,
+  /**
+   * View speeds, in pointer widths per second, between which the snow's
+   * glitter fades from full to none.
+   */
+  glitterSpeed: [0.2, 0.9] as const,
   themeEase: 2.2,
   /** Width of the rounded glass edge, in world units. */
   bevelWidth: 0.055,
@@ -643,6 +648,7 @@ export async function createSnowGlobe(
       lightScale,
       chromaCenter,
       palette: 0,
+      glitter: 1,
     };
     const sceneUniforms = { camera: cameraUniform, lighting };
     const smoke = {
@@ -862,6 +868,10 @@ export async function createSnowGlobe(
       stage.render(current, wantedDark, pictureCorners, time);
     };
 
+    let inFlight = 0;
+    const frameLanded = (): void => {
+      inFlight -= 1;
+    };
     const render = (now: number): void => {
       if (disposed) return;
       const delta = last === 0 ? 0 : Math.min((now - last) / 1000, 0.1);
@@ -934,13 +944,32 @@ export async function createSnowGlobe(
           );
         }
         const pointerBlend = 1 - Math.exp(-delta * PARAMS.pointerEase);
-        pointer[0] += (pointerTarget[0] - pointer[0]) * pointerBlend;
-        pointer[1] += (pointerTarget[1] - pointer[1]) * pointerBlend;
+        const pointerStepX = (pointerTarget[0] - pointer[0]) * pointerBlend;
+        const pointerStepY = (pointerTarget[1] - pointer[1]) * pointerBlend;
+        pointer[0] += pointerStepX;
+        pointer[1] += pointerStepY;
+        // The snow's glitter is lovely while the view drifts and a flicker
+        // while it swings, so it fades out with speed and eases back in.
+        const slow = PARAMS.glitterSpeed[0];
+        const fast = PARAMS.glitterSpeed[1];
+        const speed =
+          delta > 0 ? Math.hypot(pointerStepX, pointerStepY) / delta : 0;
+        const calm = 1 - Math.max(0, Math.min(1, (speed - slow) / (fast - slow)));
+        const glitterRate = calm < lighting.glitter ? 14 : 2.5;
+        lighting.glitter +=
+          (calm - lighting.glitter) * (1 - Math.exp(-delta * glitterRate));
         night +=
           (nightTarget - night) * (1 - Math.exp(-delta * PARAMS.themeEase));
       }
 
-      frame(gpu, drawFrame);
+      // A slow GPU must not be handed frames faster than it finishes them:
+      // the backlog stalls the page and can lose the device. Past two frames
+      // in flight, this tick only advances the state.
+      if (inFlight < 2) {
+        inFlight += 1;
+        frame(gpu, drawFrame);
+        void gpu.settled().then(frameLanded, frameLanded);
+      }
 
       if (running) raf = requestAnimationFrame(render);
     };

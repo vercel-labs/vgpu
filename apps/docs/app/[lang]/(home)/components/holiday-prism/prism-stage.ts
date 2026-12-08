@@ -9,9 +9,6 @@ import {
   type Target,
 } from "vgpu";
 
-import copyLinearWgsl from "../prism-background/pipelines/shared/presentation/copy-linear.wgsl";
-import glassBackWgsl from "../prism-background/pipelines/shared/glass/glass-back.wgsl";
-import glassWgsl from "../prism-background/pipelines/shared/glass/glass.wgsl";
 import {
   destroyLightAssetTextures,
   loadLightAssetTextures,
@@ -46,33 +43,35 @@ import {
   runtimeWallExtent,
 } from "../prism-background/runtime/uniforms";
 import type { NormalizedViewport } from "../prism-background/scene/framing";
-import { PRISM_BEVEL_RADIUS } from "../prism-background/scene/prism-mesh";
-import {
-  PRISM_BACK_Z,
-  PRISM_FRONT_Z,
-  PRISM_TRIANGLE,
-} from "../prism-background/types";
-import dioramaWgsl from "./scene/diorama.wgsl";
+import { PRISM_TRIANGLE } from "../prism-background/types";
+import portalWgsl from "./scene/portal.wgsl";
 import snowWallWgsl from "./scene/snow-wall.wgsl";
 
 /**
- * The hero's real prism, with a picture inside it in place of the light.
+ * The hero's real prism, as a portal into a picture in place of the light.
  *
  * Everything the visitor recognises is the hero's own: the plaster wall, the
- * cast shadow, the prism mesh, both glass passes and the tone mapping are
- * imported from `prism-background` unchanged. What is left out is everything
- * to do with the beam: the traced light mesh, the caustic, bloom and dust.
+ * cast shadow, the prism mesh, the glass highlights and the tone mapping are
+ * imported from `prism-background` unchanged. The front glass is the hero's
+ * front glass shader with one lookup swapped: it shows the winter picture where
+ * the original shows what is behind the prism. That leaves nothing to resolve
+ * behind the glass, so the stage is one pass into one target, with no back
+ * face pass. Everything to do with the beam is left out as well.
  */
 
 const WALL_COLOR = "#d2ccc2";
+/**
+ * How much of the hero's studio reflection the glass keeps, in the light theme
+ * and in the dark. The reflection is bright panels with gaps between them; over
+ * the daytime scene the gaps read as a shadow lying across the picture, so the
+ * light theme keeps only a trace.
+ */
+const REFLECTION = { light: 0.12, dark: 0.5 } as const;
 /**
  * The plain backdrop, as light before tone mapping: ACES turns this into the
  * page's own near-white, so the hero has no edge against the page.
  */
 const PLAIN_WALL = 3.05;
-/** How deep in the glass the picture sits: 0 on its back face, 1 on its front. */
-const PICTURE_DEPTH = 0;
-
 /**
  * What the prism sits on. `wall` is the hero's own: plaster in the light theme,
  * black in the dark. `white` and `snow` swap the plaster for the page's white or
@@ -118,11 +117,6 @@ export function createPrismStage(
   setRuntimeControls(runtime, { ...runtime.controls, wallColor: WALL_COLOR });
 
   const size: [number, number] = [surface.size[0], surface.size[1]];
-  const backdrop = target(gpu, {
-    size: [size[0], size[1]],
-    format: "rgba16float",
-    label: `${label}.backdrop`,
-  });
   const scene = target(gpu, {
     size: [size[0], size[1]],
     format: "rgba16float",
@@ -161,30 +155,12 @@ export function createPrismStage(
     wallHalfExtent: runtimeWallExtent(runtime),
     time: 0,
   };
-  const diorama = draw(gpu, {
-    shader: dioramaWgsl,
-    vertices: 6,
-    cull: "none",
-    depth: false,
-    label: `${label}.diorama`,
-  });
-  const glassBack = draw(gpu, {
-    shader: glassBackWgsl,
-    geometry: runtime.prism,
-    cull: "front",
-    depth: false,
-    blend: "premultiplied",
-    label: `${label}.glass-back`,
-  });
-  const copyBackdrop = effect(gpu, copyLinearWgsl, {
-    label: `${label}.copy-backdrop`,
-  });
-  const glassFront = draw(gpu, {
-    shader: glassWgsl,
+  const portal = draw(gpu, {
+    shader: portalWgsl,
     geometry: runtime.prism,
     cull: "back",
     depth: false,
-    label: `${label}.glass-front`,
+    label: `${label}.portal`,
   });
   const glassAccent = draw(gpu, {
     shader: glassAccentWgsl,
@@ -220,20 +196,21 @@ export function createPrismStage(
     assets = loaded;
   });
 
-  const dioramaUniform = {
-    viewProjection: runtime.view.viewProjection,
+  // The hero's accent pass lays a dark, smoky band inside the left edge and a
+  // faint veil over the whole face. They give its empty glass some body; over
+  // a picture they read as a scrim. Only the bright rims are kept.
+  const accentUniform = {
+    ...lightGlassAccentUniforms(),
+    baseReflection: 0,
+    bandStrength: 0,
+  };
+  const portalUniform = {
     prismA: PRISM_TRIANGLE.a,
     prismB: PRISM_TRIANGLE.b,
     prismC: PRISM_TRIANGLE.c,
     pictureA: [0, 0] as [number, number],
     pictureB: [0, 0] as [number, number],
     pictureC: [0, 0] as [number, number],
-    planeZ: PRISM_BACK_Z + (PRISM_FRONT_Z - PRISM_BACK_Z) * PICTURE_DEPTH,
-    cornerRadius: PRISM_BEVEL_RADIUS,
-  };
-  const backdropPass = {
-    target: backdrop,
-    clear: [0, 0, 0, 1] as [number, number, number, number],
   };
   const scenePass = {
     target: scene,
@@ -243,22 +220,13 @@ export function createPrismStage(
   let dark = false;
   let backdropKind: PrismBackdrop = "wall";
 
-  const drawBackdrop = (pass: {
-    draw(item: typeof wall | typeof copyBackdrop): void;
-  }): void => {
+  const drawScene = (pass: { draw(item: typeof wall): void }): void => {
     if (!dark) {
       if (backdropKind === "wall") pass.draw(wall);
       if (backdropKind === "snow") pass.draw(snowWall);
       pass.draw(shadow);
     }
-    pass.draw(diorama);
-    pass.draw(glassBack);
-  };
-  const drawScene = (pass: {
-    draw(item: typeof wall | typeof copyBackdrop): void;
-  }): void => {
-    pass.draw(copyBackdrop);
-    pass.draw(glassFront);
+    pass.draw(portal);
     // The edge highlights belong to the lit room.
     if (!dark) pass.draw(glassAccent);
   };
@@ -277,24 +245,27 @@ export function createPrismStage(
       dark = darkNow;
       const backdropLight =
         !dark && backdropKind === "white" ? PLAIN_WALL : 0;
-      backdropPass.clear[0] = backdropLight;
-      backdropPass.clear[1] = backdropLight;
-      backdropPass.clear[2] = backdropLight;
+      scenePass.clear[0] = backdropLight;
+      scenePass.clear[1] = backdropLight;
+      scenePass.clear[2] = backdropLight;
       const width = surface.size[0];
       const height = surface.size[1];
       if (width !== size[0] || height !== size[1]) {
         size[0] = width;
         size[1] = height;
-        backdrop.resize([width, height]);
         scene.resize([width, height]);
       }
       resizeRuntime(runtime, surface.size);
 
       const viewProjection = runtime.view.viewProjection;
       // The winter scene's own light replaces what the glass would absorb.
+      const glass = glassUniforms(runtime, dark ? "dark" : "light");
       const glassParams = {
-        ...glassUniforms(runtime, dark ? "dark" : "light"),
+        ...glass,
         absorption: [0, 0, 0],
+        reflectionStrength:
+          (glass.reflectionStrength as number) *
+          (dark ? REFLECTION.dark : REFLECTION.light),
       };
       const environment = {
         studioEnvironment: studio.texture,
@@ -317,26 +288,23 @@ export function createPrismStage(
         });
         shadow.set({ shadow: prismShadowUniforms(viewProjection) });
       }
-      dioramaUniform.viewProjection = viewProjection;
       // The picture names its corners bottom left, bottom right, apex.
-      dioramaUniform.pictureA[0] = corners[2][0];
-      dioramaUniform.pictureA[1] = corners[2][1];
-      dioramaUniform.pictureB[0] = corners[0][0];
-      dioramaUniform.pictureB[1] = corners[0][1];
-      dioramaUniform.pictureC[0] = corners[1][0];
-      dioramaUniform.pictureC[1] = corners[1][1];
-      diorama.set({ diorama: dioramaUniform, picture, pictureSampler });
-      glassBack.set({ params: glassParams, ...environment });
-      copyBackdrop.set({ sceneTexture: backdrop });
-      glassFront.set({
+      portalUniform.pictureA[0] = corners[2][0];
+      portalUniform.pictureA[1] = corners[2][1];
+      portalUniform.pictureB[0] = corners[0][0];
+      portalUniform.pictureB[1] = corners[0][1];
+      portalUniform.pictureC[0] = corners[1][0];
+      portalUniform.pictureC[1] = corners[1][1];
+      portal.set({
         params: glassParams,
-        sceneTexture: backdrop,
-        sceneSampler: runtime.sceneSampler,
+        portal: portalUniform,
+        picture,
+        pictureSampler,
         ...environment,
       });
       glassAccent.set({
         params: glassParams,
-        accent: lightGlassAccentUniforms(),
+        accent: accentUniform,
         ...environment,
       });
       present.set({
@@ -344,7 +312,6 @@ export function createPrismStage(
         params: lightPresentUniforms(runtime, 1),
       });
 
-      frame.pass(backdropPass, drawBackdrop);
       frame.pass(scenePass, drawScene);
       frame.pass(presentPass, present);
     },

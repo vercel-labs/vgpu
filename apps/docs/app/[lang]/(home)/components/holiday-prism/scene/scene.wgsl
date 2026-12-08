@@ -36,6 +36,9 @@ struct Lighting {
   // How surfaces are recolored: 0 as authored, 1 black and white with gold
   // accents, 2 black and white with accents from the Geist palette.
   palette: f32,
+  // How much the snow's glitter shows: 1 with the view still or drifting, 0
+  // while it turns quickly, when the flecks would only flicker.
+  glitter: f32,
 }
 
 @group(0) @binding(0) var<uniform> camera: Camera;
@@ -261,14 +264,16 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   var color = albedo * light;
 
   if (in.kind == KIND_SNOW) {
-    // Glitter: flecks with their own facing, so they flash as the camera moves.
+    // Glitter: flecks with their own facing, so they catch the light as the
+    // camera moves. Kept broad and faint: tight, bright flecks are smaller than
+    // a pixel here and flicker as the view turns, most of all at night.
     let cell = floor(in.world * 300.0);
     let fleck = normalize(vec3f(hash3(cell), hash3(cell + 17.0), hash3(cell + 43.0)) * 2.0 - 1.0 + normal * 1.1);
     let source = mix(lighting.sunDirection, normalize(lighting.windowLight - in.world), night);
-    let flash = pow(max(dot(fleck, normalize(view + source)), 0.0), 120.0) * step(0.8, hash3(cell + 91.0));
+    let flash = pow(max(dot(fleck, normalize(view + source)), 0.0), 60.0) * step(0.8, hash3(cell + 91.0));
     // Flecks only fire where the baked light says the snow is lit.
     let lit = clamp(dot(in.light, vec3f(0.3333)) * mix(0.6, 5.0, night), 0.0, 1.0);
-    color += flash * lit * mix(vec3f(1.0, 0.96, 0.88) * 5.0, vec3f(0.92, 0.94, 1.0) * 2.2, night);
+    color += flash * lit * lighting.glitter * mix(vec3f(1.0, 0.96, 0.88) * 2.0, vec3f(0.92, 0.94, 1.0) * 0.5, night);
   } else if (in.kind == KIND_GLOSSY) {
     let highlight = pow(max(dot(normal, normalize(view + lighting.sunDirection)), 0.0), 70.0);
     let rim = pow(1.0 - max(dot(normal, view), 0.0), 3.0);

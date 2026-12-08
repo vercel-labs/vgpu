@@ -173,7 +173,5 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let low = min(color.r, min(color.g, color.b));
   let vivid = smoothstep(0.3, 0.55, (peak - low) / max(peak, 0.001)) * smoothstep(0.15, 0.4, peak);
   color = mix(color, vec3f(grey), glass.tone.x * (1.0 - vivid * glass.tone.y));
-  // Vignette: the view falls off toward the glass edge and draws the eye inward.
-  color *= 1.0 - mix(0.05, 0.34, night) * (1.0 - smoothstep(0.0, 0.3, -d));
   return vec4f(color, 1.0);
 }
