@@ -1,4 +1,10 @@
 import {
+  CI_SYNC_DIRECTORY,
+  ciSyncViolation,
+  isCiSyncBranch,
+  isCiSyncLanePath,
+} from "./ci-sync-policy.mjs";
+import {
   SITE_LOCKFILE_PATH,
   isSiteLanePath,
   siteLockfileViolation,
@@ -47,6 +53,7 @@ export function evaluateMainPrPolicy({
   stableNpmAuditStatus,
   releaseVersionErrors = [],
   lockfileChange = null,
+  canarySync = null,
 }) {
   requireCondition(
     baseRef === "main",
@@ -114,6 +121,34 @@ export function evaluateMainPrPolicy({
     };
   }
 
+  if (isCiSyncBranch(headRef)) {
+    const disallowedPaths = changedPaths.filter(
+      (path) => !isCiSyncLanePath(path)
+    );
+    requireCondition(
+      disallowedPaths.length === 0,
+      `A ci-sync/* PR may change only ${CI_SYNC_DIRECTORY}/**. Disallowed paths: ${disallowedPaths.join(
+        ", "
+      )}`
+    );
+    // The reference is the canary commit this policy runs from. Requiring it to still be the
+    // canary tip keeps a rerun of an old evaluation from approving a workflow canary has since
+    // replaced; a new PR event evaluates against the new tip.
+    const syncViolation = ciSyncViolation({
+      changedPaths,
+      canarySync,
+      expectedReferenceSha: canarySync?.referenceSha,
+      currentCanarySha: canarySync?.currentCanarySha ?? null,
+    });
+    requireCondition(syncViolation === null, syncViolation);
+
+    return {
+      kind: "ci-sync",
+      referenceSha: canarySync.referenceSha,
+      message: `Authorized CI synchronization: ${changedPaths.length} changed file(s) under ${CI_SYNC_DIRECTORY}/**, each identical to canary ${canarySync.referenceSha}.`,
+    };
+  }
+
   const version = promotionVersionFromBranch(headRef);
   if (version !== null) {
     const tag = `v${version}`;
@@ -148,7 +183,7 @@ export function evaluateMainPrPolicy({
   }
 
   throw new MainPrPolicyError(
-    "PRs into main must use either site/<name> for a web-only apps/docs update or promote/vX.Y.Z for a published stable promotion."
+    "PRs into main must use either site/<name> for a web-only apps/docs update, promote/vX.Y.Z for a published stable promotion, or ci-sync/<name> for workflow files identical to canary."
   );
 }
 

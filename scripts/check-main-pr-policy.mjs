@@ -12,6 +12,12 @@ import {
   validateReleasePackageVersions,
 } from "./lib/main-pr-policy.mjs";
 import {
+  CI_SYNC_REFERENCE_BRANCH,
+  ciSyncTreeArguments,
+  isCiSyncBranch,
+  parseCiSyncTree,
+} from "./lib/ci-sync-policy.mjs";
+import {
   SITE_LOCKFILE_PATH,
   SITE_MANIFEST_PATH,
 } from "./lib/site-lockfile-policy.mjs";
@@ -74,6 +80,48 @@ function siteLockfileChange(repositoryRoot, baseSha, headSha) {
     headLockfile: blobText(repositoryRoot, headSha, SITE_LOCKFILE_PATH),
     baseManifest: blobText(repositoryRoot, baseSha, SITE_MANIFEST_PATH),
     headManifest: blobText(repositoryRoot, headSha, SITE_MANIFEST_PATH),
+  };
+}
+
+// Lists the workflow files of one commit as data, or null when Git cannot read that commit.
+function ciSyncEntries(repositoryRoot, sha) {
+  const result = spawnSync(
+    "git",
+    ["-C", repositoryRoot, ...ciSyncTreeArguments(sha)],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+  );
+  return result.status === 0 && !result.error
+    ? parseCiSyncTree(result.stdout)
+    : null;
+}
+
+// The reference of a ci-sync/* PR is the canary commit this policy runs from: the trusted checkout
+// this script was loaded from, which the workflow pins to GITHUB_WORKFLOW_SHA. The candidate's
+// files are compared with that checkout's files, both read as Git tree entries.
+async function ciSyncReference(
+  repository,
+  candidateRoot,
+  trustedRoot,
+  headSha
+) {
+  const referenceSha = requiredEnvironment("GITHUB_WORKFLOW_SHA");
+  const trustedSha = git(trustedRoot, ["rev-parse", "HEAD"]).trim();
+  if (trustedSha !== referenceSha) {
+    throw new MainPrPolicyError(
+      `The trusted policy checkout is ${trustedSha}, but this workflow runs from ${referenceSha}.`
+    );
+  }
+  const candidateEntries = ciSyncEntries(candidateRoot, headSha);
+  const canaryEntries = ciSyncEntries(trustedRoot, referenceSha);
+  if (candidateEntries === null || canaryEntries === null) return null;
+  return {
+    referenceSha,
+    currentCanarySha: await currentBranchSha(
+      repository,
+      CI_SYNC_REFERENCE_BRANCH
+    ),
+    candidateEntries,
+    canaryEntries,
   };
 }
 
@@ -248,6 +296,15 @@ async function main() {
   const versionErrors =
     version === null ? [] : releaseVersionErrors(repositoryRoot, version);
 
+  const canarySync = isCiSyncBranch(headRef)
+    ? await ciSyncReference(
+        repository,
+        repositoryRoot,
+        resolve(import.meta.dirname, ".."),
+        headSha
+      )
+    : null;
+
   const result = evaluateMainPrPolicy({
     repository,
     headRepository,
@@ -263,6 +320,7 @@ async function main() {
     lockfileChange: paths.includes(SITE_LOCKFILE_PATH)
       ? siteLockfileChange(repositoryRoot, currentBaseSha, headSha)
       : null,
+    canarySync,
     tagSha,
     stableNpmAuditStatus: auditStatus,
     releaseVersionErrors: versionErrors,

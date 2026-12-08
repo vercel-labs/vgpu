@@ -27,6 +27,7 @@ conditions apply; the linked steps are mandatory, not optional reference materia
 | Preparing/reviewing an RC or stable release, changing package versions for release, or publishing packages. | [Releases](.github/guides/releases.md) |
 | Promoting a published stable release to `main`, or synchronizing it back to `canary`. | [Stable promotion and back-merge](CONTRIBUTING.md#publish-stable-from-canary-then-promote-it-to-main) |
 | Preparing a web-only production change. | [Web-only production updates](CONTRIBUTING.md#web-only-production-updates) |
+| Bringing workflow files from `canary` to `main` without a release. | [CI synchronization to main](CONTRIBUTING.md#ci-synchronization-to-main) |
 | Submitting an external PR or changing its type/checks/merge policy. | [Contribution policy rollout](CONTRIBUTING.md#contribution-policy-rollout) |
 
 Normal development targets `canary`. The linked production/release workflows define the exceptions.

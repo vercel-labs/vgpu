@@ -342,9 +342,10 @@ describe("CI workflow_run validation", () => {
   it("does not accept snapshot candidate generation instead of visual verification", () => {
     const jobs = CI_REQUIRED_JOBS.map((name, id) => ({
       id,
-      name: name === "visual-snapshots / Verify visual snapshots"
-        ? "visual-snapshots / Generate candidates (not approval)"
-        : name,
+      name:
+        name === "visual-snapshots / Verify visual snapshots"
+          ? "visual-snapshots / Generate candidates (not approval)"
+          : name,
       status: "completed",
       conclusion: "success",
     }));
@@ -843,6 +844,151 @@ describe("web-only authorization", () => {
           mainPolicyPolicyIsAncestor: false,
         }),
       "is not an ancestor"
+    );
+  });
+});
+
+describe("CI synchronization authorization", () => {
+  const ciWorkflow = ".github/workflows/ci.yml";
+  const canaryCiEntry = "100644 blob 3551c03594fbf30c067838c0c2dbc4737367dbb7";
+  const mainCiEntry = "100644 blob f6117bb8acacd79562c7ee5f0065d4c4ebf4a840";
+  const ciSyncPullRequest = pullRequest("ci-sync/macos-15-runner");
+  const evidence = mainPolicyEvidence(ciSyncPullRequest);
+
+  function sync(
+    candidate: [string, string][],
+    canary: [string, string][],
+    referenceSha = trustedPolicySha
+  ) {
+    return {
+      referenceSha,
+      candidateEntries: new Map(candidate),
+      canaryEntries: new Map(canary),
+    };
+  }
+
+  const ciSyncInput = {
+    ...siteInput,
+    changedPaths: [ciWorkflow],
+    canarySync: sync(
+      [[ciWorkflow, canaryCiEntry]],
+      [[ciWorkflow, canaryCiEntry]]
+    ),
+    checkRuns: [evidence.checkRun],
+    mainPolicyWorkflowRun: evidence.workflowRun,
+    pullRequests: [ciSyncPullRequest],
+  };
+
+  function evaluateCiSync(overrides: Record<string, unknown> = {}) {
+    return evaluateProductionAuthorization({ ...ciSyncInput, ...overrides });
+  }
+
+  it("authorizes a merge commit whose workflows match the canary commit main-policy ran from", () => {
+    expect(evaluateCiSync()).toMatchObject({
+      kind: "ci-sync",
+      bootstrap: false,
+      pullRequestNumber: 42,
+      referenceSha: trustedPolicySha,
+    });
+  });
+
+  it("accepts the earlier canary revision main-policy ran from, not the current one", () => {
+    const policySha = "e".repeat(40);
+    const workflowRun = evidence.workflowRun;
+    const checkRun = {
+      ...evidence.checkRun,
+      external_id: mainPolicyCheckExternalId({
+        workflowRun,
+        pullRequest: ciSyncPullRequest,
+        policySha,
+      }),
+    };
+    const input = {
+      checkRuns: [checkRun],
+      mainPolicyPolicySha: policySha,
+      canarySync: sync(
+        [[ciWorkflow, canaryCiEntry]],
+        [[ciWorkflow, canaryCiEntry]],
+        policySha
+      ),
+    };
+    expect(evaluateCiSync(input)).toMatchObject({
+      kind: "ci-sync",
+      referenceSha: policySha,
+    });
+    // Entries read from any other commit prove nothing about what main-policy approved.
+    expectPolicyError(
+      () => evaluateCiSync({ ...input, canarySync: ciSyncInput.canarySync }),
+      "canary reference data were not provided"
+    );
+  });
+
+  it("rejects a workflow that differs from canary, and a missing reference", () => {
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          canarySync: sync(
+            [[ciWorkflow, mainCiEntry]],
+            [[ciWorkflow, canaryCiEntry]]
+          ),
+        }),
+      /Not identical: \.github\/workflows\/ci\.yml \(differs from canary\)/
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ canarySync: null }),
+      "canary reference data were not provided"
+    );
+  });
+
+  it("rejects empty, outside-path, and mixed diffs", () => {
+    expectPolicyError(
+      () => evaluateCiSync({ changedPaths: [] }),
+      "at least one file"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ changedPaths: ["scripts/check-release-ci.mjs"] }),
+      "Disallowed paths: scripts/check-release-ci.mjs"
+    );
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          changedPaths: [ciWorkflow, "apps/docs/examples/new-example.tsx"],
+        }),
+      /Disallowed paths: apps\/docs\/examples\/new-example\.tsx$/
+    );
+  });
+
+  it("keeps the chain, merge-commit, fork, and main-policy rules", () => {
+    expectPolicyError(
+      () => evaluateCiSync({ parentProductionStatus: null }),
+      `has no '${PRODUCTION_AUTHORIZATION_CONTEXT}' status`
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ parents: [parentSha] }),
+      "two-parent PR merge commit"
+    );
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          pullRequests: [
+            pullRequest("ci-sync/macos-15-runner", {
+              head: {
+                ref: "ci-sync/macos-15-runner",
+                sha: prHeadSha,
+                repo: { full_name: "contributor/vgpu" },
+              },
+            }),
+          ],
+        }),
+      "not a fork"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ checkRuns: [] }),
+      "has no 'main-policy' check"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ baseHasMainPolicy: false }),
+      "one-time stable bootstrap"
     );
   });
 });

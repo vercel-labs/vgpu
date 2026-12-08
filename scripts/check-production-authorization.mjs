@@ -30,6 +30,11 @@ import {
   validateReleasePackageVersions,
 } from "./lib/production-authorization.mjs";
 import {
+  ciSyncTreeArguments,
+  isCiSyncBranch,
+  parseCiSyncTree,
+} from "./lib/ci-sync-policy.mjs";
+import {
   SITE_LOCKFILE_PATH,
   SITE_MANIFEST_PATH,
 } from "./lib/site-lockfile-policy.mjs";
@@ -38,6 +43,7 @@ const MAIN_POLICY_PATHS = Object.freeze([
   ".github/workflows/main-policy.yml",
   "scripts/check-main-pr-policy.mjs",
   "scripts/lib/main-pr-policy.mjs",
+  "scripts/lib/ci-sync-policy.mjs",
   "scripts/lib/site-lockfile-policy.mjs",
 ]);
 
@@ -286,6 +292,34 @@ function siteLockfileChange(repositoryRoot, baseSha, headSha) {
   };
 }
 
+// Lists the workflow files of one commit as data, or null when Git cannot read that commit.
+function ciSyncEntries(repositoryRoot, sha) {
+  const result = spawnSync(
+    "git",
+    ["-C", repositoryRoot, ...ciSyncTreeArguments(sha)],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+  );
+  return result.status === 0 && !result.error
+    ? parseCiSyncTree(result.stdout)
+    : null;
+}
+
+// The reference of a ci-sync/* merge is the canary commit its main-policy check ran from. The
+// evaluator proves that commit is bound to the PR and is an ancestor of the current canary; here
+// its workflow files are only listed, from the candidate clone, which addresses it by its SHA.
+function ciSyncReference(repositoryRoot, candidateSha, referenceSha) {
+  if (referenceSha === null) return null;
+  if (
+    !gitSucceeds(repositoryRoot, ["cat-file", "-e", `${referenceSha}^{commit}`])
+  ) {
+    gitSucceeds(repositoryRoot, ["fetch", "--no-tags", "origin", referenceSha]);
+  }
+  const candidateEntries = ciSyncEntries(repositoryRoot, candidateSha);
+  const canaryEntries = ciSyncEntries(repositoryRoot, referenceSha);
+  if (candidateEntries === null || canaryEntries === null) return null;
+  return { referenceSha, candidateEntries, canaryEntries };
+}
+
 function collectWorkspaceManifests(repositoryRoot) {
   const manifests = [];
   for (const workspaceRoot of ["packages", "examples", "apps"]) {
@@ -524,7 +558,7 @@ async function main() {
       github,
       candidateSha,
       "pending",
-      "Validating stable promotion or web-only production policy.",
+      "Validating stable promotion, web-only, or CI sync production policy.",
       runUrl
     );
     statusStarted = true;
@@ -758,6 +792,9 @@ async function main() {
   const result = evaluateProductionAuthorization({
     authorizationWorkflowId,
     baseHasMainPolicy,
+    canarySync: isCiSyncBranch(headRef)
+      ? ciSyncReference(repositoryRoot, candidateSha, mainPolicyPolicySha)
+      : null,
     candidateHasMainPolicy,
     candidateSha,
     candidateTreeSha: git(repositoryRoot, [
@@ -814,6 +851,8 @@ async function main() {
       "success",
       result.kind === "stable"
         ? `${result.tag} is published and main matches its tree.`
+        : result.kind === "ci-sync"
+        ? `CI sync PR #${result.pullRequestNumber} changes only workflows identical to canary.`
         : result.lockfileChanged
         ? `Web-only PR #${result.pullRequestNumber} changes apps/docs/** and its lockfile entries.`
         : `Web-only PR #${result.pullRequestNumber} changes only apps/docs/**.`,

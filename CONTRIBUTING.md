@@ -154,15 +154,16 @@ for bootstrap, artifacts and intentional updates. Functional GPU tests remain se
   cut from this branch: RCs publish under `next`, while accepted stable releases publish under
   `latest`.
 - `main` is the exact history that may be served at `vgpu.sh`. Every commit on it must be safe to
-  deploy immediately. It accepts only a verified stable promotion from `promote/vX.Y.Z` or a
-  web-only update from `site/<name>`.
+  deploy immediately. It accepts only a verified stable promotion from `promote/vX.Y.Z`, a
+  web-only update from `site/<name>`, or a CI synchronization from `ci-sync/<name>`.
 
 Changesets compares work with `canary` by default, and CI runs on pushes to both long-lived
 branches. Package/API work always lands in `canary` first. A web-only update instead starts from
 the current `main`, changes only `apps/docs/**` (plus the lockfile entries a docs dependency change
 needs, see [web-only production updates](#web-only-production-updates)), and is merged back into
 `canary` after it reaches production. This keeps unreleased APIs out of the public site without coupling every site update
-to an npm release.
+to an npm release. A [CI synchronization](#ci-synchronization-to-main) also starts from the current
+`main` and changes only workflow files, each to the exact state it has on `canary`.
 
 Because GitHub loads `pull_request_target`, `workflow_run`, and release workflows from the default
 branch, `canary` is also the release control-plane trust boundary. Treat changes to `release.yml`,
@@ -198,7 +199,7 @@ Run `pnpm build` first, since budgets are measured from `dist`.
 
 - [ ] The selected workflow, origin, triage, and plan are recorded in the PR.
 - [ ] External-origin work follows adoption in a separate maintainer implementation PR, with source links and credit.
-- [ ] Normal work targets `canary`; only `site/*` and `promote/vX.Y.Z` target `main`.
+- [ ] Normal work targets `canary`; only `site/*`, `promote/vX.Y.Z`, and `ci-sync/*` target `main`.
 - [ ] The PR explicitly declares `development` or `release`; release preparation passes the strict readiness checks before merge.
 - [ ] Code changes to a published package include a `.changeset/*.md` file.
 - [ ] The PR declares release impact; changesets declare a migration or a justified `None`.
@@ -430,6 +431,53 @@ The dependency itself is third-party code that will run in the docs build and in
 review it as you would on `canary`; the policy proves only that the published packages and the
 other workspaces resolve exactly as before.
 
+### CI synchronization to main
+
+`main` runs its own copy of `.github/workflows/ci.yml` on every PR and push, while its required
+checks and the production authorization are defined on `canary`. When the two disagree (for example
+after a runner image is retired and `canary` renames a job), no PR into `main` can pass, including
+the stable promotion that would have carried the fix. A CI synchronization brings the workflow
+files from `canary` to `main` without a library release:
+
+1. Create `ci-sync/<name>` from the **current `main`**, not from canary.
+2. Replace each workflow you need with its `canary` version, for example
+   `git checkout origin/canary -- .github/workflows/ci.yml`. The branch may change only files under
+   `.github/workflows/**`, and every file it changes must end identical to that file on `canary`:
+   the same bytes and the same file mode. A workflow that `canary` deleted may be deleted. A file
+   that differs from `canary` in any byte, a workflow `canary` does not have, and any path outside
+   that directory (`apps/**`, `packages/**`, `scripts/**`, lockfiles, other `.github/**` files) are
+   rejected.
+3. Open a PR to `main`, run the full required CI, and use **Create a merge commit**. The same
+   base, parent-authorization, and merge-commit rules as a web-only update apply.
+4. After production is authorized, merge `main` back into `canary` immediately with a merge commit
+   (or exact fast-forward), never squash or rebase, as for a web-only update.
+
+This is a synchronization lane, not an authoring lane: a workflow change is written, reviewed, and
+merged on `canary` first, and only its result can be copied. The lane keeps the rule that
+production never contains package code npm users cannot install, because it cannot change package
+code, the site, scripts, or dependencies at all; the only new content on `main` is workflow text
+that already passed review on the trusted default branch.
+
+The reference is one exact `canary` commit, and both checks prove the match from Git data, without
+checking out or running anything from the candidate. They list `.github/workflows` on the candidate
+commit and on the reference with `git ls-tree` and compare, for every changed path, the file mode
+and the Git object ID, which Git derives from the file's bytes.
+
+- `main-policy` uses the `canary` commit it runs from (`GITHUB_WORKFLOW_SHA`, the trusted policy
+  checkout) and additionally requires that commit to still be the `canary` tip. A rerun of an old
+  run keeps its old policy revision and fails once `canary` has moved; close and reopen the PR, or
+  push to it, to evaluate against the current `canary`.
+- Production authorization uses the `canary` commit recorded in the PR's `main-policy` check, not
+  the current tip, so a `canary` commit that lands between the merge and the authorization cannot
+  block `main`. That commit must be an ancestor of the current `canary` with byte-identical policy
+  files, as for every lane.
+
+Synchronize together every workflow that must change together. A `canary` workflow may call a
+script or action that `main` does not have yet; the lane cannot bring those, so the PR's required
+CI fails and the change waits for the stable promotion that carries them. Workflows triggered by
+`pull_request_target` or `workflow_run` always run from `canary`, so synchronizing them changes
+nothing on `main`.
+
 There is no direct stable hotfix lane. An urgent package fix still goes to `canary`, is published
 as a new stable version, and enters `main` through `promote/vX.Y.Z`. This prevents production from
 containing package code that npm users cannot install.
@@ -444,7 +492,7 @@ trusted default-branch control plane; the separate main candidate checkout is ne
 first evaluation publishes `pending`; a rerun fully revalidates the evidence without replacing an
 existing success with a transient failure.
 
-For both lanes, the previous main commit must already have a successful authorization status. This
+For every lane, the previous main commit must already have a successful authorization status. This
 forms a continuous production chain. The current tip is read once before evaluation and again
 immediately before success; a concurrent main merge makes the run fail closed. Keep automatic
 production domain assignment enabled, and do not add `github.autoAlias: false`: Deployment Checks
@@ -483,7 +531,7 @@ Roll out this policy in the following order:
    copy. Production authorization additionally requires the candidate's policy files to match that
    trusted copy byte for byte and its first parent to be the exact seeded SHA above.
 8. Confirm the new deployment remains staged until the neutral context succeeds, then merge main
-   back into canary without squashing or rebasing. From this point onward, use only the two
+   back into canary without squashing or rebasing. From this point onward, use only the
    documented lanes.
 
 If npm accepted only some packages, that version is abandoned and must never be rerun or promoted:
