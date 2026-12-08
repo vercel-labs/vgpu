@@ -29,11 +29,16 @@ import {
   validateProductionAuthorizationWorkflowRun,
   validateReleasePackageVersions,
 } from "./lib/production-authorization.mjs";
+import {
+  SITE_LOCKFILE_PATH,
+  SITE_MANIFEST_PATH,
+} from "./lib/site-lockfile-policy.mjs";
 
 const MAIN_POLICY_PATHS = Object.freeze([
   ".github/workflows/main-policy.yml",
   "scripts/check-main-pr-policy.mjs",
   "scripts/lib/main-pr-policy.mjs",
+  "scripts/lib/site-lockfile-policy.mjs",
 ]);
 
 function requiredEnvironment(name) {
@@ -259,6 +264,26 @@ function changedPaths(repositoryRoot, parentSha, candidateSha) {
     { encoding: "buffer" }
   );
   return output.toString("utf8").split("\0").filter(Boolean);
+}
+
+// Reads one file of a commit as text, or null when the commit does not have it. The blob is read
+// raw, without filters or textconv, and is only ever parsed as data.
+function blobText(repositoryRoot, sha, path) {
+  const result = spawnSync(
+    "git",
+    ["-C", repositoryRoot, "cat-file", "blob", `${sha}:${path}`],
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }
+  );
+  return result.status === 0 && !result.error ? result.stdout : null;
+}
+
+function siteLockfileChange(repositoryRoot, baseSha, headSha) {
+  return {
+    baseLockfile: blobText(repositoryRoot, baseSha, SITE_LOCKFILE_PATH),
+    headLockfile: blobText(repositoryRoot, headSha, SITE_LOCKFILE_PATH),
+    baseManifest: blobText(repositoryRoot, baseSha, SITE_MANIFEST_PATH),
+    headManifest: blobText(repositoryRoot, headSha, SITE_MANIFEST_PATH),
+  };
 }
 
 function collectWorkspaceManifests(repositoryRoot) {
@@ -725,6 +750,11 @@ async function main() {
     stableRefSnapshot = { tag, tagSha, canarySha };
   }
 
+  const candidateChangedPaths = changedPaths(
+    repositoryRoot,
+    firstParentSha,
+    candidateSha
+  );
   const result = evaluateProductionAuthorization({
     authorizationWorkflowId,
     baseHasMainPolicy,
@@ -734,7 +764,10 @@ async function main() {
       "rev-parse",
       `${candidateSha}^{tree}`,
     ]).trim(),
-    changedPaths: changedPaths(repositoryRoot, firstParentSha, candidateSha),
+    changedPaths: candidateChangedPaths,
+    lockfileChange: candidateChangedPaths.includes(SITE_LOCKFILE_PATH)
+      ? siteLockfileChange(repositoryRoot, firstParentSha, candidateSha)
+      : null,
     checkRuns,
     mainPolicyWorkflowRun,
     mainPolicyPolicyIsAncestor: mainPolicyRevision.isAncestor,
@@ -781,6 +814,8 @@ async function main() {
       "success",
       result.kind === "stable"
         ? `${result.tag} is published and main matches its tree.`
+        : result.lockfileChanged
+        ? `Web-only PR #${result.pullRequestNumber} changes apps/docs/** and its lockfile entries.`
         : `Web-only PR #${result.pullRequestNumber} changes only apps/docs/**.`,
       runUrl
     );

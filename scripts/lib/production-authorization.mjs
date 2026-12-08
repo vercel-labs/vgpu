@@ -1,3 +1,9 @@
+import {
+  SITE_LOCKFILE_PATH,
+  isSiteLanePath,
+  siteLockfileViolation,
+} from "./site-lockfile-policy.mjs";
+
 export const CI_WORKFLOW_ID = 272180435;
 export const CI_WORKFLOW_PATH = ".github/workflows/ci.yml";
 export const RELEASE_WORKFLOW_ID = 272860864;
@@ -954,6 +960,7 @@ export function evaluateProductionAuthorization({
   candidateTreeSha,
   changedPaths,
   checkRuns,
+  lockfileChange = null,
   mainPolicyWorkflowRun,
   mainPolicyPolicyIsAncestor,
   mainPolicyPolicyMatchesTrusted,
@@ -1034,20 +1041,29 @@ export function evaluateProductionAuthorization({
       "A web-only main commit must change at least one file."
     );
     const disallowedPaths = changedPaths.filter(
-      (path) => !path.startsWith("apps/docs/")
+      (path) => !isSiteLanePath(path)
     );
     requireCondition(
       disallowedPaths.length === 0,
-      `A site/* commit may change only apps/docs/**. Disallowed paths: ${disallowedPaths.join(
+      `A site/* commit may change only apps/docs/** and the ${SITE_LOCKFILE_PATH} entries an apps/docs dependency change needs. Disallowed paths: ${disallowedPaths.join(
         ", "
       )}`
     );
+    const lockfileViolation = siteLockfileViolation({
+      changedPaths,
+      lockfileChange,
+    });
+    requireCondition(lockfileViolation === null, lockfileViolation);
+    const lockfileChanged = changedPaths.includes(SITE_LOCKFILE_PATH);
 
     return {
       kind,
       pullRequestNumber: pullRequest.number,
       bootstrap: false,
-      message: `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/**.`,
+      lockfileChanged,
+      message: lockfileChanged
+        ? `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/** plus the ${SITE_LOCKFILE_PATH} entries its dependency change needs.`
+        : `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/**.`,
     };
   }
 

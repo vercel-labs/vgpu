@@ -1,3 +1,9 @@
+import {
+  SITE_LOCKFILE_PATH,
+  isSiteLanePath,
+  siteLockfileViolation,
+} from "./site-lockfile-policy.mjs";
+
 export const STABLE_NPM_AUDIT_CONTEXT = "vgpu: stable npm published";
 export const PRODUCTION_AUTHORIZATION_CONTEXT =
   "Vercel - vgpu: production authorized";
@@ -40,6 +46,7 @@ export function evaluateMainPrPolicy({
   tagSha,
   stableNpmAuditStatus,
   releaseVersionErrors = [],
+  lockfileChange = null,
 }) {
   requireCondition(
     baseRef === "main",
@@ -83,18 +90,27 @@ export function evaluateMainPrPolicy({
 
   if (SITE_BRANCH.test(headRef)) {
     const disallowedPaths = changedPaths.filter(
-      (path) => !path.startsWith("apps/docs/")
+      (path) => !isSiteLanePath(path)
     );
     requireCondition(
       disallowedPaths.length === 0,
-      `A site/* PR may change only apps/docs/**. Disallowed paths: ${disallowedPaths.join(
+      `A site/* PR may change only apps/docs/** and the ${SITE_LOCKFILE_PATH} entries an apps/docs dependency change needs. Disallowed paths: ${disallowedPaths.join(
         ", "
       )}`
     );
+    const lockfileViolation = siteLockfileViolation({
+      changedPaths,
+      lockfileChange,
+    });
+    requireCondition(lockfileViolation === null, lockfileViolation);
+    const lockfileChanged = changedPaths.includes(SITE_LOCKFILE_PATH);
 
     return {
       kind: "site",
-      message: `Authorized web-only PR: ${changedPaths.length} changed file(s), all under apps/docs/**.`,
+      lockfileChanged,
+      message: lockfileChanged
+        ? `Authorized web-only PR: ${changedPaths.length} changed file(s), all under apps/docs/** except ${SITE_LOCKFILE_PATH}, which changes only what the apps/docs dependency change needs.`
+        : `Authorized web-only PR: ${changedPaths.length} changed file(s), all under apps/docs/**.`,
     };
   }
 
@@ -132,7 +148,7 @@ export function evaluateMainPrPolicy({
   }
 
   throw new MainPrPolicyError(
-    "PRs into main must use either site/<name> for an apps/docs-only update or promote/vX.Y.Z for a published stable promotion."
+    "PRs into main must use either site/<name> for a web-only apps/docs update or promote/vX.Y.Z for a published stable promotion."
   );
 }
 

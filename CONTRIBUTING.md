@@ -159,8 +159,9 @@ for bootstrap, artifacts and intentional updates. Functional GPU tests remain se
 
 Changesets compares work with `canary` by default, and CI runs on pushes to both long-lived
 branches. Package/API work always lands in `canary` first. A web-only update instead starts from
-the current `main`, changes only `apps/docs/**`, and is merged back into `canary` after it reaches
-production. This keeps unreleased APIs out of the public site without coupling every site update
+the current `main`, changes only `apps/docs/**` (plus the lockfile entries a docs dependency change
+needs, see [web-only production updates](#web-only-production-updates)), and is merged back into
+`canary` after it reaches production. This keeps unreleased APIs out of the public site without coupling every site update
 to an npm release.
 
 Because GitHub loads `pull_request_target`, `workflow_run`, and release workflows from the default
@@ -368,7 +369,9 @@ A documentation or gallery change that does not need a new npm package may deplo
 
 1. Create `site/<name>` from the **current `main`**, not from canary.
 2. Change only files under `apps/docs/**`. The complete branch diff must be nonempty and remain
-   inside that directory; renaming a file into it from elsewhere is rejected.
+   inside that directory; renaming a file into it from elsewhere is rejected. The one exception is
+   the root `pnpm-lock.yaml`, under the conditions in
+   [docs dependencies in a web-only update](#docs-dependencies-in-a-web-only-update).
 3. Open a PR to `main`, run the full required CI, and use **Create a merge commit**. The production
    policy must be able to prove the resulting commit's immediate parent is the PR's reviewed
    `main` base. It also requires that parent to have a successful production-authorization status,
@@ -380,7 +383,52 @@ A documentation or gallery change that does not need a new npm package may deplo
 
 If a docs example relies on an unreleased API, it is not web-only: keep it in canary and ship it
 with the package release that introduces the API. Files outside `apps/docs/**`—including package
-documentation bundled into the CLI—always use the normal canary and npm release path.
+documentation bundled into the CLI—always use the normal canary and npm release path; the lockfile
+exception above is the only one.
+
+#### Docs dependencies in a web-only update
+
+A web-only update may add, remove, or change a dependency of the docs app. That edits
+`apps/docs/package.json` and, as a consequence, the root `pnpm-lock.yaml`. The lockfile is the only
+path outside `apps/docs/**` the lane accepts, and only when the policy can prove from the base and
+head versions of both files that nothing but the docs app resolves differently:
+
+- `apps/docs/package.json` changes at least one entry of `dependencies`, `devDependencies`, or
+  `optionalDependencies`. A lockfile change with no such manifest change is rejected.
+- Every lockfile section other than `importers`, `packages`, and `snapshots` is unchanged
+  (`lockfileVersion`, `settings`, `overrides`, `patchedDependencies`, and any other).
+- Every importer other than `apps/docs` is unchanged, no importer is added or removed, and no
+  other importer links the docs app (its dependencies would change with it).
+- Inside the `apps/docs` importer, only the entries of the dependencies the manifest changed
+  differ. Each one records the specifier the manifest declares and a registry version that the
+  specifier accepts. The specifier must be an exact version, `^x.y.z`, or `~x.y.z`; `latest`,
+  ranges, `workspace:`, `npm:` aliases, URLs, and git references are rejected. A dependency the
+  manifest did not touch cannot be re-resolved in the same PR.
+- No existing `packages` or `snapshots` entry is modified or removed. Entries may only be added.
+- Every added `snapshots` entry is a registry `name@version(peers)` entry that holds only
+  `dependencies`, `optionalDependencies`, `transitivePeerDependencies`, or `optional`. It must be
+  reachable from the changed `apps/docs` dependencies, point only at snapshots that exist through
+  plain registry versions, and install into a directory no other snapshot uses. Patched,
+  aliased, linked, tarball, and git entries are rejected.
+- Every added `packages` entry belongs to an added snapshot, carries no dependency fields, and
+  resolves from the npm registry with only a 64-byte `sha512` integrity.
+
+For example, adding `"portalgl": "0.2.1"` to `apps/docs/package.json` and committing the lockfile
+that `pnpm install` writes adds one entry to the `apps/docs` importer plus the `packages` and
+`snapshots` entries of `portalgl` and its new transitive dependencies; that is accepted. Running
+`pnpm update` in the same branch, or an install that also drops or re-resolves an entry another
+workspace uses, is rejected. A dependency change the rule rejects—for example an upgrade whose old
+version disappears from the lockfile, or a dependency declared as `latest`—goes through `canary`
+like any other dependency change.
+
+The policy reads the lockfile and the manifest as data, with a strict reader that accepts only the
+YAML pnpm itself writes (lockfile version 9.0); it never installs or runs the candidate. A lockfile
+edited by hand into another YAML form (comments, anchors, multi-line values) is rejected. The same
+rule is enforced twice: by `main-policy` on the PR and by production authorization on the merge
+commit. A `site/*` PR whose `main-policy` check ran before a change to this rule must rerun it.
+The dependency itself is third-party code that will run in the docs build and in the browser, so
+review it as you would on `canary`; the policy proves only that the published packages and the
+other workspaces resolve exactly as before.
 
 There is no direct stable hotfix lane. An urgent package fix still goes to `canary`, is published
 as a new stable version, and enters `main` through `promote/vX.Y.Z`. This prevents production from
