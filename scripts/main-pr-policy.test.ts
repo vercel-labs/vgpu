@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  headLockfile,
+  lockfileChange,
+  lockfileChangedPaths,
+} from "./fixtures/site-lockfile.mjs";
+import {
   BOOTSTRAP_MAIN_SHA,
   MainPrPolicyError,
   PRODUCTION_AUTHORIZATION_CONTEXT,
@@ -28,6 +33,7 @@ const baseInput = {
   tagSha: null,
   stableNpmAuditStatus: null,
   releaseVersionErrors: [],
+  lockfileChange: null as null | Record<string, string | null>,
 };
 
 function evaluate(overrides: Partial<typeof baseInput> = {}) {
@@ -73,6 +79,63 @@ describe("web-only main PR policy", () => {
         ],
       },
       /Disallowed paths: packages\/core\/src\/index\.ts/
+    );
+  });
+
+  it("allows pnpm-lock.yaml when it only adds what an apps/docs dependency change needs", () => {
+    expect(
+      evaluate({ changedPaths: lockfileChangedPaths, lockfileChange })
+    ).toMatchObject({ kind: "site", lockfileChanged: true });
+    expect(evaluate()).toMatchObject({ kind: "site", lockfileChanged: false });
+  });
+
+  it("rejects pnpm-lock.yaml without the base and head lockfile data", () => {
+    expectPolicyError(
+      { changedPaths: lockfileChangedPaths },
+      "lockfile data were not provided"
+    );
+  });
+
+  it("rejects a lockfile change with no apps/docs/package.json change", () => {
+    expectPolicyError(
+      {
+        changedPaths: ["apps/docs/examples/new-example.tsx", "pnpm-lock.yaml"],
+        lockfileChange,
+      },
+      "apps/docs/package.json did not change."
+    );
+  });
+
+  it("rejects a lockfile change that alters another importer", () => {
+    expectPolicyError(
+      {
+        changedPaths: lockfileChangedPaths,
+        lockfileChange: {
+          ...lockfileChange,
+          headLockfile: headLockfile.replace(
+            "        specifier: ^1.0.0\n        version: 1.0.0",
+            "        specifier: ^1.0.0\n        version: 1.0.1"
+          ),
+        },
+      },
+      "importer 'packages/core' changed"
+    );
+  });
+
+  it("rejects a non-docs path beside an otherwise valid lockfile change", () => {
+    expectPolicyError(
+      {
+        changedPaths: [...lockfileChangedPaths, "package.json"],
+        lockfileChange,
+      },
+      /Disallowed paths: package\.json$/
+    );
+    expectPolicyError(
+      {
+        changedPaths: [...lockfileChangedPaths, "packages/core/pnpm-lock.yaml"],
+        lockfileChange,
+      },
+      /Disallowed paths: packages\/core\/pnpm-lock\.yaml$/
     );
   });
 

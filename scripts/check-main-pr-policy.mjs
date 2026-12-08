@@ -11,6 +11,10 @@ import {
   promotionVersionFromBranch,
   validateReleasePackageVersions,
 } from "./lib/main-pr-policy.mjs";
+import {
+  SITE_LOCKFILE_PATH,
+  SITE_MANIFEST_PATH,
+} from "./lib/site-lockfile-policy.mjs";
 
 function requiredEnvironment(name) {
   const value = process.env[name];
@@ -51,6 +55,26 @@ function changedPaths(repositoryRoot, baseSha, headSha) {
     { encoding: "buffer" }
   );
   return output.toString("utf8").split("\0").filter(Boolean);
+}
+
+// Reads one file of a commit as text, or null when the commit does not have it. The blob is read
+// raw, without filters or textconv, and is only ever parsed as data.
+function blobText(repositoryRoot, sha, path) {
+  const result = spawnSync(
+    "git",
+    ["-C", repositoryRoot, "cat-file", "blob", `${sha}:${path}`],
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }
+  );
+  return result.status === 0 && !result.error ? result.stdout : null;
+}
+
+function siteLockfileChange(repositoryRoot, baseSha, headSha) {
+  return {
+    baseLockfile: blobText(repositoryRoot, baseSha, SITE_LOCKFILE_PATH),
+    headLockfile: blobText(repositoryRoot, headSha, SITE_LOCKFILE_PATH),
+    baseManifest: blobText(repositoryRoot, baseSha, SITE_MANIFEST_PATH),
+    headManifest: blobText(repositoryRoot, headSha, SITE_MANIFEST_PATH),
+  };
 }
 
 function readJson(path, description) {
@@ -236,6 +260,9 @@ async function main() {
     headSha,
     currentHeadSha,
     changedPaths: paths,
+    lockfileChange: paths.includes(SITE_LOCKFILE_PATH)
+      ? siteLockfileChange(repositoryRoot, currentBaseSha, headSha)
+      : null,
     tagSha,
     stableNpmAuditStatus: auditStatus,
     releaseVersionErrors: versionErrors,

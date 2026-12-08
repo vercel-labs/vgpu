@@ -1,3 +1,8 @@
+import {
+  headLockfile,
+  lockfileChange,
+  lockfileChangedPaths,
+} from "./fixtures/site-lockfile.mjs";
 import { describe, expect, it, vi } from "vitest";
 import {
   BOOTSTRAP_MAIN_SHA,
@@ -551,6 +556,50 @@ describe("live main continuity", () => {
 describe("web-only authorization", () => {
   it("authorizes a non-empty apps/docs-only merge commit", () => {
     expect(evaluateSite()).toMatchObject({ kind: "site", bootstrap: false });
+  });
+
+  it("authorizes pnpm-lock.yaml when it only adds what an apps/docs dependency change needs", () => {
+    expect(
+      evaluateSite({ changedPaths: lockfileChangedPaths, lockfileChange })
+    ).toMatchObject({ kind: "site", lockfileChanged: true });
+    expect(evaluateSite()).toMatchObject({ lockfileChanged: false });
+  });
+
+  it("rejects a lockfile change that is not the result of an apps/docs dependency change", () => {
+    expectPolicyError(
+      () => evaluateSite({ changedPaths: lockfileChangedPaths }),
+      "lockfile data were not provided"
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          changedPaths: ["apps/docs/examples/moved.ts", "pnpm-lock.yaml"],
+          lockfileChange,
+        }),
+      "apps/docs/package.json did not change."
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          changedPaths: lockfileChangedPaths,
+          lockfileChange: {
+            ...lockfileChange,
+            headLockfile: headLockfile.replace(
+              "        specifier: ^1.0.0\n        version: 1.0.0",
+              "        specifier: ^1.0.0\n        version: 1.0.1"
+            ),
+          },
+        }),
+      "importer 'packages/core' changed"
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          changedPaths: [...lockfileChangedPaths, "package.json"],
+          lockfileChange,
+        }),
+      "Disallowed paths: package.json"
+    );
   });
 
   it("rejects a one-parent squash or rebase commit", () => {
