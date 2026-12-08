@@ -1,13 +1,21 @@
 import { HeroTabProvider } from "@/components/hero/hero-tab-state";
+import { ThemeShortcut } from "@/components/theme-shortcut";
 import { Button } from "@/components/ui/button";
 import { VgpuWordmarkGlyphs } from "@/components/vgpu-wordmark";
 import DynamicLink from "fumadocs-core/dynamic-link";
 import { preload } from "react-dom";
 import { HeroTabs } from "./hero-tabs";
+import { HolidayPrism } from "./holiday-prism/holiday-prism";
 import { WALL_GLOBAL_LIGHT_MASK_URL } from "./prism-background/pipelines/light/assets/manifest";
 import { PrismBackground } from "./prism-background/prism-background";
 import "../hero-glass-button.css";
 import "../hero-theme.css";
+
+/**
+ * Swaps the prism for its holiday edition. Turned on for the season and off
+ * again afterwards.
+ */
+const HOLIDAY_HERO = true;
 
 interface HeroProps {
   readonly canvasEnabled: boolean;
@@ -20,7 +28,13 @@ interface HeroProps {
  * stays server-rendered and layered above it.
  */
 export function Hero({ canvasEnabled }: HeroProps) {
-  if (canvasEnabled) {
+  if (canvasEnabled && HOLIDAY_HERO) {
+    preload("/hero/holiday/scene.bin", {
+      as: "fetch",
+      crossOrigin: "anonymous",
+      fetchPriority: "high",
+    });
+  } else if (canvasEnabled) {
     preload(WALL_GLOBAL_LIGHT_MASK_URL, {
       as: "fetch",
       crossOrigin: "anonymous",
@@ -35,7 +49,12 @@ export function Hero({ canvasEnabled }: HeroProps) {
         data-hero-theme
         className="relative -mt-16 min-h-svh overflow-hidden min-[768px]:h-svh min-[768px]:max-h-[80em] min-[768px]:min-h-0"
       >
-        <PrismBackground enabled={canvasEnabled} />
+        <ThemeShortcut />
+        {HOLIDAY_HERO ? (
+          <HolidayPrism enabled={canvasEnabled} />
+        ) : (
+          <PrismBackground enabled={canvasEnabled} />
+        )}
 
         {/* Only the lower edge dissolves into the regular page surface. The
           canvas itself spans the full hero, including the space behind the
