@@ -397,29 +397,38 @@ head versions of both files that nothing but the docs app resolves differently:
   `optionalDependencies`. A lockfile change with no such manifest change is rejected.
 - Every lockfile section other than `importers`, `packages`, and `snapshots` is unchanged
   (`lockfileVersion`, `settings`, `overrides`, `patchedDependencies`, and any other).
-- Every importer other than `apps/docs` is unchanged, and no importer is added or removed.
+- Every importer other than `apps/docs` is unchanged, no importer is added or removed, and no
+  other importer links the docs app (its dependencies would change with it).
 - Inside the `apps/docs` importer, only the entries of the dependencies the manifest changed
-  differ, and each one records the specifier the manifest declares. A dependency the manifest did
-  not touch cannot be re-resolved in the same PR.
+  differ. Each one records the specifier the manifest declares and a registry version that the
+  specifier accepts. The specifier must be an exact version, `^x.y.z`, or `~x.y.z`; `latest`,
+  ranges, `workspace:`, `npm:` aliases, URLs, and git references are rejected. A dependency the
+  manifest did not touch cannot be re-resolved in the same PR.
 - No existing `packages` or `snapshots` entry is modified or removed. Entries may only be added.
-- Every added `snapshots` entry is reachable from the changed `apps/docs` dependencies, and every
-  added `packages` entry belongs to an added snapshot and resolves from the npm registry with only
-  a `sha512` integrity (no tarball URL, git, or directory resolution).
+- Every added `snapshots` entry is a registry `name@version(peers)` entry that holds only
+  `dependencies`, `optionalDependencies`, `transitivePeerDependencies`, or `optional`. It must be
+  reachable from the changed `apps/docs` dependencies, point only at snapshots that exist through
+  plain registry versions, and install into a directory no other snapshot uses. Patched,
+  aliased, linked, tarball, and git entries are rejected.
+- Every added `packages` entry belongs to an added snapshot, carries no dependency fields, and
+  resolves from the npm registry with only a 64-byte `sha512` integrity.
 
 For example, adding `"portalgl": "0.2.1"` to `apps/docs/package.json` and committing the lockfile
 that `pnpm install` writes adds one entry to the `apps/docs` importer plus the `packages` and
 `snapshots` entries of `portalgl` and its new transitive dependencies; that is accepted. Running
 `pnpm update` in the same branch, or an install that also drops or re-resolves an entry another
 workspace uses, is rejected. A dependency change the rule rejects—for example an upgrade whose old
-version disappears from the lockfile—goes through `canary` like any other dependency change.
+version disappears from the lockfile, or a dependency declared as `latest`—goes through `canary`
+like any other dependency change.
 
 The policy reads the lockfile and the manifest as data, with a strict reader that accepts only the
 YAML pnpm itself writes (lockfile version 9.0); it never installs or runs the candidate. A lockfile
 edited by hand into another YAML form (comments, anchors, multi-line values) is rejected. The same
 rule is enforced twice: by `main-policy` on the PR and by production authorization on the merge
-commit. The dependency itself is third-party code that will run in the docs build and in the
-browser, so review it as you would on `canary`; the policy proves only that the published packages
-and the other workspaces resolve exactly as before.
+commit. A `site/*` PR whose `main-policy` check ran before a change to this rule must rerun it.
+The dependency itself is third-party code that will run in the docs build and in the browser, so
+review it as you would on `canary`; the policy proves only that the published packages and the
+other workspaces resolve exactly as before.
 
 There is no direct stable hotfix lane. An urgent package fix still goes to `canary`, is published
 as a new stable version, and enters `main` through `promote/vX.Y.Z`. This prevents production from

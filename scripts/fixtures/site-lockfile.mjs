@@ -1,6 +1,11 @@
 // A small pnpm v9 lockfile and docs manifest, before and after `apps/docs` adds one dependency
 // (`widget`, which brings `widget-core`). Shared by the web-only lane's policy tests.
 
+/** A well-formed sha512 integrity (64 bytes), distinct per name. */
+export function integrity(name) {
+  return `sha512-${Buffer.alloc(64, name).toString("base64")}`;
+}
+
 export const baseManifest = JSON.stringify({
   name: "docs",
   private: true,
@@ -51,14 +56,14 @@ importers:
 packages:
 
   react@19.2.8:
-    resolution: {integrity: sha512-AAAAreact==}
+    resolution: {integrity: ${integrity("react")}}
     engines: {node: '>=0.10.0'}
 
   tiny@1.0.0:
-    resolution: {integrity: sha512-AAAAtiny==}
+    resolution: {integrity: ${integrity("tiny")}}
 
   typescript@5.9.3:
-    resolution: {integrity: sha512-AAAAtypescript==}
+    resolution: {integrity: ${integrity("typescript")}}
     hasBin: true
 
 snapshots:
@@ -85,10 +90,10 @@ export const headLockfile = baseLockfile
 snapshots:
 `,
     `  widget-core@3.1.1:
-    resolution: {integrity: sha512-AAAAwidgetcore==}
+    resolution: {integrity: ${integrity("widgetcore")}}
 
   widget@0.2.1:
-    resolution: {integrity: sha512-AAAAwidget==}
+    resolution: {integrity: ${integrity("widget")}}
     peerDependencies:
       react: '>=18'
 
