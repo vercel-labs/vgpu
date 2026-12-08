@@ -435,17 +435,20 @@ other workspaces resolve exactly as before.
 
 `main` runs its own copy of `.github/workflows/ci.yml` on every PR and push, while its required
 checks and the production authorization are defined on `canary`. When the two disagree (for example
-after a runner image is retired and `canary` renames a job), no PR into `main` can pass, including
-the stable promotion that would have carried the fix. A CI synchronization brings the workflow
-files from `canary` to `main` without a library release:
+after a runner image is retired and `canary` renames a job), a PR that cannot change workflows,
+such as a web-only update, can no longer produce the required checks, and the push CI on `main`
+no longer runs the jobs the production authorization requires. A CI synchronization repairs that
+by bringing the workflow files from `canary` to `main`, without waiting for a published stable
+promotion:
 
 1. Create `ci-sync/<name>` from the **current `main`**, not from canary.
 2. Replace each workflow you need with its `canary` version, for example
    `git checkout origin/canary -- .github/workflows/ci.yml`. The branch may change only files under
    `.github/workflows/**`, and every file it changes must end identical to that file on `canary`:
-   the same bytes and the same file mode. A workflow that `canary` deleted may be deleted. A file
-   that differs from `canary` in any byte, a workflow `canary` does not have, and any path outside
-   that directory (`apps/**`, `packages/**`, `scripts/**`, lockfiles, other `.github/**` files) are
+   the same bytes and the same file mode, as a regular file. A workflow that `canary` deleted may
+   be deleted. A file that differs from `canary` in any byte, a workflow `canary` does not have, a
+   symbolic link or submodule entry, a path that is not valid UTF-8, and any change outside that
+   directory (`apps/**`, `packages/**`, `scripts/**`, lockfiles, other `.github/**` files) are
    rejected.
 3. Open a PR to `main`, run the full required CI, and use **Create a merge commit**. The same
    base, parent-authorization, and merge-commit rules as a web-only update apply.
@@ -458,10 +461,12 @@ production never contains package code npm users cannot install, because it cann
 code, the site, scripts, or dependencies at all; the only new content on `main` is workflow text
 that already passed review on the trusted default branch.
 
-The reference is one exact `canary` commit, and both checks prove the match from Git data, without
-checking out or running anything from the candidate. They list `.github/workflows` on the candidate
-commit and on the reference with `git ls-tree` and compare, for every changed path, the file mode
-and the Git object ID, which Git derives from the file's bytes.
+The reference is one exact `canary` commit, and both checks prove the match from Git data. The
+candidate is checked out as data and never installed, imported, or run. The checks list
+`.github/workflows` on the candidate commit and on the reference with `git ls-tree` and compare,
+for every changed path, the file mode and the Git object ID, which Git derives from the file's
+bytes. They also compare every Git tree entry outside `.github/workflows` with `main`, so the
+commit cannot differ from `main` anywhere else.
 
 - `main-policy` uses the `canary` commit it runs from (`GITHUB_WORKFLOW_SHA`, the trusted policy
   checkout) and additionally requires that commit to still be the `canary` tip. A rerun of an old
@@ -472,11 +477,21 @@ and the Git object ID, which Git derives from the file's bytes.
   block `main`. That commit must be an ancestor of the current `canary` with byte-identical policy
   files, as for every lane.
 
-Synchronize together every workflow that must change together. A `canary` workflow may call a
-script or action that `main` does not have yet; the lane cannot bring those, so the PR's required
-CI fails and the change waits for the stable promotion that carries them. Workflows triggered by
-`pull_request_target` or `workflow_run` always run from `canary`, so synchronizing them changes
-nothing on `main`.
+Before opening the PR, and again before merging it:
+
+- Synchronize together every workflow that must change together. A `canary` workflow may call a
+  script or action that `main` does not have yet, and the lane cannot bring those. The PR's CI
+  shows that only for jobs that run on a pull request. Read the jobs and steps that run only on a
+  push to `main` yourself: if one of them fails after the merge, `main` stays unauthorized until
+  another PR repairs it.
+- Do not merge a change to the main-policy files (`main-policy.yml`, `check-main-pr-policy.mjs`,
+  `main-pr-policy.mjs`, `ci-sync-policy.mjs`, `site-lockfile-policy.mjs`) into `canary` between
+  the PR's last `main-policy` run and its production authorization. As for every lane, the
+  authorization rejects a check that ran on different policy files, and after the merge that check
+  can no longer be rerun. Other `canary` commits need no freeze.
+
+Workflows triggered by `pull_request_target` or `workflow_run` always run from `canary`, so
+synchronizing them changes nothing on `main`.
 
 There is no direct stable hotfix lane. An urgent package fix still goes to `canary`, is published
 as a new stable version, and enters `main` through `promote/vX.Y.Z`. This prevents production from

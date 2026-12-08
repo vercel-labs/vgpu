@@ -29,11 +29,7 @@ import {
   validateProductionAuthorizationWorkflowRun,
   validateReleasePackageVersions,
 } from "./lib/production-authorization.mjs";
-import {
-  ciSyncTreeArguments,
-  isCiSyncBranch,
-  parseCiSyncTree,
-} from "./lib/ci-sync-policy.mjs";
+import { collectCiSync, isCiSyncBranch } from "./lib/ci-sync-policy.mjs";
 import {
   SITE_LOCKFILE_PATH,
   SITE_MANIFEST_PATH,
@@ -292,32 +288,38 @@ function siteLockfileChange(repositoryRoot, baseSha, headSha) {
   };
 }
 
-// Lists the workflow files of one commit as data, or null when Git cannot read that commit.
-function ciSyncEntries(repositoryRoot, sha) {
-  const result = spawnSync(
-    "git",
-    ["-C", repositoryRoot, ...ciSyncTreeArguments(sha)],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  return result.status === 0 && !result.error
-    ? parseCiSyncTree(result.stdout)
-    : null;
+// Runs one read-only Git command for the CI synchronization lane and returns its raw output, or
+// null when the command fails.
+function gitOutput(repositoryRoot, args) {
+  const result = spawnSync("git", ["-C", repositoryRoot, ...args], {
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return result.status === 0 && !result.error ? result.stdout : null;
 }
 
 // The reference of a ci-sync/* merge is the canary commit its main-policy check ran from. The
 // evaluator proves that commit is bound to the PR and is an ancestor of the current canary; here
 // its workflow files are only listed, from the candidate clone, which addresses it by its SHA.
-function ciSyncReference(repositoryRoot, candidateSha, referenceSha) {
+function ciSyncReference(
+  repositoryRoot,
+  firstParentSha,
+  candidateSha,
+  referenceSha
+) {
   if (referenceSha === null) return null;
   if (
     !gitSucceeds(repositoryRoot, ["cat-file", "-e", `${referenceSha}^{commit}`])
   ) {
     gitSucceeds(repositoryRoot, ["fetch", "--no-tags", "origin", referenceSha]);
   }
-  const candidateEntries = ciSyncEntries(repositoryRoot, candidateSha);
-  const canaryEntries = ciSyncEntries(repositoryRoot, referenceSha);
-  if (candidateEntries === null || canaryEntries === null) return null;
-  return { referenceSha, candidateEntries, canaryEntries };
+  return collectCiSync({
+    runGit: gitOutput,
+    candidateRoot: repositoryRoot,
+    baseSha: firstParentSha,
+    candidateSha,
+    referenceRoot: repositoryRoot,
+    referenceSha,
+  });
 }
 
 function collectWorkspaceManifests(repositoryRoot) {
@@ -793,7 +795,12 @@ async function main() {
     authorizationWorkflowId,
     baseHasMainPolicy,
     canarySync: isCiSyncBranch(headRef)
-      ? ciSyncReference(repositoryRoot, candidateSha, mainPolicyPolicySha)
+      ? ciSyncReference(
+          repositoryRoot,
+          firstParentSha,
+          candidateSha,
+          mainPolicyPolicySha
+        )
       : null,
     candidateHasMainPolicy,
     candidateSha,

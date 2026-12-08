@@ -855,6 +855,9 @@ describe("CI synchronization authorization", () => {
   const ciSyncPullRequest = pullRequest("ci-sync/macos-15-runner");
   const evidence = mainPolicyEvidence(ciSyncPullRequest);
 
+  const outside =
+    "100644 blob 2222222222222222222222222222222222222222\tpackage.json";
+
   function sync(
     candidate: [string, string][],
     canary: [string, string][],
@@ -864,6 +867,8 @@ describe("CI synchronization authorization", () => {
       referenceSha,
       candidateEntries: new Map(candidate),
       canaryEntries: new Map(canary),
+      baseOutside: outside,
+      candidateOutside: outside,
     };
   }
 
@@ -941,6 +946,13 @@ describe("CI synchronization authorization", () => {
   });
 
   it("rejects empty, outside-path, and mixed diffs", () => {
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          canarySync: { ...ciSyncInput.canarySync, candidateOutside: "" },
+        }),
+      "a tree entry outside that directory differs from main"
+    );
     expectPolicyError(
       () => evaluateCiSync({ changedPaths: [] }),
       "at least one file"

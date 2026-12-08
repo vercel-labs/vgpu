@@ -4,28 +4,14 @@
 // exactly the state that file has on one `canary` commit, the reference. A file the reference does
 // not have may only be deleted.
 //
-// Everything in this file treats the candidate as data. The callers list the workflow directory of
-// two commits with `git ls-tree` and pass both listings here; nothing is checked out, installed,
+// Everything in this file treats the candidate as data. `collectCiSync` lists Git trees with
+// `git ls-tree` through a function the caller provides; nothing from the candidate is installed,
 // imported, or run. A tree entry is the file mode, the object type, and the object ID, and Git
 // derives the object ID from the file's bytes, so two equal entries are the same bytes with the
 // same mode.
 
 export const CI_SYNC_DIRECTORY = ".github/workflows";
 export const CI_SYNC_REFERENCE_BRANCH = "canary";
-
-/** The arguments of the `git` command whose output `parseCiSyncTree` reads. */
-export function ciSyncTreeArguments(sha) {
-  return [
-    "--no-replace-objects",
-    "ls-tree",
-    "-r",
-    "-z",
-    "--full-tree",
-    sha,
-    "--",
-    CI_SYNC_DIRECTORY,
-  ];
-}
 
 const CI_SYNC_BRANCH = /^ci-sync\/.+/;
 const CI_SYNC_PATH_PREFIX = `${CI_SYNC_DIRECTORY}/`;
@@ -46,8 +32,8 @@ export function isCiSyncLanePath(path) {
 }
 
 /**
- * Parses the output of `git` with `ciSyncTreeArguments(<commit>)` into a map from each file
- * path to its `<mode> <type> <object ID>` entry. Returns null when the output is not a listing of
+ * Parses a recursive, NUL-separated `git ls-tree` listing of `.github/workflows` into a map from
+ * each file path to its `<mode> <type> <object ID>` entry. Returns null when the output is not a listing of
  * that directory, so a caller can never mistake unreadable data for an empty directory.
  */
 export function parseCiSyncTree(output) {
@@ -71,14 +57,132 @@ export function parseCiSyncTree(output) {
   return entries;
 }
 
+const REGULAR_FILE_ENTRY = /^100(?:644|755) blob /;
+const GITHUB_DIRECTORY = ".github";
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+// Git paths are bytes. Two different byte sequences that are not valid UTF-8 can decode to the
+// same text, so a listing that is not valid UTF-8 is unreadable instead of approximately read.
+function listingText(output) {
+  if (!(output instanceof Uint8Array)) return null;
+  try {
+    return utf8.decode(output);
+  } catch {
+    return null;
+  }
+}
+
+// One directory level of a commit, as text, or null. `--no-replace-objects` keeps a replace ref
+// from substituting another object for the one the commit names.
+function listTree(runGit, repositoryRoot, sha, extraArguments) {
+  return listingText(
+    runGit(repositoryRoot, [
+      "--no-replace-objects",
+      "ls-tree",
+      "-z",
+      "--full-tree",
+      ...extraArguments,
+    ])
+  );
+}
+
+// Every tree entry of a commit that is outside `.github/workflows`, without descending: the root
+// entries except the `.github` directory, then the `.github` entries except its `workflows`
+// directory. Two commits with the same text here differ only inside `.github/workflows`, which
+// also covers a change a file diff does not show, such as an added empty directory entry.
+function outsideEntries(runGit, repositoryRoot, sha) {
+  const root = listTree(runGit, repositoryRoot, sha, [sha]);
+  if (root === null) return null;
+  const isDirectory = (record, path) =>
+    record.startsWith("040000 tree ") && record.endsWith(`\t${path}`);
+  const rootRecords = root.split("\0").filter(Boolean);
+  if (!rootRecords.some((record) => isDirectory(record, GITHUB_DIRECTORY))) {
+    return rootRecords.join("\n");
+  }
+  const github = listTree(runGit, repositoryRoot, sha, [
+    sha,
+    "--",
+    `${GITHUB_DIRECTORY}/`,
+  ]);
+  if (github === null) return null;
+  return [
+    ...rootRecords.filter((record) => !isDirectory(record, GITHUB_DIRECTORY)),
+    ...github
+      .split("\0")
+      .filter(Boolean)
+      .filter((record) => !isDirectory(record, CI_SYNC_DIRECTORY)),
+  ].join("\n");
+}
+
+/**
+ * Reads from Git everything `ciSyncViolation` needs, or returns null when any of it cannot be read
+ * exactly. `runGit(repositoryRoot, arguments)` runs `git -C <repositoryRoot> <arguments>` and
+ * returns its standard output as bytes, or null when the command fails.
+ *
+ * `baseSha` is the main commit the change applies to and `candidateSha` the commit entering main,
+ * both in `candidateRoot`. `referenceSha` is the canary commit, read from `referenceRoot`.
+ */
+export function collectCiSync({
+  runGit,
+  candidateRoot,
+  baseSha,
+  candidateSha,
+  referenceRoot,
+  referenceSha,
+}) {
+  const workflows = (repositoryRoot, sha) =>
+    parseCiSyncTree(
+      listTree(runGit, repositoryRoot, sha, [
+        "-r",
+        sha,
+        "--",
+        CI_SYNC_DIRECTORY,
+      ])
+    );
+  // The callers compute the changed paths with this same command and decode them leniently. The
+  // lane accepts them only when they are exact text.
+  const changedPaths = listingText(
+    runGit(candidateRoot, [
+      "--no-replace-objects",
+      "diff",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      baseSha,
+      candidateSha,
+    ])
+  );
+  const candidateEntries = workflows(candidateRoot, candidateSha);
+  const canaryEntries = workflows(referenceRoot, referenceSha);
+  const baseOutside = outsideEntries(runGit, candidateRoot, baseSha);
+  const candidateOutside = outsideEntries(runGit, candidateRoot, candidateSha);
+  if (
+    changedPaths === null ||
+    candidateEntries === null ||
+    canaryEntries === null ||
+    baseOutside === null ||
+    candidateOutside === null
+  ) {
+    return null;
+  }
+  return {
+    referenceSha,
+    candidateEntries,
+    canaryEntries,
+    baseOutside,
+    candidateOutside,
+  };
+}
+
 /**
  * Returns why a set of changed paths is not a synchronization from the reference canary commit, or
  * null when every changed path is in the same state on the candidate and on that commit.
  *
- * `canarySync` holds `referenceSha` (the canary commit), `candidateEntries` (the workflow listing
- * of the commit entering main), and `canaryEntries` (the listing of the reference). The caller
- * passes `expectedReferenceSha`, the commit the listing must come from, and may pass
- * `currentCanarySha` to also require that the reference is still the canary tip.
+ * `canarySync` is the result of `collectCiSync`. The caller passes `expectedReferenceSha`, the
+ * commit the listing must come from, and may pass `currentCanarySha` to also require that the
+ * reference is still the canary tip.
  */
 export function ciSyncViolation({
   changedPaths,
@@ -93,7 +197,9 @@ export function ciSyncViolation({
     !SHA_PATTERN.test(canarySync.referenceSha) ||
     canarySync.referenceSha !== expectedReferenceSha ||
     !(canarySync.candidateEntries instanceof Map) ||
-    !(canarySync.canaryEntries instanceof Map)
+    !(canarySync.canaryEntries instanceof Map) ||
+    typeof canarySync.baseOutside !== "string" ||
+    typeof canarySync.candidateOutside !== "string"
   ) {
     return `${CI_SYNC_DIRECTORY}/** changed, but the canary reference data were not provided.`;
   }
@@ -105,18 +211,25 @@ export function ciSyncViolation({
     return `canary moved after this evaluation started (policy ${canarySync.referenceSha}, current ${currentCanarySha}). A rerun keeps the old policy revision: close and reopen the PR, or push to it, to evaluate against the current canary.`;
   }
 
+  if (canarySync.candidateOutside !== canarySync.baseOutside) {
+    return `A ci-sync/* PR may change only ${CI_SYNC_DIRECTORY}/**, but a tree entry outside that directory differs from main.`;
+  }
+
   const differences = [];
   for (const path of changedPaths) {
     const candidate = canarySync.candidateEntries.get(path) ?? null;
     const canary = canarySync.canaryEntries.get(path) ?? null;
-    if (candidate === canary) continue;
+    if (candidate === null && canary === null) continue;
+    if (candidate === canary && REGULAR_FILE_ENTRY.test(candidate)) continue;
     differences.push(
       `${path} (${
         candidate === null
           ? "still exists on canary"
           : canary === null
           ? "does not exist on canary"
-          : "differs from canary"
+          : candidate !== canary
+          ? "differs from canary"
+          : "is not a regular file"
       })`
     );
   }

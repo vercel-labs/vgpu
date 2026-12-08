@@ -356,6 +356,9 @@ describe("CI synchronization main PR policy", () => {
   const otherWorkflow = ".github/workflows/snapshots.yml";
   const otherEntry = "100644 blob 1111111111111111111111111111111111111111";
 
+  const outside =
+    "100644 blob 2222222222222222222222222222222222222222\tpackage.json";
+
   function sync(
     candidate: [string, string][],
     canary: [string, string][],
@@ -366,6 +369,8 @@ describe("CI synchronization main PR policy", () => {
       currentCanarySha: canarySha,
       candidateEntries: new Map(candidate),
       canaryEntries: new Map(canary),
+      baseOutside: outside,
+      candidateOutside: outside,
       ...overrides,
     };
   }
@@ -424,6 +429,34 @@ describe("CI synchronization main PR policy", () => {
         ),
       },
       "differs from canary"
+    );
+  });
+
+  it("rejects a symlink or a submodule entry even when canary has the same one", () => {
+    for (const entry of [
+      canaryCiEntry.replace("100644", "120000"),
+      canaryCiEntry.replace("100644 blob", "160000 commit"),
+    ]) {
+      expectPolicyError(
+        {
+          ...ciSyncInput,
+          canarySync: sync([[ciWorkflow, entry]], [[ciWorkflow, entry]]),
+        },
+        /ci\.yml \(is not a regular file\)/
+      );
+    }
+  });
+
+  it("rejects a tree entry that changed outside .github/workflows", () => {
+    expectPolicyError(
+      {
+        ...ciSyncInput,
+        canarySync: {
+          ...ciSyncInput.canarySync,
+          candidateOutside: `${outside}\n040000 tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\tempty`,
+        },
+      },
+      "a tree entry outside that directory differs from main"
     );
   });
 

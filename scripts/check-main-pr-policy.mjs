@@ -13,9 +13,8 @@ import {
 } from "./lib/main-pr-policy.mjs";
 import {
   CI_SYNC_REFERENCE_BRANCH,
-  ciSyncTreeArguments,
+  collectCiSync,
   isCiSyncBranch,
-  parseCiSyncTree,
 } from "./lib/ci-sync-policy.mjs";
 import {
   SITE_LOCKFILE_PATH,
@@ -83,16 +82,13 @@ function siteLockfileChange(repositoryRoot, baseSha, headSha) {
   };
 }
 
-// Lists the workflow files of one commit as data, or null when Git cannot read that commit.
-function ciSyncEntries(repositoryRoot, sha) {
-  const result = spawnSync(
-    "git",
-    ["-C", repositoryRoot, ...ciSyncTreeArguments(sha)],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  return result.status === 0 && !result.error
-    ? parseCiSyncTree(result.stdout)
-    : null;
+// Runs one read-only Git command for the CI synchronization lane and returns its raw output, or
+// null when the command fails.
+function gitOutput(repositoryRoot, args) {
+  const result = spawnSync("git", ["-C", repositoryRoot, ...args], {
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return result.status === 0 && !result.error ? result.stdout : null;
 }
 
 // The reference of a ci-sync/* PR is the canary commit this policy runs from: the trusted checkout
@@ -102,6 +98,7 @@ async function ciSyncReference(
   repository,
   candidateRoot,
   trustedRoot,
+  baseSha,
   headSha
 ) {
   const referenceSha = requiredEnvironment("GITHUB_WORKFLOW_SHA");
@@ -111,17 +108,21 @@ async function ciSyncReference(
       `The trusted policy checkout is ${trustedSha}, but this workflow runs from ${referenceSha}.`
     );
   }
-  const candidateEntries = ciSyncEntries(candidateRoot, headSha);
-  const canaryEntries = ciSyncEntries(trustedRoot, referenceSha);
-  if (candidateEntries === null || canaryEntries === null) return null;
-  return {
+  const canarySync = collectCiSync({
+    runGit: gitOutput,
+    candidateRoot,
+    baseSha,
+    candidateSha: headSha,
+    referenceRoot: trustedRoot,
     referenceSha,
+  });
+  if (canarySync === null) return null;
+  return {
+    ...canarySync,
     currentCanarySha: await currentBranchSha(
       repository,
       CI_SYNC_REFERENCE_BRANCH
     ),
-    candidateEntries,
-    canaryEntries,
   };
 }
 
@@ -301,6 +302,7 @@ async function main() {
         repository,
         repositoryRoot,
         resolve(import.meta.dirname, ".."),
+        currentBaseSha,
         headSha
       )
     : null;
