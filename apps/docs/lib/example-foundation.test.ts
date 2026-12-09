@@ -35,9 +35,11 @@ import { exampleComponentLoaders } from './example-components';
 import type { ExampleRenderer, RenderSize } from './example-renderer';
 import { exampleSlugs, isExampleSlug } from './example-slugs';
 import { exampleSources } from './examples-source.generated';
+import { exampleAddedOn, newestFirst } from './example-added-on';
 import {
   exampleMetadataBySlug,
   examplesMetadata,
+  examplesNewestFirst,
   getExampleMetadata,
 } from './examples-metadata';
 import { adaptCanonicalSourceExport } from './examples-api/adapter-v1';
@@ -153,6 +155,24 @@ test('canonical, metadata, generated source, and component registries cover exac
   expect(sorted(Object.keys(exampleMetadataBySlug))).toEqual(canonical);
   expect(sorted(Object.keys(exampleSources))).toEqual(canonical);
   expect(sorted(Object.keys(exampleComponentLoaders))).toEqual(canonical);
+});
+
+test('the gallery lists every example once, the most recently added first', () => {
+  expect(sorted(examplesNewestFirst.map((example) => example.slug))).toEqual(sorted(exampleSlugs));
+  for (const date of Object.values(exampleAddedOn)) {
+    expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    expect(new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10)).toBe(date);
+  }
+
+  const dates = examplesNewestFirst.map((example) => exampleAddedOn[example.slug]);
+  expect(dates).toEqual([...dates].sort().reverse());
+  expect(examplesNewestFirst[0]?.slug).toBe('physical-ui');
+  expect(examplesNewestFirst.at(-1)?.slug).toBe('gradient');
+
+  // Added on the same day: the later entry of the canonical tuple leads.
+  expect(
+    newestFirst([{ slug: 'kinetic-sculpture' }, { slug: 'mechanical-garden' }, { slug: 'marble-machine' }]),
+  ).toEqual([{ slug: 'mechanical-garden' }, { slug: 'marble-machine' }, { slug: 'kinetic-sculpture' }]);
 });
 
 test('React component loaders resolve the migrated example modules', async () => {
