@@ -198,6 +198,10 @@ function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 1
   it(
     name,
     async (context) => {
+      if (!gpu && process.env.VGPU_DOCKER_TEST) {
+        // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
+        throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
+      }
       if (!gpu) {
         context.skip(
           `native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the ${mathTests} GPU maths tests of this file (tables, sky view, sun, ambient, physical checks, linearity) were skipped, not run`,

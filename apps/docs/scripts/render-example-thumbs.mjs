@@ -157,9 +157,16 @@ async function renderOne(renderers, example, size, metaThumb, output) {
 }
 
 async function persistComparisonArtifacts(compare, pixels, size, baselinePath) {
-  if (!args.artifactDir || !['missing', 'different'].includes(compare.status)) return;
+  if (!args.artifactDir) return;
   const stem = path.basename(baselinePath, '.png');
   const actual = path.join(args.artifactDir, `${stem}.actual.png`);
+  // The registry's committed previews are the CI container's renders, byte for byte: its artifact
+  // keeps the render of a preview within tolerance too, so any of them can be committed from CI.
+  if (compare.status === 'matched' && collection.artifactKeepsMatches) {
+    await writePng(actual, pixels, size[0], size[1]);
+    return;
+  }
+  if (!['missing', 'different'].includes(compare.status)) return;
   if (compare.status === 'different') {
     await Promise.all([
       copyFile(compare.actualPath, actual),
@@ -561,8 +568,8 @@ async function loadRenderers(allSlugs, slugs) {
 
 /**
  * The collections this script renders. Each says where its items live and where their previews go
- * (under `public/`), how to list them, which sizes an item gets, and whether the slug-named checks
- * of the examples apply.
+ * (under `public/`), how to list them, which sizes an item gets, whether the slug-named checks
+ * of the examples apply, and whether `--artifact-dir` also keeps the renders within tolerance.
  */
 function collections() {
   return {
@@ -574,6 +581,7 @@ function collections() {
       publicDir: 'examples',
       slugChecks: true,
       writesByDefault: false,
+      artifactKeepsMatches: false,
       sizesFor: () => cardAndHeroSizes,
       list: async () => {
         const { examples } = await loadDocsData(`
@@ -593,6 +601,7 @@ function collections() {
       publicDir: 'registry',
       slugChecks: false,
       writesByDefault: true,
+      artifactKeepsMatches: true,
       sizesFor: (item) => (item.meta.kind === 'example' ? cardAndHeroSizes : cardSizes),
       list: async () => {
         const names = readdirSync(path.join(docsDir, 'registry'), { withFileTypes: true })

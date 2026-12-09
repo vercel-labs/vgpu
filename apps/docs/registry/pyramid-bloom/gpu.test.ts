@@ -40,6 +40,8 @@ afterAll(() => {
 
 /** Skips the test with a reason and returns undefined when there is no native adapter. */
 function native(context: { skip(note?: string): never }): NodeGpu {
+  // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
+  if (!gpu && process.env.VGPU_DOCKER_TEST) throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
   if (!gpu) context.skip(`native WebGPU adapter unavailable: ${unavailable ?? 'init() failed'}`);
   return gpu!;
 }

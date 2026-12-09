@@ -72,6 +72,10 @@ afterAll(() => {
 
 function gpuTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 120_000): void {
   it(name, async (context) => {
+    if (!gpu && process.env.VGPU_DOCKER_TEST) {
+      // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
+      throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
+    }
     if (!gpu) {
       context.skip(`native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the picture tests of the filtered glitter were skipped, not run`);
       return;
