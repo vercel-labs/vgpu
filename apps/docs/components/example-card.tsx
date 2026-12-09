@@ -15,11 +15,18 @@ import type { ExampleMeta } from "@/lib/example-meta";
 // (TGEIST-07), unmodified by this component.
 interface ExampleCardProps {
   example: ExampleMeta;
+  /** Set for cards in the first visible row so they are not lazy-loaded. */
+  eager?: boolean;
 }
 
 const MAX_VISIBLE_TAGS = 3;
 
-export function ExampleCard({ example }: ExampleCardProps) {
+// Width a card actually renders at: the gallery is capped at 1200px with
+// three columns from the `xl` (1200px) breakpoint and two from 700px. Keeping
+// this accurate stops 2x screens from requesting the 1920px variant.
+const CARD_SIZES = "(min-width: 1200px) 371px, (min-width: 700px) 50vw, 100vw";
+
+export function ExampleCard({ example, eager = false }: ExampleCardProps) {
   return (
     <Link
       className="block no-underline"
@@ -32,10 +39,10 @@ export function ExampleCard({ example }: ExampleCardProps) {
             <Image
               alt={example.title}
               className="object-cover"
-              fetchPriority="low"
+              fetchPriority={eager ? undefined : "low"}
               fill
-              loading="lazy"
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              loading={eager ? "eager" : "lazy"}
+              sizes={CARD_SIZES}
               src={example.thumbnail}
             />
           ) : (
