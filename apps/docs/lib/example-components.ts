@@ -47,6 +47,7 @@ export const exampleComponentLoaders = {
   'kinetic-sculpture': () => import('../examples/kinetic-sculpture/index'),
   'marble-machine': () => import('../examples/marble-machine/index'),
   'mechanical-garden': () => import('../examples/mechanical-garden/index'),
+  'physical-ui': () => import('../examples/physical-ui/index'),
 } satisfies Record<ExampleSlug, ExampleComponentLoader>;
 
 export function getExampleComponentLoader(slug: ExampleSlug): ExampleComponentLoader {

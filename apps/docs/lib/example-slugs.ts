@@ -38,6 +38,7 @@ export const exampleSlugs = [
   'kinetic-sculpture',
   'marble-machine',
   'mechanical-garden',
+  'physical-ui',
 ] as const;
 
 export type ExampleSlug = (typeof exampleSlugs)[number];

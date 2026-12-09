@@ -41,6 +41,7 @@ import { meta as modularCityMeta } from '../examples/modular-city/meta';
 import { meta as kineticSculptureMeta } from '../examples/kinetic-sculpture/meta';
 import { meta as marbleMachineMeta } from '../examples/marble-machine/meta';
 import { meta as mechanicalGardenMeta } from '../examples/mechanical-garden/meta';
+import { meta as physicalUiMeta } from '../examples/physical-ui/meta';
 
 const rawMetadata = {
   gradient: gradientMeta,
@@ -82,6 +83,7 @@ const rawMetadata = {
   'kinetic-sculpture': kineticSculptureMeta,
   'marble-machine': marbleMachineMeta,
   'mechanical-garden': mechanicalGardenMeta,
+  'physical-ui': physicalUiMeta,
 } satisfies Record<ExampleSlug, ExampleMetaDefinition>;
 
 function withThumbnails(meta: ExampleMetaDefinition): ExampleMeta {
@@ -132,6 +134,7 @@ export const exampleMetadataBySlug = {
   'kinetic-sculpture': withThumbnails(rawMetadata['kinetic-sculpture']),
   'marble-machine': withThumbnails(rawMetadata['marble-machine']),
   'mechanical-garden': withThumbnails(rawMetadata['mechanical-garden']),
+  'physical-ui': withThumbnails(rawMetadata['physical-ui']),
 } satisfies Record<ExampleSlug, ExampleMeta>;
 
 export const examplesMetadata = exampleSlugs.map((slug) => exampleMetadataBySlug[slug]);
