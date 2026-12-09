@@ -237,6 +237,9 @@ importers:
       onnxruntime-web:
         specifier: 1.27.0
         version: 1.27.0
+      portalgl:
+        specifier: 0.2.1
+        version: 0.2.1(@types/react@19.2.18)(react@19.2.8)(three@0.180.0)
       radix-ui:
         specifier: latest
         version: 1.6.7(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1510,6 +1513,11 @@ packages:
   '@isaacs/cliui@9.0.0':
     resolution: {integrity: sha512-AokJm4tuBHillT+FpMtxQ60n8ObyXBatq7jD2/JA9dxbDDokKQm8KMht5ibGzLVU9IJDIKK4TPKgMHEYMn3lMg==}
     engines: {node: '>=18'}
+
+  '@joycostudio/metri@3.1.1':
+    resolution: {integrity: sha512-aPSXrtrovw8hMkrgs/RiPFe71aPJdsN+mw2ng9hxtLfcK9xC/g2P2Iu78LJIMIFkbnAz+h8+sNdNOtoTZmVYKw==}
+    peerDependencies:
+      react: '>=16.8.0'
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -6165,6 +6173,14 @@ packages:
   points-on-path@0.2.1:
     resolution: {integrity: sha512-25ClnWWuw7JbWZcgqY/gJ4FQWadKxGWk+3kR/7kD0tCaDtPPMj7oHu2ToLaVhfpnHrZzYby2w6tUA0eOIuUg8g==}
 
+  portalgl@0.2.1:
+    resolution: {integrity: sha512-XDMU69HwHyXMkq936Rxm6gOQCAy4+7yMUtQZAut51gOmYrWRQGtRflxe0DC/cK4HuaTlzivXSVzqIT1OoEzcbQ==}
+    peerDependencies:
+      three: '>=0.184.0'
+    peerDependenciesMeta:
+      three:
+        optional: true
+
   portless@0.13.0:
     resolution: {integrity: sha512-PxMZ5BHH+ZZi9rTq4T8m003aZxh56qI0aBdNsxLn7jrTtvNJYBWYD3lc5PuQrom/aVh6z8iLb+tKUI6b7QNYQw==}
     engines: {node: '>=20'}
@@ -6692,6 +6708,9 @@ packages:
 
   tiktok-video-element@0.1.2:
     resolution: {integrity: sha512-w6TboLm236XJKKiIXIhCbYCnUxbixBbaAoty0etaEAZ/2kHkVIdfZdv2oouMU/HGMsWCHI/VjQ3wU3MJ+s192Q==}
+
+  tiny-emitter@2.1.0:
+    resolution: {integrity: sha512-NB6Dk1A9xgQPMoGqC5CVXn123gWyte215ONT5Pp5a0yt4nlEoO1ZWeCwpncaekPHXO60i47ihFnZPiRPjRMq4Q==}
 
   tinybench@2.9.0:
     resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
@@ -8041,6 +8060,13 @@ snapshots:
       '@types/node': 22.19.17
 
   '@isaacs/cliui@9.0.0': {}
+
+  '@joycostudio/metri@3.1.1(@types/react@19.2.18)(react@19.2.8)':
+    dependencies:
+      '@radix-ui/react-slot': 1.3.3(@types/react@19.2.18)(react@19.2.8)
+      react: 19.2.8
+    transitivePeerDependencies:
+      - '@types/react'
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -13188,6 +13214,16 @@ snapshots:
       path-data-parser: 0.1.0
       points-on-curve: 0.2.0
 
+  portalgl@0.2.1(@types/react@19.2.18)(react@19.2.8)(three@0.180.0):
+    dependencies:
+      '@joycostudio/metri': 3.1.1(@types/react@19.2.18)(react@19.2.8)
+      tiny-emitter: 2.1.0
+    optionalDependencies:
+      three: 0.180.0
+    transitivePeerDependencies:
+      - '@types/react'
+      - react
+
   portless@0.13.0: {}
 
   postcss-selector-parser@7.1.4:
@@ -14033,6 +14069,8 @@ snapshots:
   throttleit@2.1.0: {}
 
   tiktok-video-element@0.1.2: {}
+
+  tiny-emitter@2.1.0: {}
 
   tinybench@2.9.0: {}
 
