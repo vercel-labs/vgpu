@@ -122,6 +122,10 @@ export const exampleThumbs: Record<string, ExampleThumbPresence> = {
     "card": "/examples/particle-orbit.card.png",
     "hero": "/examples/particle-orbit.hero.png"
   },
+  "physical-ui": {
+    "card": "/examples/physical-ui.card.png",
+    "hero": "/examples/physical-ui.hero.png"
+  },
   "radiance-cascades": {
     "card": "/examples/radiance-cascades.card.png",
     "hero": "/examples/radiance-cascades.hero.png"
