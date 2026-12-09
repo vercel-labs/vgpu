@@ -11,6 +11,15 @@ import {
   promotionVersionFromBranch,
   validateReleasePackageVersions,
 } from "./lib/main-pr-policy.mjs";
+import {
+  CI_SYNC_REFERENCE_BRANCH,
+  collectCiSync,
+  isCiSyncBranch,
+} from "./lib/ci-sync-policy.mjs";
+import {
+  SITE_LOCKFILE_PATH,
+  SITE_MANIFEST_PATH,
+} from "./lib/site-lockfile-policy.mjs";
 
 function requiredEnvironment(name) {
   const value = process.env[name];
@@ -51,6 +60,70 @@ function changedPaths(repositoryRoot, baseSha, headSha) {
     { encoding: "buffer" }
   );
   return output.toString("utf8").split("\0").filter(Boolean);
+}
+
+// Reads one file of a commit as text, or null when the commit does not have it. The blob is read
+// raw, without filters or textconv, and is only ever parsed as data.
+function blobText(repositoryRoot, sha, path) {
+  const result = spawnSync(
+    "git",
+    ["-C", repositoryRoot, "cat-file", "blob", `${sha}:${path}`],
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }
+  );
+  return result.status === 0 && !result.error ? result.stdout : null;
+}
+
+function siteLockfileChange(repositoryRoot, baseSha, headSha) {
+  return {
+    baseLockfile: blobText(repositoryRoot, baseSha, SITE_LOCKFILE_PATH),
+    headLockfile: blobText(repositoryRoot, headSha, SITE_LOCKFILE_PATH),
+    baseManifest: blobText(repositoryRoot, baseSha, SITE_MANIFEST_PATH),
+    headManifest: blobText(repositoryRoot, headSha, SITE_MANIFEST_PATH),
+  };
+}
+
+// Runs one read-only Git command for the CI synchronization lane and returns its raw output, or
+// null when the command fails.
+function gitOutput(repositoryRoot, args) {
+  const result = spawnSync("git", ["-C", repositoryRoot, ...args], {
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return result.status === 0 && !result.error ? result.stdout : null;
+}
+
+// The reference of a ci-sync/* PR is the canary commit this policy runs from: the trusted checkout
+// this script was loaded from, which the workflow pins to GITHUB_WORKFLOW_SHA. The candidate's
+// files are compared with that checkout's files, both read as Git tree entries.
+async function ciSyncReference(
+  repository,
+  candidateRoot,
+  trustedRoot,
+  baseSha,
+  headSha
+) {
+  const referenceSha = requiredEnvironment("GITHUB_WORKFLOW_SHA");
+  const trustedSha = git(trustedRoot, ["rev-parse", "HEAD"]).trim();
+  if (trustedSha !== referenceSha) {
+    throw new MainPrPolicyError(
+      `The trusted policy checkout is ${trustedSha}, but this workflow runs from ${referenceSha}.`
+    );
+  }
+  const canarySync = collectCiSync({
+    runGit: gitOutput,
+    candidateRoot,
+    baseSha,
+    candidateSha: headSha,
+    referenceRoot: trustedRoot,
+    referenceSha,
+  });
+  if (canarySync === null) return null;
+  return {
+    ...canarySync,
+    currentCanarySha: await currentBranchSha(
+      repository,
+      CI_SYNC_REFERENCE_BRANCH
+    ),
+  };
 }
 
 function readJson(path, description) {
@@ -224,6 +297,16 @@ async function main() {
   const versionErrors =
     version === null ? [] : releaseVersionErrors(repositoryRoot, version);
 
+  const canarySync = isCiSyncBranch(headRef)
+    ? await ciSyncReference(
+        repository,
+        repositoryRoot,
+        resolve(import.meta.dirname, ".."),
+        currentBaseSha,
+        headSha
+      )
+    : null;
+
   const result = evaluateMainPrPolicy({
     repository,
     headRepository,
@@ -236,6 +319,10 @@ async function main() {
     headSha,
     currentHeadSha,
     changedPaths: paths,
+    lockfileChange: paths.includes(SITE_LOCKFILE_PATH)
+      ? siteLockfileChange(repositoryRoot, currentBaseSha, headSha)
+      : null,
+    canarySync,
     tagSha,
     stableNpmAuditStatus: auditStatus,
     releaseVersionErrors: versionErrors,
