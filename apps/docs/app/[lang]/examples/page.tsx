@@ -1,9 +1,9 @@
 import { ExampleCard } from "@/components/example-card";
 import { translations } from "@/geistdocs";
-// TGEIST-09: `examplesMetadata` is the verbatim, unmodified data source
-// ported by TGEIST-07 (`lib/examples-metadata.ts`) -- this page only decides
-// how it is painted, not what is shown or in what order.
-import { examplesMetadata } from "@/lib/examples-metadata";
+// TGEIST-09: the data source ported by TGEIST-07 (`lib/examples-metadata.ts`)
+// is unmodified -- this page only decides how it is painted. The order is
+// `examplesNewestFirst`, so the latest examples lead the gallery.
+import { examplesNewestFirst } from "@/lib/examples-metadata";
 import { siteUrl } from "@/lib/site";
 
 const title = "Examples";
@@ -31,7 +31,7 @@ const ExamplesPage = () => (
     {/* geistdocs' theme lowers Tailwind's `sm` to 401px, where two card
         columns don't fit; use an explicit 700px breakpoint instead. */}
     <div className="grid gap-5 min-[700px]:grid-cols-2 xl:grid-cols-3">
-      {examplesMetadata.map((example) => (
+      {examplesNewestFirst.map((example) => (
         <ExampleCard example={example} key={example.slug} />
       ))}
     </div>

@@ -6,8 +6,9 @@ import type * as PageTree from "fumadocs-core/page-tree";
 // within what the geistdocs sidebar component actually supports:
 // per-item `icon` (rendered at icon size, not a big aspect-video thumb) and
 // URL-based active-state highlighting. There is no grouping here because
-// the old `ExamplesSidebar` had none either (plain flat list).
-import { examplesMetadata } from "@/lib/examples-metadata";
+// the old `ExamplesSidebar` had none either (plain flat list). It lists the
+// newest example first, like the gallery page.
+import { examplesNewestFirst } from "@/lib/examples-metadata";
 
 function ExampleSidebarThumb({ thumbnail }: { thumbnail?: string }) {
   if (thumbnail) {
@@ -36,7 +37,7 @@ function ExampleSidebarThumb({ thumbnail }: { thumbnail?: string }) {
 export function buildExamplesPageTree(): PageTree.Root {
   return {
     name: "Examples",
-    children: examplesMetadata.map((example) => ({
+    children: examplesNewestFirst.map((example) => ({
       type: "page",
       name: example.title,
       url: `/examples/${example.slug}`,
