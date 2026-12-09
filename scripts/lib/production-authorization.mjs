@@ -1,3 +1,15 @@
+import {
+  CI_SYNC_DIRECTORY,
+  ciSyncViolation,
+  isCiSyncBranch,
+  isCiSyncLanePath,
+} from "./ci-sync-policy.mjs";
+import {
+  SITE_LOCKFILE_PATH,
+  isSiteLanePath,
+  siteLockfileViolation,
+} from "./site-lockfile-policy.mjs";
+
 export const CI_WORKFLOW_ID = 272180435;
 export const CI_WORKFLOW_PATH = ".github/workflows/ci.yml";
 export const RELEASE_WORKFLOW_ID = 272860864;
@@ -949,11 +961,13 @@ function validateStableEvidence({
 export function evaluateProductionAuthorization({
   authorizationWorkflowId,
   baseHasMainPolicy,
+  canarySync = null,
   candidateHasMainPolicy,
   candidateSha,
   candidateTreeSha,
   changedPaths,
   checkRuns,
+  lockfileChange = null,
   mainPolicyWorkflowRun,
   mainPolicyPolicyIsAncestor,
   mainPolicyPolicyMatchesTrusted,
@@ -1000,13 +1014,15 @@ export function evaluateProductionAuthorization({
   const promotionVersion = promotionVersionFromBranch(headRef);
   const kind = SITE_BRANCH.test(headRef)
     ? "site"
+    : isCiSyncBranch(headRef)
+    ? "ci-sync"
     : promotionVersion !== null
     ? "stable"
     : null;
 
   requireCondition(
     kind !== null,
-    `PR #${pullRequest.number} must use site/<name> or promote/vX.Y.Z; received '${headRef}'.`
+    `PR #${pullRequest.number} must use site/<name>, promote/vX.Y.Z, or ci-sync/<name>; received '${headRef}'.`
   );
 
   const mainPolicy = validateMainPolicyCheck({
@@ -1034,20 +1050,67 @@ export function evaluateProductionAuthorization({
       "A web-only main commit must change at least one file."
     );
     const disallowedPaths = changedPaths.filter(
-      (path) => !path.startsWith("apps/docs/")
+      (path) => !isSiteLanePath(path)
     );
     requireCondition(
       disallowedPaths.length === 0,
-      `A site/* commit may change only apps/docs/**. Disallowed paths: ${disallowedPaths.join(
+      `A site/* commit may change only apps/docs/** and the ${SITE_LOCKFILE_PATH} entries an apps/docs dependency change needs. Disallowed paths: ${disallowedPaths.join(
         ", "
       )}`
     );
+    const lockfileViolation = siteLockfileViolation({
+      changedPaths,
+      lockfileChange,
+    });
+    requireCondition(lockfileViolation === null, lockfileViolation);
+    const lockfileChanged = changedPaths.includes(SITE_LOCKFILE_PATH);
 
     return {
       kind,
       pullRequestNumber: pullRequest.number,
       bootstrap: false,
-      message: `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/**.`,
+      lockfileChanged,
+      message: lockfileChanged
+        ? `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/** plus the ${SITE_LOCKFILE_PATH} entries its dependency change needs.`
+        : `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/**.`,
+    };
+  }
+
+  if (kind === "ci-sync") {
+    requireCondition(
+      Array.isArray(changedPaths),
+      "Invalid first-parent diff data."
+    );
+    requireCondition(
+      changedPaths.length > 0,
+      "A CI synchronization main commit must change at least one file."
+    );
+    const disallowedPaths = changedPaths.filter(
+      (path) => !isCiSyncLanePath(path)
+    );
+    requireCondition(
+      disallowedPaths.length === 0,
+      `A ci-sync/* commit may change only ${CI_SYNC_DIRECTORY}/**. Disallowed paths: ${disallowedPaths.join(
+        ", "
+      )}`
+    );
+    // The reference is the canary commit the PR's main-policy check ran from, which the check
+    // validation above has bound to the PR and proved to be an ancestor of the current canary.
+    // The current canary tip is not the reference: canary may move between the merge and this
+    // run, and that must not block main.
+    const syncViolation = ciSyncViolation({
+      changedPaths,
+      canarySync,
+      expectedReferenceSha: mainPolicyPolicySha,
+    });
+    requireCondition(syncViolation === null, syncViolation);
+
+    return {
+      kind,
+      pullRequestNumber: pullRequest.number,
+      bootstrap: false,
+      referenceSha: mainPolicyPolicySha,
+      message: `Authorized CI synchronization PR #${pullRequest.number}: ${changedPaths.length} file(s) under ${CI_SYNC_DIRECTORY}/**, each identical to canary ${mainPolicyPolicySha}.`,
     };
   }
 
