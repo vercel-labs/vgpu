@@ -7,6 +7,7 @@
     "node": ">=22 <23"
   },
   "scripts": {
+    "registry:check": "node scripts/check-registry.mjs",
     "migrations:check": "node scripts/migrations.mjs check",
     "migrations:sync": "node scripts/migrations.mjs sync",
     "migrations:review": "node scripts/migrations.mjs review",
@@ -23,6 +24,7 @@
     "test:docker": "bash infra/test-docker/run.sh",
     "test:doctor:docker": "bash infra/test-docker-doctor/run.sh",
     "thumbs:docker": "bash infra/test-docker/thumbs.sh",
+    "registry:thumbs:docker": "bash infra/test-docker/thumbs.sh --collection registry",
     "test:docker:cleanup": "docker ps -a --filter \"label=vgpu-test=1\" --format '{{.ID}}' | xargs -r docker rm -f && docker image prune -f --filter \"label=vgpu-test=1\"",
     "generate-lit-cube-snapshot": "pnpm exec esbuild scripts/generate-lit-cube-snapshot.ts --bundle --platform=node --format=esm --external:pngjs --external:webgpu --outfile=packages/adapter-node/dist/generate-lit-cube-snapshot.mjs && node packages/adapter-node/dist/generate-lit-cube-snapshot.mjs",
     "bundle-check": "node scripts/check-bundle-size.mjs --experiences",

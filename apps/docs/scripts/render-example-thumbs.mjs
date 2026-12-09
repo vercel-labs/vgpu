@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,19 +9,21 @@ import { docsRendererPlugins } from './esbuild-wgsl-plugin.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const collection = collections()[args.collection];
+// The registry writes its previews by default (`registry:thumbs`); `--check` and `--preview-dir` say otherwise.
+if (collection.writesByDefault && !args.check && !args.previewDir && !args.proofDir) args.update = true;
 const outDir = args.proofDir ? path.resolve(args.proofDir)
   : args.previewDir ? path.resolve(args.previewDir)
-  : path.join(docsDir, 'public', 'examples');
+  : path.join(docsDir, 'public', collection.publicDir);
 const cacheDir = path.join(docsDir, '.thumbs-cache');
 const rendererEntry = path.join(cacheDir, 'renderers-entry.ts');
 const rendererBundle = path.join(cacheDir, 'renderers.mjs');
 const docsDataEntry = path.join(cacheDir, 'docs-data-entry.ts');
 const docsDataBundle = path.join(cacheDir, 'docs-data.mjs');
 
-const sizes = args.proofDir ? { proof: [160, 90] } : {
-  card: [1280, 720],
-  hero: [1600, 900],
-};
+const cardSizes = { card: [1280, 720] };
+const cardAndHeroSizes = { card: [1280, 720], hero: [1600, 900] };
+const sizesFor = (item) => args.proofDir ? { proof: [160, 90] } : collection.sizesFor(item);
 
 const minLumaVariance = 6;
 const compareOptions = {
@@ -34,25 +37,28 @@ if (args.artifactDir) {
   await rm(args.artifactDir, { recursive: true, force: true });
   await mkdir(args.artifactDir, { recursive: true });
 }
-const { examples } = await loadDocsData();
-const renderers = await loadRenderers(examples.map((example) => example.meta.slug));
+const items = await collection.list();
+const selected = items.filter((item) => !args.only || item.id === args.only);
+if (args.only && selected.length === 0) throw new Error(`Unknown ${collection.noun} '${args.only}'.`);
+const renderers = await loadRenderers(items.map((item) => item.id), selected.map((item) => item.id));
 
 let failures = 0;
 const comparisonSummary = [];
-const selected = examples.filter((example) => !args.only || example.meta.slug === args.only);
-if (args.only && selected.length === 0) throw new Error(`Unknown example slug '${args.only}'.`);
 
 for (const example of selected) {
-  const slug = example.meta.slug;
+  const id = example.id;
+  // Checks and options named after an example are the examples' own: a registry item that shares
+  // a name (`fft-ocean`) gets none of them.
+  const slug = collection.slugChecks ? id : undefined;
   const metaThumb = example.meta.thumb ?? {};
 
-  const selectedSizes = args.fluidSoak && slug === 'fluid' ? { card: sizes.card } : sizes;
+  const selectedSizes = args.fluidSoak && slug === 'fluid' ? { card: sizesFor(example).card } : sizesFor(example);
   for (const [kind, size] of Object.entries(selectedSizes)) {
-    const output = path.join(outDir, `${slug}.${kind}.png`);
+    const output = path.join(outDir, `${id}.${kind}.png`);
     const result = await renderOne(renderers, example, size, metaThumb, output);
     const status = `${result.compare.status}${result.compare.ratio ? ` (${(result.compare.ratio * 100).toFixed(3)}%)` : ''}`;
-    console.log(`- ${slug}.${kind}: ${status}, variance=${result.variance.toFixed(2)}, bytes=${result.bytes}${result.aaMetrics ? `, ${formatAaMetrics(result.aaMetrics)}` : ''}${result.blackHoleMetrics ? `, black-hole=${JSON.stringify(result.blackHoleMetrics)}` : ''}${result.raymarchedFractalMetrics ? `, raymarched-fractal=${JSON.stringify(result.raymarchedFractalMetrics)}` : ''}${result.fftOceanMetrics ? `, fft-ocean=${JSON.stringify(result.fftOceanMetrics)}` : ''}${result.atmosphereMetrics ? `, atmosphere=${JSON.stringify(result.atmosphereMetrics)}` : ''}${result.fluidMetrics ? `, fluid=${JSON.stringify(result.fluidMetrics)}` : ''}${result.fluidState ? `, state=${JSON.stringify(result.fluidState)}` : ''}${result.radianceStats ? `, radiance-cascades=${JSON.stringify(result.radianceStats)}` : ''}`);
-    comparisonSummary.push(`${slug}.${kind}: ${status}, variance=${result.variance.toFixed(2)}`);
+    console.log(`- ${id}.${kind}: ${status}, variance=${result.variance.toFixed(2)}, bytes=${result.bytes}${result.aaMetrics ? `, ${formatAaMetrics(result.aaMetrics)}` : ''}${result.blackHoleMetrics ? `, black-hole=${JSON.stringify(result.blackHoleMetrics)}` : ''}${result.raymarchedFractalMetrics ? `, raymarched-fractal=${JSON.stringify(result.raymarchedFractalMetrics)}` : ''}${result.fftOceanMetrics ? `, fft-ocean=${JSON.stringify(result.fftOceanMetrics)}` : ''}${result.atmosphereMetrics ? `, atmosphere=${JSON.stringify(result.atmosphereMetrics)}` : ''}${result.fluidMetrics ? `, fluid=${JSON.stringify(result.fluidMetrics)}` : ''}${result.fluidState ? `, state=${JSON.stringify(result.fluidState)}` : ''}${result.radianceStats ? `, radiance-cascades=${JSON.stringify(result.radianceStats)}` : ''}`);
+    comparisonSummary.push(`${id}.${kind}: ${status}, variance=${result.variance.toFixed(2)}`);
     if (args.fluidSoak && slug === 'fluid') {
       // State checkpoints are asserted by onStateValidated; the soak image is diagnostic only.
     } else if (args.fluidDrag && slug === 'fluid') {
@@ -66,11 +72,12 @@ if (args.artifactDir) await writeFile(path.join(args.artifactDir, 'summary.txt')
 if ((args.check || !args.update) && failures > 0) process.exitCode = 1;
 
 async function renderOne(renderers, example, size, metaThumb, output) {
-  const slug = example.meta.slug;
+  const id = example.id;
+  const slug = collection.slugChecks ? id : undefined;
   const gpu = await init({ requiredLimits: metaThumb.requiredLimits });
   try {
-    const colorTarget = target(gpu, { size, format: 'rgba8unorm', label: `docs-example-${slug}` });
-    const renderer = renderers[slug];
+    const colorTarget = target(gpu, { size, format: 'rgba8unorm', label: `docs-${collection.name}-${id}` });
+    const renderer = renderers[id];
     const aaModePixels = slug === 'anti-aliasing' ? new Map() : undefined;
     const blackHoleVariantPixels = slug === 'black-hole' ? new Map() : undefined;
     const raymarchedFractalVariantPixels = slug === 'raymarched-fractal' ? new Map() : undefined;
@@ -136,7 +143,7 @@ async function renderOne(renderers, example, size, metaThumb, output) {
     const variance = lumaVariance(pixels);
     const diagnosticMode = args.fluidDrag || args.fluidSoak;
     const requiredVariance = args.proofDir ? 2 : (slug === 'fluid' ? 120 : slug === 'fft-ocean' ? 0.5 : minLumaVariance);
-    if (!diagnosticMode && variance < requiredVariance) throw new Error(`${slug} rendered an empty-looking thumbnail: luma variance ${variance.toFixed(2)} < ${requiredVariance}.`);
+    if (!diagnosticMode && variance < requiredVariance) throw new Error(`${id} rendered an empty-looking thumbnail: luma variance ${variance.toFixed(2)} < ${requiredVariance}.`);
     // Proofs and previews are written as-is: neither is a baseline, so there is nothing to compare.
     const compare = args.proofDir || args.previewDir
       ? (await writePng(output, pixels, size[0], size[1]), { status: args.proofDir ? 'proof' : 'preview', ratio: 0 })
@@ -512,15 +519,20 @@ async function writeAaModePngs(modePixels, size, kind) {
   await Promise.all([...aaModeNames].map(([mode, name]) => writePng(path.join(dir, `${kind}-${name}.png`), modePixels.get(mode), size[0], size[1])));
 }
 
-async function loadRenderers(slugs) {
+async function loadRenderers(allSlugs, slugs) {
   if (slugs.length === 0) return {};
-  if (new Set(slugs).size !== slugs.length) throw new Error('Canonical example slugs contain duplicates.');
+  if (new Set(allSlugs).size !== allSlugs.length) throw new Error(`Canonical ${collection.noun}s contain duplicates.`);
+  for (const slug of allSlugs) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error(`Unsafe canonical ${collection.noun} '${slug}'.`);
+  }
   for (const slug of slugs) {
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error(`Unsafe canonical example slug '${slug}'.`);
+    if (!existsSync(path.join(docsDir, collection.sourceDir, slug, 'render-thumbnail.ts'))) {
+      throw new Error(`${collection.sourceDir}/${slug}/render-thumbnail.ts is missing: ${collection.noun} '${slug}' has no preview renderer.`);
+    }
   }
   await mkdir(cacheDir, { recursive: true });
   const contents = slugs
-    .map((slug, index) => `export { renderThumbnail as renderer_${index} } from '../examples/${slug}/render-thumbnail.ts';`)
+    .map((slug, index) => `export { renderThumbnail as renderer_${index} } from '../${collection.sourceDir}/${slug}/render-thumbnail.ts';`)
     .join('\n');
   await import('node:fs/promises').then(({ writeFile }) => writeFile(rendererEntry, `${contents}\n`));
   await build({
@@ -547,13 +559,61 @@ async function loadRenderers(slugs) {
   }, /** @type {Record<string, Function>} */ ({}));
 }
 
-async function loadDocsData() {
+/**
+ * The collections this script renders. Each says where its items live and where their previews go
+ * (under `public/`), how to list them, which sizes an item gets, and whether the slug-named checks
+ * of the examples apply.
+ */
+function collections() {
+  return {
+    // `examples/<slug>/render-thumbnail.ts` -> `public/examples/<slug>.card.png` and `.hero.png`.
+    examples: {
+      name: 'examples',
+      noun: 'example slug',
+      sourceDir: 'examples',
+      publicDir: 'examples',
+      slugChecks: true,
+      writesByDefault: false,
+      sizesFor: () => cardAndHeroSizes,
+      list: async () => {
+        const { examples } = await loadDocsData(`
+          import { examplesMetadata } from '../lib/examples-metadata';
+          const examples = examplesMetadata.map((meta) => ({ id: meta.slug, meta }));
+          export { examples };
+        `);
+        return examples;
+      },
+    },
+    // `registry/<item>/render-thumbnail.ts` -> `public/registry/<item>.card.png`, and `.hero.png` for a
+    // `kind: 'example'`. The items are the folders of `registry/` with a `meta.ts`.
+    registry: {
+      name: 'registry',
+      noun: 'registry item',
+      sourceDir: 'registry',
+      publicDir: 'registry',
+      slugChecks: false,
+      writesByDefault: true,
+      sizesFor: (item) => (item.meta.kind === 'example' ? cardAndHeroSizes : cardSizes),
+      list: async () => {
+        const names = readdirSync(path.join(docsDir, 'registry'), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && existsSync(path.join(docsDir, 'registry', entry.name, 'meta.ts')))
+          .map((entry) => entry.name)
+          .sort();
+        const imports = names.map((name, index) => `import { meta as meta${index} } from '../registry/${name}/meta.ts';`).join('\n');
+        const { items } = await loadDocsData(`${imports}\nexport const items = [${names.map((name, index) => `{ id: ${JSON.stringify(name)}, meta: meta${index} }`).join(', ')}];`);
+        for (const item of items) {
+          if (item.meta.slug !== item.id) throw new Error(`registry/${item.id}/meta.ts has slug '${item.meta.slug}', which must equal the folder name.`);
+          if (!['example', 'primitive', 'material'].includes(item.meta.kind)) throw new Error(`registry/${item.id}/meta.ts has kind '${item.meta.kind}', expected 'example', 'primitive' or 'material'.`);
+        }
+        return items;
+      },
+    },
+  };
+}
+
+async function loadDocsData(source) {
   await mkdir(cacheDir, { recursive: true });
-  await import('node:fs/promises').then(({ writeFile }) => writeFile(docsDataEntry, `
-    import { examplesMetadata } from '../lib/examples-metadata';
-    const examples = examplesMetadata.map((meta) => ({ meta }));
-    export { examples };
-  `));
+  await import('node:fs/promises').then(({ writeFile }) => writeFile(docsDataEntry, source));
   await build({
     entryPoints: [docsDataEntry],
     outfile: docsDataBundle,
@@ -575,13 +635,15 @@ async function loadDocsData() {
 }
 
 function parseArgs(argv) {
-  const parsed = { update: false, check: false, only: undefined, fluidDrag: false, fluidSoak: false, proofDir: undefined, previewDir: undefined, artifactDir: undefined };
+  const parsed = { collection: 'examples', update: false, check: false, only: undefined, fluidDrag: false, fluidSoak: false, proofDir: undefined, previewDir: undefined, artifactDir: undefined };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--') continue;
     else if (arg === '--update') parsed.update = true;
     else if (arg === '--check') parsed.check = true;
     else if (arg === '--only') parsed.only = argv[++i];
+    // Which set of items to render: `examples` (the default) or the shader `registry`.
+    else if (arg === '--collection') parsed.collection = argv[++i];
     else if (arg === '--fluid-drag') parsed.fluidDrag = true;
     else if (arg === '--fluid-soak') parsed.fluidSoak = true;
     else if (arg === '--proof-dir') parsed.proofDir = argv[++i];
@@ -590,6 +652,8 @@ function parseArgs(argv) {
     else if (arg === '--artifact-dir') parsed.artifactDir = path.resolve(argv[++i]);
     else throw new Error(`Unknown argument '${arg}'.`);
   }
+  if (!['examples', 'registry'].includes(parsed.collection)) throw new Error(`Unknown collection '${parsed.collection}': use 'examples' or 'registry'.`);
+  if (parsed.collection === 'registry' && (parsed.fluidDrag || parsed.fluidSoak)) throw new Error('--fluid-drag and --fluid-soak are only for the examples collection.');
   if (parsed.proofDir && parsed.artifactDir) throw new Error('--artifact-dir is only valid for baseline comparison.');
   if (parsed.proofDir && (parsed.update || parsed.check)) throw new Error('--proof-dir cannot be combined with --update/--check.');
   if (parsed.previewDir && (parsed.proofDir || parsed.update || parsed.check || parsed.artifactDir)) throw new Error('--preview-dir cannot be combined with --proof-dir, --update, --check or --artifact-dir.');
