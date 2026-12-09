@@ -1,4 +1,5 @@
 import type * as PageTree from "fumadocs-core/page-tree";
+import Image from "next/image";
 // TGEIST-09b: verbatim data source (TGEIST-07), unmodified -- this file only
 // projects it into a synthetic fumadocs page tree so `/examples` can reuse
 // the same `DocsLayout`/sidebar chrome as `/docs`, replicating the old
@@ -11,17 +12,18 @@ import { examplesMetadata } from "@/lib/examples-metadata";
 
 function ExampleSidebarThumb({ thumbnail }: { thumbnail?: string }) {
   if (thumbnail) {
-    // eslint-disable-next-line @next/next/no-img-element -- sidebar icon
-    // slot, not a Next-optimized hero image; also unauthenticated static
-    // asset so no benefit from next/image here.
+    // The thumbnail is the full 1280x720 card PNG (up to ~1.3 MB each), shown
+    // here at 20px. next/image serves a 32/48px AVIF instead (well under 1 KB),
+    // so the sidebar no longer competes with the card grid for bandwidth.
     return (
-      <img
+      <Image
         alt=""
         className="size-5 shrink-0 rounded-sm object-cover"
-        decoding="async"
         fetchPriority="low"
+        height={20}
         loading="lazy"
         src={thumbnail}
+        width={20}
       />
     );
   }
