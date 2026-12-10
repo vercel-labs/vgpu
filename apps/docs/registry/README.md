@@ -11,6 +11,60 @@ An item's `kind` in `meta.ts` is `primitive` (a reusable building block, describ
 `realistic-ocean`) or `material` (reserved for a later kind of item; none exists yet).
 `pnpm registry:check` rejects any other `kind` and any `slug` that is not the folder name.
 
+The gallery examples in `apps/docs/examples/` are items of the same system. Both folders are listed
+in one catalogue, `apps/docs/lib/catalogue.ts`. A `slug` is unique within its kind, so an example and
+a primitive may both be `fft-ocean`. The family of an item (`water`, `sky`, `post`, `noise`,
+`geometry`, `input`) is its `category`, whatever its kind.
+
+## The metadata of an item
+
+`meta.ts` exports `meta`, typed with `as const satisfies PrimitiveItemMeta` (or `ExampleItemMeta`)
+from `apps/docs/lib/item-meta.ts`, so a wrong or missing field fails `pnpm typecheck`.
+`category` is one of the values of `itemCategories` in that file.
+
+| Field | Primitive | What it holds |
+| --- | --- | --- |
+| `slug`, `title`, `kind`, `description` | required | The folder name, a display name, `'primitive'`, and what the item draws and exports. |
+| `category` | required | The family, from `itemCategories`. |
+| `dependencies` | required | The npm packages the installed files import, without versions (`['vgpu']`; `[]` when none). |
+| `files` | required | The item's files by role (below). |
+| `sources` | required | The papers or talks it follows: `title`, `authors`, `year`, and `url` or `doi`. |
+| `derivation` | required | `equations` in the convention of the code; `extractedFrom` names the repository folder it was extracted from, when it was. |
+| `licence`, `provenance` | required | The licence, and where the code and the maths came from. |
+| `frameMs` | required | Measured milliseconds per frame, `null` when not measured; the machine and the date go in a comment. |
+| `uses` | optional | The primitives the installed files import (next section). |
+| `thumb` | optional | What the preview needs to show the item over time. |
+| `otherCostsMs` | optional | Other measured times, named by what they time (`null` when not measured). |
+
+An example in this folder needs `slug`, `title`, `description`, `kind` and `files`; the rest is
+optional. A gallery example's `meta.ts` has no `kind` (its folder gives it) and also lists `tags` and
+`capabilities`.
+
+`files` has one key per role: `wgsl` (the shared WGSL), `passes`, `typescript`, `demo`, `page` and
+`tests`. The roles `wgsl`, `passes` and `typescript` are installed with the item; `demo`, `page` and
+`tests` are not. A file with no role is installed, except `meta.ts`, `render-thumbnail.ts`,
+`page.tsx`, `demo/**` and `*.test.ts`.
+
+A new registry folder must also be added to `apps/docs/lib/registry-slugs.ts`, under its kind.
+
+## Using another item
+
+`uses` lists the primitives that the installed files of an item import. Installing an item will copy
+them too (not built yet). The import rule:
+
+- An installed file imports packages, files of its own folder, and the primitives in `uses`. It
+  imports nothing else from the repository.
+- A demo, a page, a test or `render-thumbnail.ts` may also import any primitive, and the folder named
+  in `derivation.extractedFrom`. It never imports another example.
+- Every primitive in `uses` is imported by at least one installed file.
+- `uses` names primitives only, and no primitive reaches itself through `uses`.
+- `dependencies` is exactly the set of packages the installed files import (`vgpu/node` counts as
+  `vgpu`; `node:` modules do not count).
+
+Gallery examples declare no `uses` yet. Their own import check, `apps/docs/scripts/check-example-imports.mjs`,
+still applies, and `pnpm registry:check` also verifies that none of their installed files imports
+another item.
+
 ## Rules every item follows
 
 1. **No resources in the shared WGSL.** A file that exports functions or structs declares no
@@ -107,4 +161,16 @@ and committed: the page never runs a shader to show one, and a docs build render
 
 ## Checking an item
 
-`pnpm registry:check [item] [--demo <dir>]` checks the shared WGSL, the README, `meta.ts`, the preview files and the tests of one item, or of all.
+`pnpm registry:check [item] [--demo <dir>]` checks one item, or all of them. For each item:
+
+- the shared WGSL declares no resources or entry points;
+- `README.md` is at most 40 lines and has `## Use`, `## Keep in mind` and `## Check`;
+- `meta.ts` has a `slug` equal to the folder name and a valid `kind`;
+- `render-thumbnail.ts` and the committed preview pictures exist;
+- the imports follow `uses`, and `dependencies` equals the packages the installed files import;
+- the tests pass.
+
+Every run also checks the catalogue: each registry folder is listed in `lib/registry-slugs.ts` under
+its kind and nothing else is, every slug in `uses` names a primitive, and `uses` has no cycle. A run
+over all items also checks that no gallery example imports another item from an installed file.
+`--demo <dir>` also runs each item's `demo/render.ts` into `<dir>`.

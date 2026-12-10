@@ -1,10 +1,14 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
 /** Registry record of the Gerstner waves primitive. */
 export const meta = {
   slug: 'gerstner-waves',
   title: 'Gerstner waves',
   kind: 'primitive',
+  category: 'water',
   description:
     'Sum-of-Gerstner-waves ocean surface: displaced position and analytic normal for any point of the horizontal plane. WGSL structs and functions with no uniforms, plus the same formula in TypeScript.',
+  dependencies: [],
   files: {
     wgsl: 'gerstner.wgsl',
     typescript: 'gerstner.ts',
@@ -12,13 +16,15 @@ export const meta = {
     // The page (`/preview/primitives/gerstner-waves`) and the card draw the same view.
     page: ['page.tsx', 'demo/height-view.ts', 'demo/height-view.wgsl'],
   },
-  paper: {
-    title: 'A Simple Model of Ocean Waves',
-    authors: ['Alain Fournier', 'William T. Reeves'],
-    year: 1986,
-    venue: 'SIGGRAPH Computer Graphics 20(4)',
-    doi: 'https://doi.org/10.1145/15886.15894',
-  },
+  sources: [
+    {
+      title: 'A Simple Model of Ocean Waves',
+      authors: ['Alain Fournier', 'William T. Reeves'],
+      year: 1986,
+      venue: 'SIGGRAPH Computer Graphics 20(4)',
+      doi: 'https://doi.org/10.1145/15886.15894',
+    },
+  ],
   derivation: {
     // Written from the equations; no existing implementation was consulted.
     equations: [
@@ -38,4 +44,4 @@ export const meta = {
   // Median over 120 frames, 256 x 256 particles at 1280 x 720 (`demo/render.ts`), wall-clock
   // around encode and `gpu.settled()`, Apple M5 Max (Metal), measured 2026-12-01.
   frameMs: 0.498 as number | null,
-} as const;
+} as const satisfies PrimitiveItemMeta;

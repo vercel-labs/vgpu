@@ -1,3 +1,5 @@
+import type { ExampleItemMeta } from '../../lib/item-meta';
+
 /** Registry record of the realistic ocean example. */
 export const meta = {
   slug: 'realistic-ocean',
@@ -7,6 +9,7 @@ export const meta = {
   uses: ['fft-ocean', 'jacobian-foam', 'microfacet-water', 'sky-view-lut', 'raymarched-cloud-layer', 'pyramid-bloom'],
   description:
     'Open sea to the horizon at golden hour under ray-marched cumulus (raymarched-cloud-layer), from the water items of the registry and the glue they lack: three fft-ocean cascades (1000, 120 and 15 m) plus a micro octave of the smallest field for centimetre ripples, the small ones faded slowly (4 to 32 texels) so the sun keeps its sparkle far out, the slope variance they no longer draw widening the glitter (fftOceanCascadesLostVariance, microfacetWaterFilteredRoughness) and a sky reflection from an early-faded mean normal blurred by what it leaves out, a turquoise subsurface glow through backlit sharp crests, jacobian-foam whitecaps worn into wind-stretched lace with a bubble halo, high thin clouds in the sky (behind the cumulus) and its reflection, horizon haze, an exposure that follows the light of the sun and sky, pyramid bloom, a colour grade and Hill\'s ACES fit.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'realistic-ocean.wgsl',
     passes: ['passes/sky.wgsl', 'passes/water.wgsl', 'passes/tonemap.wgsl'],
@@ -40,4 +43,4 @@ export const meta = {
   frameMs: 4.9 as number | null,
   // The preview (`render-thumbnail.ts`) is the hero view after 6 simulated seconds: the foam needs 360 frames of history.
   thumb: { warmupFrames: 360 },
-} as const;
+} as const satisfies ExampleItemMeta;

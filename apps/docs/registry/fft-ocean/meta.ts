@@ -1,3 +1,5 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
 /** Registry record of the FFT ocean primitive. */
 export const meta = {
   slug: 'fft-ocean',
@@ -6,6 +8,7 @@ export const meta = {
   category: 'water',
   description:
     'A 256 x 256 ocean displacement field from a Phillips spectrum and an inverse FFT, computed in the experience\'s own frame and baked to an rgba16float texture that repeats; or three such fields of different patch size (wave cascades), each carrying one band of wave numbers, added in the shader for short waves near the camera. WGSL functions that sample the field for displaced position, normal and foam with no bindings, the slope variance of each field (CPU, from its spectrum) and the part of it a shader no longer draws (for the roughness of the glitter), internal compute and bake passes, and TypeScript that creates the buffers, encodes the passes and, on request, reads the field to the CPU at a low rate so TypeScript can ask for the water height and normal at a world point.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'fft-ocean.wgsl',
     passes: [
@@ -23,13 +26,15 @@ export const meta = {
     page: ['page.tsx', 'demo/height-view.ts', 'demo/height-view.wgsl'],
     tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'cascades-continuity.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'lost-variance-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
   },
-  paper: {
-    title: 'Simulating Ocean Water',
-    authors: ['Jerry Tessendorf'],
-    year: 2004,
-    venue: 'SIGGRAPH course notes (2001, reissued 2004)',
-    url: 'https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf',
-  },
+  sources: [
+    {
+      title: 'Simulating Ocean Water',
+      authors: ['Jerry Tessendorf'],
+      year: 2004,
+      venue: 'SIGGRAPH course notes (2001, reissued 2004)',
+      url: 'https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf',
+    },
+  ],
   derivation: {
     // Extracted from this repository's own example, not written from the paper alone. N = 256, g = 9.81,
     // cell (x, z) has wave vector k = 2 pi (x - N/2, z - N/2) / patchSize.
@@ -79,5 +84,5 @@ export const meta = {
   //    reference at the true time): rms 0.0089 m, 0.32% of the sea's rms height (2.78 m); worst 0.0436 m, 1.57%.
   //    Against the surface the shader draws (`fftOceanSample` positions at 1024 grid probes and the 8 texels with
   //    the lowest Jacobian, lowest 0.763): worst height error 2.2 um.
-  readMs: { idle: 0.298, afterSubmit: 0.389 } as { idle: number | null; afterSubmit: number | null },
-} as const;
+  otherCostsMs: { readIdle: 0.298, readAfterSubmit: 0.389 },
+} as const satisfies PrimitiveItemMeta;
