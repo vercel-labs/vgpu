@@ -1,3 +1,5 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
 /** Registry record of the sky-view LUT atmosphere primitive. */
 export const meta = {
   slug: 'sky-view-lut',
@@ -6,6 +8,7 @@ export const meta = {
   category: 'sky',
   description:
     'A physically based clear sky for an observer near the ground: the colour of the sky in any direction, the sun disc, the sunlight that reaches the observer, a cheap sky ambient and a not-physical blend of a distant surface into the sky above the horizon, for any sun direction from day to twilight. WGSL functions that read three lookup tables with no bindings, internal render and compute passes that bake the tables, and TypeScript that creates them and encodes only the passes that are out of date into the experience\'s own frame.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'sky-view-lut.wgsl',
     passes: ['passes/transmittance-lut.wgsl', 'passes/multiscatter-lut.wgsl', 'passes/sky-view-lut.wgsl'],
@@ -15,13 +18,15 @@ export const meta = {
     page: ['page.tsx', 'demo/sky-view.ts', 'demo/picture.ts', 'demo/sky.wgsl'],
     tests: ['sky-view-lut.test.ts', 'gpu.test.ts', 'reference.ts', 'sample-probe.wgsl'],
   },
-  paper: {
-    title: 'A Scalable and Production Ready Sky and Atmosphere Rendering Technique',
-    authors: ['Sebastien Hillaire'],
-    year: 2020,
-    venue: 'EGSR 2020 (Computer Graphics Forum)',
-    url: 'https://sebh.github.io/publications/egsr2020.pdf',
-  },
+  sources: [
+    {
+      title: 'A Scalable and Production Ready Sky and Atmosphere Rendering Technique',
+      authors: ['Sebastien Hillaire'],
+      year: 2020,
+      venue: 'EGSR 2020 (Computer Graphics Forum)',
+      url: 'https://sebh.github.io/publications/egsr2020.pdf',
+    },
+  ],
   derivation: {
     // Extracted from this repository's own example, not written from the paper alone. Kilometres, planet
     // centre at the origin, observer at (0, groundRadius + altitude / 1000, 0); the caller works in metres, y up.
@@ -44,4 +49,4 @@ export const meta = {
   // Median of 120 frames of `encode` when only the sun moves (one 192 x 108 sky-view pass), wall-clock around
   // encode and `gpu.settled()` (`demo/render.ts`), Apple M5 Max (Metal, macOS 27.2.1), measured 2026-12-02.
   frameMs: 0.583 as number | null,
-} as const;
+} as const satisfies PrimitiveItemMeta;
