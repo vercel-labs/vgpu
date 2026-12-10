@@ -1,8 +1,10 @@
 import {
+  bundle,
   draw,
   effect,
   sampler,
   target,
+  type Bundle,
   type Frame,
   type Gpu,
   type Surface,
@@ -86,7 +88,10 @@ export type PictureCorners = readonly [
 ];
 
 export interface PrismStage {
-  /** Settles once the wall textures and reflections are ready to draw. */
+  /**
+   * Settles once the wall textures and reflections are loaded and every
+   * pipeline is compiled, so the first frame does not stall on either.
+   */
   readonly ready: Promise<void>;
   /** Where on the canvas the prism is framed, as the hero frames its own. */
   setViewport(viewport: NormalizedViewport | undefined): void;
@@ -142,13 +147,10 @@ export function createPrismStage(
     depth: false,
     label: `${label}.shadow`,
   });
-  const snowWall = draw(gpu, {
-    shader: snowWallWgsl,
-    vertices: 6,
-    cull: "back",
-    depth: false,
-    label: `${label}.snow-wall`,
-  });
+  // The snowfield is an option, not the default: its pipeline is only built
+  // if it is asked for, and the wall stands in until it has compiled.
+  let snowWall: typeof wall | undefined;
+  let snowWallReady = false;
   const snowUniform = {
     viewProjection: runtime.view.viewProjection,
     cameraPosition: runtime.view.position,
@@ -188,6 +190,11 @@ export function createPrismStage(
   const ready = Promise.all([
     loadLightAssetTextures(gpu),
     prepareRuntimeEnvironment(runtime),
+    wall.compile(scene),
+    shadow.compile(scene),
+    portal.compile(scene),
+    glassAccent.compile(scene),
+    present.compile(surface),
   ]).then(([loaded]) => {
     if (disposed) {
       destroyLightAssetTextures(loaded);
@@ -220,15 +227,37 @@ export function createPrismStage(
   let dark = false;
   let backdropKind: PrismBackdrop = "wall";
 
-  const drawScene = (pass: { draw(item: typeof wall): void }): void => {
-    if (!dark) {
-      if (backdropKind === "wall") pass.draw(wall);
-      if (backdropKind === "snow") pass.draw(snowWall);
-      pass.draw(shadow);
+  // What the scene pass draws depends only on the theme and the backdrop, so
+  // each combination is recorded once and replayed. A recording holds the
+  // targets it was made with: all of them are dropped when one is resized.
+  const recordings = new Map<string, Bundle>();
+  const pictureSize: [number, number] = [0, 0];
+  const backdropNow = (): PrismBackdrop =>
+    backdropKind === "snow" && !snowWallReady ? "wall" : backdropKind;
+  const recordScene = (shown: PrismBackdrop): Bundle =>
+    bundle(
+      gpu,
+      { target: scene, label: `${label}.scene-bundle` },
+      (recorded) => {
+        if (!dark) {
+          if (shown === "wall") recorded.draw(wall);
+          if (shown === "snow" && snowWall) recorded.draw(snowWall);
+          recorded.draw(shadow);
+        }
+        recorded.draw(portal);
+        // The edge highlights belong to the lit room.
+        if (!dark) recorded.draw(glassAccent);
+      }
+    );
+  const drawScene = (pass: { bundles(recorded: Bundle): void }): void => {
+    const shown = backdropNow();
+    const key = dark ? "dark" : shown;
+    let recorded = recordings.get(key);
+    if (!recorded) {
+      recorded = recordScene(shown);
+      recordings.set(key, recorded);
     }
-    pass.draw(portal);
-    // The edge highlights belong to the lit room.
-    if (!dark) pass.draw(glassAccent);
+    pass.bundles(recorded);
   };
 
   return {
@@ -254,6 +283,15 @@ export function createPrismStage(
         size[0] = width;
         size[1] = height;
         scene.resize([width, height]);
+        recordings.clear();
+      }
+      if (
+        picture.size[0] !== pictureSize[0] ||
+        picture.size[1] !== pictureSize[1]
+      ) {
+        pictureSize[0] = picture.size[0];
+        pictureSize[1] = picture.size[1];
+        recordings.clear();
       }
       resizeRuntime(runtime, surface.size);
 
@@ -272,7 +310,7 @@ export function createPrismStage(
         debugEnvironment: studio.texture,
         environmentSampler: runtime.environmentSampler,
       };
-      if (!dark && backdropKind === "snow") {
+      if (!dark && snowWall && backdropNow() === "snow") {
         snowUniform.viewProjection = viewProjection;
         snowUniform.cameraPosition = runtime.view.position;
         snowUniform.wallHalfExtent = runtimeWallExtent(runtime);
@@ -317,6 +355,18 @@ export function createPrismStage(
     },
     setBackdrop(next) {
       backdropKind = next;
+      if (next !== "snow" || snowWall) return;
+      const created = draw(gpu, {
+        shader: snowWallWgsl,
+        vertices: 6,
+        cull: "back",
+        depth: false,
+        label: `${label}.snow-wall`,
+      });
+      snowWall = created;
+      void created.compile(scene).then(() => {
+        snowWallReady = true;
+      });
     },
     dispose() {
       if (disposed) return;

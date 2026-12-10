@@ -1,4 +1,5 @@
 import {
+  bundle,
   draw,
   effect,
   frame,
@@ -215,11 +216,6 @@ const PARAMS = {
    */
   glitterSpeed: [0.2, 0.9] as const,
   themeEase: 2.2,
-  /** Width of the rounded glass edge, in world units. */
-  bevelWidth: 0.055,
-  /** Kept subtle on purpose: the rim bends and fringes, the interior does not. */
-  refraction: 0.007,
-  dispersion: 0.14,
   /** Half width, height, half depth and floor of the snowfall volume, in world units. */
   snowVolume: [1.5, 1.9, 1.1, 0.12] as const,
 };
@@ -681,11 +677,8 @@ export async function createSnowGlobe(
       cornerC: corners[2],
       resolution,
       radius: 0,
-      bevel: 0,
       night: 0,
       time: 0,
-      refraction: PARAMS.refraction,
-      dispersion: PARAMS.dispersion,
       blur: PARAMS.focusBlur,
       tone: glassTone,
       bloom: 0,
@@ -732,9 +725,28 @@ export async function createSnowGlobe(
       clear: [0, 0, 0, 0] as [number, number, number, number],
       timer: noSpan,
     };
+    // The scene pass issues the same four draws every frame, so they are
+    // recorded once and replayed. A recording holds the target it was made for
+    // and the draws it was made from: it is dropped when either is replaced.
+    let sceneBundle: ReturnType<typeof bundle> | undefined;
     const drawScene = (pass: {
       draw(item: typeof snowDraw | typeof sceneDraw): void;
+      bundles(recorded: NonNullable<typeof sceneBundle>): void;
     }): void => {
+      if (skip.size === 0) {
+        sceneBundle ??= bundle(
+          gpu,
+          { target: sceneTarget, label: 'snow-globe-scene-bundle' },
+          (recorded) => {
+            recorded.draw(sceneDraw);
+            recorded.draw(needleDraw);
+            recorded.draw(smokeDraw);
+            recorded.draw(snowDraw);
+          },
+        );
+        pass.bundles(sceneBundle);
+        return;
+      }
       if (!skip.has('mesh')) {
         pass.draw(sceneDraw);
         pass.draw(needleDraw);
@@ -758,6 +770,7 @@ export async function createSnowGlobe(
         globeSize[1] = height;
         sceneTarget.resize([width, height]);
         globeTarget.resize([width, height]);
+        sceneBundle = undefined;
         // A resize replaces the target's textures. Bindings made with the
         // target itself follow it; this one names a single attachment.
         glass.set({ focus: sceneTarget.colors[1] });
@@ -820,7 +833,6 @@ export async function createSnowGlobe(
         ) /
         (centers[1][0] - centers[0][0]);
       glassUniform.radius = manifest.glass.cornerRadius * scale;
-      glassUniform.bevel = PARAMS.bevelWidth * scale;
       glassUniform.night = night;
       glassUniform.time = time;
       glassTone[0] = tone[0];
@@ -1010,14 +1022,6 @@ export async function createSnowGlobe(
       // The device takes the surface, targets, buffers and pipelines with it.
       gpu.dispose();
     };
-    // The stage draws nothing until its wall and reflections are ready.
-    void stage.ready.then(
-      () => renderOnce(),
-      (error: unknown) => {
-        if (disposed) return;
-        console.error('Holiday hero could not prepare its prism', error);
-      },
-    );
     void gpu.lost.then(() => {
       stop();
       disposed = true;
@@ -1037,9 +1041,19 @@ export async function createSnowGlobe(
       .then((parts) => {
         if (disposed) return;
         addLight(secondLight, parts);
-        ({ scene: sceneDraw, needle: needleDraw } = buildDraws());
-        bothLoaded = true;
-        applyTheme();
+        const rebuilt = buildDraws();
+        // Compiled before they are swapped in, so the swap frame does not hitch.
+        return Promise.all([
+          rebuilt.scene.compile(sceneTarget),
+          rebuilt.needle.compile(sceneTarget),
+        ]).then(() => {
+          if (disposed) return;
+          sceneDraw = rebuilt.scene;
+          needleDraw = rebuilt.needle;
+          sceneBundle = undefined;
+          bothLoaded = true;
+          applyTheme();
+        });
       })
       .catch((error: unknown) => {
         if (disposed || options.signal?.aborted) return;
@@ -1047,6 +1061,23 @@ export async function createSnowGlobe(
         // eslint-disable-next-line no-console -- surfaced for the prototype.
         console.error('Snow globe could not load its other theme', error);
       });
+
+    // Every pipeline is compiled against the target it draws into before the
+    // first frame, so that frame does not stall on shader compilation.
+    await Promise.all([
+      sceneDraw.compile(sceneTarget),
+      needleDraw.compile(sceneTarget),
+      smokeDraw.compile(sceneTarget),
+      snowDraw.compile(sceneTarget),
+      bloomThreshold.compile(glowA),
+      ...bloomBlurs.map((blur) => blur.pass.compile(blur.output)),
+      glass.compile(globeTarget),
+      stage.ready,
+    ]);
+    if (disposed || options.signal?.aborted) {
+      dispose();
+      return null;
+    }
 
     start();
     // Whether or not the loop runs, the first frame is always drawn.

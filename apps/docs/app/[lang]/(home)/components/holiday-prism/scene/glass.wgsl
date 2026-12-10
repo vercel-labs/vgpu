@@ -9,14 +9,10 @@ struct Glass {
   cornerB: vec2f,
   cornerC: vec2f,
   resolution: vec2f,
-  // Corner radius and bevel width, in the same units as the corners.
+  // Corner radius, in the same units as the corners.
   radius: f32,
-  bevel: f32,
   night: f32,
   time: f32,
-  // How far the bevel bends the scene, and how far the color channels split.
-  refraction: f32,
-  dispersion: f32,
   // Largest depth-of-field blur radius, in the same units as the corners.
   blur: f32,
   // How much of the blurred highlights is added back.
@@ -37,29 +33,6 @@ fn hash2(p: vec2f) -> f32 {
   let q = fract(p * vec2f(0.1031, 0.1030));
   let r = q + dot(q, q.yx + 33.33);
   return fract((r.x + r.y) * r.x);
-}
-
-// Signed distance to a triangle (Inigo Quilez), negative inside.
-fn sdTriangle(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> f32 {
-  let e0 = b - a;
-  let e1 = c - b;
-  let e2 = a - c;
-  let v0 = p - a;
-  let v1 = p - b;
-  let v2 = p - c;
-  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
-  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
-  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
-  let s = sign(e0.x * e2.y - e0.y * e2.x);
-  let d0 = vec2f(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x));
-  let d1 = vec2f(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x));
-  let d2 = vec2f(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x));
-  let d = min(min(d0, d1), d2);
-  return -sqrt(d.x) * sign(d.y);
-}
-
-fn glassDistance(p: vec2f) -> f32 {
-  return sdTriangle(p, glass.cornerA, glass.cornerB, glass.cornerC) - glass.radius;
 }
 
 fn sky(p: vec2f, uv: vec2f) -> vec3f {
@@ -160,7 +133,6 @@ fn grade(color: vec3f, night: f32) -> vec3f {
 fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let aspect = glass.resolution.x / glass.resolution.y;
   let p = vec2f(uv.x * aspect, uv.y);
-  let d = glassDistance(p);
   var color = interior(uv, p);
   let night = glass.night;
   color += textureSampleLevel(glow, sceneSampler, uv, 0.0).rgb * glass.bloom;
