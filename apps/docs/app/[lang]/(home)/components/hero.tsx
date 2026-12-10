@@ -11,14 +11,10 @@ import { PrismBackground } from "./prism-background/prism-background";
 import "../hero-glass-button.css";
 import "../hero-theme.css";
 
-/**
- * Swaps the prism for its holiday edition. Turned on for the season and off
- * again afterwards.
- */
-const HOLIDAY_HERO = true;
-
 interface HeroProps {
   readonly canvasEnabled: boolean;
+  /** Swaps the prism for its holiday edition. Set by the `holiday-hero` flag. */
+  readonly holiday: boolean;
 }
 
 /**
@@ -27,8 +23,8 @@ interface HeroProps {
  * The prism scene is a client-owned WebGPU background. The rest of the hero
  * stays server-rendered and layered above it.
  */
-export function Hero({ canvasEnabled }: HeroProps) {
-  if (canvasEnabled && HOLIDAY_HERO) {
+export function Hero({ canvasEnabled, holiday }: HeroProps) {
+  if (canvasEnabled && holiday) {
     preload("/hero/holiday/scene.bin", {
       as: "fetch",
       crossOrigin: "anonymous",
@@ -50,7 +46,7 @@ export function Hero({ canvasEnabled }: HeroProps) {
         className="relative -mt-16 min-h-svh overflow-hidden min-[768px]:h-svh min-[768px]:max-h-[80em] min-[768px]:min-h-0"
       >
         <ThemeShortcut />
-        {HOLIDAY_HERO ? (
+        {holiday ? (
           <HolidayPrism enabled={canvasEnabled} />
         ) : (
           <PrismBackground enabled={canvasEnabled} />
