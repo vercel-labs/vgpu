@@ -68,10 +68,14 @@ afterAll(() => {
 
 let mathTests = 0;
 
-/** Registers a test that needs the native adapter; without one it is skipped with a message that counts them. */
-function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout?: number): void {
+/**
+ * Registers a test that needs the native adapter; without one it is skipped with a message that counts them.
+ * With `skipOnLlvmpipe`, the test is also skipped on llvmpipe (the software adapter of the docker-gpu job of CI),
+ * with that reason in its name.
+ */
+function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout?: number, skipOnLlvmpipe?: string): void {
   mathTests++;
-  it(name, async (context) => {
+  it(skipOnLlvmpipe ? `${name} [skipped on llvmpipe: ${skipOnLlvmpipe}]` : name, async (context) => {
     if (!gpu && process.env.VGPU_DOCKER_TEST) {
       // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
       throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
@@ -81,6 +85,7 @@ function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout?: n
         `native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the ${mathTests} maths tests of this file (field vs CPU reference, seekable, deterministic, mean, set, direction of travel, sample, Jacobian) were skipped, not run`,
       );
     }
+    if (skipOnLlvmpipe && /llvmpipe/i.test(gpu!.adapter.name)) context.skip(`llvmpipe: ${skipOnLlvmpipe}`);
     await body(gpu!);
   }, timeout);
 }
@@ -779,6 +784,7 @@ describe('the CPU reader against the CPU reference', () => {
       }
     },
     120_000,
+    'paced in real time, its worst error measured 3.84% and then 13.15% of the sea rms in two runs',
   );
 
   mathTest('wraps every patchSize, and `normalAt` is a unit vector within 0.05 of the reference normal', async (g) => {
