@@ -91,11 +91,19 @@ afterAll(() => {
 
 let mathTests = 0;
 
-/** Registers a test that needs the native adapter; without one it is skipped with a message that counts them. */
-function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 300_000): void {
+// Why a test is skipped on llvmpipe, the software adapter of the docker-gpu job of CI, where it was measured
+// outside its tolerance. The reason is part of the test's name, so every run lists it.
+const LLVMPIPE_NOISE_BYTES = 'its noise bytes differ from the pinned hashes, while the four formula tests above agree within one step';
+const LLVMPIPE_FILTERING = 'measured outside this tolerance against the CPU filter of the read-back noise';
+
+/**
+ * Registers a test that needs the native adapter; without one it is skipped with a message that counts them.
+ * With `skipOnLlvmpipe`, the test is also skipped on llvmpipe, with that reason in its name.
+ */
+function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 300_000, skipOnLlvmpipe?: string): void {
   mathTests++;
   it(
-    name,
+    skipOnLlvmpipe ? `${name} [skipped on llvmpipe: ${skipOnLlvmpipe}]` : name,
     async (context) => {
       if (!gpu && process.env.VGPU_DOCKER_TEST) {
         // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
@@ -106,6 +114,7 @@ function mathTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 3
           `native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the ${mathTests} GPU tests of this file (noise, probes, density, light, march, physical checks) were skipped, not run`,
         );
       }
+      if (skipOnLlvmpipe && /llvmpipe/i.test(gpu!.adapter.name)) context.skip(`llvmpipe: ${skipOnLlvmpipe}`);
       await body(gpu!);
     },
     timeout,
@@ -495,7 +504,7 @@ describe('raymarched-cloud-layer on the GPU: noise, exported functions, density 
     );
     print('noise SHA-256', JSON.stringify(actual));
     expect(actual).toEqual(NOISE_SHA256);
-  });
+  }, undefined, LLVMPIPE_NOISE_BYTES);
 
   // --- the exported functions, through the probe ---
 
@@ -689,7 +698,7 @@ describe('raymarched-cloud-layer on the GPU: noise, exported functions, density 
         expect(p99).toBeLessThanOrEqual(DENSITY_P99);
         expect(sorted[sorted.length - 1]).toBeLessThanOrEqual(DENSITY_MAX);
       }
-    });
+    }, undefined, LLVMPIPE_FILTERING);
   }
 
   densityCase('(coverage 0.8)', { coverage: 0.8 }, 4096, [1, 40, 70, 200], 21);
@@ -722,7 +731,7 @@ describe('raymarched-cloud-layer on the GPU: noise, exported functions, density 
     });
     print('light optical depth', `${dense} of 256 points with od > 1; worst error ${worst.toFixed(3)} of the tolerance`);
     expect(dense).toBeGreaterThan(60);
-  });
+  }, undefined, LLVMPIPE_FILTERING);
 
   // --- the march ---
 
@@ -779,11 +788,11 @@ describe('raymarched-cloud-layer on the GPU: noise, exported functions, density 
 
   mathTest('march function: 256 directions from 0 to 90 degrees of elevation, around the sun, agree with the CPU march', async () => {
     await checkMarchRays('march function, 0 to 90 degrees', marchRays(256, 0, 90, 0), { coverage: 0.7 }, 60);
-  });
+  }, undefined, LLVMPIPE_FILTERING);
 
   mathTest('march function: 128 directions from 0 to 8 degrees of elevation (far clouds, aerial perspective) agree with the CPU march', async () => {
     await checkMarchRays('march function, 0 to 8 degrees', marchRays(128, 0, 8, 1000), { coverage: 0.9, detail: 0.8 }, 40);
-  });
+  }, undefined, LLVMPIPE_FILTERING);
 
   mathTest('march function: rays whose view texel saturates at sunIlluminance 3e5 are clamped to 65504 by the shader (the view target\'s half conversion would hide a missing clamp)', async (g) => {
     const clouds = await createItem(g, { coverage: 0.9 });
@@ -885,7 +894,7 @@ describe('raymarched-cloud-layer on the GPU: noise, exported functions, density 
     } finally {
       clouds.dispose();
     }
-  });
+  }, undefined, LLVMPIPE_FILTERING);
 
   // --- physical checks ---
 

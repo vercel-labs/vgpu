@@ -148,8 +148,14 @@ and committed: the page never runs a shader to show one, and a docs build render
   `-- --check` (compare with the committed pictures, change nothing) or `-- --preview-dir <dir>`
   (write the pictures to <dir> instead, to look at them). It is the script of the examples'
   thumbnails, pointed at this folder.
-- The committed files come from the CI container, not from your GPU: run `pnpm registry:thumbs:docker`
-  (`-- --check` to compare) and commit the result. A native render is only for looking.
+- The committed files come from the CI container, not from your GPU. The `docker-gpu` job of CI
+  compares every preview (`-- --check`) and uploads the artifact `registry-thumb-comparison`, which
+  holds `<item>.<size>.actual.png` for every preview and a `.diff.png` for each one that differs. To
+  add or update a preview without Docker: push, download the artifact
+  (`gh run download <run-id> -n registry-thumb-comparison -D <dir>`), copy each `.actual.png` over
+  `apps/docs/public/registry/<item>.<size>.png`, commit, and push again until the check passes.
+  A native render is only for looking, and so is `pnpm registry:thumbs:docker`: its image is not the
+  one CI uses.
 - `pnpm registry:check` fails for an item without `render-thumbnail.ts` or without its committed
   pictures; it does not render them.
 
