@@ -17,9 +17,9 @@ import { raymarchedCloudLayerDiscVisibility, raymarchedCloudLayerOver, raymarche
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) ndc: vec2f,
-  @location(1) @interpolate(flat) exposure: f32,
-  @location(2) @interpolate(flat) sunLight: vec3f,
-  @location(3) @interpolate(flat) ambient: vec3f,
+  @location(1) @interpolate(flat, either) exposure: f32,
+  @location(2) @interpolate(flat, either) sunLight: vec3f,
+  @location(3) @interpolate(flat, either) ambient: vec3f,
 }
 
 @vertex
