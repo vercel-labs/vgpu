@@ -15,6 +15,8 @@
     "registry/**/*.ts",
     "registry/**/*.tsx",
     "lib/primitive-pages.ts",
+    "lib/catalogue.ts",
+    "lib/catalogue.test.ts",
     "lib/example-components.ts",
     "lib/examples-metadata.ts",
     "wgsl.d.ts",

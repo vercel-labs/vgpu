@@ -168,6 +168,41 @@ jobs:
           path: artifacts/thumb-diffs
           if-no-files-found: error
           retention-days: 7
+      # The shader registry (apps/docs/registry) on the same container GPU. These steps run even when
+      # an earlier step failed, so one CI round reports both the tests and the previews.
+      # VGPU_DOCKER_TEST turns a missing adapter into a failing test instead of a skipped one.
+      - name: Run shader registry tests in Docker
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            -e VGPU_DOCKER_TEST=1 \
+            -e VGPU_VALIDATE=require \
+            vgpu-test-dev:ci \
+            sh -lc 'pnpm exec vitest run apps/docs/registry'
+      # The committed previews are this container's renders. The artifact holds
+      # <item>.<size>.actual.png for every preview (and a .diff.png for each one that differs):
+      # to update a preview, copy its .actual.png over apps/docs/public/registry/<item>.<size>.png.
+      - name: Compare shader registry previews in Docker
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf artifacts/registry-thumb-diffs
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            -e VGPU_DOCKER_TEST=1 \
+            -e CI=true \
+            vgpu-test-dev:ci \
+            pnpm --filter docs registry:thumbs -- --check --artifact-dir ../../artifacts/registry-thumb-diffs
+      - name: Upload shader registry preview comparison
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: registry-thumb-comparison
+          path: artifacts/registry-thumb-diffs
+          if-no-files-found: error
+          retention-days: 7
 
   wgsl-cachekey-determinism:
     name: wgsl-cachekey-determinism (${{ matrix.os }})

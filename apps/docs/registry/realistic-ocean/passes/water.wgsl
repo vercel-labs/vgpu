@@ -43,7 +43,7 @@ struct VertexOut {
   @location(1) rest: vec2f,
   @location(2) sunLight: vec3f,
   @location(3) ambient: vec3f,
-  @location(4) @interpolate(flat) exposure: f32,
+  @location(4) @interpolate(flat, either) exposure: f32,
 }
 
 @vertex

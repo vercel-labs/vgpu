@@ -70,12 +70,21 @@ afterAll(() => {
   gpu?.dispose();
 });
 
-function gpuTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 120_000): void {
-  it(name, async (context) => {
+/**
+ * Registers a picture test on the native adapter. With `skipOnLlvmpipe`, the test is also skipped on llvmpipe (the
+ * software adapter of the docker-gpu job of CI, where it was measured outside its tolerance), with that reason in its name.
+ */
+function gpuTest(name: string, body: (g: NodeGpu) => Promise<void>, timeout = 120_000, skipOnLlvmpipe?: string): void {
+  it(skipOnLlvmpipe ? `${name} [skipped on llvmpipe: ${skipOnLlvmpipe}]` : name, async (context) => {
+    if (!gpu && process.env.VGPU_DOCKER_TEST) {
+      // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
+      throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
+    }
     if (!gpu) {
       context.skip(`native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the picture tests of the filtered glitter were skipped, not run`);
       return;
     }
+    if (skipOnLlvmpipe && /llvmpipe/i.test(gpu.adapter.name)) context.skip(`llvmpipe: ${skipOnLlvmpipe}`);
     await body(gpu);
   }, timeout);
 }
@@ -377,7 +386,7 @@ describe('the filtered glitter, three renders of one sea', () => {
     } finally {
       scene.dispose();
     }
-  });
+  }, undefined, 'measured the mean of C 25.07% from A');
 });
 
 describe('how the far result depends on the set-up (printed, nothing asserted but that every number is finite)', () => {

@@ -1,3 +1,5 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
 /** Registry record of the Jacobian foam primitive. */
 export const meta = {
   slug: 'jacobian-foam',
@@ -6,6 +8,7 @@ export const meta = {
   category: 'water',
   description:
     'Foam that appears where waves break and stays for a few seconds while it fades. A pass turns a displacement texture that repeats (the one `fft-ocean` produces, or any other) into a foam map that repeats over the same patch, 0 (no foam) to 1 (full foam): WGSL functions for the Jacobian of the horizontal displacement, the coverage of an instant, the fade, the two-part packing and the sampling of the map, with no bindings; an internal accumulate pass; and TypeScript that owns the pair of rg16float maps, encodes one pass per call into the experience\'s own frame and exposes the map written by the last call. A second part, `jacobianFoamLace` with its `JacobianFoamLace` uniform and `jacobianFoamLaceUniform`, turns the density the map holds into visible foam: threads and holes that erode as the foam thins, stretched along the wind, fading to a coarser lace and then to their mean with distance so nothing aliases.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'jacobian-foam.wgsl',
     passes: ['passes/accumulate.wgsl'],
@@ -15,13 +18,15 @@ export const meta = {
     page: ['page.tsx', 'demo/foam-view.ts', 'demo/foam-view.wgsl', 'demo/picture.ts'],
     tests: ['jacobian-foam.test.ts', 'gpu.test.ts', 'reference.ts', 'reference.test.ts', 'sample-probe.wgsl', 'lace-probe.wgsl'],
   },
-  paper: {
-    title: 'Simulating Ocean Water',
-    authors: ['Jerry Tessendorf'],
-    year: 2004,
-    venue: 'SIGGRAPH course notes (2001, reissued 2004), section 4.6 "Choppy waves"',
-    url: 'https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf',
-  },
+  sources: [
+    {
+      title: 'Simulating Ocean Water',
+      authors: ['Jerry Tessendorf'],
+      year: 2004,
+      venue: 'SIGGRAPH course notes (2001, reissued 2004), section 4.6 "Choppy waves"',
+      url: 'https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf',
+    },
+  ],
   derivation: {
     // Where foam appears is from the paper; how long it stays is this item's own design (an exponential
     // fade kept in a texture), not taken from a paper. World: y up, metres; rest position p = (x, z); the
@@ -50,4 +55,4 @@ export const meta = {
   frameMs: 0.29 as number | null,
   // The preview (`render-thumbnail.ts`) shows the foam after the demo's 5 simulated seconds: 300 frames at 60 per second.
   thumb: { warmupFrames: 300 },
-} as const;
+} as const satisfies PrimitiveItemMeta;

@@ -1,11 +1,15 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
 /** Registry record of the raymarched cloud layer primitive. */
 export const meta = {
   slug: 'raymarched-cloud-layer',
   title: 'Raymarched cloud layer',
   kind: 'primitive',
   category: 'sky',
+  uses: ['sky-view-lut'],
   description:
     'One layer of ray-marched cumulus and stratus between 1.6 and 4.2 km, lit by the sun and the sky of sky-view-lut, drawn at a reduced resolution into an rgba16float texture (premultiplied light and transmittance) that the experience composes behind its scene. WGSL functions for the noise, the density, the light and the march with no bindings, internal compute passes that generate the four noise textures on the first frame and a render pass that marches every texel every frame, and TypeScript that creates them and encodes the passes into the experience\'s own frame.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'raymarched-cloud-layer.wgsl',
     passes: [
@@ -21,13 +25,15 @@ export const meta = {
     page: ['page.tsx', 'demo/clouds-view.ts', 'demo/picture.ts', 'demo/sky.wgsl'],
     tests: ['raymarched-cloud-layer.test.ts', 'gpu.test.ts', 'extraction.test.ts', 'reference.test.ts', 'reference.ts', 'sample-probe.wgsl', 'extraction-probe.wgsl'],
   },
-  paper: {
-    title: 'The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn',
-    authors: ['Andrew Schneider', 'Nathan Vos'],
-    year: 2015,
-    venue: 'SIGGRAPH 2015, Advances in Real-Time Rendering in Games',
-    url: 'https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn',
-  },
+  sources: [
+    {
+      title: 'The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn',
+      authors: ['Andrew Schneider', 'Nathan Vos'],
+      year: 2015,
+      venue: 'SIGGRAPH 2015, Advances in Real-Time Rendering in Games',
+      url: 'https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn',
+    },
+  ],
   derivation: {
     // Extracted from this repository's own example, not written from the paper alone. Kilometres, planet
     // centre at the origin, eye at (0, groundRadius + max(y, 1) / 1000, 0); the caller works in metres, y up.
@@ -82,4 +88,4 @@ export const meta = {
   //    alpha 0.47 (the clouds move with the yaw and stay partly correlated).
   //  - the clip: with `sunIlluminance` 1e5 the largest texel is 34,048, so the brightest edges clip (at 65,504)
   //    above about 190,000.
-} as const;
+} as const satisfies PrimitiveItemMeta;

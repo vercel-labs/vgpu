@@ -66,6 +66,8 @@ function meanRows(bytes: Uint8Array, from: number, to: number): number {
 }
 
 it('renders a finite, exposed and repeatable golden-hour picture', async (context) => {
+  // The docker-gpu job of CI sets VGPU_DOCKER_TEST and has an adapter: a missing one is a failure there, not a skip.
+  if (!gpu && process.env.VGPU_DOCKER_TEST) throw new Error(`native WebGPU adapter unavailable in the GPU job (${unavailable ?? 'init() failed'})`);
   if (!gpu) context.skip(`native WebGPU adapter unavailable (${unavailable ?? 'init() failed'}): the picture test was skipped, not run`);
   const g = gpu!;
   const output = target(g, { size: SIZE, format: 'rgba8unorm-srgb' });
