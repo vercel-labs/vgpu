@@ -178,3 +178,20 @@ function expectInvalid(fn: () => unknown): void {
   try { fn(); throw new Error("Expected VGPU-CORE-INVALID-USAGE"); }
   catch (error) { expect(error).toMatchObject({ code: "VGPU-CORE-INVALID-USAGE" }); }
 }
+
+test("write() throws VGPU-DEVICE-LOST after device loss instead of silently discarding", async () => {
+  let resolveLost!: (info: GPUDeviceLostInfo) => void;
+  const base = createMockGPUDevice();
+  const gpu = Object.assign(base, {
+    lost: new Promise<GPUDeviceLostInfo>((resolve) => { resolveLost = resolve; }),
+  });
+  const device = new Device(gpu, null);
+  const uniform = new StructuredUniform(device, { schema: { time: "f32" } });
+  const rawWriteBuffer = vi.spyOn(gpu.queue, "writeBuffer");
+
+  resolveLost({ reason: "unknown", message: "adapter reset" } as GPUDeviceLostInfo);
+  await device.lost;
+
+  expect(() => uniform.write({ time: 1 })).toThrowError(expect.objectContaining({ code: "VGPU-DEVICE-LOST" }));
+  expect(rawWriteBuffer).not.toHaveBeenCalled();
+});
