@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { generatePermutations } from "flags/next";
 import { translations } from "@/geistdocs";
-import { heroCanvas, homepageFlags } from "@/flags";
+import { heroCanvas, holidayHero, homepageFlags } from "@/flags";
 import { HomePage } from "../../home-page";
 
 export { homeMetadata as metadata } from "../../home-metadata";
@@ -25,8 +25,16 @@ export default async function HeroVariantPage({
   const { heroCode } = await params;
 
   try {
-    const heroCanvasEnabled = await heroCanvas(heroCode, homepageFlags);
-    return <HomePage heroCanvasEnabled={heroCanvasEnabled} />;
+    const [heroCanvasEnabled, holidayHeroEnabled] = await Promise.all([
+      heroCanvas(heroCode, homepageFlags),
+      holidayHero(heroCode, homepageFlags),
+    ]);
+    return (
+      <HomePage
+        heroCanvasEnabled={heroCanvasEnabled}
+        holidayHeroEnabled={holidayHeroEnabled}
+      />
+    );
   } catch {
     notFound();
   }

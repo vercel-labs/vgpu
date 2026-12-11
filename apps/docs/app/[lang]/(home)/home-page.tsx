@@ -48,9 +48,13 @@ const structuredData = {
 
 interface HomePageProps {
   readonly heroCanvasEnabled: boolean;
+  readonly holidayHeroEnabled: boolean;
 }
 
-export function HomePage({ heroCanvasEnabled }: HomePageProps) {
+export function HomePage({
+  heroCanvasEnabled,
+  holidayHeroEnabled,
+}: HomePageProps) {
   return (
     <>
       <script
@@ -62,7 +66,7 @@ export function HomePage({ heroCanvasEnabled }: HomePageProps) {
       {/* Sans, like the rest of the site — matches the old landing's choice not to
           opt any body copy into Geist Serif. */}
       <div>
-        <Hero canvasEnabled={heroCanvasEnabled} />
+        <Hero canvasEnabled={heroCanvasEnabled} holiday={holidayHeroEnabled} />
         <main className="mx-auto max-w-6xl px-6 pb-16 pt-24 min-[768px]:pt-0 lg:px-12 lg:pb-20">
           <OneShaderEverySurfaceSection />
           <ShaderCodeScalesSection />
