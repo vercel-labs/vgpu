@@ -34,16 +34,23 @@ Normal development targets `canary`. The linked production/release workflows def
 
 ## Agent team
 
-The repository's agents are defined in `.subharness/agents/` and run through the `subharness` CLI;
-`pnpm exec subharness list` prints them. The lead workflow — research, API design, human-validated
-decisions, planning, parallel implementation, integration — is in
-`.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all agents: what each is for and who
-starts it. Pipeline artifacts live in the gitignored `.context/work/<topic>/`.
+The repository's agent skills are internal skills in `.claude/skills/<action>/`, each named for the
+action it covers (`graphics-research`, `api-design`, `implement-task`, `review-changes`,
+`build-example`, `model-blender-asset`, ...). The lead workflow — research, API design,
+human-validated decisions, planning, parallel implementation, integration — is in
+`.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all skills: what each covers, where it
+is used, and the model it was tuned on. Whoever performs a stage loads its skill. Pipeline artifacts live in the gitignored
+`.context/work/<topic>/`. Their command-line tools (docs-example preview capture, thumbnails,
+example checks, performance measurement) live in `scripts/agent-tools/`.
+
+Every skill under `.claude/skills/` sets `metadata.internal: true` in its frontmatter, so the
+`skills` CLI hides it from `npx skills add vercel-labs/vgpu`; only `skills/vgpu` is public. Keep
+that flag on any internal skill you add.
 
 When the user asks to explain a problem, issue, PR, or feature as an infographic, use
-[visual-explainer](.claude/skills/visual-explainer/SKILL.md). It defines the shared narrative and
+[the visual explainer](.claude/skills/write-pr/references/visual-explainer.md). It defines the shared narrative and
 visual style for personal PDF explanations and PR descriptions composed of Markdown and small
-SVGs. The PR writer also reads this skill; it owns PR-specific structure, while the lead publishes.
+SVGs. The write-pr skill also uses it; it owns PR-specific structure, while the lead publishes.
 
 Read before the matching work:
 
