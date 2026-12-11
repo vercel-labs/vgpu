@@ -1,0 +1,36 @@
+export const meta = {
+  slug: "chrome-burst",
+  title: "Chrome Burst",
+  description:
+    "A flat starburst mask inflated into a polished chrome slab, ray marched against a baked studio and tilting toward the pointer.",
+  tags: ["raymarching", "sdf", "lighting", "shader"],
+  capabilities: [
+    "webgpu",
+    "fragment-shader",
+    "multi-pass",
+    "render-targets",
+    "offscreen-rendering",
+    "pointer-input",
+    "controls",
+    "responsive-canvas",
+    "continuous-rendering",
+  ],
+  thumb: {
+    warmupFrames: 1,
+    time: 2,
+  },
+  files: [
+    "index.tsx",
+    "renderer.ts",
+    "pipeline.ts",
+    "mask.wgsl",
+    "blur.wgsl",
+    "seed.wgsl",
+    "jump-flood.wgsl",
+    "field.wgsl",
+    "rim.wgsl",
+    "studio.wgsl",
+    "downsample.wgsl",
+    "march.wgsl",
+  ],
+} as const;

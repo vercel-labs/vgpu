@@ -34,6 +34,10 @@ export const exampleThumbs: Record<string, ExampleThumbPresence> = {
     "card": "/examples/black-hole.card.png",
     "hero": "/examples/black-hole.hero.png"
   },
+  "chrome-burst": {
+    "card": "/examples/chrome-burst.card.png",
+    "hero": "/examples/chrome-burst.hero.png"
+  },
   "clipping": {
     "card": "/examples/clipping.card.png",
     "hero": "/examples/clipping.hero.png"
