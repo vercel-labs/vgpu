@@ -18,10 +18,10 @@ export function Example() {
   }, []);
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-black">
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-white">
       <canvas
         ref={canvasRef}
-        aria-label="A spiky chrome burst that tilts toward the pointer and reflects a photo studio."
+        aria-label="The Vercel X logomark in liquid chrome, tilting toward the pointer."
         className="block h-full w-full touch-none"
       />
     </div>

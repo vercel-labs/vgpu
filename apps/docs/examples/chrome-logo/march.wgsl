@@ -1,9 +1,13 @@
-// Ray marches the burst as a chrome slab: the mask's distance field gives the
+// Ray marches the logo as a chrome slab: the mask's distance field gives the
 // silhouette, its inflated height gives the bulge, and every surface point
-// reflects the baked studio, blurred by how fast the normal turns.
+// reflects the studio HDRI, blurred by how fast the normal turns. A diagonal
+// reveal front turns the flat ink logo into chrome.
 struct Params {
   liquid: f32,
   time: f32,
+  reveal: f32,
+  flatInk: f32,
+  frame: f32,
   aspect: f32,
   pixel: f32,
   scale: f32,
@@ -18,6 +22,7 @@ struct Params {
   dispersion: f32,
   blur: f32,
   contrast: f32,
+  backdrop: vec3f,
 }
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var field: texture_2d<f32>;
@@ -38,7 +43,7 @@ const ENV_LEVELS = 7;
 const CAM = 3.0;
 const STEPS = 128;
 
-// ---- Rotation: the burst turns toward the pointer; the studio turns with it.
+// ---- Rotation: the logo turns toward the pointer; the studio turns with it.
 
 fn rotY(v: vec3f, a: f32) -> vec3f {
   let c = cos(a);
@@ -74,7 +79,7 @@ fn edgeProfile(distance: f32) -> vec2f {
   return lip * 0.06 * params.thickness * params.liquid;
 }
 
-// x: distance-ish to the inflated burst. y: distance to its silhouette prism,
+// x: distance-ish to the inflated logo. y: distance to its silhouette prism,
 // which is a true lower bound whenever the point is outside the outline.
 fn scene(p: vec3f) -> vec2f {
   let q = p / params.scale;
@@ -196,11 +201,16 @@ fn march(ro: vec3f, rd: vec3f) -> March {
   return m;
 }
 
+// The page behind the canvas: premultiplied colour over an opaque backdrop.
+fn over(c: vec4f) -> vec4f {
+  return vec4f(c.rgb + params.backdrop * (1.0 - c.a), 1.0);
+}
+
 fn screenRay(s: vec2f) -> vec3f { return toObject(normalize(vec3f(s, -CAM))); }
 
 fn shade(surfaceNormal: vec3f, view: vec3f, spread: f32, position: vec3f) -> vec3f {
-  // Liquid mode ripples the faces and adds coloured studio lights; at 0 the
-  // burst is plain polished chrome.
+  // Liquid mode ripples the faces and adds coloured studio lights; scaling
+  // `liquid` toward 0 leaves plain polished chrome.
   let flow = vec2f(
     sin(position.x * 9.0 + position.y * 5.0 + params.time * 0.65)
       + 0.45 * sin(position.y * 15.0 - params.time * 0.43),
@@ -251,6 +261,8 @@ fn shade(surfaceNormal: vec3f, view: vec3f, spread: f32, position: vec3f) -> vec
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   var s = vec2f(uv.x - 0.5, 0.5 - uv.y);
   if (params.aspect > 1.0) { s.x *= params.aspect; } else { s.y /= params.aspect; }
+  // frame > 1 leaves room around the logo: the short side spans `frame` logo widths.
+  s *= params.frame;
   let px = vec2f(dpdx(s.x), dpdy(s.y));
 
   let ro = toObject(vec3f(0.0, 0.0, CAM));
@@ -274,9 +286,19 @@ fn shade(surfaceNormal: vec3f, view: vec3f, spread: f32, position: vec3f) -> vec
     }
     alpha = covered * 0.25;
   }
-  // A dim studio backdrop behind the burst, so the canvas stays opaque.
-  let backdrop = mix(vec3f(0.075, 0.078, 0.09), vec3f(0.008), smoothstep(0.0, 0.9, length(s)));
-  if (alpha <= 0.0) { return vec4f(backdrop, 1.0); }
+  // Before the reveal front passes, the logo is flat ink, like the SVG it
+  // replaces on the page.
+  let logoUv = vec2f(s.x, -s.y) / params.scale + 0.5;
+  let flatDistance = textureSampleLevel(field, samp, clamp(logoUv, vec2f(0.0), vec2f(1.0)), 0.0).r
+    + length(max(abs(logoUv - 0.5) - 0.5, vec2f(0.0)));
+  let flatAlpha = 1.0 - smoothstep(-params.pixel, params.pixel, flatDistance);
+  let ripple = sin(logoUv.x * 12.0 + logoUv.y * 7.0) * 0.045
+    + sin(logoUv.x * 25.0 - logoUv.y * 11.0) * 0.025;
+  let front = params.reveal * 1.6 - 0.3;
+  let diagonal = (logoUv.x + logoUv.y) * 0.5;
+  let chrome = smoothstep(diagonal + ripple - 0.22, diagonal + ripple + 0.22, front);
+  let flat = vec4f(vec3f(params.flatInk) * flatAlpha, flatAlpha);
+  if (alpha <= 0.0) { return over(flat * (1.0 - chrome)); }
 
   let t = select(m.tClosest, m.t, m.hit);
   let p = ro + rd * t;
@@ -302,5 +324,5 @@ fn shade(surfaceNormal: vec3f, view: vec3f, spread: f32, position: vec3f) -> vec
   }
   col *= 0.25 * params.exposure;
   col = col / (1.0 + col * 0.18);
-  return vec4f(mix(backdrop, col, alpha), 1.0);
+  return over(mix(flat, vec4f(col * alpha, alpha), chrome));
 }

@@ -2,6 +2,7 @@ import type { Effect, Frame, Gpu, Target } from "vgpu";
 import { effect, sampler, target } from "vgpu";
 
 import blurWgsl from "./blur.wgsl";
+import decodeRgbeWgsl from "./decode-rgbe.wgsl";
 import downsampleWgsl from "./downsample.wgsl";
 import fieldWgsl from "./field.wgsl";
 import jumpFloodWgsl from "./jump-flood.wgsl";
@@ -9,42 +10,35 @@ import marchWgsl from "./march.wgsl";
 import maskWgsl from "./mask.wgsl";
 import rimWgsl from "./rim.wgsl";
 import seedWgsl from "./seed.wgsl";
-import studioWgsl from "./studio.wgsl";
+
+/** The studio HDRI: Radiance RGBE packed into an RGBA PNG, alpha = shared exponent. */
+export const STUDIO_HDRI_URL = "/examples/chrome-logo/studio-small-08.rgbe.png";
 
 const FIELD_SIZE = 1024;
 const ENV_SIZE: readonly [number, number] = [1024, 512];
 const ENV_LEVELS = 7;
 
-/** Per-second rate of the exponential ease toward the pointer. */
+/** The flat logo turns to chrome over this many seconds after load. */
+export const REVEAL_SECONDS = 1.4;
+/** Per-second rate of the exponential ease toward the pointer (plus 2 in liquid mode). */
 const TILT_EASE = 4;
-/** Vertical tilt as a fraction of horizontal; the burst is wider than it is deep. */
+/** Vertical tilt as a fraction of horizontal; the logo is wider than it is deep. */
 const TILT_LEAN = 0.7;
 /** Idle sway as a fraction of the full tilt, so touch screens still see motion. */
 const TILT_SWAY = 0.15;
+/** The short side of the canvas spans this many logo widths. */
+const FRAME = 1.6;
 
-/** Shape and studio constants of the burst. */
+/** Shape constants of the slab. */
 const LOOK = {
-  scale: 0.9,
   depth: 0.09,
   thickness: 0.04,
   bevel: 0.4,
   envTilt: -0.22,
   blur: { fine: 4, body: 16 },
-  studio: {
-    horizon: 0.05,
-    horizonDark: 0.85,
-    floorLevel: 0.43,
-    strip: 1.6,
-    stripWidth: 0.1,
-    accentStrip: 1,
-    sky: [0.3, 0.34, 0.42],
-    accent: [0.56, 0.68, 1],
-  },
 } as const;
 
 export interface ChromeControls {
-  /** 0 is still polished chrome; 1 ripples the faces and adds coloured lights. */
-  liquid: number;
   /** Max turn toward the pointer, in radians. */
   tilt: number;
   exposure: number;
@@ -53,15 +47,18 @@ export interface ChromeControls {
   blur: number;
   /** Per-channel normal split for the chromatic fringe on highlights. */
   dispersion: number;
+  /** Dark page: black backdrop and light flat ink before the reveal. */
+  dark: boolean;
 }
 
+/** The hero settings of the logo on vercel.com/x. */
 export const DEFAULT_CONTROLS: ChromeControls = {
-  liquid: 0,
-  tilt: 0.35,
-  exposure: 0.9,
-  contrast: 1.1,
-  blur: 0.6,
-  dispersion: 0.04,
+  tilt: 0.11,
+  exposure: 1.15,
+  contrast: 1,
+  blur: 0.35,
+  dispersion: 0.045,
+  dark: false,
 };
 
 export interface Motion {
@@ -87,27 +84,69 @@ export function stepMotion(
   time: number,
   sway: boolean
 ): void {
-  const ease = 1 - Math.exp(-(TILT_EASE + controls.liquid * 2) * dt);
+  // The logo runs in liquid mode, which eases a little faster and turns 60%
+  // as far horizontally as it leans.
+  const ease = 1 - Math.exp(-(TILT_EASE + 2) * dt);
   const swayX = sway ? Math.sin(time * 0.35) * TILT_SWAY : 0;
   const swayY = sway ? Math.sin(time * 0.27 + 1.3) * TILT_SWAY : 0;
-  const horizontalTilt = controls.tilt * (1 - controls.liquid * 0.4);
-  motion.yaw += ((target[0] + swayX) * horizontalTilt - motion.yaw) * ease;
+  motion.yaw += ((target[0] + swayX) * controls.tilt * 0.6 - motion.yaw) * ease;
   motion.lean += ((target[1] + swayY) * controls.tilt * TILT_LEAN - motion.lean) * ease;
-  const reflectionTravel = 0.4 - controls.liquid * 0.1;
+  const reflectionTravel = 0.3;
   motion.pointerX += (target[0] * reflectionTravel - motion.pointerX) * ease;
   motion.pointerY += (target[1] * reflectionTravel - motion.pointerY) * ease;
 }
 
-export interface ChromeBurst {
+/** Smoothstep progress of the reveal `elapsed` seconds after it starts. */
+export function revealProgress(elapsed: number): number {
+  const t = Math.min(1, Math.max(0, elapsed / REVEAL_SECONDS));
+  return t * t * (3 - 2 * t);
+}
+
+/** Raw RGBA bytes of the packed HDRI, as decoded from its PNG. */
+export interface HdriPixels {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array | Uint8ClampedArray;
+}
+
+// COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT (copyExternalImageToTexture needs all three).
+const UPLOAD_USAGE = 0x02 | 0x04 | 0x10;
+
+/** Creates the texture the packed HDRI is uploaded into, byte for byte. */
+export function createHdriTexture(gpu: Gpu, width: number, height: number): GPUTexture {
+  return gpu.gpu.createTexture({
+    label: "chrome-logo-hdri",
+    size: [width, height],
+    format: "rgba8unorm",
+    usage: UPLOAD_USAGE,
+  });
+}
+
+/** Uploads decoded HDRI bytes (Node thumbnail path; the browser copies an ImageBitmap). */
+export function uploadHdriPixels(gpu: Gpu, pixels: HdriPixels): GPUTexture {
+  const texture = createHdriTexture(gpu, pixels.width, pixels.height);
+  gpu.gpu.queue.writeTexture(
+    { texture },
+    // A fresh copy, so the upload never sees a shared or offset buffer.
+    new Uint8Array(pixels.data),
+    { bytesPerRow: pixels.width * 4, rowsPerImage: pixels.height },
+    [pixels.width, pixels.height]
+  );
+  return texture;
+}
+
+export interface ChromeLogo {
   readonly march: Effect;
 }
 
 /**
- * Builds every resource the burst reads: the mask, its distance/height field
- * and rim directions, and the pre-blurred studio chain. All of it is drawn
- * once here; each frame afterwards is one fullscreen march.
+ * Builds every resource the logo reads: the mask, its distance/height field
+ * and rim directions, and the pre-blurred studio chain decoded from `hdri`.
+ * All of it is drawn once here; each frame afterwards is one fullscreen march.
+ * The packed HDRI is only read by these one-time passes, so the caller may
+ * destroy it once the GPU has settled.
  */
-export function createChromeBurst(gpu: Gpu): ChromeBurst {
+export function createChromeLogo(gpu: Gpu, hdri: GPUTexture): ChromeLogo {
   const linear = sampler(gpu, {
     minFilter: "linear",
     magFilter: "linear",
@@ -122,13 +161,13 @@ export function createChromeBurst(gpu: Gpu): ChromeBurst {
   });
 
   const field = buildField(gpu);
-  const environment = buildEnvironment(gpu, wrap);
+  const environment = buildEnvironment(gpu, wrap, hdri);
   const envBindings: Record<string, Target> = {};
   environment.forEach((level, i) => {
     envBindings[`env${i}`] = level;
   });
 
-  const march = effect(gpu, marchWgsl, { label: "chrome-burst-march" });
+  const march = effect(gpu, marchWgsl, { label: "chrome-logo-march" });
   march.set({
     field: field.field,
     rimDir: field.rimDir,
@@ -139,36 +178,48 @@ export function createChromeBurst(gpu: Gpu): ChromeBurst {
   return { march };
 }
 
-export function renderChromeBurst(
+export interface ChromeFrame {
+  readonly controls: ChromeControls;
+  readonly motion: Motion;
+  /** Seconds since the logo appeared; drives the liquid ripples and studio drift. */
+  readonly time: number;
+  /** 0 = flat ink logo, 1 = all chrome. */
+  readonly reveal: number;
+}
+
+export function renderChromeLogo(
   currentFrame: Frame,
-  burst: ChromeBurst,
+  logo: ChromeLogo,
   output: Target,
-  controls: ChromeControls,
-  motion: Motion,
-  time: number
+  { controls, motion, time, reveal }: ChromeFrame
 ): void {
   const [width, height] = output.size;
-  burst.march.set({
+  logo.march.set({
     params: {
-      liquid: controls.liquid,
+      liquid: 1,
       time,
+      reveal,
+      flatInk: controls.dark ? 0.93 : 0,
+      frame: FRAME,
       aspect: width / Math.max(1, height),
-      pixel: 1 / Math.max(1, Math.min(width, height)),
-      scale: LOOK.scale,
+      pixel: FRAME / Math.max(1, Math.min(width, height)),
+      scale: 1,
       yaw: motion.yaw,
       lean: motion.lean,
-      depth: LOOK.depth,
-      thickness: LOOK.thickness,
-      envAngle: controls.liquid * Math.sin(time * 0.18) * 0.18,
+      // The slab grows out of the page as the reveal front passes.
+      depth: 0.005 + LOOK.depth * reveal,
+      thickness: 0.002 + LOOK.thickness * reveal,
+      envAngle: Math.sin(time * 0.18) * 0.18,
       envTilt: LOOK.envTilt,
       pointer: [motion.pointerX * 0.9, motion.pointerY * 0.6],
       exposure: controls.exposure,
       dispersion: controls.dispersion,
       blur: controls.blur,
       contrast: controls.contrast,
+      backdrop: controls.dark ? [0, 0, 0] : [1, 1, 1],
     },
   });
-  currentFrame.pass(output, (pass) => pass.draw(burst.march));
+  currentFrame.pass(output, (pass) => pass.draw(logo.march));
 }
 
 function buildField(gpu: Gpu) {
@@ -207,7 +258,7 @@ function buildField(gpu: Gpu) {
   const field = target(gpu, {
     size: [FIELD_SIZE, FIELD_SIZE],
     format: "rgba16float",
-    label: "chrome-burst-field",
+    label: "chrome-logo-field",
   });
   effect(gpu, fieldWgsl, {
     set: {
@@ -223,22 +274,22 @@ function buildField(gpu: Gpu) {
   const rimDir = target(gpu, {
     size: [FIELD_SIZE, FIELD_SIZE],
     format: "rg16float",
-    label: "chrome-burst-rim",
+    label: "chrome-logo-rim",
   });
   effect(gpu, rimWgsl, { set: { src: fine } }).draw(rimDir);
   return { field, rimDir };
 }
 
-function buildEnvironment(gpu: Gpu, wrap: GPUSampler): Target[] {
+function buildEnvironment(gpu: Gpu, wrap: GPUSampler, hdri: GPUTexture): Target[] {
   const chain: Target[] = [];
   for (let i = 0; i < ENV_LEVELS; i++) {
     const level = target(gpu, {
       size: [ENV_SIZE[0] >> i, ENV_SIZE[1] >> i],
       format: "rgba16float",
-      label: `chrome-burst-env-${i}`,
+      label: `chrome-logo-env-${i}`,
     });
     if (i === 0) {
-      effect(gpu, studioWgsl, { set: { params: LOOK.studio } }).draw(level);
+      effect(gpu, decodeRgbeWgsl, { set: { src: hdri } }).draw(level);
     } else {
       effect(gpu, downsampleWgsl, { set: { src: chain[i - 1], samp: wrap } }).draw(level);
     }

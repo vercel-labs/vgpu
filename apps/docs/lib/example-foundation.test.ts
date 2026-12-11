@@ -166,7 +166,7 @@ test('the gallery lists every example once, the most recently added first', () =
 
   const dates = examplesNewestFirst.map((example) => exampleAddedOn[example.slug]);
   expect(dates).toEqual([...dates].sort().reverse());
-  expect(examplesNewestFirst[0]?.slug).toBe('chrome-burst');
+  expect(examplesNewestFirst[0]?.slug).toBe('chrome-logo');
   expect(examplesNewestFirst.at(-1)?.slug).toBe('gradient');
 
   // Added on the same day: the later entry of the canonical tuple leads.

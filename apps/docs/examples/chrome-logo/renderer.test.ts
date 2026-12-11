@@ -8,8 +8,8 @@ const vgpuFns = vi.hoisted(() => ({
   surface: (gpu: any, ...args: any[]) => gpu.fns.surface(...args),
 }));
 const pipelineFns = vi.hoisted(() => ({
-  createChromeBurst: vi.fn(),
-  renderChromeBurst: vi.fn(),
+  createChromeLogo: vi.fn(),
+  renderChromeLogo: vi.fn(),
 }));
 const guis = vi.hoisted(() => [] as { destroy: ReturnType<typeof vi.fn> }[]);
 
@@ -45,6 +45,9 @@ function deferred<T>() {
 
 function browser() {
   const listeners = new Map<string, EventListener>();
+  const bitmap = { width: 512, height: 256, close: vi.fn() };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, blob: async () => ({}) })));
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => bitmap));
   const mediaListeners = new Set<unknown>();
   vi.stubGlobal("window", {
     matchMedia: () => ({
@@ -60,7 +63,7 @@ function browser() {
     removeEventListener: vi.fn((name: string) => listeners.delete(name)),
   } as unknown as HTMLElement;
   const canvas = {} as HTMLCanvasElement;
-  return { canvas, container, listeners, mediaListeners };
+  return { canvas, container, listeners, mediaListeners, bitmap };
 }
 
 function gpu() {
@@ -68,9 +71,15 @@ function gpu() {
   const output = { size: [200, 100], format: "bgra8unorm" };
   const march = { compile: vi.fn(async () => march) };
   let tick: ((frame: unknown) => void) | undefined;
+  const hdri = { destroy: vi.fn() };
   const instance = {
     clock: { time: 0 },
     dispose: vi.fn(),
+    settled: vi.fn(async () => undefined),
+    gpu: {
+      createTexture: vi.fn(() => hdri),
+      queue: { copyExternalImageToTexture: vi.fn() },
+    },
     fns: {
       surface: vi.fn(() => output),
       frameLoop: vi.fn((callback: (frame: unknown) => void) => {
@@ -79,8 +88,8 @@ function gpu() {
       }),
     },
   };
-  pipelineFns.createChromeBurst.mockReturnValue({ march });
-  return { instance, output, march, stop, tick: (frame: unknown) => tick?.(frame) };
+  pipelineFns.createChromeLogo.mockReturnValue({ march });
+  return { instance, output, march, hdri, stop, tick: (frame: unknown) => tick?.(frame) };
 }
 
 afterEach(() => {
@@ -101,6 +110,16 @@ test("cleanup during init disposes the late GPU and starts nothing", async () =>
   expect(late.instance.dispose).toHaveBeenCalledOnce();
   expect(late.instance.fns.surface).not.toHaveBeenCalled();
   expect(late.instance.fns.frameLoop).not.toHaveBeenCalled();
+});
+
+test("a missing HDRI rejects ready and disposes the GPU", async () => {
+  const { canvas, container } = browser();
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404 })));
+  const failed = gpu();
+  mocks.init.mockResolvedValueOnce(failed.instance);
+  const renderer = createRenderer({ canvas, container });
+  await expect(renderer.ready).rejects.toThrow("HTTP 404");
+  expect(failed.instance.dispose).toHaveBeenCalledOnce();
 });
 
 test("an initialization failure rejects ready and disposes the GPU", async () => {
@@ -124,14 +143,20 @@ test("compiles against the canvas format, renders each tick, and follows the poi
   await renderer.ready;
   expect(live.instance.fns.surface).toHaveBeenCalledWith(canvas, { dpr: [1, 2] });
   expect(live.march.compile).toHaveBeenCalledWith({ colors: ["bgra8unorm"] });
+  expect(pipelineFns.createChromeLogo).toHaveBeenCalledWith(live.instance, live.hdri);
+  expect(live.instance.gpu.queue.copyExternalImageToTexture).toHaveBeenCalledOnce();
+  expect(live.hdri.destroy).toHaveBeenCalledOnce();
 
-  listeners.get("pointermove")?.({ clientX: 200, clientY: 0 } as unknown as Event);
-  live.instance.clock.time = 1;
+  listeners.get("pointermove")?.({ clientX: 200, clientY: 0, pointerType: "mouse" } as unknown as Event);
+  live.instance.clock.time = 0.7;
   live.tick({ id: "frame" });
-  expect(pipelineFns.renderChromeBurst).toHaveBeenCalledOnce();
-  const motion = pipelineFns.renderChromeBurst.mock.calls[0][4];
-  expect(motion.yaw).toBeGreaterThan(0);
-  expect(motion.lean).toBeLessThan(0);
+  expect(pipelineFns.renderChromeLogo).toHaveBeenCalledOnce();
+  const state = pipelineFns.renderChromeLogo.mock.calls[0][3];
+  expect(state.motion.yaw).toBeGreaterThan(0);
+  expect(state.motion.lean).toBeLessThan(0);
+  // Halfway through the 1.4 s reveal (dt is capped at 50 ms per frame).
+  expect(state.reveal).toBeGreaterThan(0);
+  expect(state.reveal).toBeLessThan(1);
   renderer.dispose();
 });
 
@@ -161,31 +186,22 @@ test("a throwing frame disposes once", async () => {
   const renderer = createRenderer({ canvas, container });
   await renderer.ready;
   const error = new Error("frame failed");
-  pipelineFns.renderChromeBurst.mockImplementationOnce(() => {
+  pipelineFns.renderChromeLogo.mockImplementationOnce(() => {
     throw error;
   });
   expect(() => live.tick({ id: "frame" })).toThrow(error);
   live.tick({ id: "frame" });
   expect(live.instance.dispose).toHaveBeenCalledOnce();
-  expect(pipelineFns.renderChromeBurst).toHaveBeenCalledOnce();
+  expect(pipelineFns.renderChromeLogo).toHaveBeenCalledOnce();
 });
 
-test("the thumbnail drains and settles submitted work even when rendering throws", async () => {
-  const error = new Error("render failed");
-  pipelineFns.createChromeBurst.mockReturnValue({ march: {} });
+test("the thumbnail drains and settles submitted work even when it fails", async () => {
   const drainPending = deferred<void>();
   const settledPending = deferred<void>();
   const drain = vi.fn(() => drainPending.promise);
   const settled = vi.fn(() => settledPending.promise);
-  const thumbnailGpu = {
-    gpu: { queue: { onSubmittedWorkDone: drain } },
-    settled,
-    fns: {
-      frame: vi.fn(() => {
-        throw error;
-      }),
-    },
-  };
+  const thumbnailGpu = { gpu: { queue: { onSubmittedWorkDone: drain } }, settled };
+  // No publicAssetsRoot: the HDRI cannot be read, so rendering fails up front.
   const rendering = renderThumbnail(thumbnailGpu as never, { size: [160, 90] } as never);
   let completed = false;
   void rendering.then(
@@ -203,5 +219,5 @@ test("the thumbnail drains and settles submitted work even when rendering throws
   expect(completed).toBe(false);
   drainPending.resolve();
   settledPending.resolve();
-  await expect(rendering).rejects.toBe(error);
+  await expect(rendering).rejects.toThrow("publicAssetsRoot");
 });

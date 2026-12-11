@@ -1,15 +1,17 @@
 export const meta = {
-  slug: "chrome-burst",
-  title: "Chrome Burst",
+  slug: "chrome-logo",
+  title: "Chrome Logo",
   description:
-    "A flat starburst mask inflated into a polished chrome slab, ray marched against a baked studio and tilting toward the pointer.",
-  tags: ["raymarching", "sdf", "lighting", "shader"],
+    "The vercel.com/x logomark turning from flat ink into liquid chrome: a vector mask inflated into a slab and ray marched against a studio HDRI.",
+  tags: ["raymarching", "sdf", "lighting", "hdr", "shader"],
   capabilities: [
     "webgpu",
     "fragment-shader",
     "multi-pass",
     "render-targets",
     "offscreen-rendering",
+    "textures",
+    "hdr",
     "pointer-input",
     "controls",
     "responsive-canvas",
@@ -17,7 +19,7 @@ export const meta = {
   ],
   thumb: {
     warmupFrames: 1,
-    time: 2,
+    time: 3,
   },
   files: [
     "index.tsx",
@@ -29,7 +31,7 @@ export const meta = {
     "jump-flood.wgsl",
     "field.wgsl",
     "rim.wgsl",
-    "studio.wgsl",
+    "decode-rgbe.wgsl",
     "downsample.wgsl",
     "march.wgsl",
   ],

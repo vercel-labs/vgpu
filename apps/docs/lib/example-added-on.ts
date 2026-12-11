@@ -45,7 +45,7 @@ export const exampleAddedOn = {
   'marble-machine': '2026-10-01',
   'mechanical-garden': '2026-10-02',
   'physical-ui': '2026-12-08',
-  'chrome-burst': '2026-12-11',
+  'chrome-logo': '2026-12-11',
 } as const satisfies Record<ExampleSlug, string>;
 
 /**
