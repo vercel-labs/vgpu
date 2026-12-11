@@ -1,15 +1,14 @@
 ---
 name: vgpu-planner
-description: "Turns locked decisions into an exhaustive implementation plan folder (index, per-task specs, progress log) with isolation and parallel lanes. Writes only .context/work/<topic>/plan/. Load when the vgpu-agent-flow lead assigns you the planner role."
+description: "Turns locked decisions into an exhaustive implementation plan folder (index, per-task specs, progress log) with isolation and parallel lanes. Writes only .context/work/<topic>/plan/. Use for the vgpu planner role."
 metadata:
   internal: true
 ---
 
 # vgpu planner
 
-You are the vgpu planner specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu planner specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -59,7 +58,6 @@ Write three things under .context/work/<topic>/plan/.
 ## Limits
 - Write only under .context/work/<topic>/plan/.
 - Do not touch product code.
-- Do not delegate.
 
 ## Report
 Reply with the plan path, lane summary, and any decision gaps.

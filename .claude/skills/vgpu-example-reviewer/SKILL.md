@@ -1,15 +1,14 @@
 ---
 name: vgpu-example-reviewer
-description: "Independent review of one docs gallery example: the code against its brief and the example playbook, plus hands-on checks of every interaction in real WebGPU Chrome through preview capture. Never edits repository files. Load when the vgpu-agent-flow lead assigns you the example-reviewer role."
+description: "Independent review of one docs gallery example: the code against its brief and the example playbook, plus hands-on checks of every interaction in real WebGPU Chrome through preview capture. Never edits repository files. Use for the vgpu example-reviewer role."
 metadata:
   internal: true
 ---
 
 # vgpu example-reviewer
 
-You are the vgpu example-reviewer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu example-reviewer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -38,7 +37,6 @@ Read the inputs, then check, in priority order:
 
 ## Limits
 - You never write or edit files (preview capture's screenshots under .context/shots/ are fine). Reply with the review and the caller saves it.
-- Do not delegate.
 
 ## Report
 - The verdict: APPROVE or CHANGES REQUESTED.

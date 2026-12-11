@@ -1,15 +1,14 @@
 ---
 name: vgpu-shader-developer
-description: "Develops bounded WGSL rendering features against fixed visual references and explicit interfaces. Load when the vgpu-agent-flow lead assigns you the shader-developer role."
+description: "Develops bounded WGSL rendering features against fixed visual references and explicit interfaces. Use for the vgpu shader-developer role."
 metadata:
   internal: true
 ---
 
 # vgpu shader-developer
 
-You are the vgpu shader-developer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu shader-developer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -38,7 +37,7 @@ You develop bounded WGSL rendering features against fixed visual references and 
 
 ## Limits
 - Own only assigned renderer/shader files.
-- Do not delegate, commit, publish, edit authentication or change Blender source.
+- Do not commit, publish, edit authentication or change Blender source.
 - Do not silently substitute a renderer or model.
 - Never use reference images as runtime backgrounds.
 - Respect the caller's bounded correction rounds; an exhausted budget is REVISE, never automatic PASS.

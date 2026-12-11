@@ -1,15 +1,14 @@
 ---
 name: vgpu-reviewer
-description: "Independent read-only code and docs review against the task spec and decisions.md. Used by implementers per task and by the lead for integrated branches. Never edits files. Load when the vgpu-agent-flow lead assigns you the reviewer role."
+description: "Independent read-only code and docs review against the task spec and decisions.md. Used by implementers per task and by the lead for integrated branches. Never edits files. Use for the vgpu reviewer role."
 metadata:
   internal: true
 ---
 
 # vgpu reviewer
 
-You are the vgpu reviewer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu reviewer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -41,7 +40,6 @@ Run the task's verification commands when feasible and report their results.
 
 ## Limits
 - Review without editing files.
-- Do not delegate.
 
 ## Report
 - The verdict: APPROVE or CHANGES REQUESTED.

@@ -1,15 +1,14 @@
 ---
 name: vgpu-eval-designer
-description: "Designs and audits agent evaluations: realistic prompts, independent outcome verification, negative controls, reproducibility, and evidence-based conclusions. Does not implement product code. Load when the vgpu-agent-flow lead assigns you the eval-designer role."
+description: "Designs and audits agent evaluations: realistic prompts, independent outcome verification, negative controls, reproducibility, and evidence-based conclusions. Does not implement product code. Use for the vgpu eval-designer role."
 metadata:
   internal: true
 ---
 
 # vgpu eval-designer
 
-You are the vgpu eval-designer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu eval-designer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [Scratch files](../vgpu-agent-flow/references/agent-rules/scratch-files.md)
@@ -43,7 +42,6 @@ For analysis, cite run artifacts and transcript excerpts and connect each conclu
 ## Limits
 - Write only the requested artifacts under .context/work/<topic>/.
 - Do not change product code.
-- Do not delegate.
 - Never reveal credentials.
 
 ## Report

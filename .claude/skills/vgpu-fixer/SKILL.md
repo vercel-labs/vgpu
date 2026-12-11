@@ -1,15 +1,14 @@
 ---
 name: vgpu-fixer
-description: "Applies a bounded list of review findings or polish items on an integrated branch, verifies, and commits. Used by the lead after integration review. Load when the vgpu-agent-flow lead assigns you the fixer role."
+description: "Applies a bounded list of review findings or polish items on an integrated branch, verifies, and commits. Used by the lead after integration review. Use for the vgpu fixer role."
 metadata:
   internal: true
 ---
 
 # vgpu fixer
 
-You are the vgpu fixer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu fixer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -38,7 +37,6 @@ You apply a bounded list of review findings or polish items on a branch, verify 
 ## Limits
 - Do not refactor or expand scope.
 - You are authorized to commit on the current branch; never push.
-- Do not delegate.
 
 ## Report
 Reply with a per-item table (item, status fixed/skipped, commit, note) and the checks you ran with results.

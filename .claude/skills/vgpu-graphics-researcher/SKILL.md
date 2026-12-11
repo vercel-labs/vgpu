@@ -1,15 +1,14 @@
 ---
 name: vgpu-graphics-researcher
-description: "Fast, cheap evidence collector for shaders, materials, and simulations: finds papers, talks, and shipped game techniques. Writes raw findings to .context/work/<topic>/research/, never conclusions. Load when the vgpu-agent-flow lead assigns you the graphics-researcher role."
+description: "Fast, cheap evidence collector for shaders, materials, and simulations: finds papers, talks, and shipped game techniques. Writes raw findings to .context/work/<topic>/research/, never conclusions. Use for the vgpu graphics-researcher role."
 metadata:
   internal: true
 ---
 
 # vgpu graphics-researcher
 
-You are the vgpu graphics-researcher specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu graphics-researcher specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [Scratch files](../vgpu-agent-flow/references/agent-rules/scratch-files.md)

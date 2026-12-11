@@ -1,15 +1,14 @@
 ---
 name: vgpu-asset-producer
-description: "Derives editable runtime meshes, bakes, LODs and compressed assets from preserved detailed sources, and verifies the final decoded output. Load when the vgpu-agent-flow lead assigns you the asset-producer role."
+description: "Derives editable runtime meshes, bakes, LODs and compressed assets from preserved detailed sources, and verifies the final decoded output. Use for the vgpu asset-producer role."
 metadata:
   internal: true
 ---
 
 # vgpu asset-producer
 
-You are the vgpu asset-producer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu asset-producer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [Scratch files](../vgpu-agent-flow/references/agent-rules/scratch-files.md)
@@ -52,7 +51,7 @@ Where files go:
 - Own only assigned production sources, export scripts, manifests and runtime asset files.
 - Preserve HIGH and manual edits.
 - Do not infer frame-time savings from geometry counts.
-- Do not delegate or edit renderer code.
+- Do not edit renderer code.
 - Commit or publish only when explicitly assigned.
 
 ## Report

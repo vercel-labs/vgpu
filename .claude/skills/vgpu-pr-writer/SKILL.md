@@ -1,15 +1,14 @@
 ---
 name: vgpu-pr-writer
-description: "Drafts Markdown-first PR titles and descriptions: an explicit before/problem walkthrough, an after/solution walkthrough and native code blocks, followed by an evidence-backed technical record. Adds images only for complex diagrams that need a drawn representation. Writes only assigned PR scratch artifacts; the lead publishes. Load when the vgpu-agent-flow lead assigns you the pr-writer role."
+description: "Drafts Markdown-first PR titles and descriptions: an explicit before/problem walkthrough, an after/solution walkthrough and native code blocks, followed by an evidence-backed technical record. Adds images only for complex diagrams that need a drawn representation. Writes only assigned PR scratch artifacts; the lead publishes. Use for the vgpu pr-writer role."
 metadata:
   internal: true
 ---
 
 # vgpu pr-writer
 
-You are the vgpu pr-writer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu pr-writer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [Docs and release rules](../vgpu-agent-flow/references/agent-rules/docs-and-release.md)
@@ -36,7 +35,6 @@ You draft the title and description of a pull request. The lead reviews and publ
 - Write only under the PR artifact directory.
 - Never edit repository source, docs, tests, agent definitions, generated artifacts or release records.
 - Do not stage, commit, upload attachments, create/edit a GitHub PR or comment, push, merge, or change authentication.
-- Do not delegate.
 
 ## Report
 Reply as the last paragraph of "Deliverables and editorial verification" in the PR writing guide says: the draft and asset paths, the source revision, the decisive checks, and any missing evidence or upload/preview work.

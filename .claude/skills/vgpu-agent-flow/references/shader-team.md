@@ -11,27 +11,19 @@ implementation and release guides; these agents do not bypass those gates.
 | Shader developer | [`vgpu-shader-developer`](../../vgpu-shader-developer/SKILL.md) | Shading mathematics, numerical correctness, render passes and visual corrections |
 | Specialist critic | [`vgpu-asset-critic`](../../vgpu-asset-critic/SKILL.md) | Read-only review of actual reference/current captures at a designated milestone |
 
-The two workers have no child agents. The lead chooses when to request
-review.
+The lead chooses when to request review.
 
 ## Task contract
 
 Before launch, write `.context/work/<topic>/brief.md`, `decisions.md`, `plan/index.md` and one task
 file per worker. Include reference and baseline identity, owned files, coordinate and color
 conventions, resource and shader interfaces, an observable outcome, checks, and a correction
-budget. Each worker receives relevant paths rather than the entire conversation. Assign one
+budget. Each task carries relevant paths rather than the entire conversation. Assign one
 writer to every shared artifact. Freeze interfaces before independent parallel implementation.
 
-```text
-vgpu-shader-scaffold: Follow the task in .context/work/<topic>/plan/tasks/t01-scaffold.md.
-vgpu-shader-developer: Follow the task in .context/work/<topic>/plan/tasks/t02-shader.md.
-```
-
-Start, follow and collect each sub-agent as "Running specialists" in
-[the agent flow](../SKILL.md) describes, and use the [handoff contract](agent-handoffs.md). Follow
-up in the same session for bounded fixes; a message to a running Claude agent can interrupt it, so
-prefer queued delivery. Do not leave dependent review running against an unfinished
-build.
+The scaffold task (`t01-scaffold.md`) follows `vgpu-shader-scaffold`; the shader task
+(`t02-shader.md`) follows `vgpu-shader-developer`. Use the [handoff contract](agent-handoffs.md).
+Do not leave dependent review running against an unfinished build.
 
 ## Validation and corrections
 
@@ -66,7 +58,7 @@ Do not optimize geometry or change the art direction to conceal a shader failure
 Keep a task ledger containing requested model, selected harness, session/task IDs, dispatch and
 completion times, outcomes, correction count and capture/build receipts. Record input/output
 tokens, cache usage and monetary cost only when the provider or harness supplies an attributable
-measurement. Missing values are `null`, not zero. Sub-agent results do not
+measurement. Missing values are `null`, not zero. Agent results do not
 include an attributable usage/cost report, so task counts and elapsed time alone cannot establish dollar
 savings. Never inspect or print credentials to obtain accounting data.
 

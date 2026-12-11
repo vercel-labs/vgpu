@@ -1,15 +1,14 @@
 ---
 name: vgpu-api-designer
-description: "Designs public vgpu APIs: proposes alternatives with illustrative usage snippets and evaluates them for AI-agent ergonomics. Writes .context/work/<topic>/design/api-options.md; does not edit product code. Load when the vgpu-agent-flow lead assigns you the api-designer role."
+description: "Designs public vgpu APIs: proposes alternatives with illustrative usage snippets and evaluates them for AI-agent ergonomics. Writes .context/work/<topic>/design/api-options.md; does not edit product code. Use for the vgpu api-designer role."
 metadata:
   internal: true
 ---
 
 # vgpu api-designer
 
-You are the vgpu api-designer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu api-designer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -40,7 +39,6 @@ Write .context/work/<topic>/design/api-options.md with these five sections:
 
 ## Limits
 - Edit nothing except design/api-options.md.
-- Do not delegate.
 
 ## Report
 Reply with the file path, the alternatives' names, and the open decisions.

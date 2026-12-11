@@ -31,7 +31,6 @@ Scope: <what was searched> · Date: <YYYY-MM-DD>
 - Answer only the research question in the task.
 - Do NOT draw conclusions, rank options, or recommend. Your output is raw material for other agents, not advice.
 - Do not edit anything except your findings file.
-- Do not delegate.
 
 ## Report
 

@@ -7,51 +7,45 @@ metadata:
 
 # vgpu agent flow
 
-You are the lead. Each specialist is an internal skill in `.claude/skills/vgpu-<role>/SKILL.md`;
-you run a specialist by starting a sub-agent with your harness (Claude Code's Agent tool, Codex
-sub-agents, or another background agent) and telling it to load that skill. You own every
-conversation with the human, every decision, every worktree, and every merge. Specialists never
-talk to the human and never see this conversation — each prompt must carry the full context.
+You are the lead. Each stage of the work is governed by a role skill in
+`.claude/skills/vgpu-<role>/SKILL.md`; whoever performs a stage loads its skill and follows it.
+You own every conversation with the human, every decision, every worktree, and every merge.
 
 ## Team
 
-There are 22 specialist skills. This table says what each is for, who starts it, the model it was
-tuned on, and what it may do. "You" is the lead. Pick the model when you start the sub-agent if your
-harness lets you; the access column is a rule for the brief: a read-only role edits no files, and
-"web" roles may browse.
+There are 22 role skills. This table says what each is for, where it is used, the model it was
+tuned on, and what it may do: a read-only role edits no files, and "web" roles may browse.
 
-| Skill | Role | Started by | Model | Access |
+| Skill | Role | Used in | Tuned on | Access |
 |---|---|---|---|---|
-| [`vgpu-api-researcher`](../vgpu-api-researcher/SKILL.md) | How other frameworks/libraries solve it. Raw findings only | You, Phase 1 | Fast/cheap (Gemini Flash, Haiku) | Writes its findings file; web |
-| [`vgpu-graphics-researcher`](../vgpu-graphics-researcher/SKILL.md) | Papers, talks, shipped game techniques. Raw findings only | You, Phase 1 | Fast/cheap (Gemini Flash, Haiku) | Writes its findings file; web |
-| [`vgpu-api-designer`](../vgpu-api-designer/SKILL.md) | API alternatives + illustrative snippets, agent-ergonomics evaluation | You, Phase 2 | gpt-6.2-astra or Opus, xhigh | Write; web |
-| [`vgpu-planner`](../vgpu-planner/SKILL.md) | Plan folder: index, task specs, agent assignment, lanes, progress log | You, Phase 4 | Sonnet | Write |
-| [`vgpu-implementer`](../vgpu-implementer/SKILL.md) | Complex implementation, test-first; starts `vgpu-writer` and `vgpu-reviewer` children; commits | You, Phase 5 | Opus | Write |
-| [`vgpu-implementer-simple`](../vgpu-implementer-simple/SKILL.md) | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow | You, Phase 5, when the plan assigns it | Sonnet | Write |
-| [`vgpu-writer`](../vgpu-writer/SKILL.md) | Docs in house style | Either implementer; you for docs-only work | Sonnet | Write, offline |
-| [`vgpu-reviewer`](../vgpu-reviewer/SKILL.md) | Read-only review | Either implementer per task; you after integration (Phase 6) | gpt-6.2-astra or Opus | Read-only |
-| [`vgpu-fixer`](../vgpu-fixer/SKILL.md) | Applies a bounded list of integration-review findings | You, Phase 6 | Sonnet | Write |
-| [`vgpu-pr-writer`](../vgpu-pr-writer/SKILL.md) | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes | You, Phase 6, when the human asks for a PR | Sonnet | Write |
-| [`vgpu-example-builder`](../vgpu-example-builder/SKILL.md) | One docs gallery example end to end from a brief; sees it running through the preview capture; starts `vgpu-example-reviewer`; commits | You, [Gallery examples](#gallery-examples) | Opus, xhigh | Write; web |
-| [`vgpu-example-reviewer`](../vgpu-example-reviewer/SKILL.md) | Example review: code plus hands-on interaction checks through the preview capture | example-builder | Opus | Read-only (screenshots only) |
-| [`vgpu-asset-author`](../vgpu-asset-author/SKILL.md) | Blender modeling, renders and authored lighting; starts producer, runtime and critic children | You, [asset iteration](references/asset-iteration.md) | gpt-6.2-astra or Opus | Write; web |
-| [`vgpu-asset-producer`](../vgpu-asset-producer/SKILL.md) | LOW meshes (the ones the application renders), UVs, cages, bakes, compressed exports and decoded validation | asset-author; you, [asset production](references/asset-production.md) | Opus | Write; web |
-| [`vgpu-asset-runtime`](../vgpu-asset-runtime/SKILL.md) | Shaders, browser rendering and parity with Blender | asset-author | Opus | Write; web |
-| [`vgpu-asset-critic`](../vgpu-asset-critic/SKILL.md) | Actual capture and cost review | asset-author; you, in the shader pilot | Opus | Write (review files only) |
-| [`vgpu-performance-engineer`](../vgpu-performance-engineer/SKILL.md) | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation | You, [performance measurement](references/performance-measurement.md) | Sonnet | Write; web |
-| [`vgpu-eval-designer`](../vgpu-eval-designer/SKILL.md) | Eval methodology, independent gates, negative controls, and evidence-based analysis | You; no phase below starts it | Opus | Write |
-| [`vgpu-blender-modeler`](../vgpu-blender-modeler/SKILL.md) | High-detail Blender model of one asset from a concept image | You; no phase below starts it. [Asset production](references/asset-production.md) names it as an owner of the detailed source | Opus | Write |
-| [`vgpu-shader-developer`](../vgpu-shader-developer/SKILL.md) | Bounded WGSL rendering features against fixed visual references | You, in the [shader pilot](references/shader-team.md) | Opus | Write; web |
-| [`vgpu-shader-scaffold`](../vgpu-shader-scaffold/SKILL.md) | Shader fixtures, browser controls, capture tooling and validation plumbing | You, in the [shader pilot](references/shader-team.md) | Sonnet | Write |
-| [`vgpu-trailer-composer`](../vgpu-trailer-composer/SKILL.md) | Deterministic electronic trailer scores and synthesizer voices | You; no phase or guide starts it | Opus | Write; web |
+| [`vgpu-api-researcher`](../vgpu-api-researcher/SKILL.md) | How other frameworks/libraries solve it. Raw findings only | Phase 1 | Fast/cheap (Gemini Flash, Haiku) | Writes its findings file; web |
+| [`vgpu-graphics-researcher`](../vgpu-graphics-researcher/SKILL.md) | Papers, talks, shipped game techniques. Raw findings only | Phase 1 | Fast/cheap (Gemini Flash, Haiku) | Writes its findings file; web |
+| [`vgpu-api-designer`](../vgpu-api-designer/SKILL.md) | API alternatives + illustrative snippets, agent-ergonomics evaluation | Phase 2 | gpt-6.2-astra or Opus, xhigh | Write; web |
+| [`vgpu-planner`](../vgpu-planner/SKILL.md) | Plan folder: index, task specs, agent assignment, lanes, progress log | Phase 4 | Sonnet | Write |
+| [`vgpu-implementer`](../vgpu-implementer/SKILL.md) | Complex implementation, test-first; covers docs (`vgpu-writer`) and review (`vgpu-reviewer`); commits | Phase 5 | Opus | Write |
+| [`vgpu-implementer-simple`](../vgpu-implementer-simple/SKILL.md) | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow | Phase 5, when the plan assigns it | Sonnet | Write |
+| [`vgpu-writer`](../vgpu-writer/SKILL.md) | Docs in house style | Implementation; docs-only work | Sonnet | Write, offline |
+| [`vgpu-reviewer`](../vgpu-reviewer/SKILL.md) | Read-only review | Per task; integration (Phase 6) | gpt-6.2-astra or Opus | Read-only |
+| [`vgpu-fixer`](../vgpu-fixer/SKILL.md) | Applies a bounded list of integration-review findings | Phase 6 | Sonnet | Write |
+| [`vgpu-pr-writer`](../vgpu-pr-writer/SKILL.md) | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes | Phase 6, when the human asks for a PR | Sonnet | Write |
+| [`vgpu-example-builder`](../vgpu-example-builder/SKILL.md) | One docs gallery example end to end from a brief; sees it running through the preview capture; reviewed under `vgpu-example-reviewer`; commits | [Gallery examples](#gallery-examples) | Opus, xhigh | Write; web |
+| [`vgpu-example-reviewer`](../vgpu-example-reviewer/SKILL.md) | Example review: code plus hands-on interaction checks through the preview capture | Gallery examples | Opus | Read-only (screenshots only) |
+| [`vgpu-asset-author`](../vgpu-asset-author/SKILL.md) | Blender modeling, renders and authored lighting; works with the producer, runtime and critic roles | [asset iteration](references/asset-iteration.md) | gpt-6.2-astra or Opus | Write; web |
+| [`vgpu-asset-producer`](../vgpu-asset-producer/SKILL.md) | LOW meshes (the ones the application renders), UVs, cages, bakes, compressed exports and decoded validation | Asset iteration; [asset production](references/asset-production.md) | Opus | Write; web |
+| [`vgpu-asset-runtime`](../vgpu-asset-runtime/SKILL.md) | Shaders, browser rendering and parity with Blender | Asset iteration | Opus | Write; web |
+| [`vgpu-asset-critic`](../vgpu-asset-critic/SKILL.md) | Actual capture and cost review | Asset iteration; the shader pilot | Opus | Write (review files only) |
+| [`vgpu-performance-engineer`](../vgpu-performance-engineer/SKILL.md) | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation | [performance measurement](references/performance-measurement.md) | Sonnet | Write; web |
+| [`vgpu-eval-designer`](../vgpu-eval-designer/SKILL.md) | Eval methodology, independent gates, negative controls, and evidence-based analysis | No phase below | Opus | Write |
+| [`vgpu-blender-modeler`](../vgpu-blender-modeler/SKILL.md) | High-detail Blender model of one asset from a concept image | No phase below. [Asset production](references/asset-production.md) names it as an owner of the detailed source | Opus | Write |
+| [`vgpu-shader-developer`](../vgpu-shader-developer/SKILL.md) | Bounded WGSL rendering features against fixed visual references | The [shader pilot](references/shader-team.md) | Opus | Write; web |
+| [`vgpu-shader-scaffold`](../vgpu-shader-scaffold/SKILL.md) | Shader fixtures, browser controls, capture tooling and validation plumbing | The [shader pilot](references/shader-team.md) | Sonnet | Write |
+| [`vgpu-trailer-composer`](../vgpu-trailer-composer/SKILL.md) | Deterministic electronic trailer scores and synthesizer voices | No phase or guide | Opus | Write; web |
 
 For Blender assets and image-guided visual refinement, use the
-[asset iteration lane](references/asset-iteration.md). It pairs an asset author with its declared
-sub-agents for production, runtime shaders and critique, with measured screenshots and evidence-based
-lessons.
+[asset iteration lane](references/asset-iteration.md). It pairs asset authoring with production, runtime
+shaders and critique, with measured screenshots and evidence-based lessons.
 For web delivery and high-to-low conversion, use [asset production](references/asset-production.md).
 For CPU/GPU measurements, use [performance measurement](references/performance-measurement.md).
-These workflows also work with one agent when delegation is disabled.
 The normal API phases below still apply if the asset work changes a public API.
 
 
@@ -105,15 +99,13 @@ a research or design request ends with findings, a planning request with the pla
 
 1. Write `brief.md`. Split the question into 2–5 independent angles (e.g. "three.js / Babylon
    API shape", "Bevy / wgpu resource lifetime", "screen-space GI papers 2018–2025").
-2. Start one researcher per angle in parallel, each as its own background sub-agent
-   ([Running specialists](#running-specialists) says how):
+2. Research each angle under its researcher skill, with a brief like:
    ```text
    vgpu-api-researcher: Topic: <topic>. Brief: .context/work/<topic>/brief.md. Question: <angle question>. Write .context/work/<topic>/research/<angle-slug>.md.
    ```
    Use `vgpu-api-researcher` for API questions and `vgpu-graphics-researcher` for shaders, materials,
    simulations, and rendering techniques.
-3. Researchers do not conclude. Skim their files yourself only to decide whether an angle needs
-   a follow-up message to the same researcher session.
+3. Research files do not conclude. Skim them only to decide whether an angle needs follow-up.
 
 ## Phase 2 — API design (skip for work with no public API change)
 
@@ -127,7 +119,7 @@ Expect 2–4 alternatives; a single recommendation only when one clearly wins.
 
 1. Present the alternatives to the human: short summary, one key snippet each, trade-offs, the
    designer's open decisions, and your recommendation. Use the ask-question tool for each open
-   decision. Iterate (send the designer's session the feedback) until every decision is settled.
+   decision. Iterate (revise the design with the feedback) until every decision is settled.
 2. Write `decisions.md`: one numbered section per decision (`D1`, `D2`, ...) with the chosen option,
    the final signatures/defaults/error codes, rejected alternatives with one-line reasons, and
    explicit non-goals. Mark it `Status: locked (<date>)`. Only the human can reopen a decision.
@@ -159,17 +151,17 @@ For each lane that can start:
    (cd .context/worktrees/<topic>-<lane> && pnpm install --frozen-lockfile && pnpm build)
    ```
    A single-lane plan can run in the current workspace instead.
-2. Run the lane's tasks in order, using the task's assigned implementation skill, one sub-agent per
-   task, each lane as its own background sub-agent working in the lane's worktree:
+2. Run the lane's tasks in order in the lane's worktree, each under the task's assigned
+   implementation skill, with a brief like:
    ```text
    vgpu-implementer (working directory .context/worktrees/<topic>-<lane>): Topic: <topic>. Implement task .context/work/<topic>/plan/tasks/T03-<slug>.md. Base ref: <base>. Governing: .context/work/<topic>/decisions.md.
    ```
-   Substitute `vgpu-implementer-simple` when assigned by the plan. Both implementers run `vgpu-writer`
-   for docs in parallel and `vgpu-reviewer` (max 2 rounds), commit on the lane branch, and write
+   Substitute `vgpu-implementer-simple` when assigned by the plan. Both implementer skills cover docs
+   (`vgpu-writer`) and review (`vgpu-reviewer`, max 2 rounds), commit on the lane branch, and write
    `plan/progress/<id>.md`.
    Behavior changes use tests first; mechanical tasks use appropriate existing checks instead of
-   tests that only mirror scaffolding. If a simple task needs complex design, return it to the lead
-   for reassignment to `vgpu-implementer`.
+   tests that only mirror scaffolding. If a simple task needs complex design, move it to
+   `vgpu-implementer`.
 3. After each task, copy the lane's `plan/progress/<id>.md` back and update `plan/progress.md`.
    Report blocked tasks and disputed findings to the human instead of forcing them through.
 
@@ -214,7 +206,7 @@ For each lane that can start:
 
 A new `apps/docs/examples/<slug>` example skips Phases 1–4: write
 `.context/work/<topic>/briefs/<slug>.md` (idea, quality bar, interactions, constraints, closest
-reference examples) and run one builder session per example in the target checkout:
+reference examples) and build each example under the builder skill in the target checkout:
 
 ```text
 vgpu-example-builder: Topic: <topic>. Build the example in .context/work/<topic>/briefs/<slug>.md. Base ref: origin/canary.
@@ -231,38 +223,20 @@ covers thumbnails, the pre-commit checklist, and chunk budgets; and
 `node scripts/agent-tools/thumbs/mesa.ts <slug> [--update]` runs CI's pinned Mesa renderer. You and
 humans can run all of them from a shell.
 
-When several examples are built in sequence, improve the builder between them: ask its session what
-context or tooling would have saved time (a follow-up message to its session), evaluate
+When several examples are built in sequence, improve the builder between them: collect what
+context or tooling would have saved time (the builder report's retrospective), evaluate
 each suggestion against the next brief and the repository rules, apply the ones that generalize to
 the builder skill, its references or the tools, and log feedback, verdicts, and changes in `.context/work/<topic>/iterations.md`.
 
-## Running specialists
+## Handoffs
 
 Use the [agent handoff contract](references/agent-handoffs.md) for task assignments, results and
 review follow-ups. Keep full evidence on disk, pass compact revision-specific summaries, and use
-the executor's receipt to establish which artifacts were actually built or reviewed.
+the executor's receipt to establish which artifacts were actually built or reviewed. A brief names
+the role skill, the working directory when it is a lane worktree, and every governing path.
 
-- Start each specialist as a sub-agent of your harness, in the background when you have other work.
-  Its prompt starts with the skill to load, then the brief from the phase above:
-  `Load the vgpu-<role> skill (.claude/skills/vgpu-<role>/SKILL.md) and follow it. Topic: ...`.
-  Choose the model from the [team table](#team) when your harness allows it, and say in the brief
-  when the role is read-only.
-- A sub-agent starts with no transcript. Name the working directory when it is a lane worktree,
-  and every governing path; never rely on what you said earlier in this conversation.
-- Record each sub-agent's identifier so you can follow up in the same session for revisions or a
-  second review round instead of starting over. Prefer queued follow-ups: a message that
-  interrupts a running agent can cancel its work.
-- A finished sub-agent means a response arrived, not that the goal was met — read the response,
-  and continue coordinating the authorized implementation after each result rather than ending
-  at launch.
-- A specialist that may start its own children (implementers, example-builder, asset-author)
-  follows [starting sub-agents](references/agent-rules/delegation.md). If your harness cannot nest
-  sub-agents, tell it to do the child's stage itself under the child's skill, or run the child
-  yourself and pass the result back.
-- Never broaden a specialist's permissions to get past a sandbox denial; inspect the actual
-  operation and run it yourself only within the human's existing authorization.
-- When delegation is unavailable or the human asks for one agent, load the specialist's skill and
-  do that stage yourself.
+Never broaden permissions to get past a sandbox denial; inspect the actual operation and run it
+only within the human's existing authorization.
 
 ## Writing or changing agent instructions
 

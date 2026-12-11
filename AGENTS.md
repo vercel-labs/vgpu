@@ -38,8 +38,8 @@ The repository's specialist agents are internal skills in `.claude/skills/vgpu-<
 role (researcher, API designer, planner, implementer, reviewer, example builder, asset author, ...).
 The lead workflow — research, API design, human-validated decisions, planning, parallel
 implementation, integration — is in `.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all
-roles: what each is for, who starts it, and the model it was tuned on. The lead runs a role by
-starting a sub-agent that loads its skill. Pipeline artifacts live in the gitignored
+roles: what each is for, where it is used, and the model it was tuned on. Whoever performs a stage
+loads its role skill. Pipeline artifacts live in the gitignored
 `.context/work/<topic>/`. Their command-line tools (docs-example preview capture, thumbnails,
 example checks, performance measurement) live in `scripts/agent-tools/`.
 

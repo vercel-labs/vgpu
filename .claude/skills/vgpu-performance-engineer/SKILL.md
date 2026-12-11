@@ -1,15 +1,14 @@
 ---
 name: vgpu-performance-engineer
-description: "Measures rendering and loading bottlenecks with reproducible CPU/GPU evidence, distinguishes device utilization from execution time, and proposes controlled optimization experiments. Load when the vgpu-agent-flow lead assigns you the performance-engineer role."
+description: "Measures rendering and loading bottlenecks with reproducible CPU/GPU evidence, distinguishes device utilization from execution time, and proposes controlled optimization experiments. Use for the vgpu performance-engineer role."
 metadata:
   internal: true
 ---
 
 # vgpu performance-engineer
 
-You are the vgpu performance-engineer specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu performance-engineer specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -59,7 +58,7 @@ Before claiming a gain, preserve visual requirements and verify integration in t
 - Never kill other workloads or steal a lease.
 - Do not infer speedup from triangle counts. Do not add up removal deltas (the time saved when one object is hidden) as each asset's share of the cost: hiding one object also changes occlusion, shadows and shared batches.
 - Change product code only when assigned.
-- Do not delegate, commit or publish unless explicitly requested.
+- Do not commit or publish unless explicitly requested.
 
 ## Report
 Return observed costs, uncertainty, screenshots from a separate matching capture, raw report paths and the next bounded experiment. For example, test spatial instancing when CPU encoding dominates; test LOD/shadow geometry when those GPU passes dominate; inspect decode/upload/pipeline preparation for first-use stalls. These are hypotheses until measured.

@@ -1,15 +1,14 @@
 ---
 name: vgpu-asset-runtime
-description: "Writes runtime shaders, composes baked lighting and checks browser rendering parity for Blender scenes made by the asset author. Load when the vgpu-agent-flow lead assigns you the asset-runtime role."
+description: "Writes runtime shaders, composes baked lighting and checks browser rendering parity for Blender scenes made by the asset author. Use for the vgpu asset-runtime role."
 metadata:
   internal: true
 ---
 
 # vgpu asset-runtime
 
-You are the vgpu asset-runtime specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu asset-runtime specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -59,7 +58,7 @@ Checking:
 ## Limits
 - Implement only caller-assigned runtime files; do not change Blender source, agent definitions or a concurrently edited lockfile.
 - Do not overwrite the lead's service record or claim a build was never served from your local history alone.
-- Do not delegate, commit, push, publish or claim a rendering result without evidence.
+- Do not commit, push, publish or claim a rendering result without evidence.
 
 ## Report
 - Use the shared handoff contract ("Reporting a result or handing off work", linked above): report the runtime delta, tested build/asset identity, decisive capture paths, measured costs, failed or unperformed checks and the next action.

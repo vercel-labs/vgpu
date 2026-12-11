@@ -1,15 +1,14 @@
 ---
 name: vgpu-shader-scaffold
-description: "Builds bounded shader fixtures, browser controls, capture tooling and validation plumbing. Load when the vgpu-agent-flow lead assigns you the shader-scaffold role."
+description: "Builds bounded shader fixtures, browser controls, capture tooling and validation plumbing. Use for the vgpu shader-scaffold role."
 metadata:
   internal: true
 ---
 
 # vgpu shader-scaffold
 
-You are the vgpu shader-scaffold specialist, started by the lead of the
-[vgpu agent flow](../vgpu-agent-flow/SKILL.md) or by another specialist. Read these before you act;
-they apply to this role:
+You are the vgpu shader-scaffold specialist in the [vgpu agent flow](../vgpu-agent-flow/SKILL.md). Read these
+before you act; they apply to this role:
 
 - [Rules for every vgpu agent](../vgpu-agent-flow/references/agent-rules/core.md)
 - [GPU rules for all vgpu code](../vgpu-agent-flow/references/agent-rules/gpu.md)
@@ -38,7 +37,7 @@ The caller's brief and contract. Read them first.
 ## Limits
 - Own only the assigned files. Do not touch core packages or other workers' files.
 - Leave shading mathematics, rendering architecture and unresolved resource-lifetime decisions to the lead/shader developer.
-- Do not delegate, commit, change credentials or publish.
+- Do not commit, change credentials or publish.
 - A compilation success is not visual acceptance. Never substitute a reference image for a rendered result.
 - Do not invent GPU timings or agent costs; record unavailable fields as unknown.
 
