@@ -46,6 +46,7 @@ import {
 } from "../prism-background/runtime/uniforms";
 import type { NormalizedViewport } from "../prism-background/scene/framing";
 import { PRISM_TRIANGLE } from "../prism-background/types";
+import { presentationRevealUniforms } from "../prism-background/pipelines/shared/presentation/index";
 import portalWgsl from "./scene/portal.wgsl";
 import snowWallWgsl from "./scene/snow-wall.wgsl";
 
@@ -101,12 +102,14 @@ export interface PrismStage {
    * Draws the stage to the surface. `dark` picks the black backdrop over the
    * lit wall; it switches at once, as the page does. `corners` are where the
    * picture's own triangle falls in it, in UV: bottom left, bottom right, apex.
+   * `reveal` runs 0 to 1 as the hero fades up from the page colour.
    */
   render(
     frame: Frame,
     dark: boolean,
     corners: PictureCorners,
-    time: number
+    time: number,
+    reveal: number
   ): void;
   setBackdrop(backdrop: PrismBackdrop): void;
   dispose(): void;
@@ -268,7 +271,7 @@ export function createPrismStage(
     setOrbit(x, y) {
       setRuntimeOrbit(runtime, x, y);
     },
-    render(frame, darkNow, corners, time) {
+    render(frame, darkNow, corners, time, reveal) {
       const studio = runtime.studioEnvironment;
       if (disposed || !assets || !studio) return;
       dark = darkNow;
@@ -347,7 +350,11 @@ export function createPrismStage(
       });
       present.set({
         sceneTexture: scene,
-        params: lightPresentUniforms(runtime, 1),
+        params: {
+          ...lightPresentUniforms(runtime, reveal),
+          // The reveal fades up from the page's own colour in either theme.
+          ...presentationRevealUniforms(dark ? "dark" : "light", reveal),
+        },
       });
 
       frame.pass(scenePass, drawScene);

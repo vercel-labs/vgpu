@@ -25,6 +25,7 @@ import sceneManifest from './scene-manifest.json';
 import sceneShader from './scene.wgsl';
 import smokeShader from './smoke.wgsl';
 import snowfallShader from './snowfall.wgsl';
+import { heroRevealProgress } from '../../prism-background/pipelines/shared/presentation/index';
 import { createPrismStage, type PrismBackdrop } from '../prism-stage';
 
 /**
@@ -877,10 +878,14 @@ export async function createSnowGlobe(
         current.pass(blur.descriptor, blur.pass);
       }
       current.pass(glassPass, glass);
-      stage.render(current, wantedDark, pictureCorners, time);
+      stage.render(current, wantedDark, pictureCorners, time, reveal);
     };
 
     let inFlight = 0;
+    // The hero fades up from the page colour on the regular hero's own curve.
+    // A still frame, as reduced motion asks for, appears at once.
+    let revealStart = -1;
+    let reveal = 0;
     const frameLanded = (): void => {
       inFlight -= 1;
     };
@@ -978,6 +983,12 @@ export async function createSnowGlobe(
       // the backlog stalls the page and can lose the device. Past two frames
       // in flight, this tick only advances the state.
       if (inFlight < 2) {
+        if (still || fixed) {
+          reveal = 1;
+        } else if (reveal < 1) {
+          if (revealStart < 0) revealStart = now;
+          reveal = heroRevealProgress((now - revealStart) / 1000).opacity;
+        }
         inFlight += 1;
         frame(gpu, drawFrame);
         void gpu.settled().then(frameLanded, frameLanded);
