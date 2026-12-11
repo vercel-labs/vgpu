@@ -1,3 +1,4 @@
+import { newestFirst } from './example-added-on';
 import { exampleThumbs } from './example-thumbs.generated';
 import type { ExampleMeta, ExampleMetaDefinition } from './example-meta';
 import { exampleSlugs, type ExampleSlug } from './example-slugs';
@@ -138,6 +139,9 @@ export const exampleMetadataBySlug = {
 } satisfies Record<ExampleSlug, ExampleMeta>;
 
 export const examplesMetadata = exampleSlugs.map((slug) => exampleMetadataBySlug[slug]);
+
+/** The gallery's display order: the most recently added example first. */
+export const examplesNewestFirst = newestFirst(examplesMetadata);
 
 export function getExampleMetadata(slug: string): ExampleMeta | undefined {
   return exampleMetadataBySlug[slug as ExampleSlug];
