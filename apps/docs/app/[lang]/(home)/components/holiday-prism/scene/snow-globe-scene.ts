@@ -886,8 +886,14 @@ export async function createSnowGlobe(
     // A still frame, as reduced motion asks for, appears at once.
     let revealStart = -1;
     let reveal = 0;
+    // Set when the cap below skips a frame that nothing else will redraw.
+    let frameOwed = false;
     const frameLanded = (): void => {
       inFlight -= 1;
+      if (frameOwed) {
+        frameOwed = false;
+        renderOnce();
+      }
     };
     const render = (now: number): void => {
       if (disposed) return;
@@ -992,6 +998,11 @@ export async function createSnowGlobe(
         inFlight += 1;
         frame(gpu, drawFrame);
         void gpu.settled().then(frameLanded, frameLanded);
+      } else if (!running) {
+        // The loop would draw again on its next tick. A one-off frame, for a
+        // still or paused globe, has no next tick: it is drawn once a frame in
+        // flight lands, so a resize or theme change is never left undrawn.
+        frameOwed = true;
       }
 
       if (running) raf = requestAnimationFrame(render);
