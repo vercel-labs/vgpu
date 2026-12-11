@@ -6,6 +6,8 @@ description: >-
   a clear problem/solution boundary, syntax-highlighted snippets, and focused diagrams.
   Support standalone educational PDFs and Markdown-first PR explanations, with optional
   images only for complex diagrams. Also apply when explicitly invoked by the repository PR writer.
+metadata:
+  internal: true
 ---
 
 # Visual explainer
@@ -116,7 +118,7 @@ instead of preserving them because they are already uploaded. Do not embed a ful
 a PNG or SVG. These restrictions concern PR descriptions; personal PDFs remain visual documents.
 After the human walkthrough, the PR writer adds the repository's technical record, validation
 and required declarations. Its publication and output
-contract is in [the PR-writing guide](../../../.subharness/tools/pr-writing.ts).
+contract is in [the PR-writing guide](../vgpu-pr-writer/references/pr-writing.md).
 
 Keep new assets in the assigned scratch directory, with meaningful alt text and a list of files
 needing upload. Reuse verified existing attachment URLs for unchanged figures. The lead uploads

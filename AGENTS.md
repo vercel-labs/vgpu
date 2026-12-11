@@ -34,11 +34,18 @@ Normal development targets `canary`. The linked production/release workflows def
 
 ## Agent team
 
-The repository's agents are defined in `.subharness/agents/` and run through the `subharness` CLI;
-`pnpm exec subharness list` prints them. The lead workflow — research, API design, human-validated
-decisions, planning, parallel implementation, integration — is in
-`.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all agents: what each is for and who
-starts it. Pipeline artifacts live in the gitignored `.context/work/<topic>/`.
+The repository's specialist agents are internal skills in `.claude/skills/vgpu-<role>/`, one per
+role (researcher, API designer, planner, implementer, reviewer, example builder, asset author, ...).
+The lead workflow — research, API design, human-validated decisions, planning, parallel
+implementation, integration — is in `.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all
+roles: what each is for, who starts it, and the model it was tuned on. The lead runs a role by
+starting a sub-agent that loads its skill. Pipeline artifacts live in the gitignored
+`.context/work/<topic>/`. Their command-line tools (docs-example preview capture, thumbnails,
+example checks, performance measurement) live in `scripts/agent-tools/`.
+
+Every skill under `.claude/skills/` sets `metadata.internal: true` in its frontmatter, so the
+`skills` CLI hides it from `npx skills add vercel-labs/vgpu`; only `skills/vgpu` is public. Keep
+that flag on any internal skill you add.
 
 When the user asks to explain a problem, issue, PR, or feature as an infographic, use
 [visual-explainer](.claude/skills/visual-explainer/SKILL.md). It defines the shared narrative and

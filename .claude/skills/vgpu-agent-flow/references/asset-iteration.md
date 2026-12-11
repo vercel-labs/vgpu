@@ -4,12 +4,11 @@ Use this lane when the user requests an authored Blender asset, screenshot-drive
 or an ImageGen concept translated into a runtime example. Follow the selected repository workflow;
 reuse the user's creative delegation instead of inventing a public-API approval stage.
 
-`repo:asset-author` declares three sub-agents:
-`subagent:producer` handles LOW meshes, bakes and packaging when production is assigned;
-`subagent:runtime` specializes in shaders and disjoint browser rendering files; `subagent:critic` reviews actual captures
-and costs. Each agent tries the harnesses of its definition in order (the lists are in
-`.subharness/tools/harnesses.ts`); record the harness and model each session used.
-Reading a skill does not grant a CLI child access to the lead's image-generation tools.
+`vgpu-asset-author` starts three kinds of sub-agents:
+`vgpu-asset-producer` handles LOW meshes, bakes and packaging when production is assigned;
+`vgpu-asset-runtime` specializes in shaders and disjoint browser rendering files; `vgpu-asset-critic`
+reviews actual captures and costs. Record the harness and model each session used.
+Reading a skill does not grant a sub-agent access to the lead's image-generation tools.
 
 The author owns modeling, Blender renders, authored materials, environment design, camera composition
 and intended lighting. For web delivery or optimization, read [asset production](asset-production.md):
@@ -27,15 +26,15 @@ the topic's recorded lesson evidence when available; don't blindly copy past aes
 Read `skills/vgpu/SKILL.md` and its Blender references, verify the installed Blender version,
 and resolve runtime APIs through the target package's installed docs.
 
-```sh
-pnpm exec subharness check repo:asset-author
-pnpm exec subharness check repo:asset-runtime
-pnpm exec subharness check repo:asset-critic
-pnpm exec subharness run repo:asset-author --prompt-file .context/work/<topic>/asset-task.md
+Write the assignment to `.context/work/<topic>/asset-task.md`, then start the author as a
+background sub-agent, as "Running specialists" in the parent skill describes:
+
+```text
+vgpu-asset-author: Follow the assignment in .context/work/<topic>/asset-task.md.
 ```
 
-Use native background commands or detached tasks as described in the parent skill. Check every
-terminal outcome, including declared children. A readiness check is not proof of tool execution. Keep the author handoff compact:
+Check every terminal outcome, including the author's children. A started session is not proof of
+tool execution. Keep the author handoff compact:
 delegate detailed runtime diagnostics and full capture review to the assigned children, then
 read their result summaries and selected decisive images. Preserve comprehensive evidence on
 disk instead of repeatedly loading every image and manifest into the parent. If the harness
@@ -54,9 +53,8 @@ Never substitute a generated image for proof of a working model.
 Use a file handoff while the author is active: `iteration-status.md` records revision, child IDs,
 actual output paths and readiness/blockers; `image-request.md` records the edit target, prompt,
 preserved invariants and desired result path. The lead reads these and sends the generated path
-with `subharness send <author-session> --delivery steer --prompt-file <response-file>`. Use queued
-follow-ups when idle. A final response also works when no independent work remains. Do not assume
-the author can message the lead without this file/CLI handoff.
+to the author's session as a follow-up message. Prefer queued follow-ups when it is idle. A final response also works when no independent work remains. Do not assume
+the author can message the lead without this file handoff.
 
 Give each shared handoff one writer. When the lead owns preview servers, the runtime child writes
 its build request and the lead writes a separate current-service record with build hashes, asset
@@ -64,10 +62,9 @@ paths and ports. Read that record before captures and final reporting; do not ap
 request another agent will regenerate. Keep superseded build manifests and failed captures intact.
 A queued child follow-up is not evidence that the running child has received a newer server state.
 
-Use `queue` for follow-ups to the Opus runtime and critic children. In the current Subharness
-Claude adapter, `steer` means interrupt: active work stops and a replacement task starts with
-partial file effects preserved. Reserve it for deliberate interruption and inspect the reported
-delivery mode and terminal outcomes. Lead-to-Codex-author steering supports in-place delivery.
+Prefer queued follow-ups to the runtime and critic children. In Claude Code, a message to a
+running agent can interrupt it: active work stops and a replacement task starts with partial file
+effects preserved. Interrupt only deliberately and inspect the terminal outcomes.
 
 Probe native execution before a long run. Blender may fail during Metal initialization in a macOS
 child sandbox even though `--version` succeeds. Report the log and exact command instead of
@@ -78,7 +75,7 @@ serialized assets: a process exit alone is insufficient evidence.
 When agents continue editing during a native run, execute a verified source snapshot. Copy the
 entry point and its local imports into a new directory, compare every copied hash with the
 author's handoff, and keep that directory unchanged until completion. Record external inputs
-separately. Release the editable sources after verification; a queued steering message alone
+separately. Release the editable sources after verification; a queued follow-up message alone
 does not guarantee that an agent's in-flight edits have stopped. Check snapshot hashes again
 at completion, and retain failed scene checkpoints before retrying a revised source.
 When a copied helper imports installed packages, verify resolution from the snapshot before a
@@ -122,9 +119,9 @@ after single past assets; the author and the critic read its sections when the s
 ## Improve the team from observed results
 
 Apply the repository [agent handoff contract](agent-handoffs.md) to author/runtime/critic
-coordination. Keep coordination lessons in this pipeline and its agent definitions; put transferable
+coordination. Keep coordination lessons in this pipeline and its role skills; put transferable
 modeling, baking and runtime-validation guidance in `skills/vgpu/blender/`. Do not make the
-portable Blender skill depend on Subharness roles, handoff files or repository-specific services.
+portable Blender skill depend on the internal role skills, handoff files or repository-specific services.
 
 Write candidate lessons in `.context/work/<topic>/lessons.md`: evidence path, observed symptom,
 cause, intervention, matched before/after result and scope of applicability. The lead verifies

@@ -1,46 +1,49 @@
 ---
 name: vgpu-agent-flow
-description: Lead workflow for developing vgpu features and Blender assets with the repository's subharness specialists. Use for agent-based research, API design, implementation, shaders, materials, simulations, or ImageGen-guided asset iteration, and when the human mentions the agent flow or subharness team.
+description: Lead workflow for developing vgpu features and Blender assets with the repository's specialist skills. Use for agent-based research, API design, implementation, shaders, materials, simulations, or ImageGen-guided asset iteration, and when the human mentions the agent flow or the specialist team.
+metadata:
+  internal: true
 ---
 
 # vgpu agent flow
 
-You are the lead. Specialists live in `.subharness/agents/` and run through the `subharness` CLI
-(root devDependency; call it as `pnpm exec subharness` or `npx subharness`). You own every
+You are the lead. Each specialist is an internal skill in `.claude/skills/vgpu-<role>/SKILL.md`;
+you run a specialist by starting a sub-agent with your harness (Claude Code's Agent tool, Codex
+sub-agents, or another background agent) and telling it to load that skill. You own every
 conversation with the human, every decision, every worktree, and every merge. Specialists never
 talk to the human and never see this conversation — each prompt must carry the full context.
 
 ## Team
 
-There are 22 agents. `pnpm exec subharness list` prints every one that loaded, as `repo:<name>`
-with its description. Each definition in `.subharness/agents/` declares its own models; the harness
-lists are in `.subharness/tools/harnesses.ts`. This table says what each agent is for and who
-starts it. "You" is the lead.
+There are 22 specialist skills. This table says what each is for, who starts it, the model it was
+tuned on, and what it may do. "You" is the lead. Pick the model when you start the sub-agent if your
+harness lets you; the access column is a rule for the brief: a read-only role edits no files, and
+"web" roles may browse.
 
-| Target | Role | Started by |
-|---|---|---|
-| `repo:api-researcher` | How other frameworks/libraries solve it. Raw findings only | You, Phase 1 |
-| `repo:graphics-researcher` | Papers, talks, shipped game techniques. Raw findings only | You, Phase 1 |
-| `repo:api-designer` | API alternatives + illustrative snippets, agent-ergonomics evaluation | You, Phase 2 |
-| `repo:planner` | Plan folder: index, task specs, agent assignment, lanes, progress log | You, Phase 4 |
-| `repo:implementer` | Complex implementation, test-first; runs `writer` and `reviewer` as children; commits | You, Phase 5 |
-| `repo:implementer-simple` | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow | You, Phase 5, when the plan assigns it |
-| `repo:writer` | Docs in house style | Either implementer; you for docs-only work |
-| `repo:reviewer` | Read-only review | Either implementer per task; you after integration (Phase 6) |
-| `repo:fixer` | Applies a bounded list of integration-review findings | You, Phase 6 |
-| `repo:pr-writer` | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes | You, Phase 6, when the human asks for a PR |
-| `repo:example-builder` | One docs gallery example end to end from a brief; sees it running through `capture_preview`; runs `example-reviewer`; commits | You, [Gallery examples](#gallery-examples) |
-| `repo:example-reviewer` | Example review: code plus hands-on interaction checks through `capture_preview` | example-builder |
-| `repo:asset-author` | Blender modeling, renders and authored lighting; declares producer, runtime and critic children | You, [asset iteration](references/asset-iteration.md) |
-| `repo:asset-producer` | LOW meshes (the ones the application renders), UVs, cages, bakes, compressed exports and decoded validation | asset-author; you, [asset production](references/asset-production.md) |
-| `repo:asset-runtime` | Shaders, browser rendering and parity with Blender | asset-author |
-| `repo:asset-critic` | Actual capture and cost review | asset-author; you, in the shader pilot |
-| `repo:performance-engineer` | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation | You, [performance measurement](references/performance-measurement.md) |
-| `repo:eval-designer` | Eval methodology, independent gates, negative controls, and evidence-based analysis | You; no phase below starts it |
-| `repo:blender-modeler` | High-detail Blender model of one asset from a concept image | You; no phase below starts it. [Asset production](references/asset-production.md) names it as an owner of the detailed source |
-| `repo:shader-developer` | Bounded WGSL rendering features against fixed visual references | You, in the shader pilot (`.subharness/shader-team.md`) |
-| `repo:shader-scaffold` | Shader fixtures, browser controls, capture tooling and validation plumbing | You, in the shader pilot (`.subharness/shader-team.md`) |
-| `repo:trailer-composer` | Deterministic electronic trailer scores and synthesizer voices | You; no phase or guide starts it |
+| Skill | Role | Started by | Model | Access |
+|---|---|---|---|---|
+| [`vgpu-api-researcher`](../vgpu-api-researcher/SKILL.md) | How other frameworks/libraries solve it. Raw findings only | You, Phase 1 | Fast/cheap (Gemini Flash, Haiku) | Writes its findings file; web |
+| [`vgpu-graphics-researcher`](../vgpu-graphics-researcher/SKILL.md) | Papers, talks, shipped game techniques. Raw findings only | You, Phase 1 | Fast/cheap (Gemini Flash, Haiku) | Writes its findings file; web |
+| [`vgpu-api-designer`](../vgpu-api-designer/SKILL.md) | API alternatives + illustrative snippets, agent-ergonomics evaluation | You, Phase 2 | gpt-6.2-astra or Opus, xhigh | Write; web |
+| [`vgpu-planner`](../vgpu-planner/SKILL.md) | Plan folder: index, task specs, agent assignment, lanes, progress log | You, Phase 4 | Sonnet | Write |
+| [`vgpu-implementer`](../vgpu-implementer/SKILL.md) | Complex implementation, test-first; starts `vgpu-writer` and `vgpu-reviewer` children; commits | You, Phase 5 | Opus | Write |
+| [`vgpu-implementer-simple`](../vgpu-implementer-simple/SKILL.md) | Scaffolding and straightforward tasks; same writer, reviewer, verification, and commit workflow | You, Phase 5, when the plan assigns it | Sonnet | Write |
+| [`vgpu-writer`](../vgpu-writer/SKILL.md) | Docs in house style | Either implementer; you for docs-only work | Sonnet | Write, offline |
+| [`vgpu-reviewer`](../vgpu-reviewer/SKILL.md) | Read-only review | Either implementer per task; you after integration (Phase 6) | gpt-6.2-astra or Opus | Read-only |
+| [`vgpu-fixer`](../vgpu-fixer/SKILL.md) | Applies a bounded list of integration-review findings | You, Phase 6 | Sonnet | Write |
+| [`vgpu-pr-writer`](../vgpu-pr-writer/SKILL.md) | Markdown-first problem/solution walkthrough and native code blocks; images only for complex diagrams that need drawing; then the technical PR record; lead reviews and publishes | You, Phase 6, when the human asks for a PR | Sonnet | Write |
+| [`vgpu-example-builder`](../vgpu-example-builder/SKILL.md) | One docs gallery example end to end from a brief; sees it running through the preview capture; starts `vgpu-example-reviewer`; commits | You, [Gallery examples](#gallery-examples) | Opus, xhigh | Write; web |
+| [`vgpu-example-reviewer`](../vgpu-example-reviewer/SKILL.md) | Example review: code plus hands-on interaction checks through the preview capture | example-builder | Opus | Read-only (screenshots only) |
+| [`vgpu-asset-author`](../vgpu-asset-author/SKILL.md) | Blender modeling, renders and authored lighting; starts producer, runtime and critic children | You, [asset iteration](references/asset-iteration.md) | gpt-6.2-astra or Opus | Write; web |
+| [`vgpu-asset-producer`](../vgpu-asset-producer/SKILL.md) | LOW meshes (the ones the application renders), UVs, cages, bakes, compressed exports and decoded validation | asset-author; you, [asset production](references/asset-production.md) | Opus | Write; web |
+| [`vgpu-asset-runtime`](../vgpu-asset-runtime/SKILL.md) | Shaders, browser rendering and parity with Blender | asset-author | Opus | Write; web |
+| [`vgpu-asset-critic`](../vgpu-asset-critic/SKILL.md) | Actual capture and cost review | asset-author; you, in the shader pilot | Opus | Write (review files only) |
+| [`vgpu-performance-engineer`](../vgpu-performance-engineer/SKILL.md) | Bounded measurement plans/runs, offline comparison and device-telemetry interpretation | You, [performance measurement](references/performance-measurement.md) | Sonnet | Write; web |
+| [`vgpu-eval-designer`](../vgpu-eval-designer/SKILL.md) | Eval methodology, independent gates, negative controls, and evidence-based analysis | You; no phase below starts it | Opus | Write |
+| [`vgpu-blender-modeler`](../vgpu-blender-modeler/SKILL.md) | High-detail Blender model of one asset from a concept image | You; no phase below starts it. [Asset production](references/asset-production.md) names it as an owner of the detailed source | Opus | Write |
+| [`vgpu-shader-developer`](../vgpu-shader-developer/SKILL.md) | Bounded WGSL rendering features against fixed visual references | You, in the [shader pilot](references/shader-team.md) | Opus | Write; web |
+| [`vgpu-shader-scaffold`](../vgpu-shader-scaffold/SKILL.md) | Shader fixtures, browser controls, capture tooling and validation plumbing | You, in the [shader pilot](references/shader-team.md) | Sonnet | Write |
+| [`vgpu-trailer-composer`](../vgpu-trailer-composer/SKILL.md) | Deterministic electronic trailer scores and synthesizer voices | You; no phase or guide starts it | Opus | Write; web |
 
 For Blender assets and image-guided visual refinement, use the
 [asset iteration lane](references/asset-iteration.md). It pairs an asset author with its declared
@@ -51,11 +54,6 @@ For CPU/GPU measurements, use [performance measurement](references/performance-m
 These workflows also work with one agent when delegation is disabled.
 The normal API phases below still apply if the asset work changes a public API.
 
-Every agent tries the harnesses of its definition in order: fx first, then the two native harnesses
-(Claude Code and Codex).
-A later harness is used only when the earlier one is unavailable before the task starts (missing
-CLI, no login, no fx Gateway access). A task that fails after starting is never retried elsewhere;
-re-run it yourself if needed.
 
 ## Workspace
 
@@ -107,19 +105,20 @@ a research or design request ends with findings, a planning request with the pla
 
 1. Write `brief.md`. Split the question into 2–5 independent angles (e.g. "three.js / Babylon
    API shape", "Bevy / wgpu resource lifetime", "screen-space GI papers 2018–2025").
-2. Launch one researcher per angle in parallel, each as its own background command:
-   ```sh
-   npx subharness run repo:api-researcher --prompt "Topic: <topic>. Brief: .context/work/<topic>/brief.md. Question: <angle question>. Write .context/work/<topic>/research/<angle-slug>.md."
+2. Start one researcher per angle in parallel, each as its own background sub-agent
+   ([Running specialists](#running-specialists) says how):
+   ```text
+   vgpu-api-researcher: Topic: <topic>. Brief: .context/work/<topic>/brief.md. Question: <angle question>. Write .context/work/<topic>/research/<angle-slug>.md.
    ```
-   Use `api-researcher` for API questions and `graphics-researcher` for shaders, materials,
+   Use `vgpu-api-researcher` for API questions and `vgpu-graphics-researcher` for shaders, materials,
    simulations, and rendering techniques.
 3. Researchers do not conclude. Skim their files yourself only to decide whether an angle needs
-   a follow-up run (`subharness send <session-id> --prompt "..."`).
+   a follow-up message to the same researcher session.
 
 ## Phase 2 — API design (skip for work with no public API change)
 
-```sh
-npx subharness run repo:api-designer --prompt "Topic: <topic>. Read brief.md and research/ under .context/work/<topic>/. Design the public API for <problem>. Write design/api-options.md."
+```text
+vgpu-api-designer: Topic: <topic>. Read brief.md and research/ under .context/work/<topic>/. Design the public API for <problem>. Write design/api-options.md.
 ```
 
 Expect 2–4 alternatives; a single recommendation only when one clearly wins.
@@ -128,23 +127,23 @@ Expect 2–4 alternatives; a single recommendation only when one clearly wins.
 
 1. Present the alternatives to the human: short summary, one key snippet each, trade-offs, the
    designer's open decisions, and your recommendation. Use the ask-question tool for each open
-   decision. Iterate (re-run the designer with feedback via `send`) until every decision is settled.
+   decision. Iterate (send the designer's session the feedback) until every decision is settled.
 2. Write `decisions.md`: one numbered section per decision (`D1`, `D2`, ...) with the chosen option,
    the final signatures/defaults/error codes, rejected alternatives with one-line reasons, and
    explicit non-goals. Mark it `Status: locked (<date>)`. Only the human can reopen a decision.
 
 ## Phase 4 — Plan
 
-```sh
-npx subharness run repo:planner --prompt "Topic: <topic>. Plan the implementation of .context/work/<topic>/decisions.md. Write plan/ under .context/work/<topic>/."
+```text
+vgpu-planner: Topic: <topic>. Plan the implementation of .context/work/<topic>/decisions.md. Write plan/ under .context/work/<topic>/.
 ```
 
 Review `plan/index.md` for lane isolation (disjoint files between lanes) and missing tasks
 (docs, changeset, examples, bundle budgets, native GPU tests), and check that its PR record is
 self-contained. Show the human the lane summary before starting implementation.
 
-Each task names its implementation agent. Use `repo:implementer-simple` for fully specified
-scaffolding or mechanical changes with established patterns. Use `repo:implementer` for complex
+Each task names its implementation agent. Use `vgpu-implementer-simple` for fully specified
+scaffolding or mechanical changes with established patterns. Use `vgpu-implementer` for complex
 behavior, architecture, resource lifetime, or concurrency; task size alone does not decide routing.
 
 ## Phase 5 — Implement
@@ -160,17 +159,17 @@ For each lane that can start:
    (cd .context/worktrees/<topic>-<lane> && pnpm install --frozen-lockfile && pnpm build)
    ```
    A single-lane plan can run in the current workspace instead.
-2. Run the lane's tasks in order, using the task's assigned implementation agent, one session per
-   task, each lane as its own background command:
-   ```sh
-   npx subharness run repo:implementer --cwd .context/worktrees/<topic>-<lane> --prompt "Topic: <topic>. Implement task .context/work/<topic>/plan/tasks/T03-<slug>.md. Base ref: <base>. Governing: .context/work/<topic>/decisions.md."
+2. Run the lane's tasks in order, using the task's assigned implementation skill, one sub-agent per
+   task, each lane as its own background sub-agent working in the lane's worktree:
+   ```text
+   vgpu-implementer (working directory .context/worktrees/<topic>-<lane>): Topic: <topic>. Implement task .context/work/<topic>/plan/tasks/T03-<slug>.md. Base ref: <base>. Governing: .context/work/<topic>/decisions.md.
    ```
-   Substitute `repo:implementer-simple` when assigned by the plan. Both implementers run `writer`
-   for docs in parallel and `reviewer` (max 2 rounds), commit on the lane branch, and write
+   Substitute `vgpu-implementer-simple` when assigned by the plan. Both implementers run `vgpu-writer`
+   for docs in parallel and `vgpu-reviewer` (max 2 rounds), commit on the lane branch, and write
    `plan/progress/<id>.md`.
    Behavior changes use tests first; mechanical tasks use appropriate existing checks instead of
    tests that only mirror scaffolding. If a simple task needs complex design, return it to the lead
-   for reassignment to `repo:implementer`.
+   for reassignment to `vgpu-implementer`.
 3. After each task, copy the lane's `plan/progress/<id>.md` back and update `plan/progress.md`.
    Report blocked tasks and disputed findings to the human instead of forcing them through.
 
@@ -179,20 +178,20 @@ For each lane that can start:
 1. Merge lane branches into the feature branch in the plan's integration order; resolve conflicts
    yourself and run the checks the plan lists after each merge.
 2. Run your own integration review over the whole branch:
-   ```sh
-   npx subharness run repo:reviewer --prompt "Integration review for <topic>. Base: <base>. Governing: .context/work/<topic>/decisions.md and plan/index.md. Review the full branch diff, focusing on cross-task consistency, public API contract, docs vs code, and release hygiene."
+   ```text
+   vgpu-reviewer: Integration review for <topic>. Base: <base>. Governing: .context/work/<topic>/decisions.md and plan/index.md. Review the full branch diff, focusing on cross-task consistency, public API contract, docs vs code, and release hygiene.
    ```
    Save the output to `reviews/integration-<n>.md`.
 3. Hand blocker/major findings (and cheap polish) to the fixer as a numbered list:
-   ```sh
-   npx subharness run repo:fixer --prompt "Topic: <topic>. Fix these findings on the current branch: 1. ... 2. ... Verify with: <commands>."
+   ```text
+   vgpu-fixer: Topic: <topic>. Fix these findings on the current branch: 1. ... 2. ... Verify with: <commands>.
    ```
    Re-review if the fixer changed behavior. Then summarize to the human: what shipped, checks
    run, and remaining findings. When the human asks for a PR, follow
    `.github/guides/pull-requests.md` and `.github/pull_request_template.md` against `canary`. Run
-   `repo:pr-writer` with the exact base/head revisions, workflow/origin, `plan/index.md`'s PR record,
+   `vgpu-pr-writer` with the exact base/head revisions, workflow/origin, `plan/index.md`'s PR record,
    key `decisions.md` entries, implementation/review receipts and any current PR body. It follows
-   the [PR writing guide](../../../.subharness/tools/pr-writing.ts): explicitly label the old
+   the [PR writing guide](../vgpu-pr-writer/references/pr-writing.md): explicitly label the old
    problem before the first user-code example, then explain the solution. The shared
    [visual-explainer skill](../visual-explainer/SKILL.md) defines the narrative, Markdown-first style
    and separate personal PDF mode. Educational PDFs never become PR attachments. The final
@@ -217,23 +216,25 @@ A new `apps/docs/examples/<slug>` example skips Phases 1–4: write
 `.context/work/<topic>/briefs/<slug>.md` (idea, quality bar, interactions, constraints, closest
 reference examples) and run one builder session per example in the target checkout:
 
-```sh
-npx subharness run repo:example-builder --prompt "Topic: <topic>. Build the example in .context/work/<topic>/briefs/<slug>.md. Base ref: origin/canary."
+```text
+vgpu-example-builder: Topic: <topic>. Build the example in .context/work/<topic>/briefs/<slug>.md. Base ref: origin/canary.
 ```
 
-The builder carries the example contract in `.subharness/tools/example-playbook.ts` and these tools:
-`capture_preview` (`.subharness/tools/preview/`) loads `/preview/<slug>` from the checkout's docs dev
-server in headless WebGPU Chrome, replays scripted mouse/touch/keyboard input, and returns
-screenshots, burst contact sheets, console problems, and queue-completion latency/frame cadence; `render_thumbnail`,
-`verify_example`, and `bundle_report` (`.subharness/tools/example/`) cover thumbnails, the
-pre-commit checklist, and chunk budgets. Two also run from a shell:
-`node .subharness/tools/preview/cli.ts <slug> --steps '<json>'` and
-`node .subharness/tools/thumbs/mesa.ts <slug> [--update]` (CI's pinned Mesa renderer).
+The builder carries the [example contract](../vgpu-example-builder/references/example-contract.md)
+and the [builder notes](../vgpu-example-builder/references/builder-notes.md), which document its
+command-line tools under `scripts/agent-tools/`: the preview capture
+(`node scripts/agent-tools/preview/cli.ts <slug> --steps '<json>'`) loads `/preview/<slug>` from the
+checkout's docs dev server in headless WebGPU Chrome, replays scripted mouse/touch/keyboard input,
+and saves screenshots and burst contact sheets with a JSON report of console problems and
+queue-completion latency/frame cadence; `node scripts/agent-tools/example/cli.ts thumbnail|verify|bundle`
+covers thumbnails, the pre-commit checklist, and chunk budgets; and
+`node scripts/agent-tools/thumbs/mesa.ts <slug> [--update]` runs CI's pinned Mesa renderer. You and
+humans can run all of them from a shell.
 
 When several examples are built in sequence, improve the builder between them: ask its session what
-context or tooling would have saved time (`subharness send <session-id> --prompt "..."`), evaluate
+context or tooling would have saved time (a follow-up message to its session), evaluate
 each suggestion against the next brief and the repository rules, apply the ones that generalize to
-the playbook or tools, and log feedback, verdicts, and changes in `.context/work/<topic>/iterations.md`.
+the builder skill, its references or the tools, and log feedback, verdicts, and changes in `.context/work/<topic>/iterations.md`.
 
 ## Running specialists
 
@@ -241,31 +242,36 @@ Use the [agent handoff contract](references/agent-handoffs.md) for task assignme
 review follow-ups. Keep full evidence on disk, pass compact revision-specific summaries, and use
 the executor's receipt to establish which artifacts were actually built or reviewed.
 
-- Prefer one ordinary `subharness run ...` per specialist through your background-command
-  controls, continue other work, and collect the result. Otherwise use `--detach` and later
-  `subharness wait <task-id>`. Never use shell `&`.
-- Record the host background-command identifier alongside each task/session identifier. Collect
-  that command's result and inspect its state; an early response can leave descendant work pending.
-  Use `wait <task-id> --after <response-id>` to observe later responses. `--detach` does not configure
-  a completion notification or guarantee external chat reactivation; that depends on the host.
-  Continue coordinating the authorized implementation after each result rather than ending at launch.
-- Follow up in the same session with `subharness send <session-id> --prompt "..."`; cancel with
-  `subharness cancel <task-id>`. `subharness dashboard` shows live sessions.
-- Exit code 0 means a response arrived, not that the goal was met — read the response. A response
-  with `State: waiting` means the specialist paused for a child; follow it with
-  `subharness wait <task-id> --after <response-id>` until `completed`.
-- Subharness returns `approval_required` for supported native permission requests. Inspect
-  the actual operation, existing user authorization and returned schema; answer only an authorized,
-  offered choice with `subharness respond <request-id> --content-file <path>`, then observe the same
-  task. Do not replay the prompt or broaden permissions. Hard sandbox denials remain hard denials.
-- In the dashboard, Up/Down selects a run, Enter opens session requests and expands prompt/response
-  details, and Escape returns. Ctrl+C closes the monitor without stopping agents.
+- Start each specialist as a sub-agent of your harness, in the background when you have other work.
+  Its prompt starts with the skill to load, then the brief from the phase above:
+  `Load the vgpu-<role> skill (.claude/skills/vgpu-<role>/SKILL.md) and follow it. Topic: ...`.
+  Choose the model from the [team table](#team) when your harness allows it, and say in the brief
+  when the role is read-only.
+- A sub-agent starts with no transcript. Name the working directory when it is a lane worktree,
+  and every governing path; never rely on what you said earlier in this conversation.
+- Record each sub-agent's identifier so you can follow up in the same session for revisions or a
+  second review round instead of starting over. Prefer queued follow-ups: a message that
+  interrupts a running agent can cancel its work.
+- A finished sub-agent means a response arrived, not that the goal was met — read the response,
+  and continue coordinating the authorized implementation after each result rather than ending
+  at launch.
+- A specialist that may start its own children (implementers, example-builder, asset-author)
+  follows [starting sub-agents](references/agent-rules/delegation.md). If your harness cannot nest
+  sub-agents, tell it to do the child's stage itself under the child's skill, or run the child
+  yourself and pass the result back.
+- Never broaden a specialist's permissions to get past a sandbox denial; inspect the actual
+  operation and run it yourself only within the human's existing authorization.
+- When delegation is unavailable or the human asks for one agent, load the specialist's skill and
+  do that stage yourself.
 
 ## Writing or changing agent instructions
 
-Agent definitions are in `.subharness/agents/`. Text shared by several agents is in
-`.subharness/tools/shared.ts`, and the harness lists are in `.subharness/tools/harnesses.ts`.
-Apply these rules whenever you write or change any of them:
+Each specialist's instructions are its skill, `.claude/skills/vgpu-<role>/SKILL.md`, with longer
+role material in that skill's `references/`. Rules shared by several roles are in
+[`references/agent-rules/`](references/agent-rules/); a role skill links the ones that apply to it.
+Every skill under `.claude/skills/` is internal: keep `metadata.internal: true` in its frontmatter
+so `npx skills add vercel-labs/vgpu` installs only the public `skills/vgpu` skill. Apply these rules
+whenever you write or change any of them:
 
 A new agent starts without the authoring conversation. Define specialized terms on first use, state
 required inputs and outputs, and link the exact guide to read at each decision. Explain when a rule
@@ -277,7 +283,5 @@ reference for a simple task.
 
 ## Model access
 
-Model access is not configured in this repository; it comes from the access configuration of the person or tool that starts the agent.
-Check a role without spending a model turn with `pnpm exec subharness check repo:<name>`.
-A readiness check validates startup, not provider quota or a paid inference result.
-Never commit credentials or a local access file.
+Model access is not configured in this repository; it comes from the access configuration of the
+person or tool that starts the agent. Never commit credentials or a local access file.
