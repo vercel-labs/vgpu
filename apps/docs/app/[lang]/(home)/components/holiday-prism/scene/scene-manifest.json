@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "source": "apps/vercel-marketing/scripts/snow-globe/build-scene.py",
+  "blender": "5.2.2 LTS",
+  "seed": 7,
+  "axes": "Z up, camera looks along +Y, meters at miniature scale",
+  "vertexStride": 20,
+  "vertexCount": 15385,
+  "indexCount": 72447,
+  "sprayCount": 1384,
+  "sprayStride": 40,
+  "sprayLengthRange": 0.5,
+  "needleLengthRange": 0.2,
+  "needleWidthRange": 0.02,
+  "bakedNeedleCount": 22281,
+  "positionMin": [-3.2001, -3.6001, 0.040048],
+  "positionSize": [6.4002, 7.0002, 1.298799],
+  "triangles": 24149,
+  "trianglesByMaterial": {
+    "coal": 48,
+    "door": 80,
+    "eye": 88,
+    "felt_black": 376,
+    "felt_cream": 192,
+    "felt_red": 1252,
+    "ice": 300,
+    "light_0": 312,
+    "light_1": 312,
+    "light_2": 288,
+    "light_3": 288,
+    "log": 884,
+    "log_end": 720,
+    "ornament_cap": 448,
+    "ornament_gold": 504,
+    "ornament_red": 800,
+    "pine": 30,
+    "pine_far": 1662,
+    "pine_far_needle": 16000,
+    "pine_needle": 6281,
+    "plank": 100,
+    "snow": 40132,
+    "stone": 1100,
+    "topper": 32,
+    "trim": 276,
+    "twig": 408,
+    "window": 36,
+    "wire": 1192,
+    "wreath": 384
+  },
+  "kinds": [
+    "snow",
+    "matte",
+    "wood",
+    "glossy",
+    "window",
+    "topper",
+    "bulb",
+    "needle",
+    "smoke"
+  ],
+  "camera": {
+    "location": [0, -5, 0.36],
+    "target": [0, 0, 0.36],
+    "focal_mm": 55,
+    "shift_y": 0.15
+  },
+  "sunDirection": [-0.5329, -0.63508, 0.55919],
+  "glass": {
+    "halfWidth": 1,
+    "height": 1.7,
+    "halfDepth": 0.75,
+    "cornerRadius": 0.11,
+    "wall": 0.06
+  },
+  "lights": {
+    "window": [-0.02767, 0.13725, 0.48886],
+    "tree": [0.14, -0.22, 0.75765],
+    "topper": [0.14, -0.02, 1.19765],
+    "chimney": [-0.17944, 0.36594, 0.85226]
+  },
+  "bake": {
+    "renderer": "Cycles",
+    "device": "METAL",
+    "samples": 128,
+    "range": 8,
+    "encoding": "sqrt(value / range)"
+  },
+  "groundExtent": {
+    "side": 3.2,
+    "front": 3.6,
+    "back": 3.4
+  },
+  "rawIndexCount": 156732,
+  "positionSteps": [6401, 7001, 1299],
+  "light": {
+    "lumaLevels": 63,
+    "chromaStep": [4, 2],
+    "chromaCenter": [
+      [0, 0.25],
+      [-2, -0.5]
+    ]
+  },
+  "encoding": "meshopt+gzip",
+  "indexFormat": "uint32",
+  "files": {
+    "mesh": {
+      "byteLength": 94033,
+      "parts": [54983, 26099, 12951]
+    },
+    "day": {
+      "byteLength": 18144,
+      "parts": [15365, 2779]
+    },
+    "night": {
+      "byteLength": 24131,
+      "parts": [20121, 4010]
+    }
+  }
+}

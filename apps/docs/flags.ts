@@ -16,6 +16,29 @@ export const heroCanvas = flag<boolean>({
   ],
 });
 
-export const homepageFlags = [heroCanvas] as const;
+/**
+ * What the holiday hero falls back to where Vercel Flags is not connected:
+ * off, unless `HOLIDAY_HERO=on` asks for it, for local development.
+ */
+export function holidayHeroFallback(): boolean {
+  return process.env.HOLIDAY_HERO === "on";
+}
 
-export const flagDefinitions = { heroCanvas };
+const holidayHeroDecision = process.env.FLAGS
+  ? { adapter: vercelAdapter() }
+  : { decide: holidayHeroFallback };
+
+export const holidayHero = flag<boolean>({
+  key: "holiday-hero",
+  ...holidayHeroDecision,
+  defaultValue: false,
+  description: "Show the holiday edition of the prism hero",
+  options: [
+    { value: false, label: "Regular hero" },
+    { value: true, label: "Holiday hero" },
+  ],
+});
+
+export const homepageFlags = [heroCanvas, holidayHero] as const;
+
+export const flagDefinitions = { heroCanvas, holidayHero };
