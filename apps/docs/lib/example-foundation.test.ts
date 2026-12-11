@@ -166,7 +166,7 @@ test('the gallery lists every example once, the most recently added first', () =
 
   const dates = examplesNewestFirst.map((example) => exampleAddedOn[example.slug]);
   expect(dates).toEqual([...dates].sort().reverse());
-  expect(examplesNewestFirst[0]?.slug).toBe('physical-ui');
+  expect(examplesNewestFirst[0]?.slug).toBe('chrome-logo');
   expect(examplesNewestFirst.at(-1)?.slug).toBe('gradient');
 
   // Added on the same day: the later entry of the canonical tuple leads.
@@ -201,7 +201,7 @@ test('generated metadata and files preserve the canonical and explicit order', (
 });
 
 test('all thumbnail entries satisfy the internal contract and stay out of public source', async () => {
-  expect(exampleSlugs).toHaveLength(40);
+  expect(exampleSlugs).toHaveLength(41);
 
   for (const slug of exampleSlugs) {
     const directory = path.join(docsDir, 'examples', slug);
