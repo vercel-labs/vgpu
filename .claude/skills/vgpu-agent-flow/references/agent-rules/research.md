@@ -1,6 +1,6 @@
 # Research steps, limits and report
 
-For the researcher roles (vgpu-api-researcher, vgpu-graphics-researcher).
+For the researcher roles (graphics-research, graphics-research).
 
 ## Steps
 

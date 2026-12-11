@@ -4,9 +4,9 @@ Use this lane when the user requests an authored Blender asset, screenshot-drive
 or an ImageGen concept translated into a runtime example. Follow the selected repository workflow;
 reuse the user's creative direction instead of inventing a public-API approval stage.
 
-Four role skills cover the lane: `vgpu-asset-author` models and lights; `vgpu-asset-producer`
-handles LOW meshes, bakes and packaging when production is assigned; `vgpu-asset-runtime`
-specializes in shaders and disjoint browser rendering files; `vgpu-asset-critic` reviews actual
+Four role skills cover the lane: `model-blender-asset` models and lights; `model-blender-asset`
+handles LOW meshes, bakes and packaging when production is assigned; `develop-shaders`
+specializes in shaders and disjoint browser rendering files; `review-changes` reviews actual
 captures and costs. Reading a skill does not grant access to the lead's image-generation tools.
 
 The author owns modeling, Blender renders, authored materials, environment design, camera composition
@@ -26,7 +26,7 @@ Read `skills/vgpu/SKILL.md` and its Blender references, verify the installed Ble
 and resolve runtime APIs through the target package's installed docs.
 
 Write the assignment to `.context/work/<topic>/asset-task.md`; the author's work follows
-`vgpu-asset-author` with that assignment. A started run is not proof of tool execution. Keep
+`model-blender-asset` with that assignment. A started run is not proof of tool execution. Keep
 handoffs compact: read result summaries and selected decisive images, and preserve comprehensive
 evidence on disk instead of repeatedly loading every image and manifest. If a run fails with an
 input/context limit, retain completed artifacts and account for partial writes before starting

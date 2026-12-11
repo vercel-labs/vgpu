@@ -1,4 +1,4 @@
-// Command-line entry to the docs-example tools used by the vgpu-example-builder skill.
+// Command-line entry to the docs-example tools used by the build-example skill.
 //
 //   node scripts/agent-tools/example/cli.ts thumbnail <slug> [--repeat 2]
 //   node scripts/agent-tools/example/cli.ts verify <slug> [--no-typecheck]

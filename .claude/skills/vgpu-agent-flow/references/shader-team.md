@@ -7,9 +7,9 @@ implementation and release guides; these agents do not bypass those gates.
 | Role | Agent | Ownership |
 | --- | --- | --- |
 | Lead | Current coordinating agent | Scope, shared contracts, assignments, execution receipts, integration and acceptance |
-| Scaffold | [`vgpu-shader-scaffold`](../../vgpu-shader-scaffold/SKILL.md) | Explicitly specified fixtures, controls, build/capture tools and mechanical validation |
-| Shader developer | [`vgpu-shader-developer`](../../vgpu-shader-developer/SKILL.md) | Shading mathematics, numerical correctness, render passes and visual corrections |
-| Specialist critic | [`vgpu-asset-critic`](../../vgpu-asset-critic/SKILL.md) | Read-only review of actual reference/current captures at a designated milestone |
+| Scaffold | [`develop-shaders`](../../develop-shaders/SKILL.md) | Explicitly specified fixtures, controls, build/capture tools and mechanical validation |
+| Shader developer | [`develop-shaders`](../../develop-shaders/SKILL.md) | Shading mathematics, numerical correctness, render passes and visual corrections |
+| Specialist critic | [`review-changes`](../../review-changes/SKILL.md) | Read-only review of actual reference/current captures at a designated milestone |
 
 The lead chooses when to request review.
 
@@ -21,8 +21,8 @@ conventions, resource and shader interfaces, an observable outcome, checks, and 
 budget. Each task carries relevant paths rather than the entire conversation. Assign one
 writer to every shared artifact. Freeze interfaces before independent parallel implementation.
 
-The scaffold task (`t01-scaffold.md`) follows `vgpu-shader-scaffold`; the shader task
-(`t02-shader.md`) follows `vgpu-shader-developer`. Use the [handoff contract](agent-handoffs.md).
+The scaffold task (`t01-scaffold.md`) follows `develop-shaders`; the shader task
+(`t02-shader.md`) follows `develop-shaders`. Use the [handoff contract](agent-handoffs.md).
 Do not leave dependent review running against an unfinished build.
 
 ## Validation and corrections

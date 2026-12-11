@@ -1,6 +1,6 @@
 // Command-line entry to the preview capture: see a docs example running in headless Chrome with real
-// WebGPU, drive it with scripted steps, and get screenshots. Used by the vgpu-example-builder and
-// vgpu-example-reviewer skills, leads and humans.
+// WebGPU, drive it with scripted steps, and get screenshots. Used by the build-example and
+// review-changes skills, leads and humans.
 //
 //   node scripts/agent-tools/preview/cli.ts <slug> [--steps '<json array>' | --steps @steps.json]
 //     [--width 1280] [--height 720] [--dpr 1] [--touch] [--settle 2500] [--path /examples/<slug>]
