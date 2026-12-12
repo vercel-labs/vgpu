@@ -4,6 +4,7 @@ import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
+import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
@@ -15,6 +16,7 @@ import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
   'fft-ocean': fftOceanMeta,
+  'filmic-tone-curves': filmicToneCurvesMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
