@@ -1,6 +1,7 @@
 import { compute, texture, type Compute, type Frame, type Gpu, type Texture } from 'vgpu';
 import blur from './passes/blur.wgsl';
 import reduce from './passes/reduce.wgsl';
+import store from './passes/store.wgsl';
 export { momentShadowEncodeCpu, momentShadowCpu, type MomentShadowVector } from './reference';
 
 export interface MomentShadowMap {
@@ -47,10 +48,17 @@ function allocate(gpu: Gpu, size: number) {
         set: { image: scratch, blurred: view(0), axis: { horizontal: 0 } },
       }),
     );
+    const staged = gpu.device.isCompatibilityMode;
     for (let i = 1; i < moments.mipLevelCount; i++) {
       passes.push(
-        compute(gpu, reduce, { label: `moment-shadow-mip-${i}`, set: { image: view(i - 1), reduced: view(i) } }),
+        compute(gpu, reduce, {
+          label: `moment-shadow-mip-${i}`,
+          set: { image: view(i - 1), reduced: staged ? scratch : view(i) },
+        }),
       );
+      if (staged) {
+        passes.push(compute(gpu, store, { label: `moment-shadow-store-${i}`, set: { scratch, level: view(i) } }));
+      }
     }
     return {
       size,
@@ -70,7 +78,8 @@ function allocate(gpu: Gpu, size: number) {
           throw new RangeError('depth must be a matching sampleable 2D colour texture');
         first.set({ image: depth, blurred: scratch, axis: { horizontal: 1 } });
         passes.forEach((kernel, index) => {
-          const groups = Math.ceil((size >> Math.max(0, index - 1)) / 8);
+          const level = staged ? Math.floor(index / 2) : Math.max(0, index - 1);
+          const groups = Math.ceil((size >> level) / 8);
           frame.computePass({ label: `moment-shadow-${index}` }, (pass) =>
             pass.dispatch(kernel, groups, groups, 1),
           );

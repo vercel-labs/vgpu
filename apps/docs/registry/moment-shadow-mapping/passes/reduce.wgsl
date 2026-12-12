@@ -3,7 +3,7 @@
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= textureDimensions(reduced))) { return; }
+  if (any(id.xy >= textureDimensions(image) / 2u)) { return; }
   let p = 2u * id.xy;
   let top = textureLoad(image, p, 0) + textureLoad(image, p + vec2u(1, 0), 0);
   let bottom = textureLoad(image, p + vec2u(0, 1), 0) + textureLoad(image, p + vec2u(1, 1), 0);

@@ -32,6 +32,6 @@ map.dispose(); // after the last submission
 - The preview compares filtered depth on the left with filtered moments on the right.
 - Three or more overlapping depths can leak light; use a finer mip near thin objects.
 - Use a small receiver offset for sloping surfaces, not enough to lift the shadow.
-- At 512 the two blur passes and nine reductions need about 9.33 MiB; load the full-float texture without a filtering sampler.
+- At 512 the two blur passes and nine reductions (plus nine copies in compatibility mode) need about 9.33 MiB; load the full-float texture without a filtering sampler.
 ## Check
 `pnpm exec vitest run apps/docs/registry/moment-shadow-mapping`

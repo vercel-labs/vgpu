@@ -11,7 +11,7 @@ export const meta = {
   files: {
     wgsl: 'moments.wgsl',
     typescript: 'moment-shadow-map.ts',
-    passes: ['passes/blur.wgsl', 'passes/reduce.wgsl'],
+    passes: ['passes/blur.wgsl', 'passes/reduce.wgsl', 'passes/store.wgsl'],
     demo: ['demo/picture.ts', 'demo/screen.wgsl', 'demo/picture.wgsl'],
     page: ['page.tsx'],
     tests: ['gpu.test.ts', 'reference.test.ts', 'fixture.wgsl', 'probe.wgsl'],
