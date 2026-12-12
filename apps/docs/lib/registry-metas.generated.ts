@@ -3,6 +3,7 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -24,6 +25,7 @@ import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
   'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,

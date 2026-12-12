@@ -4,6 +4,7 @@ import type { ExampleComponentLoader } from './example-components';
 
 /** The registry primitives, by folder name. */
 export const registryPrimitiveSlugs = [
+  'bezier-blade-grass',
   'blelloch-scan',
   'curl-noise',
   'fft-ocean',
@@ -34,6 +35,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 
 /** The `page.tsx` of each primitive. A primitive without one fails the `satisfies`. */
 export const primitivePageLoaders = {
+  'bezier-blade-grass': () => import('../registry/bezier-blade-grass/page'),
   'blelloch-scan': () => import('../registry/blelloch-scan/page'),
   'curl-noise': () => import('../registry/curl-noise/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
