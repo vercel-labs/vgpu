@@ -25,15 +25,29 @@ class Bounds {
   }
 }
 
-/** Build a preorder tree. Upload nodes as raw bytes, not converted numeric floats. */
-export function buildSahBvh(positions: Float32Array, indices: Uint32Array, { bins = 16 }: { bins?: number } = {}) {
-  if (!Number.isInteger(bins) || bins < 2 || bins > 64) throw new RangeError('bins: expected integer 2…64');
+function validateMesh(positions: Float32Array, indices: Uint32Array) {
   if (!(positions instanceof Float32Array) || positions.length % 3 || !positions.every(Number.isFinite)) {
     throw new RangeError('positions: expected finite Float32Array xyz triples');
   }
   if (!(indices instanceof Uint32Array) || indices.length % 3 || !indices.every((i) => i < positions.length / 3)) {
     throw new RangeError('indices: expected Uint32Array triples within positions');
   }
+}
+
+/** One 48-byte SahBvhTriangle per original triangle; no BVH permutation here. */
+export function packSahBvhTriangles(positions: Float32Array, indices: Uint32Array) {
+  validateMesh(positions, indices);
+  const packed = new Float32Array(indices.length * 4);
+  indices.forEach((vertex, i) => {
+    for (let axis = 0; axis < 3; axis++) packed[4 * i + axis] = positions[3 * vertex + axis]!;
+  });
+  return packed;
+}
+
+/** Build a preorder tree. Upload nodes as raw bytes, not converted numeric floats. */
+export function buildSahBvh(positions: Float32Array, indices: Uint32Array, { bins = 16 }: { bins?: number } = {}) {
+  if (!Number.isInteger(bins) || bins < 2 || bins > 64) throw new RangeError('bins: expected integer 2…64');
+  validateMesh(positions, indices);
   const n = indices.length / 3;
   const order = Uint32Array.from({ length: n }, (_, i) => i);
   const nodes = new Uint32Array(8 * Math.max(1, 2 * n - 1));
