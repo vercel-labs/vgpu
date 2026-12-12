@@ -5,6 +5,7 @@ import { Button } from "@vercel/geistdocs/components/button";
 import { ExampleActions } from "@/components/example-actions";
 import { ExamplePreview } from "@/components/example-preview";
 import { ExampleSourceViewer } from "@/components/example-source-viewer";
+import { catalogueItemsOf } from "@/lib/catalogue";
 import { translations } from "@/geistdocs";
 // TGEIST-09: `examples`/`getExample` are the verbatim registry ported by
 // TGEIST-07 (`lib/examples-registry.ts`) -- unmodified by this ticket.
@@ -17,9 +18,11 @@ interface ExampleDetailPageProps {
   params: Promise<{ lang: string; slug: string }>;
 }
 
+const live = catalogueItemsOf("example").filter(item => item.folder.startsWith("registry/") && item.loadPage);
+
 export function generateStaticParams() {
   return Object.keys(translations).flatMap((lang) =>
-    examples.map((example) => ({ lang, slug: example.meta.slug })),
+    [...live, ...examples].map((example) => ({ lang, slug: example.meta.slug })),
   );
 }
 
@@ -28,6 +31,13 @@ export async function generateMetadata({
 }: ExampleDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
   const example = getExample(slug);
+  const scene = live.find(item => item.slug === slug);
+  if (scene) return {
+    title: scene.title,
+    description: scene.description,
+    alternates: { canonical: siteUrl(`/examples/${slug}`) },
+    openGraph: { images: scene.preview.hero ? [siteUrl(scene.preview.hero)] : [] },
+  };
   if (!example) return {};
 
   return {
@@ -54,6 +64,20 @@ export async function generateMetadata({
 const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
   const { lang, slug } = await params;
   const example = getExample(slug);
+  const scene = live.find(item => item.slug === slug);
+  if (scene) return (
+    <main className="mx-auto max-w-[880px] px-4 pt-12 pb-32">
+      <h1 className="font-medium! text-heading-32 text-gray-1000">{scene.title}</h1>
+      <p className="my-4 text-copy-16 text-gray-900">{scene.description}</p>
+      <ExamplePreview slug={slug} title={scene.title} />
+      <div className="mt-4 flex flex-wrap justify-between gap-3">
+        <p className="text-copy-14 text-gray-900">Uses: {scene.uses.join(", ")}</p>
+        <Button asChild size="sm" variant="outline">
+          <Link href={`/preview/${slug}`}>Open fullscreen</Link>
+        </Button>
+      </div>
+    </main>
+  );
   if (!example) notFound();
 
   const prompt = buildExamplePrompt(example);

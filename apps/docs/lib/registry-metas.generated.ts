@@ -5,6 +5,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
+import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
@@ -44,4 +45,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [curlSmokeMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];

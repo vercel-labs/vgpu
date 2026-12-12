@@ -98,6 +98,11 @@ function commonReadmeProblems(lines, required) {
 export function checkReadme(itemDir) {
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
+  // Registry examples use the gallery format; older scenes still have primitive-style guides.
+  const meta = join(itemDir, "meta.ts");
+  if (existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example" && readmeHeadings(lines).includes("## Run")) {
+    return checkExampleReadme(itemDir);
+  }
   const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
 }
