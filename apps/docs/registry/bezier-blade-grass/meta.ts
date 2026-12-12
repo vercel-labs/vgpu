@@ -6,6 +6,7 @@ export const meta = {
   category: 'geometry',
   description:
     'Place curved blades on a height grid, bend them in gusts and draw the visible strips at two levels of detail.',
+  thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   dependencies: ['vgpu'],
   uses: ['pcg-hash', 'improved-perlin-noise'],
   files: {
