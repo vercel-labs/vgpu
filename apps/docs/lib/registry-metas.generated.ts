@@ -11,6 +11,7 @@ import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
+import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
@@ -25,6 +26,7 @@ export const registryPrimitiveMetas = {
   'microfacet-water': microfacetWaterMeta,
   'oklab-color': oklabColorMeta,
   'pyramid-bloom': pyramidBloomMeta,
+  'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'sky-view-lut': skyViewLutMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
