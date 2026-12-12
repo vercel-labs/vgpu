@@ -10,6 +10,7 @@ export function mountScene(
   title: string,
   camera: Camera,
   create: (gpu: Gpu, output: Surface, panel: GUI) => Promise<Render>,
+  requiredLimits?: Record<string, number>,
 ) {
   const events = new AbortController();
   const { signal } = events;
@@ -21,7 +22,7 @@ export function mountScene(
     gpu?.dispose();
   };
   async function start() {
-    const device = await init();
+    const device = await init({ requiredLimits });
     if (signal.aborted) return device.dispose();
     gpu = device;
     void device.lost.then(info => {
