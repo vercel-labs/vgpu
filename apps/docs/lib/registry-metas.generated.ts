@@ -3,15 +3,20 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
+import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
+import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
+import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
@@ -19,15 +24,20 @@ import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'blelloch-scan': blellochScanMeta,
   'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,
   'gerstner-waves': gerstnerWavesMeta,
+  'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
+  'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
+  'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
   'pyramid-bloom': pyramidBloomMeta,
+  'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,

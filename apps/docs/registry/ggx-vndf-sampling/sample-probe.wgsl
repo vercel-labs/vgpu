@@ -1,0 +1,31 @@
+// Entry shader of the GPU tests of `ggx-vndf-sampling.wgsl` (gpu.test.ts, through probe.ts). Renders a
+// 64 x 1 rgba32float target: texel i evaluates `batch.cases[i]`. `probe.mode` picks the function:
+//   0: ggxSampleVisibleNormal(view, alpha, u)   1: ggxVisibleNormalMasking(view, alpha)
+//   2: ggxVisibleNormalPdf(view, other, alpha)  3: ggxSampleReflection(view, alpha, u)
+//   4: ggxReflectionPdf(view, other, alpha)
+import {
+  ggxReflectionPdf,
+  ggxSampleReflection,
+  ggxSampleVisibleNormal,
+  ggxVisibleNormalMasking,
+  ggxVisibleNormalPdf,
+} from "./ggx-vndf-sampling.wgsl";
+
+struct Case { view: vec4f, other: vec4f, alpha: vec2f, u: vec2f }
+struct Batch { cases: array<Case, 64> }
+struct Probe { mode: u32 }
+
+@group(0) @binding(0) var<uniform> batch: Batch;
+@group(0) @binding(1) var<uniform> probe: Probe;
+
+@fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
+  let c = batch.cases[u32(floor(frag.x))];
+  let v = c.view.xyz;
+  switch probe.mode {
+    case 0u: { return vec4f(ggxSampleVisibleNormal(v, c.alpha, c.u), 1.0); }
+    case 1u: { return vec4f(ggxVisibleNormalMasking(v, c.alpha), 0.0, 0.0, 1.0); }
+    case 2u: { return vec4f(ggxVisibleNormalPdf(v, c.other.xyz, c.alpha), 0.0, 0.0, 1.0); }
+    case 3u: { return vec4f(ggxSampleReflection(v, c.alpha, c.u), 1.0); }
+    default: { return vec4f(ggxReflectionPdf(v, c.other.xyz, c.alpha), 0.0, 0.0, 1.0); }
+  }
+}
