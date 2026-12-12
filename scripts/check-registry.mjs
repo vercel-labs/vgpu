@@ -188,11 +188,6 @@ export function checkExampleReadme(exampleDir) {
  * and a listed example whose README passes must leave the list in the same change.
  */
 export const examplesWithoutReadme = [
-  "mnist-classifier",
-  "modular-city",
-  "nextjs-flare",
-  "optimized-black-hole",
-  "particle-orbit",
   "physical-ui",
   "raymarched-fractal",
   "spiral-galaxy",
