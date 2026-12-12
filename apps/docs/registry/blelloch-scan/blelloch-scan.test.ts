@@ -1,4 +1,5 @@
 /** The CPU reference (`reference.ts`) against a plain running sum, and the level arithmetic. No GPU. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { blellochScanCpu, blellochScanLevelCounts } from './blelloch-scan';
@@ -29,9 +30,19 @@ describe('blellochScanCpu', () => {
     expect(() => blellochScanCpu([1, 2, 3] as unknown as Uint32Array)).toThrow('blellochScanCpu: values must be a Uint32Array');
   });
 
-  it('levels: 512 values take one level, 513 two, 262 145 three', () => {
-    expect(blellochScanLevelCounts(512)).toEqual([512]);
-    expect(blellochScanLevelCounts(513)).toEqual([513, 2]);
-    expect(blellochScanLevelCounts(262_145)).toEqual([262_145, 513, 2]);
+  it('levels: 256 values take one level, 257 two, 65 537 three', () => {
+    expect(blellochScanLevelCounts(256)).toEqual([256]);
+    expect(blellochScanLevelCounts(257)).toEqual([257, 2]);
+    expect(blellochScanLevelCounts(65_537)).toEqual([65_537, 257, 2]);
+  });
+});
+
+describe('device limits', () => {
+  it('every pass fits a workgroup of 128 invocations, the smallest maxComputeWorkgroupSizeX a device may grant (the CI device grants 128)', () => {
+    for (const file of ['passes/scan-blocks.wgsl', 'passes/add-offsets.wgsl']) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+      const size = Number(/@workgroup_size\((\d+)\)/.exec(source)?.[1]);
+      expect(size, file).toBeLessThanOrEqual(128);
+    }
   });
 });

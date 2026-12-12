@@ -7,7 +7,7 @@
  *   inclusive:           output[i] = input[0] + ... + input[i]
  *   total[0] = input[0] + ... + input[count - 1]; every sum wraps modulo 2^32
  *
- * Level 0 scans blocks of 512 values (`passes/scan-blocks.wgsl`) and writes each block's total; level 1
+ * Level 0 scans blocks of 256 values (`passes/scan-blocks.wgsl`) and writes each block's total; level 1
  * scans those totals the same way, and so on until one block remains, whose total is `total`. Then
  * `passes/add-offsets.wgsl` adds each level's scanned totals to the blocks of the level below. Every
  * level has its own two kernels and buffers, created once for `maxCount`, so no buffer is ever bound
@@ -19,7 +19,7 @@ import addOffsetsShader from './passes/add-offsets.wgsl';
 import scanBlocksShader from './passes/scan-blocks.wgsl';
 
 /** Values per block: `BLELLOCH_SCAN_BLOCK` of `blelloch-scan.wgsl`. */
-export const BLELLOCH_SCAN_BLOCK = 512;
+export const BLELLOCH_SCAN_BLOCK = 256;
 
 /** The largest `maxCount`: 65535 blocks, the dispatch limit every WebGPU device guarantees in one dimension. */
 export const BLELLOCH_SCAN_MAX_COUNT = 65535 * BLELLOCH_SCAN_BLOCK;
@@ -67,7 +67,7 @@ function fail(message: string): never {
   throw new RangeError(`createBlellochScan: ${message}`);
 }
 
-/** The value counts of each level for `count` values: count, ceil(count / 512), ... down to 1. */
+/** The value counts of each level for `count` values: count, ceil(count / 256), ... down to 1. */
 export function blellochScanLevelCounts(count: number): number[] {
   const counts = [count];
   while (counts[counts.length - 1]! > BLELLOCH_SCAN_BLOCK) counts.push(Math.ceil(counts[counts.length - 1]! / BLELLOCH_SCAN_BLOCK));

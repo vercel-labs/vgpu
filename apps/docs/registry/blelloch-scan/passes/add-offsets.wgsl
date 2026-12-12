@@ -13,7 +13,7 @@ struct Level {
 @group(0) @binding(1) var<storage, read> offsets: array<u32>;
 @group(0) @binding(2) var<storage, read_write> scanned: array<u32>;
 
-@compute @workgroup_size(256)
+@compute @workgroup_size(128)
 fn cs_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) thread: u32) {
   let offset = offsets[group.x];
   let base = group.x * BLELLOCH_SCAN_BLOCK;

@@ -29,8 +29,8 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
     let angle = fk * 1.2566371 + t * (0.5 + 0.08 * fk);
     let centre = vec2f(0.5) + orbit * vec2f(cos(angle), sin(angle));
     let d = p - centre;
-    field += (0.0065 + 0.0015 * fk) / dot(d, d);
+    field += (0.016 + 0.003 * fk) / dot(d, d);
   }
-  let keep = f32(hash(i) & 1023u) / 1023.0 < 0.72;
+  let keep = f32(hash(i) & 1023u) / 1023.0 < 0.8;
   flags[i] = select(0u, 1u, field > 1.0 && keep);
 }

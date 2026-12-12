@@ -1,4 +1,4 @@
-// Pass 1 of `blelloch-scan` at one level: each workgroup scans one block of 512 values of `source`
+// Pass 1 of `blelloch-scan` at one level: each workgroup scans one block of 256 values of `source`
 // (values past `level.count` read as 0), writes the exclusive prefix sums to `scanned` (plus the value
 // itself when `level.inclusive` is 1) and the block's total to `totals[block]`.
 import {
@@ -20,9 +20,9 @@ struct Level {
 @group(0) @binding(2) var<storage, read_write> scanned: array<u32>;
 @group(0) @binding(3) var<storage, read_write> totals: array<u32>;
 
-var<workgroup> block: array<u32, 512>;
+var<workgroup> block: array<u32, 256>;
 
-@compute @workgroup_size(256)
+@compute @workgroup_size(128)
 fn cs_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) thread: u32) {
   let base = group.x * BLELLOCH_SCAN_BLOCK;
   let i0 = base + thread;

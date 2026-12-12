@@ -1,6 +1,6 @@
 /**
  * `createBlellochScan` on the native adapter against the CPU reference (`reference.ts`, written from the
- * paper), for counts that hit every boundary of the levels (1, 511, 512, 513, 262 144 = 512^2, 262 145),
+ * paper), for counts that hit every boundary of the levels (1, 255, 256, 257, 65 536 = 256^2, 65 537),
  * random counts, large values that wrap modulo 2^32, inclusive sums, and the total. The comparison is
  * exact (integers). Also the factory's contract: one compute pass per encode, nothing past `count`
  * written, validation that changes nothing, dispose. Skipped with a message when no native adapter can
@@ -54,7 +54,7 @@ function random(seed: number) {
   };
 }
 
-function values(count: number, seed: number, max: number): Uint32Array {
+function values(count: number, seed: number, max: number): Uint32Array<ArrayBuffer> {
   const next = random(seed);
   const out = new Uint32Array(count);
   for (let i = 0; i < count; i++) out[i] = max >= 2 ** 32 - 1 ? next() : next() % (max + 1);
@@ -98,7 +98,7 @@ describe('blelloch-scan on the GPU', () => {
     expect(Array.from(inclusive.result.subarray(0, 8))).toEqual([3, 4, 11, 11, 15, 16, 22, 25]);
   });
 
-  for (const count of [1, 2, 511, 512, 513, 1024, 1500, 262_144, 262_145, 300_001]) {
+  for (const count of [1, 2, 255, 256, 257, 1024, 1500, 65_536, 65_537, 300_001]) {
     gpuTest(`count ${count}: exact against the CPU, total, nothing written past count`, async (g) => {
       const data = values(count, count, 1000);
       const maxCount = count + 37;
@@ -128,6 +128,35 @@ describe('blelloch-scan on the GPU', () => {
     expect(Array.from(small.result.subarray(0, 4))).toEqual([0, 5, 10, 0xdeadbeef]);
     expect(small.total).toBe(15);
     expect(small.passCount).toBe(blellochScanLevelCounts(600_000).length * 2 - 1);
+  });
+
+  gpuTest('one instance, new buffers each call: (a, b), then (c, d), then (a, d) are each scanned from their own input', async (g) => {
+    const count = 700; // three blocks, so the add pass reads the rebound output too
+    const scan = await createBlellochScan(g, { maxCount: count });
+    const make = () => storage(g, count * 4, 'read-write');
+    const [a, b, c, d] = [make(), make(), make(), make()];
+    const dataA = values(count, 11, 50);
+    const dataC = values(count, 12, 50);
+    a.write(dataA);
+    c.write(dataC);
+    try {
+      for (const [input, output, data] of [
+        [a, b, dataA],
+        [c, d, dataC],
+        [a, d, dataA],
+      ] as const) {
+        frame(g, (f) => scan.encode(f, input, output, count));
+        await g.settled();
+        const result = new Uint32Array(await output.read());
+        expect(firstDifference(result, blellochScanCpu(data), count)).toBe('none');
+        expect(new Uint32Array(await scan.total.read())[0]).toBe(blellochScanCpu(data, { inclusive: true })[count - 1]);
+      }
+      // b still holds the first scan: the later calls did not write to it.
+      expect(firstDifference(new Uint32Array(await b.read()), blellochScanCpu(dataA), count)).toBe('none');
+    } finally {
+      scan.dispose();
+      for (const buffer of [a, b, c, d] as (StorageBuffer & { destroy?: () => void })[]) buffer.destroy?.();
+    }
   });
 
   gpuTest('validation names the problem and changes nothing; encode after dispose throws', async (g) => {
