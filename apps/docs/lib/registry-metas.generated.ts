@@ -12,6 +12,7 @@ import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
+import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /** The `meta` of each registry primitive. */
@@ -24,6 +25,7 @@ export const registryPrimitiveMetas = {
   'pcg-hash': pcgHashMeta,
   'pyramid-bloom': pyramidBloomMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
+  'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
