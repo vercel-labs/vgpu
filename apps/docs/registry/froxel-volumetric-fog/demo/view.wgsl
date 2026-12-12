@@ -25,6 +25,7 @@ struct View { size: vec2f, exposure: f32, _pad0: f32 }
 @group(0) @binding(7) var integrated: texture_3d<f32>;
 @group(0) @binding(8) var fogSampler: sampler;
 @group(0) @binding(9) var shadowMap: texture_depth_2d;
+@group(0) @binding(10) var shadowCompare: sampler_comparison;
 
 @fragment fn fs_main(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let uv = position.xy / view.size;
@@ -42,7 +43,7 @@ struct View { size: vec2f, exposure: f32, _pad0: f32 }
     let ground = p.y < 0.01;
     let albedo = select(vec3f(0.30, 0.28, 0.25), vec3f(0.12, 0.13, 0.09), ground) * (0.85 + 0.3 * demoHash(floor(p.xz * 2.0)));
     // Pushed off the surface: at an 11 degree sun one texel of the map spans 0.4 m of depth on the ground.
-    let lit = froxelVolumetricFogShadowAt(shadow, shadowMap, p + n * 0.4);
+    let lit = froxelVolumetricFogShadowAt(shadow, shadowMap, shadowCompare, p + n * 0.4);
     let sunLight = skyViewLutSunLight(sky, transmittance, samp);
     radiance = albedo / 3.14159265 * sunLight * max(dot(n, sky.sunDirection), 0.0) * lit + albedo * skyViewLutAmbient(sky, skyView, samp) * (0.5 + 0.5 * n.y);
     distance = t;

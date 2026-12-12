@@ -78,7 +78,7 @@ export async function createSunView(gpu: Gpu, output: Target | Surface): Promise
   const shadowPass = effect(gpu, shadowShader, { label: 'froxel-volumetric-fog-demo-shadow' });
   const viewPass = effect(gpu, viewShader, {
     label: 'froxel-volumetric-fog-demo-view',
-    set: { transmittance: sky.transmittance, skyView: sky.skyView, samp: sky.sampler, integrated: fog.integrated, fogSampler: fog.sampler, shadowMap: map },
+    set: { transmittance: sky.transmittance, skyView: sky.skyView, samp: sky.sampler, integrated: fog.integrated, fogSampler: fog.sampler, shadowMap: map, shadowCompare: fog.shadowSampler },
   });
   const present = createPresent(gpu);
   return {

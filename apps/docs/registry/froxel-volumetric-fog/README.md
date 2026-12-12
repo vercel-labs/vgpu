@@ -33,7 +33,7 @@ frameLoop(gpu, (frame) => {
 - Draw the sky with a large distance (1e6): beyond `maxDistance` the last slice is read, so the sky is fogged too.
 - Thin objects need a fine map and enough cells to cast shafts; the cells are coarse, so a shaft's edge is soft, and nothing flickers.
 - Cells behind a surface are in its shadow: ground seen at a grazing angle a few metres away can show a band per row of cells; raise `size[1]` or look over it.
-- Two compute passes; 2.25 MiB of volumes at the default size; the inject pass reads the shadow map 4 times per cell.
+- Two compute passes; 2.25 MiB of volumes at the default size; the inject pass takes one filtered comparison of the shadow map per cell.
 ## Check
 ```sh
 pnpm exec vitest run apps/docs/registry/froxel-volumetric-fog

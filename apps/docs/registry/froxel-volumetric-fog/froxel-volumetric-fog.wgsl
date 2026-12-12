@@ -74,28 +74,20 @@ export fn froxelVolumetricFogPhase(g: f32, cosTheta: f32) -> f32 {
   return (1.0 - g2) / (4.0 * 3.14159265358979 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1e-6), 1.5));
 }
 
-/** 1 where the sun reaches world point `p`, 0 in shadow, from the 2 x 2 nearest texels (filtered). */
-export fn froxelVolumetricFogShadowAt(shadow: FroxelVolumetricFogShadow, map: texture_depth_2d, p: vec3f) -> f32 {
-  if (shadow.enabled < 0.5) {
-    return 1.0;
-  }
+/**
+ * 1 where the sun reaches world point `p`, 0 in shadow: the 2 x 2 texels around it compared with its
+ * depth and blended bilinearly, by the GPU's comparison filter (`compare` must be a linear,
+ * clamp-to-edge comparison sampler with `less-equal`, as the item's `shadowSampler` is). Compatibility
+ * mode allows no `textureLoad` of a depth texture, so the comparison is the sampler's.
+ */
+export fn froxelVolumetricFogShadowAt(shadow: FroxelVolumetricFogShadow, map: texture_depth_2d, compare: sampler_comparison, p: vec3f) -> f32 {
   let clip = shadow.viewProjection * vec4f(p, 1.0);
   let ndc = clip.xyz / clip.w;
-  if (any(abs(ndc.xy) > vec2f(1.0)) || ndc.z < 0.0 || ndc.z > 1.0) {
-    return 1.0;
-  }
-  let size = vec2f(textureDimensions(map));
-  let texel = (vec2f(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y)) * size - 0.5;
-  let base = floor(texel);
-  let f = texel - base;
-  let depth = ndc.z - shadow.bias;
-  var lit = vec4f(0.0);
-  let top = vec2i(size) - 1;
-  lit.x = select(0.0, 1.0, depth <= textureLoad(map, clamp(vec2i(base), vec2i(0), top), 0));
-  lit.y = select(0.0, 1.0, depth <= textureLoad(map, clamp(vec2i(base) + vec2i(1, 0), vec2i(0), top), 0));
-  lit.z = select(0.0, 1.0, depth <= textureLoad(map, clamp(vec2i(base) + vec2i(0, 1), vec2i(0), top), 0));
-  lit.w = select(0.0, 1.0, depth <= textureLoad(map, clamp(vec2i(base) + vec2i(1, 1), vec2i(0), top), 0));
-  return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
+  let uv = vec2f(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
+  // Sampled in uniform control flow, then discarded where the map does not apply.
+  let lit = textureSampleCompareLevel(map, compare, uv, ndc.z - shadow.bias);
+  let outside = any(abs(ndc.xy) > vec2f(1.0)) || ndc.z < 0.0 || ndc.z > 1.0;
+  return select(lit, 1.0, outside || shadow.enabled < 0.5);
 }
 
 /**

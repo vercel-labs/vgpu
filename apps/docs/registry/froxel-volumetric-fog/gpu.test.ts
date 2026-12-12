@@ -175,6 +175,7 @@ async function probe(g: NodeGpu, fog: FroxelVolumetricFog, map: ReturnType<typeo
       integrated: fog.integrated,
       samp: fog.sampler,
       map,
+      compare: fog.shadowSampler,
     });
     pass.draw({ target: output });
     return await output.color.readFloats({ mipLevel: 0, region: 'all' });
@@ -242,7 +243,8 @@ describe('reading the volume and the shadow test', () => {
       const ma = fresh();
       const ms = fresh();
       cases.forEach((c, i) => {
-        accumulate(ms, lit[i * 4]!, light.shadow(c.point.map(Math.fround) as Vec3), 0, 1e-4);
+        // The GPU's comparison filter blends with 8-bit fractions: 1/256 of a texel.
+        accumulate(ms, lit[i * 4]!, light.shadow(c.point.map(Math.fround) as Vec3), 0, 4e-3);
         if (c.distance <= 0) return;
         const expected = sampleColumn(fogColumn(grid, medium, light, rayOf(grid, c.uv)), grid.maxDistance, Math.fround(c.distance));
         for (let k = 0; k < 3; k++) {

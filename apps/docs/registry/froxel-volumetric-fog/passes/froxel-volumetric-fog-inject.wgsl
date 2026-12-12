@@ -21,6 +21,7 @@ import { SkyViewLut, skyViewLutAmbient, skyViewLutSunLight } from "../../sky-vie
 @group(0) @binding(6) var samp: sampler;
 @group(0) @binding(7) var shadowMap: texture_depth_2d;
 @group(0) @binding(8) var injected: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(9) var shadowCompare: sampler_comparison;
 
 @compute @workgroup_size(4, 4, 4)
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -34,7 +35,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let far = froxelVolumetricFogDistance(grid, (f32(id.z) + 0.5) / grid.size.z);
   let p = grid.position + direction * (0.5 * (near + far));
   let extinction = froxelVolumetricFogDensity(medium, p.y);
-  let lit = froxelVolumetricFogShadowAt(shadow, shadowMap, p);
+  let lit = froxelVolumetricFogShadowAt(shadow, shadowMap, shadowCompare, p);
   let source = froxelVolumetricFogSource(
     medium, extinction, direction, sky.sunDirection,
     skyViewLutSunLight(sky, transmittance, samp), skyViewLutAmbient(sky, skyView, samp), lit,

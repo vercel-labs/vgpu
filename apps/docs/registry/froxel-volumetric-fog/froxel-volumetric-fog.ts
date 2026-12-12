@@ -12,7 +12,7 @@
  *     // the caller's shader: froxelVolumetricFogSample(grid, integrated, samp, uv, metres)
  *   });
  *
- * Costs: inject, W x H x D threads (one shadow test of 4 texel reads, 6 sky lookups); integrate,
+ * Costs: inject, W x H x D threads (one filtered shadow comparison, 6 sky lookups); integrate,
  * W x H threads of D steps; two volumes of W x H x D x 8 bytes (2.25 MiB at the default 64 x 36 x 64).
  */
 import { compute, sampler, target, texture, type Frame, type Gpu, type Target, type Texture } from 'vgpu';
@@ -94,6 +94,8 @@ export interface FroxelVolumetricFog {
   readonly integrated: Texture;
   /** Linear, clamp-to-edge: what `froxelVolumetricFogSample` expects. */
   readonly sampler: GPUSampler;
+  /** The comparison sampler (less-equal, linear) that `froxelVolumetricFogShadowAt` expects. */
+  readonly shadowSampler: GPUSampler;
   readonly size: readonly [number, number, number];
 }
 
@@ -228,6 +230,7 @@ export async function createFroxelVolumetricFog(gpu: Gpu, options: FroxelVolumet
   if (shadowOptions && !(shadowOptions.map as Target & { depth?: unknown }).depth) fail('shadow.map', 'must be a target with a depth attachment');
   const sky = options.sky;
   const samp = sampler(gpu, { minFilter: 'linear', magFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge', addressModeW: 'clamp-to-edge' });
+  const shadowSampler = sampler(gpu, { compare: 'less-equal', minFilter: 'linear', magFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const volume = (label: string) => texture(gpu, { kind: '3d', usage: ['texture_binding', 'storage_binding'], size, format: 'rgba16float', label: `${PREFIX}-${label}` });
   const owned: { textures: Texture[]; targets: Target[] } = { textures: [], targets: [] };
   let inject: ReturnType<typeof compute>;
@@ -248,6 +251,7 @@ export async function createFroxelVolumetricFog(gpu: Gpu, options: FroxelVolumet
         samp: sky.sampler,
         shadowMap: shadowOptions?.map ?? owned.targets[0]!,
         injected: owned.textures[0]!,
+        shadowCompare: shadowSampler,
       },
     });
     integrate = compute(gpu, integrateShader, { label: `${PREFIX}-integrate`, set: { grid, injected: owned.textures[0]!, integrated: owned.textures[1]! } });
@@ -302,6 +306,7 @@ export async function createFroxelVolumetricFog(gpu: Gpu, options: FroxelVolumet
     },
     integrated: owned.textures[1]!,
     sampler: samp,
+    shadowSampler,
     size: size as [number, number, number],
   };
   readers.set(instance, () => {

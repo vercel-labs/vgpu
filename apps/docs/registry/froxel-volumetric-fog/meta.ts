@@ -49,7 +49,7 @@ export const meta = {
       'cell (i, j, k) of W x H x D: the camera ray through ((i + 0.5) / W, (j + 0.5) / H), v down, over [d(k - 1), d(k)], d(k) = maxDistance ((k + 0.5) / D)^2 m, d(-1) = 0',
       'inject, at the segment midpoint p: sigma = density exp(-max(p.y - baseHeight, 0) / falloff); S = albedo sigma (sun sunLight shadow(p) HG(g, d . s) + ambient skyAmbient / 2)',
       'HG(g, c) = (1 - g^2) / (4 pi (1 + g^2 - 2 g c)^(3/2)); sunLight = skyViewLutSunLight, skyAmbient = skyViewLutAmbient (sky irradiance / pi)',
-      'shadow(p): the 2 x 2 texels of the sun\'s depth map around p, each 1 when depth(p) - bias <= the map, blended bilinearly; 1 outside the map or when there is none',
+      'shadow(p): the 2 x 2 texels of the sun\'s depth map around p, each 1 when depth(p) - bias <= the map, blended bilinearly (the GPU\'s less-equal comparison filter); 1 outside the map or when there is none',
       'integrate, front to back: L += T (S - S e^(-sigma dt)) / sigma, T *= e^(-sigma dt); the cell stores (L, T)',
       'read: w = sqrt(distance / maxDistance), trilinear at (u, v, max(w, 0.5 / D)), scaled by (w D / 0.5)^2 under the first slice; distance <= 0 gives no fog',
     ],

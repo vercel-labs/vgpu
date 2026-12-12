@@ -22,12 +22,13 @@ struct Probe { mode: u32, slice: u32 }
 @group(0) @binding(4) var integrated: texture_3d<f32>;
 @group(0) @binding(5) var samp: sampler;
 @group(0) @binding(6) var map: texture_depth_2d;
+@group(0) @binding(7) var compare: sampler_comparison;
 
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let pixel = vec2u(floor(frag.xy));
   if (probe.mode == 0u) { return textureLoad(integrated, vec3u(pixel, probe.slice), 0); }
   let c = batch.cases[pixel.x];
-  if (probe.mode == 3u) { return vec4f(froxelVolumetricFogShadowAt(shadow, map, c.point), 0.0, 0.0, 1.0); }
+  if (probe.mode == 3u) { return vec4f(froxelVolumetricFogShadowAt(shadow, map, compare, c.point), 0.0, 0.0, 1.0); }
   let fog = froxelVolumetricFogSample(grid, integrated, samp, c.uv, c.distance);
   if (probe.mode == 1u) { return vec4f(fog.inscatter, 1.0); }
   if (probe.mode == 2u) { return vec4f(fog.transmittance, 1.0); }
