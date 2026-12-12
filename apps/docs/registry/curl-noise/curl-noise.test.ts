@@ -53,6 +53,17 @@ describe('curl-noise CPU twin', () => {
     expect(worst).toBeLessThan(1e-4);
   });
 
+  it('takes its three potential components from independent fields, not shifted copies', () => {
+    // With an unhashed seed, component i was component 0 moved i cells along x.
+    let same = 0;
+    for (const { p } of INPUTS.slice(0, 500)) {
+      const a = perlinNoise3GradientCpu([p[0], p[1], p[2]], 1)[3];
+      const b = perlinNoise3GradientCpu([p[0] + 1, p[1], p[2]], 0)[3];
+      if (Math.abs(a - b) < 1e-9) same += 1;
+    }
+    expect(same).toBeLessThan(25);
+  });
+
   it('moves with time and changes with the seed', () => {
     const p = [1.3, 2.7, -0.4] as const;
     expect(curlNoise3Cpu(p, 1)).not.toEqual(curlNoise3Cpu(p, 0));

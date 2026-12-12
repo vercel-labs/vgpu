@@ -8,7 +8,8 @@
 //   v = (dN3/dy - dN2/dz, dN1/dz - dN3/dx, dN2/dx - dN1/dy)
 //
 // Scale `position` to set the size of the swirls (one lattice cell is one eddy) and scale the result
-// for the speed: |v| is about 1 to 3 per unit of `position`.
+// for the speed: |v| is about 1 to 3 per lattice cell, so multiply by your position scale for world units.
+// With `time` fixed (0) the field stands still; add your own motion to `position` instead.
 import { perlinNoise3Gradient } from "../improved-perlin-noise/improved-perlin-noise.wgsl";
 
 // The drift of each potential component per unit of time.
@@ -21,8 +22,8 @@ export fn curlNoiseCurl(g0: vec3f, g1: vec3f, g2: vec3f) -> vec3f {
   return vec3f(g2.y - g1.z, g0.z - g2.x, g1.x - g0.y);
 }
 
-// The velocity at `position` and `time` (seconds, or any unit of your clock). Different seeds give
-// unrelated fields; consecutive seeds share components, so step seeds by 3.
+// The velocity at `position` and `time` (seconds, or any unit of your clock). Seeds s, s + 1, s + 2 are
+// the three components, so step seeds by 3 for unrelated fields.
 export fn curlNoise3(position: vec3f, time: f32, seed: u32) -> vec3f {
   let g0 = perlinNoise3Gradient(position + time * CURL_NOISE_DRIFT_0, seed).xyz;
   let g1 = perlinNoise3Gradient(position + time * CURL_NOISE_DRIFT_1, seed + 1u).xyz;

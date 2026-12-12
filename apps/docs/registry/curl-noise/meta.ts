@@ -34,7 +34,7 @@ export const meta = {
       'v = curl psi = (d psi_2/dy - d psi_1/dz, d psi_0/dz - d psi_2/dx, d psi_1/dx - d psi_0/dy)',
       'div v = 0 at every time (the divergence of a curl is zero)',
     ],
-    note: 'The paper takes the three noises as "the same noise function evaluated at large offsets"; this item uses three seeds of the same noise instead, which the integer lattice hash makes independent. The partial derivatives come from perlinNoise3Gradient, the analytic gradient, not from differences. The roadmap names an extraction from the gallery example `atmosphere` (curl-noise.wgsl); the item was written from the paper instead, against the frozen perlinNoise3Gradient of improved-perlin-noise.',
+    note: 'The paper takes the three noises as "the same noise function evaluated at large offsets"; this item uses three seeds of the same noise instead. They are independent because improved-perlin-noise hashes the seed before it meets a coordinate (an unhashed seed would make the three components one field displaced by 0, 1 and 2 cells). The partial derivatives come from perlinNoise3Gradient, the analytic gradient, not from differences. The roadmap names an extraction from the gallery example `atmosphere` (curl-noise.wgsl); the item was written from the paper instead, against the frozen perlinNoise3Gradient of improved-perlin-noise.',
   },
   licence: 'MIT',
   provenance:
