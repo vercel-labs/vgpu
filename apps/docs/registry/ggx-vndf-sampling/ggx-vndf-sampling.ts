@@ -1,7 +1,8 @@
 /**
  * Importance sampling of the GGX visible normals on the CPU: the TypeScript twins of
- * `ggx-vndf-sampling.wgsl`, written from the contract (Heitz, "Sampling the GGX Distribution of
- * Visible Normals", JCGT 7(4), 2018, listing 1), not from the shader. Doubles.
+ * `ggx-vndf-sampling.wgsl`, written from the contract, not from the shader. Doubles. The sampler is
+ * adapted from listing 1 of E. Heitz, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4),
+ * 2018, https://jcgt.org/published/0007/04/01/, CC BY-ND 3.0.
  *
  * Every vector is in the local frame (tangent, bitangent, normal): the surface normal is (0, 0, 1).
  * `view` points away from the surface with z > 0; `alpha` = (alpha_x, alpha_y), the GGX widths along

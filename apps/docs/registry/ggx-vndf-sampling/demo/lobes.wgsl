@@ -3,7 +3,8 @@
 // straight up). Rows: the view 0, 45 and 75 degrees from the normal; columns: alpha 0.04 to 0.8. The
 // colour is the density `ggxReflectionPdf` of each direction (divided by that of the mirror direction,
 // to the power 0.3, through an Oklab ramp from oklab-color); the white dots are 256 directions drawn by `ggxSampleReflection` from a fixed
-// low-discrepancy sequence that drifts with time. Where the colour is bright, the dots crowd.
+// low-discrepancy sequence that drifts with time. Where the colour is bright, the dots crowd. A cyan
+// ring marks the mirror direction, where a perfectly smooth surface would reflect the view.
 import { ggxReflectionPdf, ggxSampleReflection } from "../ggx-vndf-sampling.wgsl";
 import { oklabMix } from "../../oklab-color/oklab-color.wgsl";
 
@@ -76,5 +77,9 @@ fn alphaOf(column: u32) -> f32 {
     dots = max(dots, 1.0 - smoothstep(0.6, 1.6, distance));
   }
   color = mix(color, vec3f(1.0), 0.75 * dots);
+  // A ring around the mirror direction reflect(-view, up): where a perfectly smooth surface reflects.
+  let mirror = reflect(-view, vec3f(0.0, 0.0, 1.0));
+  let ringDistance = abs(length(p - vec2f(mirror.x, -mirror.y)) - 0.06) / pixel;
+  color = mix(color, vec3f(0.35, 0.95, 1.0), 0.9 * (1.0 - smoothstep(0.6, 1.4, ringDistance)));
   return vec4f(mix(color, vec3f(0.22), rim), 1.0);
 }

@@ -1,5 +1,6 @@
-// Importance sampling of the GGX distribution of visible normals (Heitz, "Sampling the GGX Distribution
-// of Visible Normals", JCGT 7(4), 2018, listing 1), and the densities of what it samples. Pure primitive
+// Importance sampling of the GGX distribution of visible normals, and the densities of what it samples.
+// The sampler is adapted from listing 1 of E. Heitz, "Sampling the GGX Distribution of Visible Normals",
+// JCGT 7(4), 2018, https://jcgt.org/published/0007/04/01/, CC BY-ND 3.0. Pure primitive
 // module: functions only, no uniforms, no bindings, no entry points.
 //
 // Every vector is in the local frame (tangent, bitangent, normal): the surface normal is (0, 0, 1).

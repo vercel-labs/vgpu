@@ -6,12 +6,13 @@ It follows Eric Heitz's [Sampling the GGX Distribution of Visible Normals](https
 ## Use
 ```wgsl
 import { ggxSampleReflection, ggxReflectionPdf } from "./ggx-vndf-sampling.wgsl";
+import { ggxAnisotropicSpecular } from "../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 // view, light in the tangent frame (tangent, bitangent, normal); view.z > 0; u: two random numbers in [0, 1)
 let alpha = vec2f(roughness * roughness);            // per axis: vec2f(ax, ay) for brushed metal
 let light = ggxSampleReflection(view, alpha, u);
 if (light.z > 0.0) {
-  let weight = brdf(view, light) * light.z / ggxReflectionPdf(view, light, alpha);
-  throughput *= weight;                             // F G2 / G1 for the GGX specular
+  let weight = ggxAnisotropicSpecular(view, light, alpha, f0) * light.z / ggxReflectionPdf(view, light, alpha);
+  throughput *= weight;                             // = F G2 / G1
 }
 ```
 ```ts
@@ -22,6 +23,7 @@ const light = ggxSampleReflectionCpu([0.6, 0, 0.8], [0.25, 0.25], [Math.random()
 - Everything is in the tangent frame: transform view and light with your tangent, bitangent and normal first.
 - A sampled direction can point below the surface; give it no light and keep it in the average.
 - Alpha is roughness squared, the same convention as ggx-microfacet-brdf; keep it above about 0.002.
+- The sampler is adapted from the paper's listing 1 (CC BY-ND 3.0): keep the notice at the top of the WGSL.
 - For an environment map, use `ggxSampleVisibleNormal` and `ggxVisibleNormalPdf` to prefilter by normals.
 - One sample costs two square roots, a sine, a cosine and two normalizations.
 ## Check

@@ -41,17 +41,25 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12 against the frozen GGX convention of ggx-microfacet-brdf: contract first, the TypeScript twin from the paper, then the WGSL, compared on the GPU and checked against a mutation table.',
+    'The sampler is transliterated from listing 1 of the paper (attribution in the installed files and in screening.copied; whether a transliteration of a CC BY-ND listing needs more is for the maintainer). Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12 against the frozen GGX convention of ggx-microfacet-brdf: contract first, the TypeScript twin from the paper, then the WGSL, compared on the GPU and checked against a mutation table.',
   screening: {
-    verdict: 'clear',
+    verdict: 'clear with attribution',
     checked: '2026-12-12',
     patents: [
       {
-        searched: 'not searched separately (published openly in JCGT, 2018); see registry/ROADMAP.md, "What is still open"',
-        result: 'no search run; the roadmap lists it among the rows to search again before publication',
+        searched: 'GGX visible normal distribution sampling, VNDF importance sampling, Heitz (Google Patents, Justia)',
+        result: 'none found claiming it; WO2021188558A1 (denoising recurrent blurs in ray tracing) uses VNDF sampling as one step and cites it; US10580194B2 cites Heitz and d\'Eon 2014 as prior art',
+        url: 'https://patents.google.com/patent/WO2021188558A1/en',
       },
     ],
-    copied: [],
+    copied: [
+      {
+        what: 'The sampler of ggxSampleVisibleNormal is a WGSL transliteration of listing 1 of the paper (about 15 lines)',
+        licence: 'CC BY-ND 3.0 (the paper, JCGT)',
+        url: 'https://jcgt.org/published/0007/04/01/',
+        notice: 'Adapted from listing 1 of E. Heitz, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4), 2018, CC BY-ND 3.0.',
+      },
+    ],
   },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
