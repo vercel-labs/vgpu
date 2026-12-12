@@ -32,7 +32,7 @@ volume.set({ camera: { ...camera, aspect: width / height } }); volume.dispose();
 - Keep the sky's `altitude` at the camera's height: the volume starts at the sky's observer, and a camera that moves sideways changes nothing.
 - `metres` is the true distance along the view ray: a scaled distance is cut at the ground and draws rings.
 - In clear air it is subtle: from a few metres up, water 8 km away keeps 85% of its light, so a sea horizon stays a line. A hazier sky `medium` softens it, and dims the sun and sky too.
-- It does not meet the sky without a seam, and has no shadows in the air (light shafts are froxel-volumetric-fog's).
+- Where the volume ends it does not blend into the sky: hide the seam with distance or terrain. No shadows in the air (shafts are froxel-volumetric-fog's).
 - One compute pass of 32 x 32 threads, 32 steps each with two table reads; two 32^3 `rgba16float` textures (512 KiB).
 ## Check
 ```sh
