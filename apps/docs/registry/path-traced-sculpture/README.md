@@ -1,0 +1,37 @@
+# Path-traced sculpture
+
+A folded bronze loop stands on a stone plinth between a cool soft light and a warm lamp.
+Move around it to see reflections and shadows settle as the camera stops.
+
+## Run
+```sh
+pnpm --filter docs dev
+```
+Open `/preview/path-traced-sculpture` on the docs server.
+
+## Controls
+| Control or gesture | What it changes |
+| --- | --- |
+| Drag or arrow keys | Orbit around the sculpture. |
+| Wheel or Distance | Move in for a detail or back to the room. |
+| Exposure | Adjust brightness without losing samples. |
+| Reset | Restore the first camera and exposure. |
+
+## How it works
+- `geometry.ts` expands the triangle strip in `public/models/path-traced-sculpture/fold.glb`, adds the room and builds the hierarchy.
+- `gallery.ts` traces a jittered ray per pixel and averages radiance across still frames.
+- `passes/display.wgsl` smooths noisy pixels and maps highlights to the display.
+
+## Uses
+- `sah-bvh` skips groups of triangles a ray misses.
+- `mis-path-tracer` combines light and surface sampling for up to four scattering events.
+
+## Keep in mind
+- A camera move or resize starts accumulation again; the view stops sampling after 512 samples.
+- At 1280 × 720 the two image buffers use about 28 MiB, in addition to the mesh and hierarchy.
+- The camera stays inside the walls, so side views are closer than the starting view.
+
+## Check
+```sh
+pnpm exec vitest run apps/docs/registry/path-traced-sculpture
+```

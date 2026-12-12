@@ -15,6 +15,7 @@ import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as misPathTracerMeta } from '../registry/mis-path-tracer/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
+import { meta as pathTracedSculptureMeta } from '../registry/path-traced-sculpture/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
@@ -48,4 +49,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [pathTracedSculptureMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];

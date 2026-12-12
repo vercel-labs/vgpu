@@ -98,6 +98,11 @@ function commonReadmeProblems(lines, required) {
 export function checkReadme(itemDir) {
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
+  // Registry examples are not served by the gallery pull API. Keep legacy ## Use items valid.
+  const metaFile = join(itemDir, "meta.ts");
+  if (readmeHeadings(lines).includes("## Run") && existsSync(metaFile) && metaField(readFileSync(metaFile, "utf8"), "kind") === "example") {
+    return checkExampleReadme(itemDir, { registry: true });
+  }
   const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
 }
@@ -138,7 +143,7 @@ function sectionBody(lines, heading) {
  * others. `## Run` names the pull command and the live page, `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
-export function checkExampleReadme(exampleDir) {
+export function checkExampleReadme(exampleDir, { registry = false } = {}) {
   const lines = readmeLines(exampleDir);
   if (lines === undefined) return fail("README.md is missing");
   const slug = basename(exampleDir);
@@ -169,7 +174,10 @@ export function checkExampleReadme(exampleDir) {
   }
 
   const run = sectionBody(lines, "## Run").join("\n");
-  if (headings.includes("## Run")) {
+  if (registry) {
+    if (!run.includes("pnpm --filter docs dev")) problems.push("## Run lacks the local docs command");
+    if (!run.includes(`/preview/${slug}`)) problems.push(`## Run lacks the live preview /preview/${slug}`);
+  } else if (headings.includes("## Run")) {
     if (!run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
