@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
+import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
@@ -20,6 +21,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
+  'froxel-volumetric-fog': froxelVolumetricFogMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'jacobian-foam': jacobianFoamMeta,
