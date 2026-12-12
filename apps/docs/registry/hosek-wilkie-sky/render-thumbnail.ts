@@ -1,6 +1,6 @@
 /**
  * The card of `hosek-wilkie-sky`: one frame of its page, its sky (left) beside sky-view-lut's (right)
- * with the sun 10 degrees high (`demo/compare-view.ts`, the drawing the page uses). Pre-rendered and
+ * with the sun 12 degrees high (`demo/compare-view.ts`, the drawing the page uses). Pre-rendered and
  * committed (`pnpm --filter docs registry:thumbs`).
  */
 import { frame, type Gpu, type Target } from 'vgpu';

@@ -39,13 +39,17 @@ export const meta = {
       'read: w = sqrt(distance / maxDistance); trilinear at (u, v, max(w, 0.5 / D)); under the first slice, inscatter and 1 - transmittance scaled by (w D / 0.5)^2; distance <= 0 gives no air',
       'composite: seen = surface * transmittance + inscatter',
     ],
-    note: 'Contract: issue 518 of this repository (a per-call function for sky-view-lut), with its review applied and moved into a volume as the roadmap row asks. From the review: midpoint steps instead of 0.3-offset steps (finding 5); distance <= 0 answered before the direction is read (finding 7); worked values with the f32 observer height (finding 3); Beer-Lambert checked at the observer\'s height (finding 8); transmittance in [0, 1] (finding 11); no claim that a surface meets the sky without a seam (finding 1): the volume ends at maxDistance and a sea horizon from a low camera stays a line in clear air (finding 2). The ground hit uses the observer\'s radius directly: length(vec3f(0, observerHeight, 0)) came back 4.7 cm short on the GPU tested, which in sky-view-lut\'s ray-sphere moves a ground hit 2 m below a 2 m camera by 2.4%. Against 1024 midpoint steps the volume\'s march stays within 0.7% (inscatter) and 3.5e-4 (transmittance) for cameras at 2 m and 1500 m, suns from 60 to -3 degrees, rays from -3 to +20 degrees.',
+    note: 'Contract: issue 518 of this repository (a per-call function for sky-view-lut), with its review applied and moved into a volume as the roadmap row asks. From the review: midpoint steps instead of 0.3-offset steps (finding 5); distance <= 0 answered before the direction is read (finding 7); worked values with the f32 observer height (finding 3); Beer-Lambert checked at the observer\'s height (finding 8); transmittance in [0, 1] (finding 11); no claim that a surface meets the sky without a seam (finding 1): the volume ends at maxDistance and a sea horizon from a low camera stays a line in clear air (finding 2). The ground hit uses the observer\'s radius directly: near the planet\'s radius length(vec3f(0, observerHeight, 0)) can be one f32 step (0.49 m) off, at about a quarter of camera heights (the review measured 475 of 2101 heights from 0 to 1025 m), which in sky-view-lut\'s ray-sphere moves a ground hit seen from 1 to 3 m up by 15 to 35%. Against 1024 midpoint steps the volume\'s march stays within 0.7% (inscatter) and 3.5e-4 (transmittance) for cameras at 2 m and 1500 m, suns from 60 to -3 degrees, rays from -3 to +20 degrees.',
   },
   licence: 'MIT',
   provenance:
     'Written for this repository on 2026-12-12 from the contract and review of issue 518, applied: the shared WGSL and the pass, then the CPU reference from the contract on top of sky-view-lut\'s CPU tables, compared on a native adapter by `gpu.test.ts`.',
-  // The pass of a 32^3 volume is 1024 threads of 32 steps; it was not timed alone. The demo's frame is not its cost.
+  // The item has no frame of its own; the demo's frame is not its cost.
   frameMs: null as number | null,
+  // `gpu.test.ts` ("the pass costs"): one 32^3 volume pass alone, median of 60 frames after 10 of warm-up,
+  // wall-clock around frame() and gpu.settled(), so submit and wait are included: an upper bound.
+  // Apple M5 Max (Metal, macOS 27.2.1), 2026-12-12.
+  otherCostsMs: { volumePassUpperBound: 1.23 },
   screening: {
     verdict: 'clear',
     checked: '2026-12-12',

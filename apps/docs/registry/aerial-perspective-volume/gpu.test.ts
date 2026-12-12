@@ -246,3 +246,43 @@ describe('reading the volume', () => {
     });
   });
 });
+
+describe('lifecycle', () => {
+  gpuTest('a bad set changes nothing; encode and set after dispose throw', async (g) => {
+    const scene = scenes[0]!;
+    const sky = await createSkyViewLut(g, { sunDirection: dir(scene.sun, 40), altitude: scene.altitude });
+    const volume = await createAerialPerspectiveVolume(g, { sky, camera: scene.camera });
+    const before = aerialPerspectiveVolumeUniform(volume);
+    expect(() => volume.set({ camera: { ...scene.camera, verticalFov: 4 } })).toThrow(/camera.verticalFov must be between 0 and pi/);
+    expect(() => volume.set({ camera: { ...scene.camera, forward: [0, 3, 0] }, maxDistance: -1 })).toThrow(RangeError);
+    expect(aerialPerspectiveVolumeUniform(volume)).toEqual(before);
+    volume.dispose();
+    volume.dispose(); // twice is allowed
+    expect(() => volume.set({ maxDistance: 1000 })).toThrow(/after dispose/);
+    expect(() => frame(g, (f) => volume.encode(f))).toThrow(/after dispose/);
+    expect(() => aerialPerspectiveVolumeUniform(volume)).toThrow(/after dispose/);
+    sky.dispose();
+  });
+
+  gpuTest('the pass costs (printed, not asserted)', async (g) => {
+    const scene = scenes[0]!;
+    const sky = await createSkyViewLut(g, { sunDirection: dir(scene.sun, 40), altitude: scene.altitude });
+    const volume = await createAerialPerspectiveVolume(g, { sky, camera: scene.camera });
+    try {
+      frame(g, (f) => sky.encode(f));
+      await g.settled();
+      const times: number[] = [];
+      for (let i = 0; i < 70; i++) {
+        const start = performance.now();
+        frame(g, (f) => volume.encode(f));
+        await g.settled();
+        if (i >= 10) times.push(performance.now() - start);
+      }
+      times.sort((a, b) => a - b);
+      console.info(`[aerial-perspective-volume gpu] pass of a 32^3 volume: median ${times[times.length >> 1]!.toFixed(3)} ms wall-clock over 60 frames (submit and wait included)`);
+    } finally {
+      volume.dispose();
+      sky.dispose();
+    }
+  });
+});

@@ -9,7 +9,8 @@
  *   Reinhard (Reinhard et al. 2002, eq. 3):           L / (1 + L)
  *   extended Reinhard (eq. 4), white W > 0:           L (1 + L / W^2) / (1 + L); maps W to 1
  *     on luminance Y = 0.2126 R + 0.7152 G + 0.0722 B: colour * Ld(Y) / Y
- *     inverse on [0, 1]:                              L = (W^2 / 2) (y - 1 + sqrt((y - 1)^2 + 4 y / W^2))
+ *     inverse on [0, 1]:                              L = 2 y / (sqrt((y - 1)^2 + 4 y / W^2) - (y - 1))
+ *                                                     (= (W^2 / 2) (y - 1 + sqrt(...)), without its cancellation)
  *   Hable filmic (Hable 2010), constants A..F, white W, exposure bias b:
  *     f(x) = (x (A x + C B) + D E) / (x (A x + B) + D F) - E / F
  *     curve(L) = f(b L) / f(W); maps L = W / b to 1
@@ -180,7 +181,8 @@ export function filmicToneCurvesReinhardExtendedInverseCpu(mapped: Vec3, white: 
   const w2 = w * w;
   return map3(checkColor(fn, 'mapped', mapped), (value) => {
     const y = clamp01(value);
-    return 0.5 * w2 * (y - 1 + Math.sqrt((y - 1) * (y - 1) + (4 * y) / w2));
+    // The root (W^2 / 2)(y - 1 + sqrt(...)) written without its cancellation near black.
+    return (2 * y) / (Math.sqrt((y - 1) * (y - 1) + (4 * y) / w2) - (y - 1));
   });
 }
 

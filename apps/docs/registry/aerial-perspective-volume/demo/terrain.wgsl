@@ -62,11 +62,11 @@ fn normalAt(p: vec2f, e: f32) -> vec3f {
 // Distance in km to the hills along `direction` from the camera, or -1.
 fn march(direction: vec3f) -> f32 {
   var t = 0.05;
-  for (var i = 0; i < 320; i++) {
+  for (var i = 0; i < 700; i++) {
     let p = vec3f(0.0, CAMERA_HEIGHT, 0.0) + direction * t;
     let gap = p.y - height(p.xz);
     if (gap < 0.0005 * t) { return t; }
-    t += max(0.4 * gap, 0.004 + 0.003 * t);
+    t += max(0.4 * gap, 0.002 + 0.0008 * t);
     if (t > FAR || p.y > 2.5) { break; }
   }
   return -1.0;

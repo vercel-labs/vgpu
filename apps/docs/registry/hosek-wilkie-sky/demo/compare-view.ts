@@ -37,8 +37,8 @@ export function sunElevation(time: number): number {
   return (HIGHEST + LOWEST) / 2 + ((HIGHEST - LOWEST) / 2) * Math.cos((2 * Math.PI * time) / PERIOD);
 }
 
-/** The card's time: the first time the sun is 4 degrees high. */
-export const COMPARE_VIEW_TIME = (Math.acos((4 - (HIGHEST + LOWEST) / 2) / ((HIGHEST - LOWEST) / 2)) * PERIOD) / (2 * Math.PI);
+/** The card's time: the first time the sun is 12 degrees high, where both skies are blue overhead. */
+export const COMPARE_VIEW_TIME = (Math.acos((12 - (HIGHEST + LOWEST) / 2) / ((HIGHEST - LOWEST) / 2)) * PERIOD) / (2 * Math.PI);
 
 /** Unit vector at `elevation` degrees above the horizon, towards +x. */
 export function sunDirection(elevation: number): Vec3 {

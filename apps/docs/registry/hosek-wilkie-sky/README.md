@@ -22,7 +22,7 @@ pass.set({ sky: hosekWilkieSkyState({ sunDirection: [0.6, 0.3, 0.2], turbidity: 
 
 ## Keep in mind
 - There is no sun disc: draw your own at `sunDirection` (sky-view-lut's `skyViewLutSunDisc` works).
-- The sky is defined for a sun at or above the horizon; a sun below it gives the sky at sunset. For twilight, use sky-view-lut.
+- The sky is defined for a sun at or above the horizon; a sun below it is lifted onto it (the sky at sunset). For twilight, use sky-view-lut.
 - Below the horizon, directions count as on it: cover the ground yourself.
 - Values are in the tables' own units, about 290 times sky-view-lut's with `sunIlluminance` 1: set your exposure near 0.003 to 0.03.
 - `hosek-wilkie-sky-data.ts` holds the authors' tables under a 3-clause BSD licence: keep the notice at its top when you copy it, and in your product's notices.

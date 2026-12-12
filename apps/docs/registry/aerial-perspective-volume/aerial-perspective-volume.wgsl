@@ -98,9 +98,8 @@ export fn aerialPerspectiveVolumeStep(
 /**
  * Distance along a ray from a point at radius `r` km on the y axis, with `cosZenith` = direction.y, to
  * the sphere of `radius`: the nearest non-negative root, or -1 on a miss. `r` is passed instead of
- * taken as length(origin): in f32 that length can come back several centimetres short at the planet's
- * radius (measured: 1.906 m above the ground for an observer 1.953 m up), which moves a ground hit
- * seen from a few metres up by a few percent.
+ * taken as length(origin): near the planet's radius length(origin) can be one f32 step (0.49 m) off,
+ * at about a quarter of camera heights, which moves a ground hit seen from a few metres up by 15 to 35%.
  */
 export fn aerialPerspectiveVolumeRaySphere(r: f32, cosZenith: f32, radius: f32) -> f32 {
   let b = r * cosZenith;
