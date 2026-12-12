@@ -12,6 +12,7 @@ export const registryPrimitiveSlugs = [
   'pcss-shadows',
   'pyramid-bloom',
   'raymarched-cloud-layer',
+  'scalable-ambient-obscurance',
   'sky-view-lut',
 ] as const;
 
@@ -34,5 +35,6 @@ export const primitivePageLoaders = {
   'pcss-shadows': () => import('../registry/pcss-shadows/page'),
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
+  'scalable-ambient-obscurance': () => import('../registry/scalable-ambient-obscurance/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
