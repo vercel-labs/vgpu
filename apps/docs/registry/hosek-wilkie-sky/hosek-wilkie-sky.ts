@@ -24,7 +24,7 @@ import { HOSEK_WILKIE_SKY_COEFFICIENTS, HOSEK_WILKIE_SKY_RADIANCES } from './hos
 export type Vec3 = [number, number, number];
 
 export interface HosekWilkieSkyOptions {
-  /** Unit vector (normalised here) from the viewer towards the sun, y up. Below the horizon counts as on it. */
+  /** Unit vector (normalised here) from the viewer towards the sun, y up. Below the horizon it is lifted onto it. */
   sunDirection: readonly [number, number, number];
   /** Haze, 1 (very clear) to 10 (hazy). Default 3. */
   turbidity?: number;
@@ -45,7 +45,7 @@ export interface HosekWilkieSkyStateValue {
   i: Vec3; _pad8: number;
   /** L_M: the overall radiance of each channel. */
   radiance: Vec3; _pad9: number;
-  /** Unit vector towards the sun, as given (not lifted to the horizon). */
+  /** Unit vector towards the sun; a sun below the horizon is lifted onto it. */
   sunDirection: Vec3; _pad10: number;
 }
 
@@ -114,6 +114,10 @@ export function hosekWilkieSkyState(options: HosekWilkieSkyOptions): HosekWilkie
     if (a < 0 || a > 1) fail(`albedo${typeof albedoOption === 'number' ? '' : `[${i}]`} must be between 0 and 1, got ${a}.`);
   });
   const elevation = Math.asin(Math.min(Math.max(sunDirection[1], 0), 1));
+  // A sun below the horizon is lifted onto it, so the glow sits where the state's sky puts the sun.
+  const horizontal = Math.hypot(sunDirection[0], sunDirection[2]);
+  if (sunDirection[1] < 0 && !(horizontal > 1e-6)) fail(`sunDirection must not point straight down, got ${JSON.stringify(options.sunDirection)}.`);
+  const sun: Vec3 = sunDirection[1] < 0 ? [sunDirection[0] / horizontal, 0, sunDirection[2] / horizontal] : sunDirection;
   const x = Math.cbrt(elevation / (Math.PI / 2));
   const parameters = PARAMETER_ORDER.map((_, p) =>
     [0, 1, 2].map((channel) => blend(HOSEK_WILKIE_SKY_COEFFICIENTS[channel]!, 54, 9, p, turbidity, albedo[channel]!, x)) as Vec3,
@@ -131,7 +135,7 @@ export function hosekWilkieSkyState(options: HosekWilkieSkyOptions): HosekWilkie
     h: byName.h, _pad7: 0,
     i: byName.i, _pad8: 0,
     radiance, _pad9: 0,
-    sunDirection, _pad10: 0,
+    sunDirection: sun, _pad10: 0,
   };
 }
 

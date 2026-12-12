@@ -254,6 +254,12 @@ describe('branch edges and clamps', () => {
     expectWithin(await compare(g, 'pbrNeutralInverse clamps', MODE.pbrNeutralInverse, [probeCase([-0.5, 0.5, 0.2]), probeCase([0.9, 0.3, 0.1]), probeCase([1, 0.5, 0.2]), probeCase([1.3, 0.2, 0.1])], CLAMPED_TOP));
   });
 
+  gpuTest('the extended Reinhard inverse keeps its relative precision near black, W = 4, 11.2 and 100', async (g) => {
+    // The form (W^2 / 2)(y - 1 + sqrt(...)) loses every digit here in f32 (+43% at W = 4, y = 1e-6; negative at W = 11.2).
+    const cases = [4, 11.2, 100].flatMap((white) => [1e-7, 1e-6, 1e-5, 1e-4, 1e-3].map((y) => probeCase([y, y, y], white)));
+    expectWithin(await compare(g, 'reinhardExtendedInverse near black', MODE.reinhardExtendedInverse, cases, { relative: 1e-4, absolute: 1e-12 }));
+  });
+
   gpuTest('the Hable inverse keeps its relative precision near black', async (g) => {
     // The root is taken in the form that does not cancel; the other form loses most digits here.
     const cases = [1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 1e-4].map((y) => probeCase([y, y, y]));
