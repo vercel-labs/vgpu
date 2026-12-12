@@ -1,0 +1,72 @@
+import 'server-only';
+
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { CatalogueItem, CatalogueItemRef, PrimitiveCatalogueItem } from './catalogue';
+import { getCatalogueItem } from './catalogue';
+import type { ItemFileRoles } from './item-meta';
+
+/**
+ * What the item pages (`/examples/<slug>`, `/primitives/<slug>`) read from the catalogue beyond its
+ * fields: the address of an item's page, the files a primitive installs and its README. The pages are
+ * static (`generateStaticParams`, `dynamicParams = false`), so the files are read once, at build time.
+ */
+
+/** The page of an item, or undefined while it has none. */
+export function catalogueItemHref(item: CatalogueItem): string | undefined {
+  if (!item.loadPage) return undefined;
+  return item.kind === 'primitive' ? `/primitives/${item.slug}` : `/examples/${item.slug}`;
+}
+
+/** The catalogue items behind a list of references, in its order; unknown references are dropped. */
+export function resolveCatalogueRefs(refs: readonly CatalogueItemRef[]): CatalogueItem[] {
+  return refs.flatMap((ref) => getCatalogueItem(ref.kind, ref.slug) ?? []);
+}
+
+/** The installed files of a registry item, by role order: `wgsl`, `passes`, `typescript`. */
+export function installedFilesOf(files: ItemFileRoles): string[] {
+  return [files.wgsl, ...(files.passes ?? []), ...(files.typescript ? [files.typescript] : [])];
+}
+
+function folderOf(item: CatalogueItem): string {
+  // Read at build time only (the pages are static): keep the bundler from tracing the whole app.
+  return path.join(/* turbopackIgnore: true */ process.cwd(), item.folder);
+}
+
+function languageOf(file: string): string {
+  if (file.endsWith('.wgsl')) return 'wgsl';
+  if (file.endsWith('.tsx')) return 'tsx';
+  return 'typescript';
+}
+
+export interface CatalogueSourceFile {
+  readonly name: string;
+  readonly lang: string;
+  readonly code: string;
+}
+
+/** The source of the files a primitive installs, for the example page's source viewer. */
+export async function readPrimitiveSources(item: PrimitiveCatalogueItem): Promise<CatalogueSourceFile[]> {
+  const folder = folderOf(item);
+  return Promise.all(
+    installedFilesOf(item.meta.files).map(async (name) => ({
+      name,
+      lang: languageOf(name),
+      code: await readFile(path.join(folder, name), 'utf8'),
+    })),
+  );
+}
+
+/**
+ * An item's README without its first heading (the page shows the title already), or undefined when
+ * the item has none.
+ */
+export async function readCatalogueReadme(item: CatalogueItem): Promise<string | undefined> {
+  try {
+    const readme = await readFile(path.join(folderOf(item), 'README.md'), 'utf8');
+    return readme.replace(/^# .*\n+/u, '');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
