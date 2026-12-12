@@ -10,6 +10,7 @@ import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/m
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
@@ -28,6 +29,7 @@ export const registryPrimitiveMetas = {
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
+  'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'pyramid-bloom': pyramidBloomMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
