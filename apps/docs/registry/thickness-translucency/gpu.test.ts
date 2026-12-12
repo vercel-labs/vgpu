@@ -10,7 +10,7 @@ it('matches the worked values and rejects invalid fields without editing options
   expect(thicknessTranslucency(eye, eye, eye, 0)).toBe(0);
   for (const [name, value] of Object.entries({ scale: NaN, ambient: -1, power: 0, distortion: 1.1 })) {
     const opts = Object.freeze({ [name]: value });
-    expect(() => thicknessTranslucencyUniform(opts)).toThrow(name);
+    expect(() => thicknessTranslucencyUniform(opts)).toThrow(`thickness-translucency: invalid ${name}`);
   }
   expect(() => thicknessTranslucency(eye, eye, eye, -1)).toThrow('thickness');
   expect(() => thicknessTranslucency([0, 0, 0], eye, eye, 1)).toThrow('normal');
@@ -19,7 +19,7 @@ it('matches scalar reference over front and back directions and masks', async (c
   const gpu = await init().catch(() => undefined);
   if (!gpu) return ctx.skip('No native adapter');
   try {
-    const output = storage(gpu, 256);
+    const output = storage(gpu, 65 * 4);
     const kernel = compute(gpu, probe, { set: { output } });
     for (const settings of [
       thicknessTranslucencyUniform(),
@@ -28,7 +28,9 @@ it('matches scalar reference over front and back directions and masks', async (c
       kernel.set({ settings });
       kernel.dispatch(1);
       const data = new Float32Array(await output.read());
-      data.forEach((value, i) => {
+      expect(data[64], 'upper clamp').toBeCloseTo(settings.ambient + settings.scale, 5);
+      expect(thicknessTranslucency([0, 0, -1], [0, 0, -1], eye, 1, settings)).toBe(settings.ambient + settings.scale);
+      data.subarray(0, 64).forEach((value, i) => {
         const t = i / 63,
           len = Math.hypot(0.3, t - 0.6);
         const l = [0.3 / len, 0, (t - 0.6) / len] as const;
