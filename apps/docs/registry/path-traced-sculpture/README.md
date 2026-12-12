@@ -20,7 +20,7 @@ Open `/preview/path-traced-sculpture` on the docs server.
 ## How it works
 - `geometry.ts` expands the triangle strip in `public/models/path-traced-sculpture/fold.glb`, adds the room and builds the hierarchy.
 - `gallery.ts` traces a jittered ray per pixel and averages radiance across still frames.
-- `passes/display.wgsl` smooths noisy pixels and maps highlights to the display.
+- `passes/display.wgsl` fades out smoothing between samples 4 and 64, leaving just the film curve and vignette.
 
 ## Uses
 - `sah-bvh` skips groups of triangles a ray misses.

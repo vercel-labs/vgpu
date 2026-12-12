@@ -63,7 +63,12 @@ export async function createGallery(gpu: Gpu, bytes: ArrayBuffer, size: [number,
       if (present) {
         film.set({
           mean: tracer.output,
-          display: { size: [width, height], encode: output.format.endsWith('-srgb') ? 0 : 1, exposure: view.exposure },
+          display: {
+            samples: tracer.samples,
+            size: [width, height],
+            encode: output.format.endsWith('-srgb') ? 0 : 1,
+            exposure: view.exposure,
+          },
         });
         frame.pass(output, film);
       }

@@ -78,6 +78,25 @@ it('produces finite repeatable radiance and resets on camera changes only', asyn
     expect(await draw()).not.toEqual(first);
     gallery.set(initial);
     expect(await draw()).toEqual(first);
+    // At sample 64 the display must be spatially pointwise. Compare every RGB
+    // channel with the film curve and vignette applied directly to the raw mean.
+    for (let i = 4; i < 64; i++) frame(gpu, (f) => gallery.encode(f, out, i === 63));
+    const mean = new Float32Array(await gallery.radiance.read());
+    const display = await out.color.readFloats({ mipLevel: 0, region: 'all' });
+    let maxError = 0;
+    for (let i = 0; i < 96 * 54; i++) {
+      const x = ((i % 96) + 0.5) / 96 - 0.5,
+        y = (Math.floor(i / 96) + 0.5) / 54 - 0.5;
+      const vignette = 1 - 0.54 * (x * x + y * y);
+      for (let k = 0; k < 3; k++) {
+        const c = mean[4 * i + k]! * initial.exposure;
+        const linear = vignette * Math.min(1, (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14));
+        const expected = linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055;
+        maxError = Math.max(maxError, Math.abs(display[4 * i + k]! - expected));
+      }
+    }
+    process.stdout.write(`Maximum pointwise display error: ${maxError}\n`);
+    expect(maxError).toBeLessThan(0.001);
     gallery.dispose();
   } finally {
     gpu.dispose();

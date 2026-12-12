@@ -1,4 +1,5 @@
-import { buildSahBvh } from '../sah-bvh/sah-bvh';
+import { misMaterialRecord } from '../mis-path-tracer/materials';
+import { buildSahBvh, packSahBvhTriangles } from '../sah-bvh/sah-bvh';
 type V = [number, number, number];
 function sub(a: V, b: V): V {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -66,16 +67,14 @@ export function decodeFold(bytes: ArrayBuffer) {
 export function galleryGeometry(bytes: ArrayBuffer) {
   const fold = decodeFold(bytes);
   const count = fold.faces.length + 28;
-  const triangles = new Float32Array(count * 12),
-    materials = new Float32Array(count * 20),
+  const materials = new Float32Array(count * 20),
     positions = new Float32Array(count * 9);
   let id = 0;
   const black: V = [0, 0, 0];
   function triangle(a: V, b: V, c: V, colour: V, roughness: number, emission: V, ns?: V[]) {
     const n = ns?.[0] ?? unit(cross(sub(b, a), sub(c, a)));
     positions.set([...a, ...b, ...c], 9 * id);
-    triangles.set([...a, 0, ...b, 0, ...c, 0], 12 * id);
-    materials.set([...colour, roughness, ...emission, 0, ...n, 0, ...(ns?.[1] ?? n), 0, ...(ns?.[2] ?? n), 0], 20 * id);
+    materials.set(misMaterialRecord(colour, roughness, n, ns?.[1], ns?.[2], emission), 20 * id);
     id++;
   }
   function panel(origin: V, u: V, v: V, colour: V, emission: V = black) {
@@ -109,9 +108,6 @@ export function galleryGeometry(bytes: ArrayBuffer) {
       fold.normals[c]!,
     ]);
   if (id !== count) throw new Error('gallery: triangle count mismatch');
-  const tree = buildSahBvh(
-    positions,
-    Uint32Array.from({ length: count * 3 }, (_, i) => i),
-  );
-  return { ...tree, triangles, materials };
+  const indices = Uint32Array.from({ length: count * 3 }, (_, i) => i);
+  return { ...buildSahBvh(positions, indices), triangles: packSahBvhTriangles(positions, indices), materials };
 }

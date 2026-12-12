@@ -29,7 +29,7 @@ export const meta = {
   ],
   derivation: {
     equations: [
-      'World +Y is up. The orbit camera aims at 1.81 metres. Display only: a 7 by 7 bilateral filter in tone-mapped colour, followed by a radial vignette.',
+      'World +Y is up. The orbit camera aims at 1.81 metres. Display only: a 7 by 7 bilateral estimate fades into unfiltered tone-mapped radiance from sample 4 to 64, followed by a radial vignette.',
     ],
   },
   frameMs: null,
