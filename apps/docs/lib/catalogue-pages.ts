@@ -3,7 +3,7 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CatalogueItem, CatalogueItemRef } from './catalogue';
-import { getCatalogueItem } from './catalogue';
+import { catalogueItemsOf, getCatalogueItem } from './catalogue';
 import type { ItemFileRoles } from './item-meta';
 
 /**
@@ -64,14 +64,30 @@ export async function readRegistrySources(item: RegistryCatalogueItem): Promise<
   );
 }
 
-/**
- * An item's README without its first heading (the page shows the title already), or undefined when
- * the item has none.
- */
+export function moreItems(item: CatalogueItem) {
+  return catalogueItemsOf(item.kind)
+    .filter((other) => other.loadPage && other.slug !== item.slug)
+    .sort((a, b) => Number(b.category === item.category) - Number(a.category === item.category));
+}
+
+export function pageCopy(item: CatalogueItem, readme: string | undefined) {
+  const heading = /^# (.+)(?:\r?\n|$)/u.exec(readme ?? '');
+  // Registry READMEs link to sibling folders, not sibling routes (slugs can overlap).
+  // Some tables have no blank line before the following paragraph. GFM would
+  // otherwise consume that paragraph as a single cell in the final row.
+  const markdown = readme
+    ?.slice(heading?.[0].length ?? 0)
+    .trim()
+    .replace(/^(\|.*\|)\r?\n(?=[A-Za-z])/gmu, '$1\n\n')
+    .replace(/\]\(\.\.\/([a-z0-9-]+)\)/gu, (link, slug) =>
+      getCatalogueItem('primitive', slug) ? `](/primitives/${slug})` : link,
+    );
+  return { title: heading?.[1].trim() ?? item.title, markdown };
+}
+
 export async function readCatalogueReadme(item: CatalogueItem): Promise<string | undefined> {
   try {
-    const readme = await readFile(path.join(folderOf(item), 'README.md'), 'utf8');
-    return readme.replace(/^# .*\n+/u, '');
+    return await readFile(path.join(folderOf(item), 'README.md'), 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;

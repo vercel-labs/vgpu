@@ -36,7 +36,7 @@ async function HighlightedPre({ children }: { children?: ReactNode }) {
 
 export function CatalogueReadme({ markdown }: { markdown: string }) {
   return (
-    <div className="prose max-w-none">
+    <div className="prose max-w-none [overflow-wrap:anywhere] [&_th]:whitespace-nowrap [&_table]:[overflow-wrap:normal] [&_table]:block [&_table]:overflow-x-auto [&_pre]:[overflow-wrap:normal]">
       <Markdown components={{ pre: HighlightedPre }}>{markdown}</Markdown>
     </div>
   );

@@ -15,7 +15,7 @@ vi.mock('@/components/example-actions', () => ({
 }));
 vi.mock('@/components/example-preview', () => ({ ExamplePreview: () => null }));
 vi.mock('@/components/example-source-viewer', () => ({ ExampleSourceViewer: () => null }));
-vi.mock('@/components/registry-example-page', () => ({ RegistryExamplePage: () => null }));
+vi.mock('@/components/catalogue-detail', () => ({ CatalogueDetail: 'catalogue-detail' }));
 vi.mock('@/geistdocs', () => ({ translations: { en: {} } }));
 vi.mock('@/lib/catalogue', async () => import('./catalogue'));
 vi.mock('@/lib/registry-example-pages', async () => import('./registry-example-pages'));
@@ -48,7 +48,7 @@ import {
 import { adaptCanonicalSourceExport } from './examples-api/adapter-v1';
 import { generateExampleArtifacts } from './examples-api/artifact-generator';
 import { sourceSnapshotIdentity } from './examples-api/hashing';
-import ExampleDetailPage from '../app/[lang]/examples/[slug]/page';
+import ExampleDetailPage from '../app/[lang]/(detail)/examples/[slug]/page';
 
 function sorted(values: readonly string[]) {
   return [...values].sort();

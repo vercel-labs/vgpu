@@ -1,0 +1,67 @@
+"use client";
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+export function Carousel({
+  title,
+  compact,
+  children,
+}: {
+  title: string;
+  compact: boolean;
+  children: ReactNode;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+
+  useEffect(() => {
+    const node = list.current!;
+    function update() {
+      setEdges({
+        start: node.scrollLeft < 1,
+        end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 1,
+      });
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    node.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener("scroll", update);
+    };
+  }, [children]);
+
+  return (
+    <section aria-label={title} className={compact ? "mt-5" : "mt-16"}>
+      <div className="mb-2 flex h-8 items-center justify-between">
+        <h2 className={compact ? "text-label-14" : "text-heading-24 tracking-tight"}>{title}</h2>
+        {edges.start && edges.end ? null : (
+          <div className="flex gap-1">
+            {([-1, 1] as const).map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                aria-label={`${direction < 0 ? "Previous" : "Next"}: ${title}`}
+                disabled={direction < 0 ? edges.start : edges.end}
+                className="grid size-8 cursor-pointer place-items-center rounded-md hover:bg-gray-100 focus-visible:outline-2 disabled:cursor-default disabled:text-gray-500"
+                onClick={() => {
+                  const node = list.current!;
+                  node.scrollBy({ left: direction * node.clientWidth });
+                }}
+              >
+                {direction < 0 ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <ul
+        ref={list}
+        className="-mx-1 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto p-1 motion-safe:scroll-smooth [scrollbar-width:none]"
+      >
+        {children}
+      </ul>
+    </section>
+  );
+}

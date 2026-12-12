@@ -47,7 +47,7 @@ export function ExamplePreview({ slug, title, src = `/preview/${slug}` }: Exampl
   }, [slug]);
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black shadow-2xl">
+    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black lg:max-h-[var(--preview-height)]">
       <iframe
         allow="fullscreen"
         className="h-full w-full border-0 bg-black"
