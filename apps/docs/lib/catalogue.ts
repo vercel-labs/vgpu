@@ -3,16 +3,8 @@ import type { ExampleMetaDefinition } from './example-meta';
 import { examplesMetadata } from './examples-metadata';
 import type { ExampleItemMeta, ItemCategory, PrimitiveItemMeta } from './item-meta';
 import { primitivePageLoaders } from './primitive-pages';
+import { registryExampleMetas, registryPrimitiveMetas } from './registry-metas.generated';
 import type { PrimitiveSlug } from './registry-slugs';
-
-import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
-import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
-import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
-import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
-import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
-import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
-import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
-import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /**
  * Every item of `apps/docs/examples/` and `apps/docs/registry/`, examples and primitives, in one list.
@@ -57,17 +49,9 @@ export interface PrimitiveCatalogueItem extends CatalogueItemBase {
 
 export type CatalogueItem = ExampleCatalogueItem | PrimitiveCatalogueItem;
 
-const registryExamples = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+const registryExamples: readonly ExampleItemMeta[] = registryExampleMetas;
 
-const registryPrimitives = {
-  'fft-ocean': fftOceanMeta,
-  'gerstner-waves': gerstnerWavesMeta,
-  'jacobian-foam': jacobianFoamMeta,
-  'microfacet-water': microfacetWaterMeta,
-  'pyramid-bloom': pyramidBloomMeta,
-  'raymarched-cloud-layer': raymarchedCloudLayerMeta,
-  'sky-view-lut': skyViewLutMeta,
-} as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
+const registryPrimitives: Readonly<Record<PrimitiveSlug, PrimitiveItemMeta>> = registryPrimitiveMetas;
 
 /** An item before `usedBy` is derived; distributes over the union so `kind` still narrows. */
 type Unlinked<T extends CatalogueItem> = T extends CatalogueItem ? Omit<T, 'usedBy'> : never;
@@ -97,7 +81,7 @@ const registryExampleItems = registryExamples.map(
     folder: `registry/${meta.slug}`,
     preview: { card: `/registry/${meta.slug}.card.png`, hero: `/registry/${meta.slug}.hero.png` },
     loadPage: undefined,
-    uses: meta.uses,
+    uses: meta.uses ?? [],
     meta,
   }),
 );
