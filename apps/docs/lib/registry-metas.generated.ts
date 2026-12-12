@@ -3,6 +3,7 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
@@ -17,6 +18,7 @@ import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
