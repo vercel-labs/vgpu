@@ -14,7 +14,7 @@ let particle = pcgHashToUnit(pcgHash(id.x ^ seed)); // one number per thread
 import { pcgHash3dCpu, pcgHashToUnitCpu } from "./pcg-hash";
 const [r] = pcgHash3dCpu([x, y, frameIndex]); // the same bits the shader got
 ```
-## Choose
+## Options
 | Function | In, out | Use it for |
 | --- | --- | --- |
 | `pcgHash` | 1 u32, 1 u32 | an index, a thread id, a seed |
@@ -25,7 +25,8 @@ const [r] = pcgHash3dCpu([x, y, frameIndex]); // the same bits the shader got
 ## Keep in mind
 - Inputs are `u32`: convert a float position to a cell first (`vec2u(floor(p))`); hashing `bitcast<u32>(p)` makes neighbouring positions unrelated, which is rarely wanted.
 - A hash is not a counter. For several numbers, use the components of one call (`pcgHash4d` gives four), or hash again (`pcgHash(h.x)`); adding 1 to the input does not give an independent stream in `pcgHash3d`.
-- `pcgHash3d(vec3u(0u))` is not zero; no input is special. The 3D and 4D hashes fail 1 and 0 of the 106 BigCrush tests in the paper, `pcgHash` 30: use the wider ones where quality matters.
+- `pcgHash3d(vec3u(0u))` is not zero; no input is special. The paper counts about 1, 0 and 30 failed BigCrush results for `pcgHash3d`, `pcgHash4d` and `pcgHash`: use the wider ones where quality matters.
+- Do not seed by adding the seed to a coordinate (`pcgHash(cell.x + seed)`): the paper (section 5) shows it only translates the input, so seed 1 is seed 0 moved by one cell. Hash the seed first: `pcgHash(cell.x + pcgHash(seed))`.
 - The TypeScript twins throw a `RangeError` naming the argument on a negative, fractional or too large number.
 - Cost: `pcgHash` is 2 multiplies, `pcgHash3d` 9, `pcgHash4d` 12, plus adds, shifts and xors; no memory.
 ## Check
