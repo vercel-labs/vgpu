@@ -20,21 +20,33 @@ fn hash(a: f32) -> f32 { return fract(sin(a * 78.233) * 4375.5453); }
   for (var i = 0; i < 3; i++) {
     let j = f32(i);
     let pitch = 0.10 + 0.065*j;
-    let x = round((uv.x + j*0.06)/pitch)*pitch - j*0.06;
+    let nearest = round((uv.x + j*0.06)/pitch)*pitch - j*0.06;
     let slope = 0.45 - 0.42*j;
     let height = -0.31 + j*0.25;
     let cord = height + slope*uv.x - 0.35*uv.x*uv.x;
-    let local = uv - vec2f(x, height + slope*x - 0.35*x*x);
     let size = 0.010 + 0.009*j;
-    let q = local / size;
     let distance = array<f32,3>(3., 0.85, 0.48)[i];
-    if (abs(uv.y-cord)<size*0.085 || (abs(q.x)<0.39 && q.y>0. && q.y<1.)) {
+    if (abs(uv.y-cord)<size*0.085) {
+      rgb = vec3f(0.006,0.009,0.015);
+      z = distance;
+    }
+    let local = uv - vec2f(nearest, height + slope*nearest - 0.35*nearest*nearest);
+    let q = local / size;
+    if (abs(q.x)<0.39 && q.y>0. && q.y<1.) {
       rgb = vec3f(0.006,0.009,0.015) + vec3f(0.1,0.042,0.008)*smoothstep(0.22,0.4,q.x);
       z = distance;
     }
     let d = length(q-vec2f(0.,1.65));
     let gold = vec3f(1.,0.33,0.055);
-    rgb += gold * (0.65*exp(-1.2*d) + 0.08*exp(-0.35*d));
+    // A halo outlives its nearest-bulb cell. Include both neighbours and
+    // taper to zero before either can leave this three-bulb window.
+    for (var k = -1; k <= 1; k++) {
+      let x = nearest + f32(k)*pitch;
+      let bulb = vec2f(x, height + slope*x - 0.35*x*x + 1.65*size);
+      let r = length(uv - bulb);
+      let glow = 0.65*exp(-1.2*r/size) + 0.08*exp(-0.35*r/size);
+      rgb += gold * glow * (1.0-smoothstep(pitch,1.49*pitch,r));
+    }
     if (d<0.91) {
       rgb = gold * (0.5 + 1.8*pow(d,6.) + 14.*exp(-4.*d*d));
       z = distance;

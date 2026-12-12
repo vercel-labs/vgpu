@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { effect, frame, init, target } from 'vgpu/node';
 import { prepareShader } from '@vgpu/wgsl/prepare';
+import festival from './demo/lights.wgsl';
 import { radius, scatter } from './reference';
 import { bokehGatherDofCoc, createBokehGatherDof } from './bokeh-gather-dof';
 
@@ -55,5 +56,23 @@ it('scatters foreground energy, protects focused edges and keeps far highlights 
     dof.dispose(); dof.dispose();
     expect(() => dof.set({})).toThrow(/disposed/);
     lights.dispose();
+  } finally { gpu.dispose(); }
+});
+
+it('keeps the raw demo glow continuous between two bulbs before any lens pass', async ctx => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    // Crop the 1280x720 scene to the first 96 scanlines. The sloping third
+    // cord changes its nearest bulb at x = 640 + 720 * (3.5 * 0.23 - 0.12).
+    const color = target(gpu, { size: [1140,96], format: 'rgba16float' });
+    const scene = effect(gpu, festival, { set: { view: { size: [1280,720], depthOnly: 0 } } });
+    frame(gpu, f => f.pass(color, scene));
+    const data = await color.color.readFloats({ mipLevel: 0, region: 'all' });
+    const left = (1140 * 80 + 1132) * 4;
+    expect(data[left]).toBeGreaterThan(0.005);
+    expect(Math.abs(data[left]! - data[left + 4]!)).toBeLessThan(0.002);
   } finally { gpu.dispose(); }
 });
