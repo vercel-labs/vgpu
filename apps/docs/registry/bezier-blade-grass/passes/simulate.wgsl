@@ -1,6 +1,8 @@
-import { bezierBladeForces, bezierBladeValidate, bezierBladeOrientationVisible, bezierBladeFrustumVisible, bezierBladeDistanceVisible, bezierBladePoint } from "../bezier-blade-grass.wgsl";
+import { BezierBladeCurve, bezierBladeForces, bezierBladeValidate, bezierBladeOrientationVisible, bezierBladeFrustumVisible, bezierBladeDistanceVisible, bezierBladePoint } from "../bezier-blade-grass.wgsl";
 
-struct Step { vp: mat4x4f, eye: vec3f, time: f32, dt: f32, wind: f32, range: f32, lod: f32 }
+struct Step { vp: mat4x4f, eye: vec3f, time: f32, dt: f32, wind: f32, range: f32, lod: f32,
+  direction: vec2f, stiffness: f32, tolerance: f32, steps: u32,
+}
 @group(0) @binding(0) var<uniform> stepData: Step;
 @group(0) @binding(1) var<storage, read_write> blades: array<vec4f>;
 @group(0) @binding(2) var<storage, read_write> visible: array<u32>;
@@ -14,12 +16,20 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
   let old = blades[i+1u];
   let shape = blades[i+2u];
   let axis = vec3f(old.w, 0, shape.y);
-  let p = root.xz;
-  let phase = p.x * 1.9 + p.y * 0.84 - stepData.time * 3.6;
-  let gust = 0.58 + 0.48 * sin(phase + sin(p.y * 2.1)) + 0.15 * sin(phase * 3.2 + p.y);
-  let wind = vec3f(gust, 0, 0.16 * sin(phase * 1.7)) * (root.w * stepData.wind * 3.0);
-  let velocity = bezierBladeForces(old.xyz, root.w, vec3f(axis.z, 0, -axis.x), wind);
-  let curve = bezierBladeValidate(old.xyz + velocity * stepData.dt, root.w);
+  // Rotate the travelling wave and its lateral flutter together in the XZ plane.
+  let along = stepData.direction;
+  let across = vec2f(-along.y, along.x);
+  let p = vec2f(dot(root.xz, along), dot(root.xz, across));
+  var curve = BezierBladeCurve(vec3f(0, shape.x, 0), old.xyz);
+  for (var k = 0u; k < stepData.steps; k++) {
+    let time = stepData.time + f32(k + 1u) * stepData.dt;
+    let phase = p.x * 1.9 + p.y * 0.84 - time * 3.6;
+    let gust = 0.58 + 0.48 * sin(phase + sin(p.y * 2.1)) + 0.15 * sin(phase * 3.2 + p.y);
+    let wave = along * gust + across * (0.16 * sin(phase * 1.7));
+    let wind = vec3f(wave.x, 0, wave.y) * (root.w * stepData.wind * 3.0);
+    let velocity = bezierBladeForces(curve.tip, root.w, vec3f(axis.z, 0, -axis.x), wind, stepData.stiffness);
+    curve = bezierBladeValidate(curve.tip + velocity * stepData.dt, root.w);
+  }
   blades[i+1u] = vec4f(curve.tip, old.w);
   blades[i+2u] = vec4f(curve.middle.y, shape.yzw);
 
@@ -29,7 +39,7 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
   if (!bezierBladeOrientationVisible(delta / max(0.0001, length(delta)), axis)) { return; }
   let base = stepData.vp * vec4f(root.xyz, 1);
   let mid = bezierBladePoint(curve.middle, curve.tip, 0.5);
-  if (!bezierBladeFrustumVisible(base, base + stepData.vp * vec4f(mid, 0), base + stepData.vp * vec4f(curve.tip, 0))) { return; }
+  if (!bezierBladeFrustumVisible(base, base + stepData.vp * vec4f(mid, 0), base + stepData.vp * vec4f(curve.tip, 0), stepData.tolerance)) { return; }
   let bucket = select(0u, 1u, d >= stepData.lod);
   let slot = atomicAdd(&args[bucket * 4u + 1u], 1u);
   visible[bucket * (arrayLength(&visible) / 2u) + slot] = i;

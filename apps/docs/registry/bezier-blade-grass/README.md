@@ -1,33 +1,38 @@
 # bezier-blade-grass
 
-Draw a patch of grass that bends in gusts on your height grid.
+Draw wind-only grass on a square height grid, without mesh placement or collisions.
 Each blade follows a quadratic curve as in [Jahrmann and Wimmer (2017)](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/JAHRMANN-2017-RRTG-draft.pdf).
 
 ## Use
 ```ts
+import { frame, init, target } from 'vgpu';
 import { createBezierBladeGrass } from './bezier-blade-grass';
+import { grassCamera } from './demo/view'; // or your own eye and column-major viewProjection
 const gpu = await init({ requiredLimits: { maxStorageBuffersInVertexStage: 2 } });
+const picture = target(gpu, { size: [1280, 720], format: 'rgba16float', depth: true });
+const camera = grassCamera(16 / 9);
 const grass = await createBezierBladeGrass(gpu, { maxBlades: 200000, surface: new Float32Array(4) });
-frameLoop(gpu, (frame) => {
-  grass.set({ camera }); // eye: [x,y,z], viewProjection: column-major Float32Array(16)
-  grass.simulate(frame, 1/60);
-  frame.pass({ target: picture }, pass => grass.draw(pass, camera)); // depth enabled
+grass.set({ camera, wind: 1.4, windDirection: [1, 0] });
+frame(gpu, f => {
+  grass.simulate(f, 1/60);
+  f.pass({ target: picture }, pass => grass.draw(pass, camera));
 });
 ```
 ## Options
 | Name | Default | What it changes |
 | --- | --- | --- |
-| maxBlades | required | Integer count from 1 to 1,000,000. |
+| maxBlades | required | Integer count from 1 to 1,000,000; budget 56 bytes each. |
 | surface | required | Square Float32Array of heights in metres, X fastest, at least 2 × 2. |
 | size / height | 20 / 0.45 | Centred square side and blade height in metres. |
-| wind | 1 | Gust strength, also through set; zero gives still air. |
+| wind / windDirection | 1 / [1, 0] | Nonnegative strength and nonzero XZ direction, normalised for you. |
+| stiffness | 4 | Recovery rate per second; change it and both wind inputs through `set`. |
 | range / lod | 22 / 6 | Metres to fade out completely and switch to two segments. |
-
+| tolerance | 0.05 | Clip-space padding at the sides and far plane. |
 ## Keep in mind
-- Set the camera first, simulate once per frame with elapsed seconds up to 0.1, then draw with the same camera.
+- Request two vertex storage slots at init; without them the draw fails with `VGPU-LIMIT-STORAGE-VERTEX` and has no fallback.
+- Encoding is split so you can draw inside your own depth pass; another draw camera reuses the last cull and cannot recover off-camera shadows.
+- Simulate once per frame with 0–0.1 seconds; substeps of at most 1/30 s preserve estimated, not exact, length.
+- For custom shading adapt `passes/draw.wgsl`: bind `blades` and `visible`, call `bezierBladeSlot`, `bezierBladeUnpack` and `bezierBladeStripVertex`, and draw strips indirectly from `args` at bytes 0 and 16.
 - Call `reset()` after discarding a frame and `dispose()` after the last submission.
-- Budget 56 bytes per blade plus the grid; read `args` words 1 and 5 for near and far counts after submission.
-- For custom shading, `visible` holds offsets into `blades` in two halves; each offset starts three vec4s: root/height, tip/width-axis X, middle Y/width-axis Z/tint/half-width.
-
 ## Check
 `pnpm exec vitest run apps/docs/registry/bezier-blade-grass`

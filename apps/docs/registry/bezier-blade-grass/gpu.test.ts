@@ -17,7 +17,7 @@ it('preserves length and rejects invalid input before changing wind', async (ctx
     expect(() => grass.set({ wind: 8, camera: { eye: [0, 0, 0], viewProjection: new Float32Array(2) } })).toThrow(
       'camera',
     );
-    frame(gpu, (f) => view.encode(f, output, 0, 0.05));
+    frame(gpu, (f) => view.encode(f, output, 0, 1 / 60));
     await gpu.settled();
     const counts = new Uint32Array(await grass.args.read());
     expect(counts[1]).toBeGreaterThan(0);
@@ -26,7 +26,7 @@ it('preserves length and rejects invalid input before changing wind', async (ctx
     for (let i = 0; i < 1200; i += 12) {
       const h = data[i + 3]!;
       const v = ref.bezierBladeForces([0, h, 0], h, [data[i + 9]!, 0, -data[i + 7]!], [0, 0, 0]);
-      const curve = ref.bezierBladeValidate([v[0] * 0.05, h + v[1] * 0.05, v[2] * 0.05], h);
+      const curve = ref.bezierBladeValidate([v[0] * (1 / 60), h + v[1] * (1 / 60), v[2] * (1 / 60)], h);
       curve.tip.forEach((x, j) => expect(data[i + 4 + j]).toBeCloseTo(x, 5));
       expect(data[i + 8]).toBeCloseTo(curve.middle[1], 5);
     }
@@ -65,6 +65,9 @@ it('matches the reference for force, correction, strip geometry and each visibil
         ...ref.bezierBladeShadingNormal(tan, axis),
         +ref.bezierBladeDistanceVisible(3, 10, t),
         +ref.bezierBladeFrustumVisible(out, [0, 0, t - 0.5, 1], out),
+        0, // Negative w, even when the clip margin exceeds |w|.
+        1, // Just outside the unpadded right edge.
+        -0.32, // Eq. 7: (1 - |−.6|) × .8 × −1.
       ];
       expected.forEach((v, j) => expect(data[24 * i + j], `sample ${i}, lane ${j}`).toBeCloseTo(v, 4));
     }
