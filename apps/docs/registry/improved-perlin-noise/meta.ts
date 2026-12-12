@@ -37,14 +37,14 @@ export const meta = {
   derivation: {
     equations: [
       'cell = floor(p), f = p - cell; s(t) = 6t^5 - 15t^4 + 10t^3, s\'(t) = 30 t^2 (t - 1)^2',
-      'hash(c) = pcgHash(pcgHash(pcgHash(c.x + seed) + c.y) + c.z), g(c) = G[hash(c) mod 16]',
+      'hash(c) = pcgHash(pcgHash(pcgHash(c.x + pcgHash(seed)) + c.y) + c.z), g(c) = G[hash(c) mod 16]',
       'G = the 12 directions from a cube\'s centre to its edges, then (1,1,0), (-1,1,0), (0,-1,1), (0,-1,-1)',
       'n_ijk = g(cell + ijk) . (f - ijk); noise = trilinear blend of the eight n_ijk with weights s(f)',
       'grad = blend of the g with weights s(f) + s\'(f) * (partial derivatives of the blend polynomial in s)',
       'perlinNoise2(p) = perlinNoise3((p, 0))',
       'fbm = sum_o gain^o noise(p lacunarity^o, seed + o) / sum_o gain^o',
     ],
-    note: 'The paper takes the gradient index from a permutation table P (P[P[P[i] + j] + k] mod 12, or mod 16 with its padding). This item keeps that nesting but replaces P by pcgHash, so no table is copied, the hash is the same integer computation on every GPU, and a seed selects other fields. Values therefore differ from the paper\'s Java reference implementation, which uses a particular permutation. Measured range over 2 million points: |noise| <= 0.9956.',
+    note: 'The paper takes the gradient index from a permutation table P (P[P[P[i] + j] + k] mod 12, or mod 16 with its padding). This item keeps that nesting but replaces P by pcgHash, so no table is copied and the hash is the same integer computation on every GPU. The seed is hashed before it is added to x: added as it is, seed s would only translate seed 0 by s cells (the "translated" idiom of Jarzynski and Olano, section 5). Values therefore differ from the paper\'s Java reference implementation, which uses a particular permutation. Range: |noise| <= 1.0364, the largest value of the sum of the eight corner weights times the best gradient for each corner, found by a search over the cell (at about f = (0.50, 0.48, 0.64)); random points rarely come near it (2 million gave 0.9956).',
   },
   licence: 'MIT',
   provenance:

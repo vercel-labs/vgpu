@@ -5,29 +5,31 @@
 // noise and its gradient are continuous. Pure module: functions only, no bindings.
 //
 // The lattice hash is integer only, so every GPU picks the same gradients: the paper's nesting
-// P[P[P[i] + j] + k] with `pcgHash` (pcg-hash) in place of the permutation table P, plus a `seed`.
-// Values lie in about [-1, 1] and are 0 on every lattice point. Scale p to set the feature size: one
+// P[P[P[i] + j] + k] with `pcgHash` (pcg-hash) in place of the permutation table P. The seed is hashed
+// before it meets a coordinate, so each seed is another field, not a translated copy of seed 0.
+// Values lie in [-1.0364, 1.0364] (the bound over every gradient choice) and are 0 on every lattice point. Scale p to set the feature size: one
 // lattice cell is about one bump.
 import { pcgHash } from "../pcg-hash/pcg-hash.wgsl";
 
-// The paper's gradients, in its order, then its four padding vectors (a regular tetrahedron).
-const PERLIN_GRADIENTS = array<vec3f, 16>(
+// The paper's gradients, in its order, then its four padding vectors (a regular tetrahedron). Module-scope
+// private, so it is set up once per invocation, not copied on every lookup.
+var<private> PERLIN_GRADIENTS: array<vec3f, 16> = array<vec3f, 16>(
   vec3f(1.0, 1.0, 0.0), vec3f(-1.0, 1.0, 0.0), vec3f(1.0, -1.0, 0.0), vec3f(-1.0, -1.0, 0.0),
   vec3f(1.0, 0.0, 1.0), vec3f(-1.0, 0.0, 1.0), vec3f(1.0, 0.0, -1.0), vec3f(-1.0, 0.0, -1.0),
   vec3f(0.0, 1.0, 1.0), vec3f(0.0, -1.0, 1.0), vec3f(0.0, 1.0, -1.0), vec3f(0.0, -1.0, -1.0),
   vec3f(1.0, 1.0, 0.0), vec3f(-1.0, 1.0, 0.0), vec3f(0.0, -1.0, 1.0), vec3f(0.0, -1.0, -1.0),
 );
 
-// The hash of a lattice point: pcgHash(pcgHash(pcgHash(i + seed) + j) + k) on the two's-complement bits.
+// The hash of a lattice point: pcgHash(pcgHash(pcgHash(i + pcgHash(seed)) + j) + k) on the two's-complement
+// bits. Hashing the seed first matters: with i + seed, seed s would be seed 0 moved s cells along x.
 export fn perlinLatticeHash(cell: vec3i, seed: u32) -> u32 {
   let c = bitcast<vec3u>(cell);
-  return pcgHash(pcgHash(pcgHash(c.x + seed) + c.y) + c.z);
+  return pcgHash(pcgHash(pcgHash(c.x + pcgHash(seed)) + c.y) + c.z);
 }
 
 // The gradient at a lattice point: one of the sixteen, chosen by the low four bits of its hash.
 export fn perlinGradientAt(cell: vec3i, seed: u32) -> vec3f {
-  var table = PERLIN_GRADIENTS;
-  return table[perlinLatticeHash(cell, seed) & 15u];
+  return PERLIN_GRADIENTS[perlinLatticeHash(cell, seed) & 15u];
 }
 
 // s(t) = 6t^5 - 15t^4 + 10t^3, per component.
@@ -121,7 +123,7 @@ export fn perlinNoise3Gradient(p: vec3f, seed: u32) -> vec4f {
 }
 
 // A fractal sum: octave o (from 0) is perlinNoise3(p * lacunarity^o, seed + o) weighted by gain^o; the
-// sum is divided by the weights, so it stays in about [-1, 1]. Typical: 5 octaves, lacunarity 2, gain 0.5.
+// sum is divided by the weights, so it stays in [-1.0364, 1.0364]. Typical: 5 octaves, lacunarity 2, gain 0.5.
 // `octaves` 0 returns 0.
 export fn perlinFbm3(p: vec3f, seed: u32, octaves: u32, lacunarity: f32, gain: f32) -> f32 {
   var sum = 0.0;

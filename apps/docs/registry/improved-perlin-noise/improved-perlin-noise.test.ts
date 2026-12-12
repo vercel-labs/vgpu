@@ -62,7 +62,7 @@ describe('improved-perlin-noise CPU twins', () => {
     expect(gradient).toBeLessThan(1e-6);
   });
 
-  it('are continuous with their gradient across cell faces, and stay in [-1, 1]', () => {
+  it('are continuous with their gradient across cell faces, and stay inside the bound 1.0364', () => {
     let jump = 0;
     let extreme = 0;
     for (const { p, seed } of POINTS.slice(0, 1000)) {
@@ -78,7 +78,30 @@ describe('improved-perlin-noise CPU twins', () => {
       extreme = Math.max(extreme, Math.abs(perlinNoise3Cpu(p, seed)));
     }
     expect(jump).toBeLessThan(1e-7);
-    expect(extreme).toBeLessThan(1);
+    expect(extreme).toBeLessThanOrEqual(1.0364);
+  });
+
+  it('give another field for another seed, not a translated one', () => {
+    // With the seed added to x unhashed, seed s was seed 0 moved s cells along x: equal everywhere.
+    let differing = 0;
+    let sumAB = 0;
+    let sumAA = 0;
+    let sumBB = 0;
+    for (const { p } of POINTS.slice(0, 1000)) {
+      for (const s of [1, 7]) {
+        const a = perlinNoise3Cpu(p, s);
+        const b = perlinNoise3Cpu([p[0] + s, p[1], p[2]], 0);
+        if (Math.abs(a - b) > 1e-6) differing += 1;
+      }
+      const a = perlinNoise3Cpu(p, 0);
+      const b = perlinNoise3Cpu(p, 1);
+      sumAB += a * b;
+      sumAA += a * a;
+      sumBB += b * b;
+    }
+    expect(differing).toBeGreaterThan(1900);
+    // Seeds 0 and 1 are uncorrelated at the same point.
+    expect(Math.abs(sumAB / Math.sqrt(sumAA * sumBB))).toBeLessThan(0.08);
   });
 
   it('sum octaves with their own seeds and weights', () => {

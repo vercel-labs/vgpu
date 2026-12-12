@@ -52,7 +52,7 @@ const bits = (n: number): number => n >>> 0;
 
 /** `perlinLatticeHash(cell, seed)`. */
 export function perlinLatticeHashCpu(cell: Vec3, seed = 0): number {
-  return pcgHashCpu((pcgHashCpu((pcgHashCpu((bits(cell[0]) + seed) >>> 0) + bits(cell[1])) >>> 0) + bits(cell[2])) >>> 0);
+  return pcgHashCpu((pcgHashCpu((pcgHashCpu((bits(cell[0]) + pcgHashCpu(seed)) >>> 0) + bits(cell[1])) >>> 0) + bits(cell[2])) >>> 0);
 }
 
 function gradientAt(i: number, j: number, k: number, seed: number): Vec3 {
@@ -97,7 +97,7 @@ function evaluate(x: number, y: number, z: number, seed: number): [number, numbe
   return [gradient[0]!, gradient[1]!, gradient[2]!, value];
 }
 
-/** `perlinNoise3(p, seed)`: about [-1, 1], 0 on lattice points. */
+/** `perlinNoise3(p, seed)`: in [-1.0364, 1.0364], 0 on lattice points. */
 export function perlinNoise3Cpu(p: Vec3, seed = 0): number {
   checkPoint(p, 3, 'p');
   checkSeed(seed);

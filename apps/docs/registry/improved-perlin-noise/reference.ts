@@ -4,7 +4,7 @@
  * linear functions g · (p - corner) at the corners of the lattice cube, interpolated trilinearly by
  * s(t) = 6t^5 - 15t^4 + 10t^3, the gradients taken from the paper's twelve cube-edge directions padded
  * to sixteen. The lattice hash replaces the paper's permutation P[P[P[i] + j] + k] by the same nesting
- * of `pcgHash` (the item's choice; see meta.ts). The gradient is not computed analytically here: the
+ * of `pcgHash`, with the seed hashed before it is added (the item's choice; see meta.ts). The gradient is not computed analytically here: the
  * tests take central differences of this function.
  */
 import { pcgReference } from '../pcg-hash/reference';
@@ -19,9 +19,9 @@ export const PAPER_GRADIENTS: readonly (readonly [number, number, number])[] = [
 
 const u32 = (n: number) => ((n % 4294967296) + 4294967296) % 4294967296;
 
-/** hash(i, j, k) = pcg(pcg(pcg(i + seed) + j) + k), integer lattice coordinates as two's-complement u32. */
+/** hash(i, j, k) = pcg(pcg(pcg(i + pcg(seed)) + j) + k), integer lattice coordinates as two's-complement u32. */
 export function latticeHashReference(i: number, j: number, k: number, seed: number): number {
-  return pcgReference(u32(pcgReference(u32(pcgReference(u32(i + seed)) + j)) + k));
+  return pcgReference(u32(pcgReference(u32(pcgReference(u32(i + pcgReference(seed))) + j)) + k));
 }
 
 export function fadeReference(t: number): number {
