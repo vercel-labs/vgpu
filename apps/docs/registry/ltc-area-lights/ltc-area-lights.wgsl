@@ -49,15 +49,16 @@ export fn ltcFrame(normal: vec3f, view: vec3f) -> mat3x3f {
   return transpose(mat3x3f(t1, cross(normal, t1), normal));
 }
 
-// The integral of one edge between unit vectors a and b: acos(a.b) (a x b) / |a x b|, written as
-// (a x b) theta / sin(theta). For nearly equal vectors (sin < 1e-4) the ratio is 1: its next term,
-// theta^2 / 6, is below 2e-9, under f32 precision.
+// The integral of one edge between unit vectors a and b: acos(a.b) (a x b) / |a x b|. The angle is
+// taken as 2 atan(|a - b| / |a + b|), which keeps its digits for nearly equal and nearly perpendicular
+// vectors, where acos does not on every GPU. For nearly equal vectors (|a x b| < 1e-6) the ratio
+// theta / sin(theta) is 1 to f32 precision.
 export fn ltcEdgeIntegral(a: vec3f, b: vec3f) -> vec3f {
-  let x = clamp(dot(a, b), -1.0, 1.0);
-  let theta = acos(x);
-  let s = sqrt(max(1.0 - x * x, 0.0));
-  let ratio = select(theta / max(s, 1e-12), 1.0, s < 1e-4 && x > 0.0);
-  return cross(a, b) * ratio;
+  let c = cross(a, b);
+  let s = length(c);
+  let sum = length(a + b);
+  let theta = select(LTC_PI, 2.0 * atan(length(a - b) / sum), sum > 1e-7);
+  return c * select(theta / s, 1.0, s < 1e-6);
 }
 
 // The polygon `count` vertices (already in the transformed local frame) clipped against z = 0 and
