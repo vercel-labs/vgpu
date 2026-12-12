@@ -5,6 +5,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
+import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
@@ -17,6 +18,7 @@ import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 export const registryPrimitiveMetas = {
   'fft-ocean': fftOceanMeta,
   'gerstner-waves': gerstnerWavesMeta,
+  'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
   'pcg-hash': pcgHashMeta,
