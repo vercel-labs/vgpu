@@ -15,5 +15,5 @@ export const meta = {
     page: ['page.tsx', 'demo/live.ts'],
     tests: ['scene.test.ts', 'gpu.test.ts'],
   },
-  thumb: { warmupFrames: 0 },
+  thumb: { warmupFrames: 0, requiredLimits: { maxStorageBuffersInVertexStage: 1 } },
 } as const satisfies ExampleItemMeta;

@@ -1,4 +1,5 @@
 import { mountScene } from '../../../lib/live-scene';
+import { meta } from '../meta';
 import { createCurlSmoke, defaults } from '../scene';
 
 export function mount(canvas: HTMLCanvasElement) {
@@ -12,5 +13,5 @@ export function mount(canvas: HTMLCanvasElement) {
       scene.resize(output.size);
       scene.encode(f, output, state.paused ? 0 : dt, state);
     };
-  });
+  }, meta.thumb.requiredLimits);
 }

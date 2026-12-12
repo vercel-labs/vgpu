@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
 import { frame, init, target } from 'vgpu/node';
+import { meta } from './meta';
 import { createCurlSmoke } from './scene';
 
 it('replays the same finite picture after reset and resize', async context => {
-  const gpu = await init().catch(error => {
+  const gpu = await init({ requiredLimits: meta.thumb.requiredLimits }).catch(error => {
     if (process.env.VGPU_DOCKER_TEST) throw error;
     return context.skip(String(error));
   });

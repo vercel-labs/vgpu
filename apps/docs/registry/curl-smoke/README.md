@@ -25,6 +25,7 @@ The registry is not in the gallery download API yet, so `npx vgpu examples pull 
 `curl-noise`, `pcg-hash`, `blelloch-scan`, `oklab-color`.
 
 ## Keep in mind
+- The vertex shader reads one storage buffer. Request `maxStorageBuffersInVertexStage: 1` at device creation.
 - The two particle buffers and two index buffers use 40 MiB before scratch space and the image.
 - Restart estimates six seconds of history in 20 steps. The first frame costs more and can look more spread out.
 - Each frame advances by at most 50 ms. Reduced motion starts paused.
