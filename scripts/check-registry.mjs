@@ -186,13 +186,7 @@ export function checkExampleReadme(exampleDir) {
  * an example that is not listed must have a README that passes, so a new example cannot be added
  * without one, and a listed example whose README passes must leave the list in the same change.
  */
-export const examplesWithoutReadme = [
-  "transmission",
-  "triangle-led-front",
-  "tsl-exports",
-  "typegpu-liquid-glass",
-  "video-to-texture",
-];
+export const examplesWithoutReadme = [];
 
 /**
  * Checks the README of every example folder (a folder with a meta.ts) under `root`, skipping the
