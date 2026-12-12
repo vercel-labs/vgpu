@@ -34,9 +34,9 @@ function check(p: readonly number[], length: number, seed: number): void {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) fail('seed', 'an integer from 0 to 4294967295', seed);
 }
 
-/** `simplexHash2/3/4`: nested pcgHash over the two's-complement bits of the cell. */
+/** `simplexHash2/3/4`: nested pcgHash over the two's-complement bits of the cell, the seed hashed first. */
 export function simplexHashCpu(cell: readonly number[], seed = 0): number {
-  let h = pcgHashCpu(((cell[0]! >>> 0) + seed) >>> 0);
+  let h = pcgHashCpu(((cell[0]! >>> 0) + pcgHashCpu(seed)) >>> 0);
   for (let a = 1; a < cell.length; a += 1) h = pcgHashCpu((h + (cell[a]! >>> 0)) >>> 0);
   return h;
 }

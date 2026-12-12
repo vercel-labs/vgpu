@@ -53,9 +53,9 @@ export const GRADIENTS_4D: readonly (readonly number[])[] = Array.from({ length:
 
 const u32 = (n: number) => ((n % 4294967296) + 4294967296) % 4294967296;
 
-/** hash = pcg(... pcg(pcg(i0 + seed) + i1) ... + i_{n-1}). */
+/** hash = pcg(... pcg(pcg(i0 + pcg(seed)) + i1) ... + i_{n-1}). */
 export function latticeHashReference(cell: readonly number[], seed: number): number {
-  let h = pcgReference(u32(cell[0]! + seed));
+  let h = pcgReference(u32(cell[0]! + pcgReference(seed)));
   for (let a = 1; a < cell.length; a += 1) h = pcgReference(u32(h + cell[a]!));
   return h;
 }

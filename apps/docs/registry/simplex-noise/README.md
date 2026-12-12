@@ -14,7 +14,7 @@ let looped = simplexNoise4(vec4f(uv * 4.0, cos(angle), sin(angle)), 0u); // a 2D
 import { simplexNoise3Cpu } from "./simplex-noise";
 const value = simplexNoise3Cpu([x, y, z], seed); // the shader's value, in doubles
 ```
-## Choose
+## Options
 | Function | Corners | Cost (hashes, then kernel) |
 | --- | --- | --- |
 | `simplexNoise2` | 3 | 6 `pcgHash`, 3 kernels |

@@ -8,7 +8,8 @@
 // Choices of this item (the patent leaves radius and amplitude to tune per dimension): r^2 = 0.5, at
 // which the noise is continuous; amplitudes 99, 76 and 62, which keep it inside [-1, 1]; gradients:
 // eight unit vectors off the axes in 2D, Perlin's sixteen cube-edge vectors in 3D, the 32 hypercube
-// edge midpoints in 4D; the lattice hash is nested `pcgHash` (pcg-hash) with a seed, integer only.
+// edge midpoints in 4D; the lattice hash is nested `pcgHash` (pcg-hash), integer only, with the seed hashed
+// before it meets a coordinate (so a seed is another field, not a translated copy of seed 0).
 import { pcgHash } from "../pcg-hash/pcg-hash.wgsl";
 
 const SIMPLEX_RADIUS2: f32 = 0.5;
@@ -20,31 +21,31 @@ const SIMPLEX_G3: f32 = 0.16666666666666666;
 const SIMPLEX_F4: f32 = 0.30901699437494745;
 const SIMPLEX_G4: f32 = 0.1381966011250105;
 
-const SIMPLEX_GRADIENTS_3D = array<vec3f, 16>(
+var<private> SIMPLEX_GRADIENTS_3D: array<vec3f, 16> = array<vec3f, 16>(
   vec3f(1.0, 1.0, 0.0), vec3f(-1.0, 1.0, 0.0), vec3f(1.0, -1.0, 0.0), vec3f(-1.0, -1.0, 0.0),
   vec3f(1.0, 0.0, 1.0), vec3f(-1.0, 0.0, 1.0), vec3f(1.0, 0.0, -1.0), vec3f(-1.0, 0.0, -1.0),
   vec3f(0.0, 1.0, 1.0), vec3f(0.0, -1.0, 1.0), vec3f(0.0, 1.0, -1.0), vec3f(0.0, -1.0, -1.0),
   vec3f(1.0, 1.0, 0.0), vec3f(-1.0, 1.0, 0.0), vec3f(0.0, -1.0, 1.0), vec3f(0.0, -1.0, -1.0),
 );
 
-// Lattice hashes: pcgHash(... pcgHash(pcgHash(i + seed) + j) ... ) on the two's-complement bits.
+// Lattice hashes: pcgHash(... pcgHash(pcgHash(i + pcgHash(seed)) + j) ... ) on the two's-complement bits.
 export fn simplexHash2(cell: vec2i, seed: u32) -> u32 {
   let c = bitcast<vec2u>(cell);
-  return pcgHash(pcgHash(c.x + seed) + c.y);
+  return pcgHash(pcgHash(c.x + pcgHash(seed)) + c.y);
 }
 
 export fn simplexHash3(cell: vec3i, seed: u32) -> u32 {
   let c = bitcast<vec3u>(cell);
-  return pcgHash(pcgHash(pcgHash(c.x + seed) + c.y) + c.z);
+  return pcgHash(pcgHash(pcgHash(c.x + pcgHash(seed)) + c.y) + c.z);
 }
 
 export fn simplexHash4(cell: vec4i, seed: u32) -> u32 {
   let c = bitcast<vec4u>(cell);
-  return pcgHash(pcgHash(pcgHash(pcgHash(c.x + seed) + c.y) + c.z) + c.w);
+  return pcgHash(pcgHash(pcgHash(pcgHash(c.x + pcgHash(seed)) + c.y) + c.z) + c.w);
 }
 
 // The eight 2D gradients: unit vectors at angles (2k + 1) * 22.5 degrees.
-const SIMPLEX_GRADIENTS_2D = array<vec2f, 8>(
+var<private> SIMPLEX_GRADIENTS_2D: array<vec2f, 8> = array<vec2f, 8>(
   vec2f(0.9238795325112867, 0.3826834323650898), vec2f(0.38268343236508984, 0.9238795325112867),
   vec2f(-0.3826834323650897, 0.9238795325112867), vec2f(-0.9238795325112867, 0.3826834323650899),
   vec2f(-0.9238795325112868, -0.38268343236508967), vec2f(-0.38268343236509034, -0.9238795325112865),
@@ -52,13 +53,11 @@ const SIMPLEX_GRADIENTS_2D = array<vec2f, 8>(
 );
 
 export fn simplexGradient2(hash: u32) -> vec2f {
-  var table = SIMPLEX_GRADIENTS_2D;
-  return table[hash & 7u];
+  return SIMPLEX_GRADIENTS_2D[hash & 7u];
 }
 
 export fn simplexGradient3(hash: u32) -> vec3f {
-  var table = SIMPLEX_GRADIENTS_3D;
-  return table[hash & 15u];
+  return SIMPLEX_GRADIENTS_3D[hash & 15u];
 }
 
 // 4D gradient k of 32: component k / 8 is 0, the other three are +-1 by the bits of k % 8.
@@ -75,8 +74,9 @@ export fn simplexGradient4(hash: u32) -> vec4f {
   return g;
 }
 
-// The kernel weight (r^2 - |d|^2) of a corner at offset d, clamped at 0.
-fn simplexFalloff(d2: f32) -> f32 {
+// The kernel weight (r^2 - |d|^2) of a corner at squared distance d2, clamped at 0; raised to the fourth
+// power by the callers. Edit SIMPLEX_RADIUS2 with care: above 0.5 the noise is no longer continuous.
+export fn simplexFalloff(d2: f32) -> f32 {
   return max(SIMPLEX_RADIUS2 - d2, 0.0);
 }
 
@@ -99,7 +99,7 @@ export fn simplexNoise2(p: vec2f, seed: u32) -> f32 {
 
 // The corners of the tetrahedron holding a point at offset d0 from its cell: steps 1 and 2 (0 or 1 per axis),
 // in decreasing order of the offsets, a tie going to the lower axis.
-fn simplexSteps3(d0: vec3f) -> array<vec3f, 2> {
+export fn simplexSteps3(d0: vec3f) -> array<vec3f, 2> {
   let rank = vec3f(
     f32(d0.y > d0.x) + f32(d0.z > d0.x),
     f32(d0.x >= d0.y) + f32(d0.z > d0.y),

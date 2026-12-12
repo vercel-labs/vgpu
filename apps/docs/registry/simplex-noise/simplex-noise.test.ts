@@ -5,9 +5,24 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { simplexHashCpu, simplexNoise2Cpu, simplexNoise3Cpu, simplexNoise3GradientCpu, simplexNoise4Cpu } from './simplex-noise';
+import {
+  SIMPLEX_RADIUS_SQUARED,
+  simplexHashCpu,
+  simplexNoise2Cpu,
+  simplexNoise3Cpu,
+  simplexNoise3GradientCpu,
+  simplexNoise4Cpu,
+} from './simplex-noise';
 import { randomPoints } from './probe';
-import { GRADIENTS_2D, GRADIENTS_3D, GRADIENTS_4D, latticeHashReference, simplexGradientReference, simplexNoiseReference } from './reference';
+import {
+  GRADIENTS_2D,
+  GRADIENTS_3D,
+  GRADIENTS_4D,
+  KERNEL_RADIUS_SQUARED,
+  latticeHashReference,
+  simplexGradientReference,
+  simplexNoiseReference,
+} from './reference';
 
 const POINTS = randomPoints(3000, 40);
 
@@ -40,17 +55,63 @@ describe('simplex-noise CPU twins', () => {
     expect(gradient).toBeLessThan(1e-6);
   });
 
-  it('are continuous: tiny steps change the value by at most |gradient| times the step', () => {
-    let worst = 0;
-    for (const { p, seed } of POINTS.slice(0, 1500)) {
+  it('are continuous: every lattice vertex outside the simplex holding a point is at least r away', () => {
+    // A vertex's kernel must vanish wherever that vertex is not a corner of the containing simplex, or the noise
+    // jumps when the point crosses into a simplex without it. Checked for the radius both the twin and the
+    // reference use, over the vertices of the neighbouring cells (offsets -1..2 per axis).
+    expect(SIMPLEX_RADIUS_SQUARED).toBe(KERNEL_RADIUS_SQUARED);
+    let nearest = Infinity;
+    for (const { p } of POINTS.slice(0, 600)) {
       for (const n of [2, 3, 4]) {
         const x = p.slice(0, n);
-        const y = x.map((v, a) => v + (a === 0 ? 1e-7 : -0.5e-7));
-        worst = Math.max(worst, Math.abs(simplexNoiseReference(x, seed) - simplexNoiseReference(y, seed)));
+        const F = (Math.sqrt(n + 1) - 1) / n;
+        const G = (1 - 1 / Math.sqrt(n + 1)) / n;
+        const cell = x.map((v) => Math.floor(v + x.reduce((a, b) => a + b, 0) * F));
+        const d0 = x.map((v, a) => v - cell[a]! + cell.reduce((q, c) => q + c, 0) * G);
+        const order = [...d0.keys()].sort((a, b) => d0[b]! - d0[a]! || a - b);
+        const corners = new Set<string>();
+        const step = new Array<number>(n).fill(0);
+        corners.add(step.join(','));
+        for (const axis of order) {
+          step[axis]! += 1;
+          corners.add(step.join(','));
+        }
+        for (let code = 0; code < 4 ** n; code += 1) {
+          const offset = Array.from({ length: n }, (_, a) => Math.floor(code / 4 ** a) % 4 - 1);
+          if (corners.has(offset.join(','))) continue;
+          const sum = offset.reduce((q, o) => q + o, 0);
+          const d2 = d0.reduce((q, v, a) => q + (v - offset[a]! + sum * G) ** 2, 0);
+          nearest = Math.min(nearest, d2);
+        }
       }
     }
-    // A jump at a face would show up as a difference near the noise's size, not ~1e-7.
-    expect(worst).toBeLessThan(1e-5);
+    expect(nearest).toBeGreaterThanOrEqual(SIMPLEX_RADIUS_SQUARED);
+  });
+
+  it('are continuous across simplex faces, where the corner set changes', () => {
+    // On the face d0.x = d0.y (equal coordinates give equal skewed offsets) the second corner switches axis.
+    let jump = 0;
+    for (const { p } of POINTS.slice(0, 800)) {
+      for (const n of [2, 3, 4]) {
+        const x = p.slice(0, n);
+        x[1] = x[0]!;
+        const a = x.map((v, i) => (i === 0 ? v + 1e-9 : i === 1 ? v - 1e-9 : v));
+        const b = x.map((v, i) => (i === 0 ? v - 1e-9 : i === 1 ? v + 1e-9 : v));
+        jump = Math.max(jump, Math.abs(simplexNoiseReference(a) - simplexNoiseReference(b)));
+      }
+    }
+    expect(jump).toBeLessThan(1e-6);
+  });
+
+  it('give another field for another seed, not a translated one', () => {
+    const G3 = 1 / 6;
+    let differing = 0;
+    for (const { p } of POINTS.slice(0, 1000)) {
+      // With the seed added to the first lattice coordinate unhashed, seed s was seed 0 moved by the unskewed (s, 0, 0).
+      const shifted: [number, number, number] = [p[0] + 5 - 5 * G3, p[1] - 5 * G3, p[2] - 5 * G3];
+      if (Math.abs(simplexNoise3Cpu([p[0], p[1], p[2]], 5) - simplexNoise3Cpu(shifted, 0)) > 1e-6) differing += 1;
+    }
+    expect(differing).toBeGreaterThan(950);
   });
 
   it('stay inside [-1, 1]', () => {
