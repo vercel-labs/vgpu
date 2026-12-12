@@ -6,6 +6,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const registryPrimitiveSlugs = [
   'fft-ocean',
   'gerstner-waves',
+  'ggx-microfacet-brdf',
   'jacobian-foam',
   'microfacet-water',
   'oklab-color',
@@ -27,6 +28,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 export const primitivePageLoaders = {
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
+  'ggx-microfacet-brdf': () => import('../registry/ggx-microfacet-brdf/page'),
   'jacobian-foam': () => import('../registry/jacobian-foam/page'),
   'microfacet-water': () => import('../registry/microfacet-water/page'),
   'oklab-color': () => import('../registry/oklab-color/page'),

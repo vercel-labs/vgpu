@@ -8,6 +8,7 @@
 //
 // Terms, with N = normal, V = view, L = sunDirection, H = normalize(V + L), a = roughness^2
 // (Burley 2012 remapping), nv = max(dot(N, V), 1e-4), nl, nh, vh saturated dot products:
+// Fresnel, D and Vis are the functions of ggx-microfacet-brdf (imported below).
 //   Fresnel     F(c) = f0 + (1 - f0)(1 - c)^5                                  (Schlick 1994)
 //   GGX         D = a^2 / (pi (nh^2 (a^2 - 1) + 1)^2)                         (Walter et al. 2007)
 //   Visibility  Vis = 0.5 / (nl sqrt(nv^2 (1 - a^2) + a^2) + nv sqrt(nl^2 (1 - a^2) + a^2))
@@ -20,6 +21,13 @@
 //   water       = reflected + (1 - F(nv)) * (body + crest)
 //   colour      = mix(water, foamColor * (skyAmbient + sunLight * nl / pi), saturate(foam))
 // The body and crest terms are this item's own approximation, not a paper's.
+
+import {
+  ggxAlphaFromRoughness,
+  ggxDistribution,
+  ggxSchlickFresnel,
+  ggxVisibility,
+} from "../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 
 const MICROFACET_WATER_PI: f32 = 3.141592653589793;
 
@@ -52,9 +60,7 @@ export struct MicrofacetWaterLight {
 }
 
 export fn microfacetWaterFresnel(cosTheta: f32, f0: f32) -> f32 {
-  let x = 1.0 - saturate(cosTheta);
-  let x2 = x * x;
-  return f0 + (1.0 - f0) * (x2 * x2 * x);
+  return ggxSchlickFresnel(cosTheta, f0);
 }
 
 export fn microfacetWaterReflect(normal: vec3f, view: vec3f) -> vec3f {
@@ -70,26 +76,18 @@ export fn microfacetWaterSunSpecular(
   sunDirection: vec3f,
   sunLight: vec3f,
 ) -> vec3f {
-  let a = shading.roughness * shading.roughness;
-  let a2 = a * a;
+  let a = ggxAlphaFromRoughness(shading.roughness);
   let sum = view + sunDirection;
   let sum2 = dot(sum, sum);
   let h = sum * inverseSqrt(max(sum2, 1e-8));
   let ndl = dot(normal, sunDirection);
-  let ndh = dot(normal, h);
   let nv = max(dot(normal, view), 1e-4);
   let nl = saturate(ndl);
-  let nh = saturate(ndh);
   let vh = saturate(dot(view, h));
 
-  // nh^2 (a^2 - 1) + 1 = (1 - nh^2) + nh^2 a^2. For unit N and H, 1 - nh^2 = |N x H|^2, which
-  // keeps its precision in f32 at the peak where 1 - nh^2 would cancel; nh = 0 when dot(N, H) <= 0.
-  let c = cross(normal, h);
-  let oneMinusNh2 = select(1.0, dot(c, c), ndh > 0.0);
-  let d0 = oneMinusNh2 + nh * nh * a2;
-  let distribution = a2 / (MICROFACET_WATER_PI * d0 * d0);
-
-  let visibility = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2));
+  // The GGX terms of ggx-microfacet-brdf (D with |N x H|^2 for 1 - nh^2, height-correlated Smith).
+  let distribution = ggxDistribution(normal, h, a);
+  let visibility = ggxVisibility(nv, nl, a);
   let fresnel = microfacetWaterFresnel(vh, shading.f0);
   let specular = sunLight * (distribution * visibility * fresnel * nl);
   return select(specular, vec3f(0.0), ndl <= 0.0 || sum2 < 1e-8);
