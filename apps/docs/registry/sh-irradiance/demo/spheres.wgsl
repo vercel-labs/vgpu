@@ -1,10 +1,9 @@
 // The picture of `sh-irradiance`'s page and card, in linear radiance (the present pass encodes it): the
-// studio environment behind a row of five spheres seen by a slightly elevated camera, from left to right
+// studio environment behind a row of four spheres seen by a slightly elevated camera, from left to right
 //   1: a mirror ball, the environment itself (what the projection reads)
-//   2: shRadiance, the environment as its nine coefficients see it
-//   3-5: diffuse balls (white, terracotta, sage) lit only by shIrradiance: albedo E(n) / pi
+//   2-4: diffuse balls (white, terracotta, sage) lit only by shIrradiance: albedo E(n) / pi
 // and a floor that catches the same irradiance. Tone mapped with 1 - exp(-x).
-import { ShL2, shEquirectUv, shIrradiance, shRadiance } from "../sh-irradiance.wgsl";
+import { ShL2, shEquirectUv, shIrradiance } from "../sh-irradiance.wgsl";
 
 struct Spheres {
   size: vec2f,
@@ -17,7 +16,7 @@ struct Spheres {
 @group(0) @binding(2) var linearSampler: sampler;
 @group(0) @binding(3) var<storage, read> sh: ShL2;
 
-const COUNT: i32 = 5;
+const COUNT: i32 = 4;
 const RADIUS: f32 = 0.42;
 
 fn environmentRadiance(d: vec3f) -> vec3f {
@@ -35,9 +34,8 @@ fn sphereHit(origin: vec3f, ray: vec3f, centre: vec3f) -> f32 {
 fn shadeSphere(index: i32, n: vec3f, ray: vec3f) -> vec3f {
   switch index {
     case 0: { return environmentRadiance(reflect(ray, n)) * 0.9; }
-    case 1: { return max(shRadiance(sh, n), vec3f(0.0)); }
-    case 2: { return vec3f(0.8) * max(shIrradiance(sh, n), vec3f(0.0)) / 3.141592653589793; }
-    case 3: { return vec3f(0.72, 0.3, 0.17) * max(shIrradiance(sh, n), vec3f(0.0)) / 3.141592653589793; }
+    case 1: { return vec3f(0.8) * max(shIrradiance(sh, n), vec3f(0.0)) / 3.141592653589793; }
+    case 2: { return vec3f(0.72, 0.3, 0.17) * max(shIrradiance(sh, n), vec3f(0.0)) / 3.141592653589793; }
     default: { return vec3f(0.36, 0.5, 0.36) * max(shIrradiance(sh, n), vec3f(0.0)) / 3.141592653589793; }
   }
 }
@@ -60,7 +58,7 @@ fn shadeSphere(index: i32, n: vec3f, ray: vec3f) -> vec3f {
     let hit = origin + ray * t;
     var occlusion = 1.0;
     for (var i = 0; i < COUNT; i++) {
-      let centre = vec2f((f32(i) - 2.0) * 1.05, 0.0);
+      let centre = vec2f((f32(i) - 1.5) * 1.15, 0.0);
       let distance = length(hit.xz - centre);
       occlusion *= 1.0 - 0.85 * exp(-distance * distance * 7.0);
     }
@@ -70,7 +68,7 @@ fn shadeSphere(index: i32, n: vec3f, ray: vec3f) -> vec3f {
     nearest = t;
   }
   for (var i = 0; i < COUNT; i++) {
-    let centre = vec3f((f32(i) - 2.0) * 1.05, 0.0, 0.0);
+    let centre = vec3f((f32(i) - 1.5) * 1.15, 0.0, 0.0);
     let t = sphereHit(origin, ray, centre);
     if (t > 0.0 && t < nearest) {
       nearest = t;

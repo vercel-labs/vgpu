@@ -17,7 +17,7 @@ frame(gpu, (f) => projection.encode(f, environment)); // equirectangular Target 
 ```
 ## Keep in mind
 - The environment is equirectangular with y up: u = 0.5 looks along -z, v = 0 is straight up. `shEquirectUv` and `shEquirectDirection` convert.
-- Re-run `encode` only when the environment changes; one pass reads every texel once (keep it to about 512 x 256).
+- Re-run `encode` only when the environment changes; one pass reads every texel once (keep it to about 512 x 256). Each `encode` overwrites `coefficients`: keep one projection per probe.
 - Nine numbers are a blur: small bright lights ring, so the opposite side can go slightly negative. Clamp at 0.
 - The result is irradiance: divide by pi and multiply by the albedo for a diffuse surface.
 - For coefficients you already have, fill the uniform with `shL2Uniform`.

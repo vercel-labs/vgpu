@@ -9,7 +9,8 @@
  *   (b) the projection pass on a 128 x 64 rgba32float environment against `shProjectCpu` of the same
  *       f32 texels; pass when every coefficient is within 1e-5 of the largest;
  *   (c) the worked value: a constant environment of radiance 1 projects to L00 = sqrt(4 pi) and gives
- *       E = pi.
+ *       E = pi;
+ *   (d) one bright texel in the last row and column, the last one the pass reads, alone.
  * The CPU gets the f32-rounded inputs the shader gets. Skipped with a message when no native adapter
  * can be acquired, failed instead in the GPU job of CI. Each run prints the measured error.
  */
@@ -162,13 +163,16 @@ describe('sh-irradiance on the GPU', () => {
     for (const [label, fill] of [
       ['environment', radiance],
       ['constant 1', (): Vec3 => [1, 1, 1]],
+      ['one bright texel in the last row', null],
     ] as const) {
       const pixels = new Float32Array(width * height * 4);
       for (let row = 0; row < height; row++) {
         for (let column = 0; column < width; column++) {
-          pixels.set([...fill(shEquirectDirectionCpu((column + 0.5) / width, (row + 0.5) / height)), 1], (row * width + column) * 4);
+          pixels.set(fill ? [...fill(shEquirectDirectionCpu((column + 0.5) / width, (row + 0.5) / height)), 1] : [0, 0, 0, 1], (row * width + column) * 4);
         }
       }
+      // The last texel read (bottom row, last column) alone: a pass that skips any texel returns zeros.
+      if (!fill) pixels.set([1e4, 2e4, 3e4, 1], ((height - 1) * width + width - 1) * 4);
       const environment = texture(g, { kind: '2d', size: [width, height], format: 'rgba32float', usage: ['texture_binding', 'copy_dst'] });
       g.gpu.queue.writeTexture({ texture: environment.gpu }, pixels, { bytesPerRow: width * 16 }, [width, height, 1]);
       const projection = await createShProjection(g);
