@@ -182,17 +182,11 @@ export function checkExampleReadme(exampleDir) {
 }
 
 /**
- * Gallery examples that do not have a README.md of the example shape yet. Most have no README;
- * `physical-ui` has an older, longer one that predates the shape. The list only shrinks: an example
- * that is not listed must have a README that passes, so a new example cannot be added without one,
- * and a listed example whose README passes must leave the list in the same change.
+ * Gallery examples that do not have a README.md of the example shape yet. The list only shrinks:
+ * an example that is not listed must have a README that passes, so a new example cannot be added
+ * without one, and a listed example whose README passes must leave the list in the same change.
  */
 export const examplesWithoutReadme = [
-  "physical-ui",
-  "raymarched-fractal",
-  "spiral-galaxy",
-  "spring-choreography",
-  "three-tsl",
   "transmission",
   "triangle-led-front",
   "tsl-exports",
