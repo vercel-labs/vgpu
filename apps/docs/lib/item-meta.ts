@@ -11,8 +11,26 @@ import type { PrimitiveSlug } from './registry-slugs';
 /** What an item is. Slugs are unique within a kind. `material` is reserved: no item has it yet. */
 export type ItemKind = 'example' | 'primitive' | 'material';
 
-/** The family of an item, whatever its kind. A closed list: add a value here when an item needs it. */
-export const itemCategories = ['water', 'sky', 'post', 'noise', 'geometry', 'input'] as const;
+/**
+ * The family of an item, whatever its kind. A closed list: add a value here when an item needs it. The
+ * last seven are the families of `registry/ROADMAP.md`, added before its first wave so lanes do not
+ * edit this line.
+ */
+export const itemCategories = [
+  'water',
+  'sky',
+  'post',
+  'noise',
+  'geometry',
+  'input',
+  'utility',
+  'raytracing',
+  'lighting',
+  'shading',
+  'terrain',
+  'simulation',
+  'text',
+] as const;
 
 export type ItemCategory = (typeof itemCategories)[number];
 
@@ -67,6 +85,27 @@ export interface ItemFileRoles {
   readonly tests?: readonly string[];
 }
 
+/**
+ * The commercial-use screening of an item: the patents searched, the material copied into its
+ * installed files and its licence, and names it must not use (see `registry/ROADMAP.md`).
+ */
+export interface ItemScreening {
+  readonly verdict: 'clear' | 'clear with attribution';
+  /** The day the searches were run, YYYY-MM-DD. */
+  readonly checked: string;
+  /** Each search and what it found: "none found", or a number with its status and expiry. */
+  readonly patents: readonly { readonly searched: string; readonly result: string; readonly url?: string }[];
+  /** Tables, data or code copied into installed files, with their licence and notice. */
+  readonly copied: readonly {
+    readonly what: string;
+    readonly licence: string;
+    readonly url: string;
+    readonly notice?: string;
+  }[];
+  /** Names the item must not use (marks, product names). */
+  readonly avoidNames?: readonly string[];
+}
+
 /** Fields every item may have. */
 interface ItemMetaBase {
   /** The folder name; unique within the item's kind. */
@@ -91,6 +130,8 @@ interface ItemMetaBase {
   readonly frameMs?: number | null;
   /** Other measured times in milliseconds, named by what they time, null when not measured. */
   readonly otherCostsMs?: Readonly<Record<string, number | null>>;
+  /** The commercial-use screening; every primitive added from `registry/ROADMAP.md` carries one. */
+  readonly screening?: ItemScreening;
 }
 
 /** A complete scene with its own page. */

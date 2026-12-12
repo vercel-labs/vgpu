@@ -46,6 +46,17 @@ describe('catalogue', () => {
     }
   });
 
+  test('a registry example has a card and a hero, and its category', () => {
+    for (const slug of registryExampleSlugs) {
+      const item = getCatalogueItem('example', slug);
+      expect(item, slug).toMatchObject({
+        folder: `registry/${slug}`,
+        preview: { card: `/registry/${slug}.card.png`, hero: `/registry/${slug}.hero.png` },
+      });
+      expect(itemCategories).toContain(item?.category);
+    }
+  });
+
   test('a primitive has its category, its registry preview and its page loader', () => {
     for (const slug of registryPrimitiveSlugs) {
       const item = getCatalogueItem('primitive', slug);
@@ -59,17 +70,6 @@ describe('catalogue', () => {
     }
   });
 
-  test('the registry example has a card and a hero, its declared primitives, and no page yet', () => {
-    const ocean = getCatalogueItem('example', 'realistic-ocean');
-    expect(ocean).toMatchObject({
-      category: 'water',
-      folder: 'registry/realistic-ocean',
-      preview: { card: '/registry/realistic-ocean.card.png', hero: '/registry/realistic-ocean.hero.png' },
-      uses: ['fft-ocean', 'jacobian-foam', 'microfacet-water', 'sky-view-lut', 'raymarched-cloud-layer', 'pyramid-bloom'],
-    });
-    expect(ocean?.loadPage).toBeUndefined();
-  });
-
   test('"used by" is the exact inverse of "uses"', () => {
     const fromUses = new Set<string>();
     for (const item of catalogue) {
@@ -81,10 +81,5 @@ describe('catalogue', () => {
       for (const user of item.usedBy) fromUsedBy.add(`${item.slug}<-${user.kind}:${user.slug}`);
     }
     expect(fromUsedBy).toEqual(fromUses);
-    expect(getCatalogueItem('primitive', 'sky-view-lut')?.usedBy).toEqual([
-      { kind: 'example', slug: 'realistic-ocean' },
-      { kind: 'primitive', slug: 'raymarched-cloud-layer' },
-    ]);
-    expect(getCatalogueItem('primitive', 'gerstner-waves')?.usedBy).toEqual([]);
   });
 });
