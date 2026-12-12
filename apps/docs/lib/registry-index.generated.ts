@@ -17,6 +17,7 @@ export const registryPrimitiveSlugs = [
   'raymarched-cloud-layer',
   'sh-irradiance',
   'sky-view-lut',
+  'split-sum-ibl',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -43,4 +44,5 @@ export const primitivePageLoaders = {
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
   'sh-irradiance': () => import('../registry/sh-irradiance/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
+  'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;

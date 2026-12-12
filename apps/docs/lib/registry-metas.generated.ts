@@ -17,6 +17,7 @@ import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-l
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
+import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
@@ -33,6 +34,7 @@ export const registryPrimitiveMetas = {
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'sh-irradiance': shIrradianceMeta,
   'sky-view-lut': skyViewLutMeta,
+  'split-sum-ibl': splitSumIblMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
