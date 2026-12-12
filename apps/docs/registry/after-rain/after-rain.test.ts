@@ -19,9 +19,19 @@ it('draws clouds, coast, pane and depth, lens, bloom and finally the display', a
       // initial chart bake is covered by the cloud layer's cache test.
       scene.encode(f, output, 1 / 60);
     });
-    expect(passes.map(t => t === output ? 'screen' : scene.images.indexOf(t))).toEqual([
-      -1,-1, 0,1,2, -1,-1,-1,3, -1,-1,-1,-1,-1,-1,-1,-1,-1,4, 'screen',
-    ]);
+    // Check the scene's own pass order. Internal lens passes can include
+    // a tile reduction between the signed radius and the two half fields.
+    const scenePasses = passes.filter(t => scene.images.includes(t) || t === output);
+    expect(scenePasses).toHaveLength(6);
+    [...scene.images, output].forEach((t, i) => expect(scenePasses[i]).toBe(t));
+    const [coast, , depth, focused, glow] = scene.images;
+    expect(passes.indexOf(coast!)).toBe(2);
+    const lens = passes.slice(passes.indexOf(depth!) + 1, passes.indexOf(focused!));
+    expect(lens.map(t => t.size)).toEqual(lens.length === 4
+      ? [[128,72], [16,9], [64,36], [64,36]]
+      : [[128,72], [64,36], [64,36]]);
+    expect(passes.indexOf(glow!) - passes.indexOf(focused!)).toBe(10);
+    expect(passes.at(-1)).toBe(output);
     scene.dispose();
   } finally { gpu.dispose(); }
 });
