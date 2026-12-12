@@ -15,7 +15,9 @@ it('draws clouds, coast, pane and depth, lens, bloom and finally the display', a
         passes.push('target' in input && !('color' in input) ? input.target : input as Target);
         pass(input as Target, body);
       }) as Frame['pass'];
-      scene.encode(f,output,1);
+      // A normal adjacent frame keeps the same world-space chart. The
+      // initial chart bake is covered by the cloud layer's cache test.
+      scene.encode(f, output, 1 / 60);
     });
     expect(passes.map(t => t === output ? 'screen' : scene.images.indexOf(t))).toEqual([
       -1,-1, 0,1,2, -1,-1,-1,3, -1,-1,-1,-1,-1,-1,-1,-1,-1,4, 'screen',
