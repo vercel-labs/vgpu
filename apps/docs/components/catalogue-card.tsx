@@ -9,9 +9,9 @@ import {
 } from "@vercel/geistdocs/components/card";
 
 /**
- * A card for any catalogue item, example or primitive: the same chrome as `ExampleCard` (committed
- * preview, title, two lines of description, badges), with the item's kind and category as the first
- * badges. Plain props so a client list can render it too; it never runs a shader.
+ * A card for any catalogue item, example or primitive: committed preview, title, two lines of
+ * description, then badges (kind, category, the first tags) and the primitives the item uses. Plain
+ * props so the gallery's client list renders it too; it never runs a shader.
  */
 export interface CatalogueCardItem {
   readonly kind: "example" | "primitive";
@@ -23,6 +23,10 @@ export interface CatalogueCardItem {
   readonly preview?: string;
   /** The item's page; the card is not a link while the item has none. */
   readonly href?: string;
+  /** Words of the examples API's vocabulary; the first ones are shown after the kind and category. */
+  readonly tags?: readonly string[];
+  /** Titles of the primitives the item uses. */
+  readonly uses?: readonly string[];
 }
 
 interface CatalogueCardProps {
@@ -32,6 +36,9 @@ interface CatalogueCardProps {
   /** Width the card renders at, for `next/image`. */
   sizes?: string;
 }
+
+const MAX_VISIBLE_TAGS = 2;
+const MAX_VISIBLE_USES = 3;
 
 const DEFAULT_SIZES = "(min-width: 1200px) 371px, (min-width: 700px) 50vw, 100vw";
 
@@ -60,7 +67,7 @@ export function CatalogueCard({ item, eager = false, sizes = DEFAULT_SIZES }: Ca
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-3 px-4 pb-4">
         <p className="line-clamp-2 text-copy-14 text-gray-900">{item.description}</p>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Kind and category">
+        <ul className="flex flex-wrap gap-1.5" aria-label="Kind, category and tags">
           <li>
             <Badge variant="outline">{item.kind}</Badge>
           </li>
@@ -69,7 +76,19 @@ export function CatalogueCard({ item, eager = false, sizes = DEFAULT_SIZES }: Ca
               <Badge variant="secondary">{item.category}</Badge>
             </li>
           ) : null}
+          {(item.tags ?? []).filter((tag) => tag !== item.category).slice(0, MAX_VISIBLE_TAGS).map((tag) => (
+            <li key={tag}>
+              <Badge variant="secondary">{tag}</Badge>
+            </li>
+          ))}
         </ul>
+        {item.uses && item.uses.length > 0 ? (
+          <p className="text-copy-13 text-gray-900">
+            <span className="text-gray-1000">Uses </span>
+            {item.uses.slice(0, MAX_VISIBLE_USES).join(", ")}
+            {item.uses.length > MAX_VISIBLE_USES ? ` and ${item.uses.length - MAX_VISIBLE_USES} more` : ""}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );
