@@ -4,6 +4,7 @@ import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
 import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
+import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
@@ -28,4 +29,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
