@@ -81,3 +81,28 @@ export function multiscatterAverageAlbedoTable(size = 32, steps = 32, sampleCoun
   if (!Number.isInteger(size) || size < 1 || size > 1024) fail('multiscatterAverageAlbedoTable', `size must be an integer from 1 to 1024, got ${String(size)}.`);
   return Float32Array.from({ length: size }, (_, i) => multiscatterAverageAlbedoCpu((i + 0.5) / size, steps, sampleCount));
 }
+
+/** Entries of the table the WGSL helper reads (MULTISCATTER_TABLE_SIZE). */
+export const MULTISCATTER_TABLE_SIZE = 32;
+
+/** The value of a uniform `MultiscatterAverageAlbedo`: the 32 entries, four per vec4. */
+export interface MultiscatterAverageAlbedoValue {
+  values: [number, number, number, number][];
+}
+
+/** The uniform value from a table of 32 entries (multiscatterAverageAlbedoTable(32) by default). */
+export function multiscatterAverageAlbedoUniform(table: ArrayLike<number> = multiscatterAverageAlbedoTable(MULTISCATTER_TABLE_SIZE)): MultiscatterAverageAlbedoValue {
+  if (!table || table.length !== MULTISCATTER_TABLE_SIZE || !Array.from(table).every((x) => Number.isFinite(x))) {
+    fail('multiscatterAverageAlbedoUniform', `table must hold ${MULTISCATTER_TABLE_SIZE} finite numbers, got ${table?.length}.`);
+  }
+  return { values: Array.from({ length: 8 }, (_, i) => [table[i * 4]!, table[i * 4 + 1]!, table[i * 4 + 2]!, table[i * 4 + 3]!] as [number, number, number, number]) };
+}
+
+/** E_avg at a roughness from a 32-entry table: linear between the entries at (i + 0.5) / 32. */
+export function multiscatterAverageAlbedoAtCpu(table: ArrayLike<number>, roughness: number): number {
+  const x = Math.min(Math.max(Math.min(Math.max(roughness, 0), 1) * 32 - 0.5, 0), 31);
+  const i = Math.floor(x);
+  const j = Math.min(i + 1, 31);
+  return table[i]! + (table[j]! - table[i]!) * (x - i);
+}
+

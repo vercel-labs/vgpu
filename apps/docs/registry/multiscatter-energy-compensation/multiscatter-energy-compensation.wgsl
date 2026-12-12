@@ -51,3 +51,24 @@ export fn multiscatterAverageAlbedo(roughness: f32, steps: u32, sampleCount: u32
   }
   return 2.0 * sum / f32(steps);
 }
+
+// Entries of the E_avg table: values at roughness (i + 0.5) / 32.
+export const MULTISCATTER_TABLE_SIZE: u32 = 32u;
+
+// E_avg at 32 roughnesses, four per vec4 (entry i in values[i / 4][i % 4]): the layout of
+// `multiscatterAverageAlbedoUniform` in TypeScript, the same in a uniform and a storage buffer.
+export struct MultiscatterAverageAlbedo {
+  values: array<vec4f, 8>,
+}
+
+// E_avg at a perceptual roughness from the table: linear between the entries at (i + 0.5) / 32, held at
+// the first and last below and above them.
+export fn multiscatterAverageAlbedoAt(table: MultiscatterAverageAlbedo, roughness: f32) -> f32 {
+  let x = clamp(saturate(roughness) * 32.0 - 0.5, 0.0, 31.0);
+  let i = u32(floor(x));
+  let j = min(i + 1u, 31u);
+  let a = table.values[i / 4u][i % 4u];
+  let b = table.values[j / 4u][j % 4u];
+  return mix(a, b, x - f32(i));
+}
+

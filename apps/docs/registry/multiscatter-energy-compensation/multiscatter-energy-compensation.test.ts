@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import { splitSumDfgQuadratureCpu } from '../split-sum-ibl/split-sum-ibl';
 import {
+  multiscatterAverageAlbedoAtCpu,
   multiscatterAverageAlbedoCpu,
+  multiscatterAverageAlbedoUniform,
   multiscatterAverageAlbedoTable,
   multiscatterCompensationCpu,
   multiscatterFresnelAverageCpu,
@@ -62,6 +64,27 @@ describe('identities, by integration', () => {
         expect(eOut + integral, `roughness ${roughness}, view ${k}`).toBeCloseTo(1, 10);
       }
     }
+  });
+
+  it('white furnace for image-based light: with f0 = 1, A + B + compensation = 1, with (A, B) from the independent D-sampled integral', () => {
+    for (const roughness of [0.2, 0.5, 0.8, 1]) {
+      const eAvg = multiscatterAverageAlbedoCpu(roughness, 32, 512);
+      for (const nv of [0.1, 0.5, 0.9]) {
+        const dfg = splitSumDfgQuadratureCpu(nv, roughness, 256);
+        const total = dfg[0] + dfg[1] + multiscatterCompensationCpu(dfg, eAvg, [1, 1, 1])[0];
+        expect(total, `roughness ${roughness}, nv ${nv}`).toBeCloseTo(1, 10);
+      }
+    }
+  });
+
+  it('the E_avg lookup interpolates between the entries at (i + 0.5) / 32 and holds the ends', () => {
+    const table = Float32Array.from({ length: 32 }, (_, i) => i);
+    expect(multiscatterAverageAlbedoAtCpu(table, 0.5 / 32)).toBe(0);
+    expect(multiscatterAverageAlbedoAtCpu(table, 1 / 32)).toBeCloseTo(0.5, 12);
+    expect(multiscatterAverageAlbedoAtCpu(table, 0)).toBe(0);
+    expect(multiscatterAverageAlbedoAtCpu(table, 1)).toBe(31);
+    expect(multiscatterAverageAlbedoUniform(table).values[2]).toEqual([8, 9, 10, 11]);
+    expect(() => multiscatterAverageAlbedoUniform(new Float32Array(31))).toThrow(/table must hold 32 finite numbers/);
   });
 
   it('F_avg is 2 integral F(mu) mu dmu of Schlick, by the midpoint rule', () => {

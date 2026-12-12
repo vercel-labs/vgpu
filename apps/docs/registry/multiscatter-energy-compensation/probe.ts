@@ -18,6 +18,10 @@ export const MODE_LOBE = 2;
 export const MODE_FRESNEL = 3;
 export const MODE_COMPENSATION = 4;
 export const MODE_AVERAGE_ALBEDO = 5;
+export const MODE_AVERAGE_ALBEDO_AT = 6;
+
+/** The table every probe draw binds (a ramp with a bump, so interpolation errors show). */
+export const PROBE_TABLE = Array.from({ length: 32 }, (_, i) => Math.fround(0.3 + 0.02 * i + 0.1 * Math.sin(i)));
 
 export interface ProbeCase {
   f0: Vec3;
@@ -55,7 +59,7 @@ export async function runProbe(gpu: NodeGpu, cases: readonly ProbeCase[], mode: 
     for (let start = 0; start < cases.length; start += BATCH) {
       const slice = cases.slice(start, start + BATCH);
       const padded = Array.from({ length: BATCH }, (_, i) => slice[i] ?? slice[0]!);
-      pass.set({ batch: { cases: padded }, probe: { mode } });
+      pass.set({ batch: { cases: padded }, probe: { mode }, table: { values: Array.from({ length: 8 }, (_, i) => PROBE_TABLE.slice(i * 4, i * 4 + 4)) } });
       pass.draw({ target: output });
       const floats = await output.color.readFloats({ mipLevel: 0, region: 'all' });
       for (let i = 0; i < slice.length; i++) result.push([floats[i * 4]!, floats[i * 4 + 1]!, floats[i * 4 + 2]!]);

@@ -3,16 +3,15 @@
 // right, lit by split-sum-ibl from the studio environment of sh-irradiance's demo:
 //   row 1: single scattering only, splitSumSpecular: the rough spheres lose up to 60% of their light
 //   row 2: plus multiscatterCompensation: every sphere keeps its brightness
-// E_avg comes from a 32-entry table computed on the CPU (`multiscatterAverageAlbedoTable`).
+// E_avg comes from the item's 32-entry table (`multiscatterAverageAlbedoUniform`).
 import { shEquirectUv } from "../../sh-irradiance/sh-irradiance.wgsl";
 import { splitSumDfgUv, splitSumLevel, splitSumSpecular } from "../../split-sum-ibl/split-sum-ibl.wgsl";
-import { multiscatterCompensation } from "../multiscatter-energy-compensation.wgsl";
+import { MultiscatterAverageAlbedo, multiscatterAverageAlbedoAt, multiscatterCompensation } from "../multiscatter-energy-compensation.wgsl";
 
 struct Spheres {
   size: vec2f,
   levels: f32,
   _pad: f32,
-  averageAlbedo: array<vec4f, 8>,
 }
 
 @group(0) @binding(0) var<uniform> spheres: Spheres;
@@ -20,21 +19,11 @@ struct Spheres {
 @group(0) @binding(2) var dfg: texture_2d<f32>;
 @group(0) @binding(3) var linearSampler: sampler;
 @group(0) @binding(4) var dfgSampler: sampler;
+@group(0) @binding(5) var<uniform> averageAlbedo: MultiscatterAverageAlbedo;
 
 const COLUMNS: f32 = 6.0;
 const ROWS: f32 = 2.0;
 const SILVER: vec3f = vec3f(0.97, 0.96, 0.91);
-
-fn tableValue(i: u32) -> f32 {
-  return spheres.averageAlbedo[i / 4u][i % 4u];
-}
-
-// E_avg at a roughness: linear between the table's entries at (i + 0.5) / 32.
-fn averageAlbedo(roughness: f32) -> f32 {
-  let x = clamp(roughness * 32.0 - 0.5, 0.0, 31.0);
-  let i = u32(floor(x));
-  return mix(tableValue(i), tableValue(min(i + 1u, 31u)), fract(x));
-}
 
 fn shade(row: u32, roughness: f32, n: vec3f) -> vec3f {
   let v = vec3f(0.0, 0.0, 1.0);
@@ -43,7 +32,7 @@ fn shade(row: u32, roughness: f32, n: vec3f) -> vec3f {
   let ab = textureSampleLevel(dfg, dfgSampler, splitSumDfgUv(nv, roughness), 0.0).rg;
   var color = splitSumSpecular(light, ab, SILVER);
   if (row == 1u) {
-    color += light * multiscatterCompensation(ab, averageAlbedo(roughness), SILVER);
+    color += light * multiscatterCompensation(ab, multiscatterAverageAlbedoAt(averageAlbedo, roughness), SILVER);
   }
   return color;
 }

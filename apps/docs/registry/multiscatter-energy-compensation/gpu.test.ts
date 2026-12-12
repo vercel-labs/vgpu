@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { init } from 'vgpu/node';
 
 import {
+  multiscatterAverageAlbedoAtCpu,
   multiscatterAverageAlbedoCpu,
   multiscatterCompensationCpu,
   multiscatterFresnelAverageCpu,
@@ -20,6 +21,8 @@ import {
 import {
   DEFAULT_CASE,
   MODE_AVERAGE_ALBEDO,
+  MODE_AVERAGE_ALBEDO_AT,
+  PROBE_TABLE,
   MODE_COMPENSATION,
   MODE_FRESNEL,
   MODE_FRESNEL_AVERAGE,
@@ -92,6 +95,7 @@ const FUNCTIONS = [
   { name: 'multiscatterFresnel', mode: MODE_FRESNEL, channels: 3, absolute: 1e-6, relative: 2e-5, cpu: (c: ProbeCase) => multiscatterFresnelCpu(c.f0, c.eAvg) },
   { name: 'multiscatterCompensation', mode: MODE_COMPENSATION, channels: 3, absolute: 1e-6, relative: 2e-5, cpu: (c: ProbeCase) => multiscatterCompensationCpu(c.dfg, c.eAvg, c.f0) },
   { name: 'multiscatterAverageAlbedo', mode: MODE_AVERAGE_ALBEDO, channels: 1, absolute: 2e-5, relative: 1e-4, cpu: (c: ProbeCase) => one(multiscatterAverageAlbedoCpu(c.roughness, c.steps, c.sampleCount)) },
+  { name: 'multiscatterAverageAlbedoAt', mode: MODE_AVERAGE_ALBEDO_AT, channels: 1, absolute: 1e-6, relative: 2e-5, cpu: (c: ProbeCase) => one(multiscatterAverageAlbedoAtCpu(PROBE_TABLE, c.roughness)) },
 ] as const;
 
 describe('multiscatter-energy-compensation on the GPU', () => {
