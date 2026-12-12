@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { thinFilmFresnelCpu, thinFilmReflectanceCpu } from './thin-film-iridescence';
+import { thinFilmColorMatchingCpu, thinFilmFresnelCpu, thinFilmReflectanceCpu, thinFilmXyzToRgbCpu } from './thin-film-iridescence';
 
 const fresnelNormal = (n: number) => ((1 - n) / (1 + n)) ** 2;
 
@@ -60,6 +60,39 @@ describe('identities of thin-film optics', () => {
 
   it('total internal reflection inside a film of index below 1 returns 1', () => {
     expect(thinFilmReflectanceCpu(500, 0.1, 100, 0.8, 1.5, 0)).toBe(1);
+  });
+});
+
+describe('the colours, against published standards (not the twins)', () => {
+  const xyz = (x: number, y: number, luminance = 1): [number, number, number] => [(x / y) * luminance, luminance, ((1 - x - y) / y) * luminance];
+
+  it('XYZ to sRGB maps the D65 white point to (1, 1, 1) and each sRGB primary to its own channel', () => {
+    // sRGB (IEC 61966-2-1): primaries R (0.64, 0.33), G (0.30, 0.60), B (0.15, 0.06), white D65 (0.3127, 0.3290).
+    thinFilmXyzToRgbCpu(xyz(0.3127, 0.329)).forEach((c) => expect(c).toBeCloseTo(1, 3));
+    for (const [k, [x, y]] of [
+      [0.64, 0.33],
+      [0.3, 0.6],
+      [0.15, 0.06],
+    ].entries()) {
+      const rgb = thinFilmXyzToRgbCpu(xyz(x!, y!));
+      rgb.forEach((c, j) => {
+        if (j !== k) expect(Math.abs(c), `primary ${k}, channel ${j}`).toBeLessThan(2e-3 * Math.abs(rgb[k]!));
+      });
+      expect(rgb[k]).toBeGreaterThan(0);
+    }
+  });
+
+  it('the colour matching fit is within 0.03 of the CIE 1931 2-degree tables at 450 to 650 nm', () => {
+    const cie: [number, [number, number, number]][] = [
+      [450, [0.3362, 0.038, 1.77211]],
+      [500, [0.0049, 0.323, 0.272]],
+      [550, [0.43345, 0.99495, 0.00875]],
+      [600, [1.0622, 0.631, 0.0008]],
+      [650, [0.2835, 0.107, 0]],
+    ];
+    for (const [lambda, want] of cie) {
+      thinFilmColorMatchingCpu(lambda).forEach((c, k) => expect(Math.abs(c - want[k]!), `${lambda} nm, channel ${k}`).toBeLessThan(0.03));
+    }
   });
 });
 

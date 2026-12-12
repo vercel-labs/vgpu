@@ -14,9 +14,10 @@
 //   r = (r12 + r23 e^(i delta)) / (1 + r12 r23 e^(i delta)),  R(lambda) = (|r_s|^2 + |r_p|^2) / 2
 //
 // The RGB reflectance integrates R(lambda) over 380..780 nm with THIN_FILM_SAMPLES midpoint wavelengths
-// against the CIE 1931 colour matching functions (the analytic fit of Wyman, Sloan, Shirley 2013), turns
+// against the CIE 1931 colour matching functions (the multi-lobe fit of Wyman, Sloan, Shirley 2013, with
+// its MIT notice beside the coefficients), turns
 // XYZ into linear sRGB and divides by the RGB of a flat spectrum, so a constant reflectance R gives
-// (R, R, R). Films up to about 1500 nm stay free of wavelength aliasing with 32 samples.
+// (R, R, R). With 32 samples keep etaFilm * thickness under about 2000 nm: beyond it the wavelengths alias.
 
 const THIN_FILM_PI: f32 = 3.141592653589793;
 
@@ -88,18 +89,44 @@ export fn thinFilmReflectance(wavelength: f32, cosTheta: f32, thickness: f32, et
   return 0.5 * (dot(rs, rs) + dot(rp, rp));
 }
 
-fn thinFilmLobe(x: f32, mu: f32, below: f32, above: f32) -> f32 {
-  let t = (x - mu) / select(above, below, x < mu);
+// The colour matching function coefficients below (the multi-lobe fit of equation 4 and Table 1 of
+// Wyman, Sloan, Shirley, "Simple Analytic Approximations to the CIE XYZ Color Matching Functions",
+// JCGT 2(2), 2013, https://jcgt.org/published/0002/02/01/) are copied unchanged from
+// https://github.com/JournalOfComputerGraphicsTechniques/TEST-0002-02-01-Wyman-Sloan-Shirley
+// (curves/multiLobeFit1931.cpp), under its licence:
+//
+// The MIT License (MIT)
+//
+// Copyright (c) 2013 JournalOfComputerGraphicsTechniques
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of
+// this software and associated documentation files (the "Software"), to deal in
+// the Software without restriction, including without limitation the rights to
+// use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+// the Software, and to permit persons to whom the Software is furnished to do so,
+// subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+// FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+// COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+// IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+// CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+fn thinFilmLobe(x: f32, mu: f32, inverseBelow: f32, inverseAbove: f32) -> f32 {
+  let t = (x - mu) * select(inverseAbove, inverseBelow, x < mu);
   return exp(-0.5 * t * t);
 }
 
-// The CIE 1931 2-degree colour matching functions at a wavelength (nm), by the multi-lobe fit of
-// Wyman, Sloan and Shirley (JCGT 2(2), 2013, equation 2).
+// The CIE 1931 2-degree colour matching functions at a wavelength (nm), by the multi-lobe fit above:
+// lobes of amplitude a, centre mu and inverse widths below and above mu.
 export fn thinFilmColorMatching(wavelength: f32) -> vec3f {
-  let x = 1.056 * thinFilmLobe(wavelength, 599.8, 37.9, 31.0) + 0.362 * thinFilmLobe(wavelength, 442.0, 16.0, 26.7)
-    - 0.065 * thinFilmLobe(wavelength, 501.1, 20.4, 26.2);
-  let y = 0.821 * thinFilmLobe(wavelength, 568.8, 46.9, 40.5) + 0.286 * thinFilmLobe(wavelength, 530.9, 16.3, 31.1);
-  let z = 1.217 * thinFilmLobe(wavelength, 437.0, 11.8, 36.0) + 0.681 * thinFilmLobe(wavelength, 459.0, 26.0, 13.8);
+  let x = 0.362 * thinFilmLobe(wavelength, 442.0, 0.0624, 0.0374) + 1.056 * thinFilmLobe(wavelength, 599.8, 0.0264, 0.0323)
+    - 0.065 * thinFilmLobe(wavelength, 501.1, 0.0490, 0.0382);
+  let y = 0.821 * thinFilmLobe(wavelength, 568.8, 0.0213, 0.0247) + 0.286 * thinFilmLobe(wavelength, 530.9, 0.0613, 0.0322);
+  let z = 1.217 * thinFilmLobe(wavelength, 437.0, 0.0845, 0.0278) + 0.681 * thinFilmLobe(wavelength, 459.0, 0.0385, 0.0725);
   return vec3f(x, y, z);
 }
 

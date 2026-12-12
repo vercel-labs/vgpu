@@ -101,15 +101,43 @@ export function thinFilmReflectanceCpu(wavelength: number, cosTheta: number, thi
   return 0.5 * (airy(s12, s23) + airy(p12, p23));
 }
 
-const lobe = (x: number, mu: number, below: number, above: number) => Math.exp(-0.5 * ((x - mu) / (x < mu ? below : above)) ** 2);
+/*
+ * The colour matching function coefficients below (the multi-lobe fit of equation 4 and Table 1 of
+ * Wyman, Sloan, Shirley, "Simple Analytic Approximations to the CIE XYZ Color Matching Functions",
+ * JCGT 2(2), 2013, https://jcgt.org/published/0002/02/01/) are copied unchanged from
+ * https://github.com/JournalOfComputerGraphicsTechniques/TEST-0002-02-01-Wyman-Sloan-Shirley
+ * (curves/multiLobeFit1931.cpp), under its licence:
+ *
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2013 JournalOfComputerGraphicsTechniques
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+const lobe = (x: number, mu: number, inverseBelow: number, inverseAbove: number) => Math.exp(-0.5 * ((x - mu) * (x < mu ? inverseBelow : inverseAbove)) ** 2);
 
-/** CIE 1931 colour matching functions, the multi-lobe fit of Wyman, Sloan, Shirley 2013 (equation 2). */
+/** CIE 1931 colour matching functions, the multi-lobe fit above (equation 4, Table 1). */
 export function thinFilmColorMatchingCpu(wavelength: number): Vec3 {
   const l = wavelength;
   return [
-    1.056 * lobe(l, 599.8, 37.9, 31.0) + 0.362 * lobe(l, 442.0, 16.0, 26.7) - 0.065 * lobe(l, 501.1, 20.4, 26.2),
-    0.821 * lobe(l, 568.8, 46.9, 40.5) + 0.286 * lobe(l, 530.9, 16.3, 31.1),
-    1.217 * lobe(l, 437.0, 11.8, 36.0) + 0.681 * lobe(l, 459.0, 26.0, 13.8),
+    0.362 * lobe(l, 442.0, 0.0624, 0.0374) + 1.056 * lobe(l, 599.8, 0.0264, 0.0323) - 0.065 * lobe(l, 501.1, 0.049, 0.0382),
+    0.821 * lobe(l, 568.8, 0.0213, 0.0247) + 0.286 * lobe(l, 530.9, 0.0613, 0.0322),
+    1.217 * lobe(l, 437.0, 0.0845, 0.0278) + 0.681 * lobe(l, 459.0, 0.0385, 0.0725),
   ];
 }
 

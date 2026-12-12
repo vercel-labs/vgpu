@@ -6,7 +6,8 @@ It follows the thin-film model of [Belcour and Barla (2017)](https://belcour.git
 ## Use
 ```wgsl
 import { thinFilmFresnel } from "./thin-film-iridescence.wgsl";
-// cosine of the view (or V.H for a light), film thickness in nm, film index, base index and absorption
+import { ggxDistribution, ggxVisibility } from "../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
+// cosine: N.V for image-based light, V.H for a direct light; film thickness in nm, film index, base index and absorption
 // at 650, 550 and 450 nm (absorption 0 for glass; base index 1 for a soap bubble in air)
 let fresnel = thinFilmFresnel(dot(n, v), 380.0, 1.33, vec3f(1.5), vec3f(0.0));
 let specular = ggxDistribution(n, h, alpha) * ggxVisibility(nv, nl, alpha) * fresnel; // instead of Schlick
@@ -17,9 +18,9 @@ const rgb = thinFilmFresnelCpu(1, 380, 1.33, [1.5, 1.5, 1.5], [0, 0, 0]);
 ```
 ## Keep in mind
 - Thickness is in nanometres. The colours live between about 100 and 1000 nm; thinner films look plain.
-- Above about 1500 nm the 32 sampled wavelengths start to alias into noise.
+- Keep `etaFilm * thickness` under about 2000 nm: beyond, the 32 sampled wavelengths alias into noise (a soap film can be 1500 nm thick, a titanium oxide film about 800 nm).
 - It replaces the Fresnel term: a thickness of 0 gives back the plain reflectance of the base.
-- Each call evaluates 32 wavelengths with complex arithmetic: fine per pixel, heavy per sample.
+- Each call evaluates 32 wavelengths with complex arithmetic, about 30 to 50 times the paper's Fourier form: fine per pixel, heavy per sample.
 - `thinFilmReflectance` gives one wavelength, for a spectral renderer.
 ## Check
 ```sh

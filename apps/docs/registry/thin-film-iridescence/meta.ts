@@ -26,7 +26,7 @@ export const meta = {
       url: 'https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html',
     },
     {
-      term: 'The CIE 1931 colour matching functions (multi-lobe analytic fit, equation 2)',
+      term: 'The CIE 1931 colour matching functions (the multi-lobe fit of equation 4, Table 1)',
       title: 'Simple Analytic Approximations to the CIE XYZ Color Matching Functions',
       authors: ['Chris Wyman', 'Peter-Pike Sloan', 'Peter Shirley'],
       year: 2013,
@@ -42,20 +42,21 @@ export const meta = {
       'r = (r12 + r23 e^(i delta)) / (1 + r12 r23 e^(i delta)), R(lambda) = (|r_s|^2 + |r_p|^2) / 2',
       'rgb = M sum R(lambda) cmf(lambda) / M sum cmf(lambda), 32 midpoint wavelengths over 380..780 nm, M = XYZ to linear sRGB',
     ],
-    note: 'Written from the paper; its supplemental code states no licence and is not used. The paper integrates over the spectrum in Fourier space with Gaussian fits of the colour matching functions, which removes wavelength aliasing for thick films; this item samples 32 wavelengths instead, exact for films up to about 1500 nm and aliased beyond. The colour matching functions are the published analytic fit of Wyman, Sloan and Shirley (the equation, cited, not code).',
+    note: 'Written from the paper; no code of its supplemental material is used. The paper integrates over the spectrum in Fourier space with Gaussian fits of the sensitivity functions, which removes wavelength aliasing for thick films and costs a few Gaussian evaluations per channel; this item samples 32 wavelengths instead, about 30 to 50 times the work, exact while etaFilm * thickness stays under about 2000 nm and aliased beyond (measured against 4000 wavelengths: soap at index 1.33 within 0.002 up to 3000 nm; index 2.4 within 0.009 up to 1500 nm, 0.015 to 0.021 at 1500 to 2000 nm, 0.04 to 0.10 beyond). The colour matching functions are the multi-lobe fit of Wyman, Sloan and Shirley, its 28 coefficients copied unchanged with their MIT notice.',
   },
   licence: 'MIT',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the paper: contract first, the CPU twins with a complex type and the optics identities (quarter-wave cancellation, soap-film peak, conductor limit) from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
   screening: {
-    verdict: 'clear',
+    verdict: 'clear with attribution',
     checked: '2026-12-12',
     patents: [{ searched: 'Belcour, Barla, thin-film microfacet BRDF, iridescence rendering (Google Patents)', result: 'none found' }],
     copied: [
       {
-        what: 'the 24 coefficients of the analytic colour matching function fit (equation 2 of Wyman, Sloan, Shirley 2013), in thin-film-iridescence.wgsl and .ts',
-        licence: 'published equation; the paper is CC BY-ND 3.0 (JCGT); cited in both files',
-        url: 'https://jcgt.org/published/0002/02/01/',
+        what: 'the 28 coefficients of the multi-lobe CIE 1931 colour matching function fit (equation 4, Table 1 of Wyman, Sloan, Shirley 2013), unchanged, in thin-film-iridescence.wgsl and .ts; roadmap screening row cie-xyz-analytic-fit',
+        licence: 'MIT (the journal\'s supplemental repository; the paper itself is CC BY-ND 3.0), with a request to cite the paper',
+        url: 'https://github.com/JournalOfComputerGraphicsTechniques/TEST-0002-02-01-Wyman-Sloan-Shirley',
+        notice: 'Copyright (c) 2013 JournalOfComputerGraphicsTechniques. The MIT License (full text beside the coefficients in both files)',
       },
     ],
   },
