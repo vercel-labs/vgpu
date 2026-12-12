@@ -9,6 +9,8 @@ export const meta = {
   description:
     'Colour of deep open water at one point of its surface, given the normal, the view direction, the sun, the sky and a foam amount: Fresnel reflection of the sky, sun glitter, light scattered back out of the water body, and a diffuse foam layer. A roughness that includes the slope variance of waves too small to draw, so glitter far from the camera widens instead of flickering. WGSL structs and functions with no uniforms, plus the same formulas in TypeScript.',
   dependencies: [],
+  // The GGX distribution, visibility and Schlick Fresnel of the glitter come from this primitive.
+  uses: ['ggx-microfacet-brdf'],
   files: {
     wgsl: 'microfacet-water.wgsl',
     typescript: 'microfacet-water.ts',
