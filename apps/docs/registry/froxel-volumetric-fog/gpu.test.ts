@@ -260,3 +260,43 @@ describe('reading the volume and the shadow test', () => {
     });
   });
 });
+
+describe('lifecycle', () => {
+  gpuTest('a bad set changes nothing; encode and set after dispose throw', async (g) => {
+    const scene = scenes[0]!;
+    const sky = await createSkyViewLut(g, { sunDirection: scene.sun, altitude: 2 });
+    const fog = await createFroxelVolumetricFog(g, { sky, camera: scene.camera });
+    const before = froxelVolumetricFogUniform(fog);
+    expect(() => fog.set({ camera: { ...scene.camera, position: [0, 5, 0] }, medium: { falloff: 0 } })).toThrow(/medium.falloff must be above 0/);
+    expect(() => fog.set({ maxDistance: 80, shadow: { map: {} as never, viewProjection: VIEW_PROJECTION } })).toThrow(/shadow.map must be a target with a depth attachment/);
+    expect(froxelVolumetricFogUniform(fog)).toEqual(before);
+    fog.dispose();
+    fog.dispose();
+    expect(() => fog.set({ maxDistance: 80 })).toThrow(/after dispose/);
+    expect(() => frame(g, (f) => fog.encode(f))).toThrow(/after dispose/);
+    expect(() => froxelVolumetricFogUniform(fog)).toThrow(/after dispose/);
+    sky.dispose();
+  });
+
+  gpuTest('the two passes cost (printed, not asserted)', async (g) => {
+    const scene = scenes[0]!;
+    const sky = await createSkyViewLut(g, { sunDirection: scene.sun, altitude: 2 });
+    const fog = await createFroxelVolumetricFog(g, { sky, camera: scene.camera });
+    try {
+      frame(g, (f) => sky.encode(f));
+      await g.settled();
+      const times: number[] = [];
+      for (let i = 0; i < 70; i++) {
+        const start = performance.now();
+        frame(g, (f) => fog.encode(f));
+        await g.settled();
+        if (i >= 10) times.push(performance.now() - start);
+      }
+      times.sort((a, b) => a - b);
+      console.info(`[froxel-volumetric-fog gpu] inject and integrate of 64 x 36 x 64: median ${times[times.length >> 1]!.toFixed(3)} ms wall-clock over 60 frames (submit and wait included)`);
+    } finally {
+      fog.dispose();
+      sky.dispose();
+    }
+  });
+});

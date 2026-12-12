@@ -53,12 +53,16 @@ export const meta = {
       'integrate, front to back: L += T (S - S e^(-sigma dt)) / sigma, T *= e^(-sigma dt); the cell stores (L, T)',
       'read: w = sqrt(distance / maxDistance), trilinear at (u, v, max(w, 0.5 / D)), scaled by (w D / 0.5)^2 under the first slice; distance <= 0 gives no fog',
     ],
-    note: 'The sky\'s light is taken as filling the upper half of the sphere with the radiance skyAmbient, so an even phase gives it half its weight; it is not shadowed. Extinction is grey: one transmittance for the three channels; the albedo tints only the scattered light. No jitter and no temporal filtering: the result for a frame does not depend on earlier frames, so the roadmap\'s `pcg-hash` (for jitter) is not used, and it is not on canary yet. Against 2048 midpoint steps the 64 slices stay within 1e-4 for height fog and rays from -10 to +20 degrees.',
+    note: 'The sky\'s light is taken as filling the upper half of the sphere with the radiance skyAmbient, so an even phase gives it half its weight; it is not shadowed. Extinction is grey: one transmittance for the three channels; the albedo tints only the scattered light. The injected volume is rgba16float: extinction below about 1e-4 per metre (height fog far above its base) becomes a half-float subnormal, with a few percent error. The sun\'s light and the sky\'s are read once per workgroup of 64 cells. No jitter and no temporal filtering: the result for a frame does not depend on earlier frames, so the roadmap\'s `pcg-hash` (for jitter) is not used, and it is not on canary yet. Against 2048 midpoint steps the 64 slices stay within 1e-4 for height fog and rays from -10 to +20 degrees.',
   },
   licence: 'MIT',
   provenance:
     'Written for this repository on 2026-12-12: the shared WGSL and the two passes, then the CPU reference from the contract (the pull request description), compared on a native adapter by `gpu.test.ts`.',
   frameMs: null as number | null,
+  // `gpu.test.ts` ("the two passes cost"): inject and integrate of the default 64 x 36 x 64 volume alone,
+  // median of 60 frames after 10 of warm-up, wall-clock around frame() and gpu.settled(), so submit and
+  // wait are included: an upper bound. Apple M5 Max (Metal, macOS 27.2.1), 2026-12-12.
+  otherCostsMs: { passesUpperBound: 1.03 },
   screening: {
     verdict: 'clear',
     checked: '2026-12-12',

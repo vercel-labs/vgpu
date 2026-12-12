@@ -30,10 +30,10 @@ frameLoop(gpu, (frame) => {
 | `maxDistance`, `size` | 150, [64, 36, 64] | Metres the fog reaches; cells across, down and in depth. |
 ## Keep in mind
 - `viewProjection` takes world points to the map's clip space, depth 0 to 1 growing away from the sun; clear the map to 1.
-- Draw the sky with a large distance (1e6): beyond `maxDistance` the last slice is read, so the sky is fogged too.
+- Draw the sky with a large distance (1e6): beyond `maxDistance` the last slice is read, so the sky is fogged too. Fog thinner than 1e-4 per metre loses precision (half floats).
 - Thin objects need a fine map and enough cells to cast shafts; the cells are coarse, so a shaft's edge is soft, and nothing flickers.
 - Cells behind a surface are in its shadow: ground seen at a grazing angle a few metres away can show a band per row of cells; raise `size[1]` or look over it.
-- Two compute passes; 2.25 MiB of volumes at the default size; the inject pass takes one filtered comparison of the shadow map per cell.
+- Two compute passes; 2.25 MiB of volumes at the default size; the inject pass takes one filtered shadow comparison per cell, and its workgroups share one read of the sky.
 ## Check
 ```sh
 pnpm exec vitest run apps/docs/registry/froxel-volumetric-fog

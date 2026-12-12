@@ -23,8 +23,17 @@ import { SkyViewLut, skyViewLutAmbient, skyViewLutSunLight } from "../../sky-vie
 @group(0) @binding(8) var injected: texture_storage_3d<rgba16float, write>;
 @group(0) @binding(9) var shadowCompare: sampler_comparison;
 
+// The sun's light and the sky's are the same in every cell: one thread of each workgroup reads them
+// (6 table lookups) and shares them, instead of each of the 64.
+var<workgroup> skyLight: array<vec3f, 2>;
+
 @compute @workgroup_size(4, 4, 4)
-fn main(@builtin(global_invocation_id) id: vec3u) {
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) local: u32) {
+  if (local == 0u) {
+    skyLight[0] = skyViewLutSunLight(sky, transmittance, samp);
+    skyLight[1] = skyViewLutAmbient(sky, skyView, samp);
+  }
+  workgroupBarrier();
   let size = vec3u(grid.size);
   if (any(id >= size)) {
     return;
@@ -38,7 +47,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let lit = froxelVolumetricFogShadowAt(shadow, shadowMap, shadowCompare, p);
   let source = froxelVolumetricFogSource(
     medium, extinction, direction, sky.sunDirection,
-    skyViewLutSunLight(sky, transmittance, samp), skyViewLutAmbient(sky, skyView, samp), lit,
+    skyLight[0], skyLight[1], lit,
   );
   textureStore(injected, id, vec4f(source, extinction));
 }

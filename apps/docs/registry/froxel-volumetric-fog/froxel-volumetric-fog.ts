@@ -12,7 +12,7 @@
  *     // the caller's shader: froxelVolumetricFogSample(grid, integrated, samp, uv, metres)
  *   });
  *
- * Costs: inject, W x H x D threads (one filtered shadow comparison, 6 sky lookups); integrate,
+ * Costs: inject, W x H x D threads (one filtered shadow comparison; the sky's 6 lookups are read once per workgroup of 64); integrate,
  * W x H threads of D steps; two volumes of W x H x D x 8 bytes (2.25 MiB at the default 64 x 36 x 64).
  */
 import { compute, sampler, target, texture, type Frame, type Gpu, type Target, type Texture } from 'vgpu';
