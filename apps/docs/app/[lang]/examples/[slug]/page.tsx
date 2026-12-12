@@ -5,7 +5,10 @@ import { Button } from "@vercel/geistdocs/components/button";
 import { ExampleActions } from "@/components/example-actions";
 import { ExamplePreview } from "@/components/example-preview";
 import { ExampleSourceViewer } from "@/components/example-source-viewer";
+import { RegistryExamplePage } from "@/components/registry-example-page";
 import { translations } from "@/geistdocs";
+import { getCatalogueItem } from "@/lib/catalogue";
+import { registryExamplePageNames } from "@/lib/registry-example-pages";
 // TGEIST-09: `examples`/`getExample` are the verbatim registry ported by
 // TGEIST-07 (`lib/examples-registry.ts`) -- unmodified by this ticket.
 import { examples, getExample } from "@/lib/examples-registry";
@@ -18,9 +21,11 @@ interface ExampleDetailPageProps {
 }
 
 export function generateStaticParams() {
-  return Object.keys(translations).flatMap((lang) =>
-    examples.map((example) => ({ lang, slug: example.meta.slug })),
-  );
+  return Object.keys(translations).flatMap((lang) => [
+    ...examples.map((example) => ({ lang, slug: example.meta.slug })),
+    // Registry examples with a live page; they are not in the frozen examples API.
+    ...registryExamplePageNames.map((slug) => ({ lang, slug })),
+  ]);
 }
 
 export async function generateMetadata({
@@ -28,7 +33,22 @@ export async function generateMetadata({
 }: ExampleDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
   const example = getExample(slug);
-  if (!example) return {};
+  if (!example) {
+    const item = getCatalogueItem("example", slug);
+    if (!item?.loadPage) return {};
+    return {
+      title: item.title,
+      description: item.description,
+      alternates: { canonical: siteUrl(`/examples/${item.slug}`) },
+      openGraph: {
+        type: "article",
+        title: item.title,
+        description: item.description,
+        url: siteUrl(`/examples/${item.slug}`),
+        images: [siteUrl(item.preview.hero ?? SITE_OG_IMAGE_PATH)],
+      },
+    };
+  }
 
   return {
     title: example.meta.title,
@@ -54,7 +74,11 @@ export async function generateMetadata({
 const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
   const { lang, slug } = await params;
   const example = getExample(slug);
-  if (!example) notFound();
+  if (!example) {
+    const item = getCatalogueItem("example", slug);
+    if (!item?.loadPage) notFound();
+    return <RegistryExamplePage item={item} />;
+  }
 
   const prompt = buildExamplePrompt(example);
   const source = buildExampleSourceMarkdown(example);

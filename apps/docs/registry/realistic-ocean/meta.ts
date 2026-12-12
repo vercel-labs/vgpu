@@ -15,6 +15,8 @@ export const meta = {
     passes: ['passes/sky.wgsl', 'passes/water.wgsl', 'passes/tonemap.wgsl'],
     typescript: 'realistic-ocean.ts',
     demo: ['demo/render.ts'],
+    // The live page (`/examples/realistic-ocean`, mounted at `/preview/realistic-ocean`).
+    page: ['page.tsx', 'demo/live.ts'],
     tests: ['realistic-ocean.test.ts', 'gpu.test.ts'],
   },
   derivation: {

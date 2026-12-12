@@ -1,25 +1,23 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@vercel/geistdocs/components/button";
-import Link from "next/link";
-import { CatalogueCard } from "@/components/catalogue-card";
+import {
+  CatalogueItemCards,
+  CatalogueSection,
+  CatalogueSources,
+} from "@/components/catalogue-item-sections";
 import { CatalogueReadme } from "@/components/catalogue-readme";
 import { ExamplePreview } from "@/components/example-preview";
 import { ExampleSourceViewer } from "@/components/example-source-viewer";
 import { translations } from "@/geistdocs";
-import { catalogueItemsOf, getCatalogueItem, type CatalogueItem } from "@/lib/catalogue";
-import {
-  catalogueItemHref,
-  readCatalogueReadme,
-  readPrimitiveSources,
-  resolveCatalogueRefs,
-} from "@/lib/catalogue-pages";
-import type { ItemSource } from "@/lib/item-meta";
+import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
+import { readCatalogueReadme, readRegistrySources, resolveCatalogueRefs } from "@/lib/catalogue-pages";
 import { SITE_OG_IMAGE_PATH, siteUrl } from "@/lib/site";
 
 // The page of a registry primitive, laid out like `/examples/<slug>`: the primitive's raw output live
-// in one canvas (the page `/preview/primitives/<slug>` mounts, with no controls), its README, the files
-// it installs, the papers it follows, and the items that use it.
+// in one canvas (the page `/preview/primitives/<slug>` mounts, with no controls), the items that use
+// it, its README, the files it installs and the papers it follows.
 interface PrimitivePageProps {
   params: Promise<{ lang: string; slug: string }>;
 }
@@ -50,64 +48,12 @@ export async function generateMetadata({ params }: PrimitivePageProps): Promise<
   };
 }
 
-function cardOf(item: CatalogueItem) {
-  return {
-    kind: item.kind,
-    slug: item.slug,
-    title: item.title,
-    description: item.description,
-    category: item.category,
-    preview: item.preview.card,
-    href: catalogueItemHref(item),
-  };
-}
-
-// The cards of "Used by" and "Uses" sit in the 880px column, two per row.
-const COLUMN_CARD_SIZES = "(min-width: 880px) 420px, (min-width: 700px) 50vw, 100vw";
-
-function ItemCards({ items }: { items: readonly CatalogueItem[] }) {
-  return (
-    <div className="grid gap-5 min-[700px]:grid-cols-2">
-      {items.map((item) => (
-        <CatalogueCard item={cardOf(item)} key={`${item.kind}/${item.slug}`} sizes={COLUMN_CARD_SIZES} />
-      ))}
-    </div>
-  );
-}
-
-function SourceEntry({ source }: { source: ItemSource }) {
-  const href = source.url ?? (source.doi ? `https://doi.org/${source.doi}` : undefined);
-  return (
-    <li className="text-copy-14 text-gray-900">
-      {source.term ? <span className="text-gray-1000">{source.term}: </span> : null}
-      {href ? (
-        <a className="text-gray-1000 underline underline-offset-4" href={href} rel="noreferrer" target="_blank">
-          {source.title}
-        </a>
-      ) : (
-        <span className="text-gray-1000">{source.title}</span>
-      )}
-      {`, ${source.authors.join(", ")} (${source.year})`}
-      {source.venue ? `. ${source.venue}.` : "."}
-    </li>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4">
-      <h2 className="font-medium text-heading-24 text-gray-1000 tracking-tight">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 const PrimitivePage = async ({ params }: PrimitivePageProps) => {
   const { slug } = await params;
   const item = getCatalogueItem("primitive", slug);
   if (!item) notFound();
 
-  const [readme, sources] = await Promise.all([readCatalogueReadme(item), readPrimitiveSources(item)]);
+  const [readme, sources] = await Promise.all([readCatalogueReadme(item), readRegistrySources(item)]);
   const usedBy = resolveCatalogueRefs(item.usedBy);
   const uses = resolveCatalogueRefs(item.uses.map((used) => ({ kind: "primitive", slug: used })));
 
@@ -135,31 +81,27 @@ const PrimitivePage = async ({ params }: PrimitivePageProps) => {
         <ExamplePreview slug={item.slug} src={`/preview/primitives/${item.slug}`} title={item.title} />
 
         {usedBy.length > 0 ? (
-          <Section title="Used by">
-            <ItemCards items={usedBy} />
-          </Section>
+          <CatalogueSection title="Used by">
+            <CatalogueItemCards items={usedBy} />
+          </CatalogueSection>
         ) : null}
 
         {readme ? <CatalogueReadme markdown={readme} /> : null}
 
-        <Section title="Source">
+        <CatalogueSection title="Source">
           <ExampleSourceViewer files={sources} />
-        </Section>
+        </CatalogueSection>
 
         {item.meta.sources.length > 0 ? (
-          <Section title="Sources">
-            <ul className="flex list-disc flex-col gap-2 pl-5">
-              {item.meta.sources.map((source) => (
-                <SourceEntry key={`${source.term ?? ""}${source.title}`} source={source} />
-              ))}
-            </ul>
-          </Section>
+          <CatalogueSection title="Sources">
+            <CatalogueSources sources={item.meta.sources} />
+          </CatalogueSection>
         ) : null}
 
         {uses.length > 0 ? (
-          <Section title="Uses">
-            <ItemCards items={uses} />
-          </Section>
+          <CatalogueSection title="Uses">
+            <CatalogueItemCards items={uses} />
+          </CatalogueSection>
         ) : null}
       </div>
     </main>

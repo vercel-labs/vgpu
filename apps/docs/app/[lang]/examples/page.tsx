@@ -1,9 +1,12 @@
+import { CatalogueCard } from "@/components/catalogue-card";
+import { catalogueCardOf } from "@/components/catalogue-item-sections";
 import { ExampleCard } from "@/components/example-card";
 import { translations } from "@/geistdocs";
 // TGEIST-09: the data source ported by TGEIST-07 (`lib/examples-metadata.ts`)
 // is unmodified -- this page only decides how it is painted. The order is
 // `examplesNewestFirst`, so the latest examples lead the gallery.
 import { examplesNewestFirst } from "@/lib/examples-metadata";
+import { registryExamplesWithPages } from "@/lib/examples-page-tree";
 import { siteUrl } from "@/lib/site";
 
 const title = "Examples";
@@ -35,9 +38,13 @@ const ExamplesPage = () => (
     {/* geistdocs' theme lowers Tailwind's `sm` to 401px, where two card
         columns don't fit; use an explicit 700px breakpoint instead. */}
     <div className="grid gap-5 min-[700px]:grid-cols-2 xl:grid-cols-3">
+      {/* Registry examples lead: they are the newest, and are not in the examples API's list. */}
+      {registryExamplesWithPages().map((item, index) => (
+        <CatalogueCard eager={index < FIRST_ROW_CARDS} item={catalogueCardOf(item)} key={item.slug} />
+      ))}
       {examplesNewestFirst.map((example, index) => (
         <ExampleCard
-          eager={index < FIRST_ROW_CARDS}
+          eager={index + registryExamplesWithPages().length < FIRST_ROW_CARDS}
           example={example}
           key={example.slug}
         />
