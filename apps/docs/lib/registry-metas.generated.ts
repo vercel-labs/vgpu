@@ -15,6 +15,7 @@ import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
+import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /** The `meta` of each registry primitive. */
@@ -30,6 +31,7 @@ export const registryPrimitiveMetas = {
   'pyramid-bloom': pyramidBloomMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
+  'sh-irradiance': shIrradianceMeta,
   'sky-view-lut': skyViewLutMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 

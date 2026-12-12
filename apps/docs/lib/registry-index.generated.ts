@@ -15,6 +15,7 @@ export const registryPrimitiveSlugs = [
   'pyramid-bloom',
   'ray-primitive-intersections',
   'raymarched-cloud-layer',
+  'sh-irradiance',
   'sky-view-lut',
 ] as const;
 
@@ -40,5 +41,6 @@ export const primitivePageLoaders = {
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
   'ray-primitive-intersections': () => import('../registry/ray-primitive-intersections/page'),
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
+  'sh-irradiance': () => import('../registry/sh-irradiance/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
