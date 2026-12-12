@@ -4,6 +4,7 @@ import type { ExampleComponentLoader } from './example-components';
 
 /** The registry primitives, by folder name. */
 export const registryPrimitiveSlugs = [
+  'curl-noise',
   'fft-ocean',
   'gerstner-waves',
   'improved-perlin-noise',
@@ -27,6 +28,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 
 /** The `page.tsx` of each primitive. A primitive without one fails the `satisfies`. */
 export const primitivePageLoaders = {
+  'curl-noise': () => import('../registry/curl-noise/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
   'improved-perlin-noise': () => import('../registry/improved-perlin-noise/page'),
