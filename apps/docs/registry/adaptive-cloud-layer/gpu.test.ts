@@ -37,7 +37,7 @@ it('checks the chart and optics, empty sky and independent repeated frames', asy
       test.set({ params: { direction: hemisphere(u,v), height: v } });
       frame(gpu, f => f.pass(result, test));
       const pixels = await result.color.readFloats({ mipLevel: 0, region: 'all' });
-      [u,v,...slab(0.5, Math.log(2)/16),skyGain(v)].forEach((x,i) => expect(pixels[i]).toBeCloseTo(x, 2));
+      [u,v,...slab(0.5, Math.log(2)/16),skyGain(v),0.75,0.75].forEach((x,i) => expect(pixels[i]).toBeCloseTo(x, 2));
     }
     const sky = await createSkyViewLut(gpu, { sunDirection: [0,0.6,0.8] });
     const clouds = await createAdaptiveCloudLayer(gpu, { sky, size: [257,129], coverage: 0 });

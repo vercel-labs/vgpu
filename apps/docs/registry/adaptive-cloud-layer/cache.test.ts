@@ -37,6 +37,19 @@ it('refreshes the world chart on wind, translation, weather and light, but never
     expect(draw(0.5, 0, 20)).toBe(1);
     expect(draw(0.5, 0, 20)).toBe(0);
     expect(draw(0, 0, 20)).toBe(1);
+    expect(() => clouds.set({ top: 0, coverage: 0 })).toThrow(/top/);
+    expect(() => clouds.set({ density: -1 })).toThrow(/density/);
+    expect(() => clouds.set({ seed: 0.1 })).toThrow(/seed/);
+    expect(draw(0, 0, 20)).toBe(0);
+    clouds.set({ bottom: 2, top: 4, density: 0.8, seed: 7, windSpeed: 0 });
+    expect(draw(0)).toBe(1);
+    expect(draw(300)).toBe(0);
+    sky.set({ sunDirection: [1,0.0017,0], sunIlluminance: [1.001,1,1] });
+    expect(draw(301)).toBe(0);
+    sky.set({ sunDirection: [1,0.003,0] });
+    expect(draw(302)).toBe(1);
+    sky.set({ sunIlluminance: [1.02,1,1] });
+    expect(draw(303)).toBe(1);
     clouds.dispose();
     sky.dispose();
   } finally { gpu.dispose(); }

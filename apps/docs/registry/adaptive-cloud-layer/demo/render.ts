@@ -33,9 +33,16 @@ try {
     png.data.set(await output.color.read({ mipLevel: 0, region: 'all' }));
     writeFileSync(join(dir, `scale-${scale}.png`), PNG.sync.write(png));
     blit.set({ image: picture.clouds.view, linear: picture.clouds.sampler });
-    for (const speed of [0, Math.PI/6]) {
+    for (const [speed, sunSpeed] of [[0,0], [Math.PI/6,0], [0,Math.PI/1800]] as const) {
       for (let i = -10; i < 60; i++) {
         if (i === 0) for (const data of Object.values(samples)) data.length = 0;
+        if (sunSpeed) {
+          const az = Math.atan2(0.31,0.92) + sunSpeed*i/60;
+          const r = Math.hypot(0.92,0.31);
+          picture.sky.set({ sunDirection: [r*Math.cos(az),0.24,r*Math.sin(az)] });
+          frame(gpu, f => picture.sky.encode(f));
+          await gpu.settled();
+        }
         // After the initial noise and sky bakes the only work is a set of
         // independent effects. Replay each in order before changing uniforms.
         const draws: (() => void)[] = [];
@@ -47,7 +54,7 @@ try {
             draws.push(() => frame(gpu, one => one.pass({ ...arg, timer: clock.span(name) }, body)));
           };
           f.pass = record as Frame['pass'];
-          picture.encode(f, output, i/60, speed*i/60);
+          picture.encode(f, output, 100+i/60, speed*i/60);
         });
         for (const draw of draws) {
           draw();
@@ -57,10 +64,10 @@ try {
         await gpu.settled();
       }
       for (const [name, data] of Object.entries(samples)) {
-        if (data.length !== (name === 'table' ? 2 : 60)) throw Error(`Unexpected ${name} samples: ${data.length}`);
+        if (name === 'table' ? data.length < 2 || data.length > 3 : data.length !== 60) throw Error(`Unexpected ${name} samples: ${data.length}`);
         data.sort((a,b) => a-b);
         const meanMs = data.reduce((sum, value) => sum+value, 0) / 60;
-        console.log(scale, speed, name, data.length, 'median', data[Math.floor(data.length/2)], 'ms/frame', meanMs);
+        console.log(scale, speed, name, data.length, 'median', data[Math.floor(data.length/2)], 'ms/frame', meanMs, 'sun', sunSpeed, 'max', data.at(-1));
       }
     }
     picture.dispose();
