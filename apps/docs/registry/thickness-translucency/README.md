@@ -6,13 +6,15 @@ This follows [Barré-Brisebois and Bouchard (2011)](https://colinbarrebrisebois.
 ## Use
 ```wgsl
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "./thickness-translucency.wgsl";
-let params = ThicknessTranslucencyParams(0.2, 4.0, 1.0, 0.05);
+@group(0) @binding(0) var<uniform> params: ThicknessTranslucencyParams;
+// Inside the fragment shader:
 let glow = thicknessTranslucency(normal, toLight, toEye, mask, params);
 let color = reflected + lightColor * tint * glow;
 ```
 ```ts
 import { thicknessTranslucencyUniform } from './thickness-translucency';
 const params = thicknessTranslucencyUniform({ power: 3 });
+material.set({ params });
 ```
 ## Options
 | Name | Default | What it changes |
