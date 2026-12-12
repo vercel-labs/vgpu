@@ -12,6 +12,7 @@ export const registryPrimitiveSlugs = [
   'microfacet-water',
   'oklab-color',
   'pyramid-bloom',
+  'ray-primitive-intersections',
   'raymarched-cloud-layer',
   'sky-view-lut',
 ] as const;
@@ -35,6 +36,7 @@ export const primitivePageLoaders = {
   'microfacet-water': () => import('../registry/microfacet-water/page'),
   'oklab-color': () => import('../registry/oklab-color/page'),
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
+  'ray-primitive-intersections': () => import('../registry/ray-primitive-intersections/page'),
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
