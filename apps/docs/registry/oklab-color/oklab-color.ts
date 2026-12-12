@@ -128,3 +128,13 @@ export function oklabLinearFromSrgb(encoded: Vec3): Vec3 {
   };
   return [decode(v[0]), decode(v[1]), decode(v[2])];
 }
+
+/** The inverse of `oklabLinearFromSrgb`: linear sRGB to 0..1 display values, per channel. Odd outside 0..1. */
+export function oklabSrgbFromLinear(linear: Vec3): Vec3 {
+  const v = checkVector('oklabSrgbFromLinear', 'linear', linear);
+  const encode = (x: number) => {
+    const m = Math.abs(x);
+    return Math.sign(x) * (m <= 0.0031308 ? m * 12.92 : 1.055 * m ** (1 / 2.4) - 0.055);
+  };
+  return [encode(v[0]), encode(v[1]), encode(v[2])];
+}

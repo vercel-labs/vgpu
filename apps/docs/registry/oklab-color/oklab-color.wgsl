@@ -67,3 +67,18 @@ export fn oklabFromOklch(lch: vec3f) -> vec3f {
 export fn oklabMix(start: vec3f, end: vec3f, t: f32) -> vec3f {
   return linearSrgbFromOklab(mix(oklabFromLinearSrgb(start), oklabFromLinearSrgb(end), t));
 }
+
+// The sRGB transfer function (IEC 61966-2-1), per channel: display values (a texture read as unorm, a
+// colour written as hex) to the linear sRGB the other functions take. Odd outside 0..1.
+export fn oklabLinearFromSrgb(encoded: vec3f) -> vec3f {
+  let m = abs(encoded);
+  let curve = pow((m + 0.055) / 1.055, vec3f(2.4));
+  return sign(encoded) * select(curve, m / 12.92, m <= vec3f(0.04045));
+}
+
+// The inverse: linear sRGB to display values, per channel. Odd outside 0..1; clamp first for display.
+export fn oklabSrgbFromLinear(linear: vec3f) -> vec3f {
+  let m = abs(linear);
+  let curve = 1.055 * pow(m, vec3f(1.0 / 2.4)) - 0.055;
+  return sign(linear) * select(curve, m * 12.92, m <= vec3f(0.0031308));
+}

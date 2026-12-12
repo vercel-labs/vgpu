@@ -3,7 +3,8 @@
 //   (L = 0.96 to 0.14); each pixel is the most saturated colour of that hue and lightness that sRGB can
 //   show (bisection on the chroma). Every row has one lightness, whatever its hue.
 //   Bottom: four gradients, each drawn twice: the top half mixed in linear sRGB (`mix`), the bottom half
-//   in Oklab (`oklabMix`).
+//   in Oklab (`oklabMix`). In the left margin an outlined square marks the linear half, a filled square
+//   the Oklab half.
 import { linearSrgbFromOklab, oklabFromOklch, oklabMix } from "../oklab-color.wgsl";
 
 struct Palette {
@@ -50,31 +51,39 @@ fn gradientEnds(index: u32) -> array<vec3f, 2> {
   let margin = 0.035 * palette.size.y;
   let inner = palette.size - 2.0 * margin;
   let p = (frag.xy - margin) / inner;
+  let split = 0.6;
+  let gap = 0.03;
+  // Strips: four pairs below the gamut, a fifth of a strip between pairs; each pair is the linear-sRGB
+  // mix (top half) over the Oklab mix (bottom half), with a hairline between them.
+  let q = (p.y - split - gap) / (1.0 - split - gap);
+  let slot = q * 4.0;
+  let index = u32(floor(slot));
+  let local = fract(slot);
+  let inStrips = p.y >= split + gap && p.y < 1.0 && local <= 0.82;
+  let oklabHalf = local >= 0.42;
+  // Marker in the left margin: an outlined square beside the linear mix, a filled one beside the Oklab mix.
+  let markerSize = 0.3 * margin;
+  let centre = vec2f(0.5 * margin, margin + inner.y * (split + gap + (f32(index) + select(0.2, 0.62, oklabHalf)) / 4.0 * (1.0 - split - gap)));
+  let d = abs(frag.xy - centre);
+  if (inStrips && local < 0.82 && max(d.x, d.y) < markerSize && abs(local - 0.41) > 0.03) {
+    let ring = max(d.x, d.y) > markerSize - 1.5;
+    return vec4f(select(BACKGROUND, vec3f(0.8), oklabHalf || ring), 1.0);
+  }
   if (any(p < vec2f(0.0)) || any(p >= vec2f(1.0))) {
     return vec4f(BACKGROUND, 1.0);
   }
-  let split = 0.6;
-  let gap = 0.03;
   if (p.y < split) {
     let hue = fract(p.x + palette.time * 0.02) * 2.0 * PI - PI;
     let l = mix(0.96, 0.14, p.y / split);
     let lch = vec3f(l, maxChroma(l, hue), hue);
     return vec4f(saturate(linearSrgbFromOklab(oklabFromOklch(lch))), 1.0);
   }
-  if (p.y < split + gap) {
-    return vec4f(BACKGROUND, 1.0);
-  }
-  // Four strips with gaps of a fifth of a strip between them.
-  let q = (p.y - split - gap) / (1.0 - split - gap);
-  let slot = q * 4.0;
-  let index = u32(floor(slot));
-  let local = fract(slot);
-  if (local > 0.82) {
+  if (!inStrips || abs(local - 0.41) < 0.012) {
     return vec4f(BACKGROUND, 1.0);
   }
   let ends = gradientEnds(index);
   let t = p.x;
-  if (local < 0.41) {
+  if (!oklabHalf) {
     return vec4f(saturate(mix(ends[0], ends[1], t)), 1.0);
   }
   return vec4f(saturate(oklabMix(ends[0], ends[1], t)), 1.0);

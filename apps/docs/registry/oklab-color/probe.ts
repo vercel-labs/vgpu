@@ -18,6 +18,8 @@ export const MODE_TO_LINEAR_SRGB = 2;
 export const MODE_OKLCH_FROM_OKLAB = 3;
 export const MODE_OKLAB_FROM_OKLCH = 4;
 export const MODE_MIX = 5;
+export const MODE_LINEAR_FROM_SRGB = 6;
+export const MODE_SRGB_FROM_LINEAR = 7;
 
 /** The arguments of one call: `first` (and `second`, `t` for the mix). */
 export interface ProbeCase {

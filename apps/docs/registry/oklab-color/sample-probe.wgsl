@@ -3,12 +3,15 @@
 // are the vector arguments and `first.w` the scalar. `probe.mode` picks the function:
 //   0: oklabCbrt(first)              1: oklabFromLinearSrgb(first)   2: linearSrgbFromOklab(first)
 //   3: oklchFromOklab(first)         4: oklabFromOklch(first)        5: oklabMix(first, second, first.w)
+//   6: oklabLinearFromSrgb(first)    7: oklabSrgbFromLinear(first)
 import {
   linearSrgbFromOklab,
   oklabCbrt,
   oklabFromLinearSrgb,
   oklabFromOklch,
+  oklabLinearFromSrgb,
   oklabMix,
+  oklabSrgbFromLinear,
   oklchFromOklab,
 } from "./oklab-color.wgsl";
 
@@ -28,6 +31,8 @@ struct Probe { mode: u32 }
     case 2u: { return vec4f(linearSrgbFromOklab(x), 1.0); }
     case 3u: { return vec4f(oklchFromOklab(x), 1.0); }
     case 4u: { return vec4f(oklabFromOklch(x), 1.0); }
-    default: { return vec4f(oklabMix(x, c.second.xyz, c.first.w), 1.0); }
+    case 5u: { return vec4f(oklabMix(x, c.second.xyz, c.first.w), 1.0); }
+    case 6u: { return vec4f(oklabLinearFromSrgb(x), 1.0); }
+    default: { return vec4f(oklabSrgbFromLinear(x), 1.0); }
   }
 }

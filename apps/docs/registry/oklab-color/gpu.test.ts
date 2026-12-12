@@ -17,16 +17,20 @@ import {
   oklabCbrtCpu,
   oklabFromLinearSrgbCpu,
   oklabFromOklchCpu,
+  oklabLinearFromSrgb,
   oklabMixCpu,
+  oklabSrgbFromLinear,
   oklchFromOklabCpu,
   type Vec3,
 } from './oklab-color';
 import {
   MODE_CBRT,
   MODE_FROM_LINEAR_SRGB,
+  MODE_LINEAR_FROM_SRGB,
   MODE_MIX,
   MODE_OKLAB_FROM_OKLCH,
   MODE_OKLCH_FROM_OKLAB,
+  MODE_SRGB_FROM_LINEAR,
   MODE_TO_LINEAR_SRGB,
   roundedCase,
   runProbe,
@@ -73,6 +77,8 @@ const FUNCTIONS = [
   { name: 'oklchFromOklab', mode: MODE_OKLCH_FROM_OKLAB, cpu: (c: Required<ProbeCase>) => oklchFromOklabCpu(c.first) },
   { name: 'oklabFromOklch', mode: MODE_OKLAB_FROM_OKLCH, cpu: (c: Required<ProbeCase>) => oklabFromOklchCpu(c.first) },
   { name: 'oklabMix', mode: MODE_MIX, cpu: (c: Required<ProbeCase>) => oklabMixCpu(c.first, c.second, c.t) },
+  { name: 'oklabLinearFromSrgb', mode: MODE_LINEAR_FROM_SRGB, cpu: (c: Required<ProbeCase>) => oklabLinearFromSrgb(c.first) },
+  { name: 'oklabSrgbFromLinear', mode: MODE_SRGB_FROM_LINEAR, cpu: (c: Required<ProbeCase>) => oklabSrgbFromLinear(c.first) },
 ] as const;
 
 /** Largest |gpu - cpu| over the cases, and the largest share of the tolerance used (at most 1 passes). */
@@ -133,6 +139,9 @@ function randomCases(seed: number, mode: number): ProbeCase[] {
         return { first: [next(), next() * 0.4, next() * 2 * Math.PI - Math.PI] };
       case MODE_MIX:
         return { first: colour(), second: colour(), t: next() * 1.4 - 0.2 };
+      case MODE_LINEAR_FROM_SRGB:
+      case MODE_SRGB_FROM_LINEAR:
+        return { first: [next() * 1.4 - 0.2, next() * 0.01, next()] };
       default:
         return { first: colour() };
     }
@@ -145,6 +154,8 @@ const EDGES: Record<number, ProbeCase[]> = {
   [MODE_TO_LINEAR_SRGB]: [{ first: [0, 0, 0] }, { first: [1, 0, 0] }, { first: [0.5, -0.3, 0.3] }],
   [MODE_OKLCH_FROM_OKLAB]: [{ first: [0.5, 0, 0] }, { first: [0.5, -0.1, 1e-5] }, { first: [0.5, -0.1, -1e-5] }, { first: [0.7, 0, -0.2] }],
   [MODE_OKLAB_FROM_OKLCH]: [{ first: [0.5, 0, 1] }, { first: [0.5, 0.2, Math.PI] }, { first: [0.5, 0.2, -Math.PI / 2] }],
+  [MODE_LINEAR_FROM_SRGB]: [{ first: [0, 1, 0.04045] }, { first: [0.5, -0.5, 0.2] }],
+  [MODE_SRGB_FROM_LINEAR]: [{ first: [0, 1, 0.0031308] }, { first: [0.21404114, -0.21404114, 0.5] }],
   [MODE_MIX]: [
     { first: [0, 0, 1], second: [1, 1, 0], t: 0 },
     { first: [0, 0, 1], second: [1, 1, 0], t: 1 },
@@ -161,6 +172,23 @@ describe('oklab-color on the GPU', () => {
     close(grey!, [0.5646216, 0, 2.1e-8]);
     close(red!, [0.6279554, 0.2248631, 0.1258463]);
     close(lch!, [0.6279554, 0.2576833, 0.5102275]);
+  });
+
+  gpuTest('oklchFromOklab returns hues in (-pi, pi], not taken modulo 2 pi', async (g) => {
+    // Hues all around the circle, including just below and at +-pi.
+    const cases: ProbeCase[] = [];
+    for (let i = 0; i < 64; i++) {
+      const h = -Math.PI + ((i + 0.5) / 64) * 2 * Math.PI;
+      cases.push({ first: [0.6, 0.15 * Math.cos(h), 0.15 * Math.sin(h)] });
+    }
+    cases.push({ first: [0.5, -0.1, 1e-5] }, { first: [0.5, -0.1, -1e-5] }, { first: [0.5, -0.2, 0] });
+    const results = await runProbe(g, cases, MODE_OKLCH_FROM_OKLAB);
+    results.forEach((r, i) => {
+      expect(r[2], `case ${i}: hue ${r[2]}`).toBeGreaterThan(-Math.PI - 1e-6);
+      expect(r[2], `case ${i}: hue ${r[2]}`).toBeLessThanOrEqual(Math.PI + 1e-6);
+      const want = oklchFromOklabCpu(roundedCase(cases[i]!).first)[2];
+      expect(Math.abs(r[2] - want), `case ${i}: hue ${r[2]} against ${want}, compared without modulo`).toBeLessThan(1e-5);
+    });
   });
 
   for (const fn of FUNCTIONS) {

@@ -11,6 +11,7 @@ import {
   oklabFromOklchCpu,
   oklabLinearFromSrgb,
   oklabMixCpu,
+  oklabSrgbFromLinear,
   oklchFromOklabCpu,
   type Vec3,
 } from './oklab-color';
@@ -116,6 +117,13 @@ describe('round trips and identities', () => {
     const a = oklabFromLinearSrgbCpu([0.2, 0.2, 0.2]);
     const b = oklabFromLinearSrgbCpu([0.4, 0.4, 0.4]);
     expect(oklabFromLinearSrgbCpu(oklabMixCpu([0.2, 0.2, 0.2], [0.4, 0.4, 0.4], 2))[0]).toBeCloseTo(2 * b[0] - a[0], 6);
+  });
+
+  it('oklabSrgbFromLinear inverts oklabLinearFromSrgb, also below 0', () => {
+    for (const x of [-0.7, -0.01, 0, 0.002, 0.04, 0.3, 1, 1.4]) {
+      expect(oklabLinearFromSrgb(oklabSrgbFromLinear([x, x, x]))[0]).toBeCloseTo(x, 12);
+    }
+    expectClose(oklabSrgbFromLinear([0.21404114, 0, 1]), [0.5, 0, 1], 1e-8);
   });
 
   it('oklabLinearFromSrgb is the sRGB transfer function', () => {

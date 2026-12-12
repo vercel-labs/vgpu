@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'utility',
   description:
-    'Conversions between linear sRGB, Oklab and Oklch, and a mix of two colours in Oklab, for gradients, palettes and colour grading that keep lightness even and hue steady. WGSL functions with no uniforms, plus the same functions in TypeScript.',
+    'Conversions between linear sRGB, Oklab and Oklch, the sRGB transfer function both ways, and a mix of two colours in Oklab, for gradients, palettes and colour grading that keep lightness even and hue steady. WGSL functions with no uniforms, plus the same functions in TypeScript.',
   dependencies: [],
   files: {
     wgsl: 'oklab-color.wgsl',
@@ -34,6 +34,7 @@ export const meta = {
       'C = sqrt(a^2 + b^2), h = atan2(b, a) in radians, (-pi, pi], h = 0 when a = b = 0',
       'a = C cos h, b = C sin h',
       'oklabMix(x, y, t) = rgb((1 - t) Lab(x) + t Lab(y))',
+      'sRGB transfer (IEC 61966-2-1): linear = e / 12.92 for e <= 0.04045, else ((e + 0.055) / 1.055)^2.4; odd outside 0..1',
     ],
     note: 'M1, M2 and their inverses are the 10-decimal matrices of the source; `oklab-color.wgsl` has them as rows. The odd cube root extends the conversion to colours outside the sRGB gamut (negative components), as the source\'s own code does with cbrtf.',
   },
