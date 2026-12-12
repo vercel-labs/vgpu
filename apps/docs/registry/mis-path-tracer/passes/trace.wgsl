@@ -3,14 +3,14 @@ import { SahBvhNode, SahBvhTriangle } from "../../sah-bvh/types.wgsl";
 import { sahBvhTriangle } from "../../sah-bvh/access.wgsl";
 import { sahBvhClosestHit, sahBvhAnyHit } from "../../sah-bvh/sah-bvh.wgsl";
 import { sobolOwen2d, sobolOwen4d, sobolOwenHashCombine } from "../../owen-scrambled-sobol/owen-scrambled-sobol.wgsl";
-import { MisMaterial, misEvaluate, misPowerHeuristic, misPathTracerBounce, misLightPdf, misRoulette } from "../mis-path-tracer.wgsl";
+import { MisMaterial, misEvaluate, misPowerHeuristic, misPathTracerBounce, misLightPdf, misRoulette, misBasis, misSampleLight, misLightIndex, misAreaVector } from "../mis-path-tracer.wgsl";
 import { misMaterial } from "../access.wgsl";
 
 struct Camera {
   eye: vec3f, scale: f32,
   aim: vec3f, depth: u32,
   size: vec2u, lights: u32, mode: u32,
-  index: u32, seed: u32,
+  index: u32, seed: u32, roulette: u32,
 }
 @group(0) @binding(0) var<storage,read> nodes: array<SahBvhNode>;
 @group(0) @binding(1) var<storage,read> order: array<u32>;
@@ -19,26 +19,17 @@ struct Camera {
 @group(0) @binding(4) var<storage,read_write> samples: array<vec4f>;
 @group(0) @binding(5) var<uniform> camera: Camera;
 
-fn basis(n: vec3f) -> mat3x3f {
-  let axis = select(vec3f(0.,1.,0.),vec3f(1.,0.,0.),abs(n.y) > .95);
-  let t = normalize(cross(axis,n));
-  return mat3x3f(t,cross(n,t),n);
-}
-fn areaVector(t: SahBvhTriangle) -> vec3f { return .5 * cross(t.b-t.a,t.c-t.a); }
-
 // Light-only excludes BSDF-hit emission after the camera. BSDF-only skips this branch.
-fn direct(p: vec3f, frame: mat3x3f, view: vec3f, mat: MisMaterial, u: vec3f) -> vec3f {
-  let id = min(u32(u.x * f32(camera.lights)),camera.lights-1u);
-  let tri = sahBvhTriangle(id);
-  let point = mix(tri.a,mix(tri.b,tri.c,u.z),sqrt(u.y));
-  let delta = point - p;
-  let d = length(delta);
-  if (d <= .0004) { return vec3f(0.); }
-  let direction = delta / d;
+fn direct(p: vec3f, geometric: vec3f, frame: mat3x3f, view: vec3f, mat: MisMaterial, u: vec3f) -> vec3f {
+  let id = misLightIndex(camera.lights,u.x);
+  let light = misSampleLight(p,sahBvhTriangle(id),u.yz,camera.lights);
+  let d = light.distance;
+  let direction = light.direction;
+  if (d <= .0004 || dot(direction,geometric) <= 0.) { return vec3f(0.); }
   let f = misEvaluate(view,transpose(frame)*direction,mat.colour,mat.roughness);
   if (f.w <= 0.) { return vec3f(0.); }
   if (sahBvhAnyHit(Ray(p,.0001,direction,d-.0002))) { return vec3f(0.); }
-  let pdf = misLightPdf(delta,areaVector(tri),camera.lights);
+  let pdf = light.pdf;
   let w = select(misPowerHeuristic(pdf,f.w),1.,camera.mode == 1u);
   return f.rgb * misMaterial(id).emission * (w / pdf);
 }
@@ -55,7 +46,7 @@ fn trace(primary: Ray, seed: u32) -> vec3f {
     if (h.id < camera.lights) {
       var w = 1.;
       if (depth > 0u && camera.mode != 2u) {
-        let lightPdf = misLightPdf(ray.direction*h.t,areaVector(sahBvhTriangle(h.id)),camera.lights);
+        let lightPdf = misLightPdf(ray.direction*h.t,misAreaVector(sahBvhTriangle(h.id)),camera.lights);
         w = select(misPowerHeuristic(lastPdf,lightPdf),0.,camera.mode == 1u);
       }
       radiance += beta * m.emission * w;
@@ -64,23 +55,28 @@ fn trace(primary: Ray, seed: u32) -> vec3f {
     if (depth == camera.depth) { break; }
     let point = rayAt(ray,h.t);
     let normal = normalize((1.-h.u-h.v)*m.a+h.u*m.b+h.v*m.c);
-    let n = faceForward(normal,ray.direction,normal);
-    let frame = basis(n);
+    let face = normalize(misAreaVector(sahBvhTriangle(h.id)));
+    let geometric = faceForward(face,ray.direction,face);
+    let n = select(normal,-normal,dot(normal,geometric)<0.);
+    let frame = misBasis(n);
     let v = transpose(frame)*(-ray.direction);
     if (v.z <= 0.) { break; }
-    let p = point + n*.0001;
+    let p = point + geometric*.0001;
     let key = sobolOwenHashCombine(seed,depth*2u+1u);
     let u = sobolOwen4d(camera.index,key);
     if (camera.lights > 0u && camera.mode != 2u) {
-      radiance += beta * direct(p,frame,v,m,u.xyz);
+      radiance += beta * direct(p,geometric,frame,v,m,u.xyz);
     }
+    if (camera.mode == 1u && depth+1u == camera.depth) { break; }
     let xi = sobolOwen2d(camera.index,sobolOwenHashCombine(seed,depth*2u+2u));
     let next = misPathTracerBounce(v,m.colour,m.roughness,xi);
+    let outgoing = frame*next.direction;
+    if (dot(outgoing,geometric) <= 0.) { break; }
     lastPdf = next.pdf;
     beta *= next.weight;
-    if (depth >= 2u) { beta = misRoulette(beta,u.w); }
+    if (depth >= 2u && camera.roulette != 0u) { beta = misRoulette(beta,u.w); }
     if (all(beta == vec3f(0.))) { break; }
-    ray = Ray(p,.0001,normalize(frame*next.direction),1e20);
+    ray = Ray(p,.0001,normalize(outgoing),1e20);
   }
   return radiance;
 }
