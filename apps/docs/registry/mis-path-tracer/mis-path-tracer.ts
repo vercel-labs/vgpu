@@ -11,6 +11,7 @@ export interface MisSettings {
   bounces?: number;
   mode?: 'both' | 'light' | 'bsdf';
   seed?: number;
+  roulette?: boolean;
 }
 export interface MisOptions extends MisSettings {
   size: Size;
@@ -39,6 +40,7 @@ function settings({
   bounces = 5,
   mode = 'both',
   seed = 0,
+  roulette = true,
 }: MisSettings): Required<MisSettings> {
   for (const [key, p] of Object.entries({ eye, look }))
     check(Array.isArray(p) && p.length === 3 && p.every((x) => Number.isFinite(x) && Math.abs(x) < 1e10), key);
@@ -47,7 +49,8 @@ function settings({
   check(Number.isInteger(bounces) && bounces >= 1 && bounces <= 16, 'bounces');
   check(['both', 'light', 'bsdf'].includes(mode), 'mode');
   check(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'seed');
-  return { eye: [...eye], look: [...look], fov, bounces, mode, seed };
+  check(typeof roulette === 'boolean', 'roulette');
+  return { eye: [...eye], look: [...look], fov, bounces, mode, seed, roulette };
 }
 function release(b: StorageBuffer) {
   (b as StorageBuffer & { destroy?: () => void }).destroy?.();
@@ -145,6 +148,7 @@ export async function createMisPathTracer(gpu: Gpu, options: MisOptions): Promis
             aim: look,
             scale: Math.tan((fov * Math.PI) / 360),
             depth: bounces,
+            roulette: Number(camera.roulette),
             size,
             lights,
             mode: ['both', 'light', 'bsdf'].indexOf(mode),
