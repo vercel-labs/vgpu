@@ -10,6 +10,7 @@ import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
+import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
@@ -31,6 +32,7 @@ export const registryPrimitiveMetas = {
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'jacobian-foam': jacobianFoamMeta,
+  'ltc-area-lights': ltcAreaLightsMeta,
   'microfacet-water': microfacetWaterMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
