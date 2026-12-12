@@ -1,5 +1,5 @@
 // The picture of `filmic-tone-curves`: five horizontal bands, top to bottom: no curve (clipped),
-// Reinhard, extended Reinhard (white 16), Hable, PBR Neutral. Across a band the exposure rises from
+// Reinhard, extended Reinhard (white 4), Hable, PBR Neutral. Across a band the exposure rises from
 // -6 to +6 stops around mid grey (0.18); down a band the hue turns, at equal luminance. Over each band
 // a white line traces the curve itself: mid grey's display value at that exposure, 0 at the band's
 // bottom, 1 at its top. Writes linear display values; the caller encodes them.
@@ -23,7 +23,7 @@ fn applyCurve(band: u32, color: vec3f) -> vec3f {
   switch (band) {
     case 0u: { return saturate(color); }
     case 1u: { return filmicToneCurvesReinhard(color); }
-    case 2u: { return filmicToneCurvesReinhardExtended(color, 16.0); }
+    case 2u: { return filmicToneCurvesReinhardExtended(color, 4.0); }
     case 3u: { return filmicToneCurvesHable(color, FILMIC_TONE_CURVES_HABLE_DEFAULT); }
     default: { return filmicToneCurvesPbrNeutral(color); }
   }
