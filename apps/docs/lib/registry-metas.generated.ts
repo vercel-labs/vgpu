@@ -7,6 +7,7 @@ import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mapping/meta';
 import { meta as pcssShadowsMeta } from '../registry/pcss-shadows/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
@@ -19,6 +20,7 @@ export const registryPrimitiveMetas = {
   'gerstner-waves': gerstnerWavesMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
+  'moment-shadow-mapping': momentShadowMappingMeta,
   'pcss-shadows': pcssShadowsMeta,
   'pyramid-bloom': pyramidBloomMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
