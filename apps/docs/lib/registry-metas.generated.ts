@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
+import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
@@ -18,6 +19,7 @@ export const registryPrimitiveMetas = {
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
   'gerstner-waves': gerstnerWavesMeta,
+  'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
   'pyramid-bloom': pyramidBloomMeta,
