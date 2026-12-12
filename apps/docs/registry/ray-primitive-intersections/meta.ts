@@ -26,13 +26,21 @@ export const meta = {
       url: 'https://fileadmin.cs.lth.se/cs/Personal/Tomas_Akenine-Moller/pubs/raytri_tam.pdf',
     },
     {
-      term: 'Ray-box slab test with a precomputed inverse direction',
+      term: 'Ray-box slab method (min and max of the three slab intervals)',
+      title: 'Ray Tracing Complex Scenes',
+      authors: ['Timothy L. Kay', 'James T. Kajiya'],
+      year: 1986,
+      venue: 'SIGGRAPH 1986 (Computer Graphics 20(4))',
+      doi: 'https://doi.org/10.1145/15886.15916',
+    },
+    {
+      term: 'Robustness of the slab test to zero direction components (discussion only)',
       title: 'An Efficient and Robust Ray-Box Intersection Algorithm',
       authors: ['Amy Williams', 'Steve Barrus', 'R. Keith Morley', 'Peter Shirley'],
       year: 2005,
       venue: 'Journal of Graphics Tools 10(1)',
       url: 'https://people.csail.mit.edu/amy/papers/box-jgt.pdf',
-      note: 'The paper relies on IEEE infinities for zero direction components; WGSL does not promise them, so a zero component is replaced by 1e-30.',
+      note: 'Their sign-indexed test relies on IEEE infinities, which WGSL does not promise; this item keeps the min/max slab test and replaces a zero component by 1e-30 instead.',
     },
   ],
   derivation: {

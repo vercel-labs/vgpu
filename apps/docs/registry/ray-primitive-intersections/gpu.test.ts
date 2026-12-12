@@ -188,6 +188,22 @@ describe('ray-primitive-intersections on the GPU', () => {
     near(plane![0], 2.8284271);
   });
 
+  gpuTest('rayTriangle includes its edges exactly: u + v = 1, u = 0 and v = 0 in f32 are hits', async (g) => {
+    // a = (0, 0, 0), b = (2, 0, 0), c = (0, 2, 0): every number below is exact in f32.
+    const edge = { a: [0, 0, 0] as Vec3, b: [2, 0, 0] as Vec3, c: [0, 2, 0] as Vec3, radius: 1, offset: 0 };
+    const cases: ProbeCase[] = [
+      { ray: along([1, 1, -1], [0, 0, 1]), ...edge }, // on the edge bc: u = v = 0.5
+      { ray: along([1, 0, -1], [0, 0, 1]), ...edge }, // on the edge ab: v = 0
+      { ray: along([0, 1, -1], [0, 0, 1]), ...edge }, // on the edge ac: u = 0
+      { ray: along([2, 0, 1], [0, 0, -1]), ...edge }, // the vertex b, from behind
+    ];
+    const results = await runProbe(g, cases, MODE_TRIANGLE);
+    expect(results.map((r) => r[3])).toEqual([1, 1, 1, 1]);
+    expect(results[0]!.slice(0, 3)).toEqual([1, 0.5, 0.5]);
+    // And the CPU twin agrees.
+    cases.forEach((c) => expect(rayTriangleCpu(c.ray, c.a, c.b, c.c).hit).toBe(true));
+  });
+
   for (const test of TESTS) {
     gpuTest(`${test.name}: random cases and the edges match the CPU twin`, async (g) => {
       for (const [label, cases] of [

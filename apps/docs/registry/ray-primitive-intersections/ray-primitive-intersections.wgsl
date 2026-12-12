@@ -1,6 +1,7 @@
 // Ray against triangle, axis-aligned box, sphere and plane (Möller and Trumbore, "Fast, Minimum Storage
-// Ray/Triangle Intersection", 1997; Williams, Barrus, Morley and Shirley, "An Efficient and Robust
-// Ray-Box Intersection Algorithm", 2005). Pure primitive module: structs and functions only, no
+// Ray/Triangle Intersection", 1997; the slab method of Kay and Kajiya, "Ray Tracing Complex Scenes",
+// 1986, made robust to zero direction components as discussed by Williams, Barrus, Morley and Shirley,
+// "An Efficient and Robust Ray-Box Intersection Algorithm", 2005, without their sign-indexed form). Pure primitive module: structs and functions only, no
 // uniforms, no bindings, no entry points.
 //
 // A ray is origin + t direction for t in [tMin, tMax]; `direction` need not be unit length (t is then
@@ -11,7 +12,7 @@
 //   triangle (Möller-Trumbore): e1 = b - a, e2 = c - a, p = d x e2, det = e1.p (0: parallel, miss)
 //            s = o - a, u = s.p / det, q = s x e1, v = d.q / det, t = e2.q / det
 //            hit when u >= 0, v >= 0, u + v <= 1, tMin <= t <= tMax; point = (1 - u - v) a + u b + v c
-//   box (slabs, Williams et al.): inv = 1 / d (a zero component replaced by 1e-30: WGSL does not
+//   box (slabs, Kay and Kajiya): inv = 1 / d (a zero component replaced by 1e-30: WGSL does not
 //            promise infinities), t0 = (boxMin - o) inv, t1 = (boxMax - o) inv,
 //            near = max(tMin, min(t0, t1)), far = min(tMax, max(t0, t1)); hit when near <= far
 //   sphere:  f = o - c, a = d.d, b = f.d, g = f - (b / a) d, disc = a (r^2 - g.g); miss when disc < 0
@@ -29,6 +30,7 @@ export struct Ray {
   tMax: f32,
 }
 
+// Not host-shareable (it holds a bool): repack it to write hits to a storage buffer.
 export struct RayHit {
   // Distance along the ray, in units of the direction's length. Meaningless when `hit` is false.
   t: f32,

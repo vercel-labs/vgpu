@@ -1,7 +1,7 @@
 /**
  * Ray against triangle, axis-aligned box, sphere and plane on the CPU: the TypeScript twins of
- * `ray-primitive-intersections.wgsl`, written from the contract (Möller and Trumbore 1997; Williams,
- * Barrus, Morley and Shirley 2005), not from the shader. Doubles.
+ * `ray-primitive-intersections.wgsl`, written from the contract (Möller and Trumbore 1997; the slab
+ * method of Kay and Kajiya 1986), not from the shader. Doubles.
  *
  * A ray is origin + t direction for t in [tMin, tMax]; `direction` need not be unit length (t is then in
  * units of its length). Every test is two-sided and inclusive: a hit exactly on an edge or at tMin or
@@ -10,7 +10,7 @@
  *   triangle (Möller-Trumbore): e1 = b - a, e2 = c - a, p = d x e2, det = e1.p (0: parallel, miss)
  *            s = o - a, u = s.p / det, q = s x e1, v = d.q / det, t = e2.q / det
  *            hit when u >= 0, v >= 0, u + v <= 1, tMin <= t <= tMax; point = (1 - u - v) a + u b + v c
- *   box (slabs, Williams et al.): inv = 1 / d (a zero component, +0 or -0, replaced by 1e-30)
+ *   box (slabs, Kay and Kajiya): inv = 1 / d (a zero component, +0 or -0, replaced by 1e-30)
  *            t0 = (boxMin - o) inv, t1 = (boxMax - o) inv; near = max(min(t0, t1)), far = min(max(t0, t1))
  *            clipped to [tMin, tMax]; hit when near <= far
  *   sphere:  f = o - c, a = d.d, b = f.d, g = f - (b / a) d, disc = a (r^2 - g.g) (Hearn and Baker's form,
