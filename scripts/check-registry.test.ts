@@ -304,7 +304,7 @@ test("every gallery example has a README of the example shape, except the listed
     .map(({ name, result }) => `${name}: ${result.detail}`);
   expect(failures).toEqual([]);
   // Lower this number with each batch of READMEs; it never goes up.
-  expect(examplesWithoutReadme.length).toBeLessThanOrEqual(35);
+  expect(examplesWithoutReadme.length).toBeLessThanOrEqual(30);
 });
 
 // The catalogue checks read item records: `{ folder, slug, kind, dir, meta }`, as `loadItems` returns them.
