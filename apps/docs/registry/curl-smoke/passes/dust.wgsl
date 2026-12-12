@@ -15,8 +15,12 @@ struct Dust {
   let axis = vec2f(cos(camera.yaw), sin(camera.yaw));
   let depth = dot(p.xz, vec2f(-axis.y, axis.x));
   let perspective = 6.0 / max(2.0, 6.0 - depth);
-  let scale = min(camera.size.y, camera.size.x / 1.32) * camera.zoom;
-  let center = vec2f(dot(p.xz, axis), p.y - 0.48) * 0.29 * perspective * scale;
+  // Turn the long axis of the plume upright on a phone.
+  let portrait = camera.size.y > 1.2 * camera.size.x;
+  let bounds = select(camera.size, camera.size.yx, portrait);
+  let scale = min(bounds.y * select(1.0, 1.18, portrait), bounds.x / 1.32) * camera.zoom;
+  let plane = vec2f(dot(p.xz, axis), p.y - 0.48);
+  let center = select(plane, vec2f(-plane.y, plane.x), portrait) * 0.29 * perspective * scale;
   let radius = max(1.25, (2.45 + 1.7 * abs(depth)) * scale / 720.0);
   let fade = smoothstep(0.0, 0.85, p.w) * (1.0 - smoothstep(3.4, 6.0, p.w));
   let rim = exp(-3.0 * abs(depth + 0.35));
