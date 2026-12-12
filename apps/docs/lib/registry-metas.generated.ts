@@ -23,6 +23,7 @@ import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
+import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
@@ -48,4 +49,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [realisticOceanMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
