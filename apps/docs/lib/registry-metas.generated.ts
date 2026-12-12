@@ -22,6 +22,7 @@ import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-l
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
+import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
@@ -43,6 +44,7 @@ export const registryPrimitiveMetas = {
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
+  'thickness-translucency': thicknessTranslucencyMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */

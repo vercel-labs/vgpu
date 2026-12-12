@@ -22,6 +22,7 @@ export const registryPrimitiveSlugs = [
   'raymarched-cloud-layer',
   'simplex-noise',
   'sky-view-lut',
+  'thickness-translucency',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -53,4 +54,5 @@ export const primitivePageLoaders = {
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
   'simplex-noise': () => import('../registry/simplex-noise/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
+  'thickness-translucency': () => import('../registry/thickness-translucency/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
