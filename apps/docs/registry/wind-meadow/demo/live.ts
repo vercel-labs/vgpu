@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
-import { clock, init, surface, frameLoop, type Gpu } from 'vgpu';
-import { createWindMeadow, initialView } from '../wind-meadow';
+import { clock, frame, init, surface, frameLoop, type Gpu } from 'vgpu';
+import { createWindMeadow, initialView, meadowCamera } from '../wind-meadow';
 
 export function mountMeadow(canvas: HTMLCanvasElement) {
   let disposed = false,
@@ -88,6 +88,12 @@ export function mountMeadow(canvas: HTMLCanvasElement) {
     );
     const ticks = clock(device);
     let time = 0;
+    // Settle the curves without presenting motion to a reduced-motion viewer.
+    if (state.paused) {
+      const { camera } = meadowCamera(output.size[0] / Math.max(1, output.size[1]), 0, state);
+      scene.field.set({ camera, wind: state.wind });
+      for (let step = 0; step < 12; step++) frame(device, (f) => scene.field.simulate(f, 1 / 30));
+    }
     frameLoop(device, (f) => {
       if (disposed || !visible || document.hidden || !output.size[0] || !output.size[1]) return;
       if (state.paused && !dirty && output.size[0] === scene.hdr.size[0] && output.size[1] === scene.hdr.size[1])

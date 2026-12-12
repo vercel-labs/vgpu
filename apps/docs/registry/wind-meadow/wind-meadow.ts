@@ -19,7 +19,9 @@ function ground() {
 }
 export function meadowCamera(aspect: number, time: number, settings: typeof initialView) {
   const { pitch, height } = settings;
-  const yaw = settings.yaw + 0.052 * Math.sin(time * 0.24);
+  // Shift the portrait framing towards the sun and keep it in shot through the drift.
+  const portrait = Math.max(0, Math.min(1, (1 - aspect) * 2));
+  const yaw = settings.yaw + portrait * 0.15 + 0.052 * Math.sin(time * 0.24);
   const eye: [number, number, number] = [0.4 * Math.sin(time * 0.17), height, 7.8 + 0.38 * Math.cos(0.2 * time)];
   const cp = Math.cos(pitch),
     sp = Math.sin(pitch),
