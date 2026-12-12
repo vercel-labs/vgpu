@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Carousel } from "@/components/catalogue-carousel";
+import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
 import { CatalogueSection, CatalogueSources } from "@/components/catalogue-item-sections";
 import { CatalogueReadme } from "@/components/catalogue-readme";
 import { ExamplePreview } from "@/components/example-preview";
@@ -51,8 +52,11 @@ function Cards({
                 />
               ) : null}
             </div>
-            <span className="mt-2 block truncate text-copy-13 text-gray-900 group-hover:text-gray-1000" title={item.title}>
-              {item.title}
+            <span className="mt-2 flex items-center gap-1.5 text-copy-13 text-gray-900 group-hover:text-gray-1000">
+              <CatalogueKindIcon kind={item.kind} />
+              <span className="truncate" title={item.title}>
+                {item.title}
+              </span>
             </span>
           </Link>
         </li>
@@ -98,11 +102,12 @@ export async function CatalogueDetail({
             title={item.title}
             src={primitive ? `/preview/primitives/${item.slug}` : `/preview/${item.slug}`}
           />
-          <Cards compact items={related} title={primitive ? "Used by" : "Primitives it uses"} />
+          <Cards compact items={related} title={primitive ? "Used by" : "Primitives on this example"} />
         </aside>
         <article className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <h1 className="mb-4 text-heading-32 sm:text-heading-40 tracking-tighter text-gray-1000 [overflow-wrap:anywhere]">
-            {title}
+          <h1 className="mb-4 flex items-center gap-3 text-heading-32 sm:text-heading-40 tracking-tighter text-gray-1000 [overflow-wrap:anywhere]">
+            <CatalogueKindIcon kind={item.kind} size={16} />
+            <span className="min-w-0">{title}</span>
           </h1>
           {markdown ? (
             <CatalogueReadme markdown={markdown} />
