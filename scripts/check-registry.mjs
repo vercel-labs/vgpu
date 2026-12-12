@@ -188,11 +188,6 @@ export function checkExampleReadme(exampleDir) {
  * and a listed example whose README passes must leave the list in the same change.
  */
 export const examplesWithoutReadme = [
-  "glass-fractal",
-  "glass-sculpture",
-  "gradient",
-  "holographic-card",
-  "instanced-rendering",
   "kinetic-sculpture",
   "liquid-layout",
   "marble-machine",
