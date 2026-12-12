@@ -1,6 +1,8 @@
 import Image from "next/image";
+import type { CatalogueKind } from "@/lib/catalogue";
 import Link from "next/link";
 import { Badge } from "@vercel/geistdocs/components/badge";
+import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
 import {
   Card,
   CardContent,
@@ -10,11 +12,11 @@ import {
 
 /**
  * A card for any catalogue item, example or primitive: committed preview, title, two lines of
- * description, then badges (kind, category, the first tags) and the primitives the item uses. Plain
+ * description, then the kind icon, badges (category, the first tags) and the primitives the item uses. Plain
  * props so the gallery's client list renders it too; it never runs a shader.
  */
 export interface CatalogueCardItem {
-  readonly kind: "example" | "primitive";
+  readonly kind: CatalogueKind;
   readonly slug: string;
   readonly title: string;
   readonly description: string;
@@ -67,9 +69,9 @@ export function CatalogueCard({ item, eager = false, sizes = DEFAULT_SIZES }: Ca
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-3 px-4 pb-4">
         <p className="line-clamp-2 text-copy-14 text-gray-900">{item.description}</p>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Kind, category and tags">
-          <li>
-            <Badge variant="outline">{item.kind}</Badge>
+        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Kind, category and tags">
+          <li className="mr-0.5 flex">
+            <CatalogueKindIcon kind={item.kind} />
           </li>
           {item.category ? (
             <li>

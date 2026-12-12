@@ -1,5 +1,7 @@
 "use client";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vercel/geistdocs/components/tooltip";
+import { Maximize } from "lucide-react";
 import { useEffect, useState } from "react";
 
 // TGEIST-09: verbatim behaviour of the old app's `ExamplePreview` (embeds the
@@ -47,7 +49,7 @@ export function ExamplePreview({ slug, title, src = `/preview/${slug}` }: Exampl
   }, [slug]);
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black shadow-2xl">
+    <div className="group/preview relative aspect-video w-full overflow-hidden rounded-lg border border-gray-200 bg-black lg:max-h-[var(--preview-height)]">
       <iframe
         allow="fullscreen"
         className="h-full w-full border-0 bg-black"
@@ -62,6 +64,18 @@ export function ExamplePreview({ slug, title, src = `/preview/${slug}` }: Exampl
           </pre>
         </div>
       ) : null}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a
+            aria-label="Open fullscreen"
+            href={src}
+            className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-md bg-black/65 text-white hover:bg-black/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:transition-opacity [@media(hover:hover)]:opacity-0 group-hover/preview:opacity-100 focus-visible:opacity-100"
+          >
+            <Maximize aria-hidden="true" size={16} />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={6}>Open fullscreen</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

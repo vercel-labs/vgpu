@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CatalogueCard } from "@/components/catalogue-card";
+import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
 import type { GalleryItem } from "@/lib/gallery-items";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +35,7 @@ function FilterButton({ active, children, onClick }: { active: boolean; children
     <button
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-3 py-1 text-copy-13 transition-colors",
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-copy-13 transition-colors",
         active
           ? "border-gray-1000 bg-gray-1000 text-background-100"
           : "border-gray-alpha-400 text-gray-900 hover:border-gray-alpha-600 hover:text-gray-1000",
@@ -105,6 +106,9 @@ export function GalleryBrowser({ items }: { items: readonly GalleryItem[] }) {
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kind">
           {KINDS.map((option) => (
             <FilterButton active={kind === option.value} key={option.value} onClick={() => setKind(option.value)}>
+              {option.value === "all" ? null : (
+                <CatalogueKindIcon className={kind === option.value ? "text-current" : undefined} decorative kind={option.value} />
+              )}
               {option.label}
             </FilterButton>
           ))}
