@@ -12,8 +12,8 @@ export const meta = {
     wgsl: 'mis-path-tracer.wgsl',
     passes: ['access.wgsl', 'passes/trace.wgsl', 'passes/accumulate.wgsl'],
     typescript: 'mis-path-tracer.ts',
-    page: ['page.tsx', 'demo/plates.ts', 'demo/picture.ts', 'demo/display.wgsl'],
-    tests: ['gpu.test.ts', 'reference.ts', 'probe.wgsl'],
+    page: ['page.tsx', 'demo/plates.ts', 'demo/picture.ts', 'demo/display.wgsl', 'demo/compare.wgsl'],
+    tests: ['gpu.test.ts', 'integrator.test.ts', 'reference.ts', 'probe.wgsl'],
   },
   sources: [
     {
@@ -45,5 +45,5 @@ export const meta = {
     copied: [],
   },
   frameMs: null,
-  thumb: { warmupFrames: 32 },
+  thumb: { warmupFrames: 16 },
 } as const satisfies PrimitiveItemMeta;

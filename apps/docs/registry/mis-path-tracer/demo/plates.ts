@@ -1,5 +1,6 @@
 import { storage, type Gpu, type StorageBuffer } from 'vgpu';
-import { buildSahBvh } from '../../sah-bvh/sah-bvh';
+import { misMaterialRecord } from '../materials';
+import { buildSahBvh, packSahBvhTriangles } from '../../sah-bvh/sah-bvh';
 type V = [number, number, number];
 export function plates(gpu: Gpu, furnace = false) {
   const points: number[] = [];
@@ -18,8 +19,9 @@ export function plates(gpu: Gpu, furnace = false) {
       ...corner(1, 1),
       ...corner(-1, 1),
     );
-    const n = [0, -s, c, 0];
-    for (let i = 0; i < 2; i++) materials.push(...colour, roughness, emission, emission, emission, 0, ...n, ...n, ...n);
+    const n: V = [0, -s, c];
+    for (let i = 0; i < 2; i++)
+      materials.push(...misMaterialRecord(colour, roughness, n, n, n, [emission, emission, emission]));
   }
   const white: V = [1, 1, 1];
   if (furnace) {
@@ -45,9 +47,9 @@ export function plates(gpu: Gpu, furnace = false) {
     panel([0, -1.6, 0], 12, 10, Math.PI / 2, [0.15, 0.17, 0.2]);
   }
   const ids = Uint32Array.from({ length: points.length / 3 }, (_, i) => i);
-  const tree = buildSahBvh(new Float32Array(points), ids);
-  const triangles = new Float32Array(ids.length * 4);
-  ids.forEach((i) => triangles.set(points.slice(i * 3, i * 3 + 3), 4 * i));
+  const xyz = new Float32Array(points);
+  const tree = buildSahBvh(xyz, ids);
+  const triangles = packSahBvhTriangles(xyz, ids);
   const owned: StorageBuffer[] = [];
   const upload = (data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>) => {
     const b = storage(gpu, data.byteLength, 'read');

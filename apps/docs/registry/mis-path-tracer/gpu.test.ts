@@ -78,7 +78,7 @@ it('matches double precision bounce, pdf, power and survival', async (ctx) => {
     gpu.dispose();
   }
 });
-it('compares four lights at equal samples across independent scrambles', async (ctx) => {
+it('compares four lights at equal proposal counts across independent scrambles', async (ctx) => {
   const gpu = await init().catch((e) => {
     if (process.env.VGPU_DOCKER_TEST) throw e;
     ctx.skip(String(e));
@@ -92,9 +92,9 @@ it('compares four lights at equal samples across independent scrambles', async (
     const stats = [];
     for (const mode of ['light', 'bsdf', 'both'] as const) {
       const runs = [];
-      for (let seed = 0; seed < 12; seed++) {
+      for (let seed = 0; seed < 24; seed++) {
         tr.set({ seed, mode });
-        for (let i = 0; i < 8; i++) frame(gpu, (f) => tr.encode(f));
+        for (let i = 0; i < (mode === 'both' ? 8 : 16); i++) frame(gpu, (f) => tr.encode(f));
         const image = new Float32Array(await tr.output.read());
         expect(image.every(Number.isFinite)).toBe(true);
         runs.push(image);
@@ -102,21 +102,28 @@ it('compares four lights at equal samples across independent scrambles', async (
       let variance = 0,
         mean = 0,
         count = 0;
+      const means = runs.map(() => 0);
       for (let y = 20; y < 48; y++)
         for (let x = 9; x < 87; x++) {
           const j = 4 * (y * width + x);
           const l = runs.map((a) => 0.2126 * a[j]! + 0.7152 * a[j + 1]! + 0.0722 * a[j + 2]!);
+          l.forEach((v, k) => (means[k] = means[k]! + v));
           const avg = l.reduce((a, b) => a + b) / l.length;
           variance += l.reduce((a, b) => a + (b - avg) ** 2, 0) / (l.length - 1);
           mean += avg;
           count++;
         }
-      stats.push({ mode, variance: variance / count, mean: mean / count });
+      const se = Math.sqrt(
+        means.reduce((s, m) => s + ((m - mean) / count) ** 2, 0) / (runs.length * (runs.length - 1)),
+      );
+      stats.push({ mode, variance: variance / count, mean: mean / count, se });
     }
     process.stdout.write(JSON.stringify(stats) + '\n');
     expect(stats[2]!.variance).toBeLessThan(stats[1]!.variance);
     expect(stats[2]!.variance).toBeLessThan(stats[0]!.variance);
     expect(stats[2]!.mean).toBeGreaterThan(0);
+    for (const a of stats)
+      for (const b of stats) expect(Math.abs(a.mean - b.mean)).toBeLessThan(4 * Math.hypot(a.se, b.se));
     tr.dispose();
     scene.dispose();
   } finally {

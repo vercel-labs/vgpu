@@ -1,36 +1,38 @@
 # mis-path-tracer
 
-Trace a triangle scene one sample at a time, blending light and surface sampling to reduce noise.
-The weights follow [Veach (1997)](https://graphics.stanford.edu/papers/veach_thesis/).
+Trace one camera sample per frame and combine light and surface samples using [Veach (1997)](https://graphics.stanford.edu/papers/veach_thesis/).
+On four plates at 16 proposals per vertex, luminance variance was 0.034 light (16 spp), 0.232 BSDF (16), 0.023 both (8 pairs).
 
 ## Use
+`access.wgsl` reads `materials` by name. The trace pass also imports `sah-bvh/access.wgsl`, which reads `nodes`, `order`, `triangles`; edit adapters and entry bindings together.
 ```wgsl
-// In access.wgsl, adapt this function to your material storage.
+// In access.wgsl, not the entry:
 export fn misMaterial(id: u32) -> MisMaterial { return materials[id]; }
 ```
 ```ts
+import { buildSahBvh, packSahBvhTriangles } from '../sah-bvh/sah-bvh';
+import { misMaterialRecord } from './materials';
 import { createMisPathTracer } from './mis-path-tracer';
-const tracer = await createMisPathTracer(gpu, { size: [1280, 720], nodes, order, triangles, materials, lights: 2 });
-frame(gpu, f => tracer.encode(f));
+const { nodes, order } = buildSahBvh(positions, indices);
+const triangles = packSahBvhTriangles(positions, indices); // 48 bytes each
+const materials = new Float32Array(order.length * 20); // 80 bytes: colour + roughness, emission, three padded normals
+faces.forEach(({ colour, roughness, a, b, c, emission }, id) => materials.set(misMaterialRecord(colour, roughness, a, b, c, emission), 20 * id));
+const upload = data => { const b = storage(gpu, data.byteLength, 'read'); b.write(data); return b; };
+const tr = await createMisPathTracer(gpu, { size: [1280,720], nodes: upload(nodes), order: upload(order), triangles: upload(triangles), materials: upload(materials), lights: 2 });
+frame(gpu, f => { tr.encode(f); display.set({ mean: tr.output, display: { width: 1280, encode: 1 } }); f.pass(output, display); }); // demo/display.wgsl
 ```
 ## Options
 | Name | Default | What it changes |
 | --- | --- | --- |
-| eye, look | [0,0,4], [0,0,0] | Camera position and target, Y up. |
-| fov | 45 | Vertical field of view in degrees, 1 to 175. |
-| bounces | 5 | Maximum scattering events, 1 to 16. |
-| mode | both | Combine both methods, or isolate `light` or `bsdf`. |
-| seed | 0 | Unsigned 32-bit scramble seed. |
+| eye, look, fov | [0,0,4], [0,0,0], 45 | Position, target and vertical degrees (1–175), Y up. |
+| bounces, roulette | 5, true | Stop after 1–16 scatters; randomly shorten paths from scatter three. |
+| mode, seed | both, 0 | `light`, `bsdf` or `both`, and a u32 scramble seed. |
 ## Resize and cleanup
-```ts
-tracer.resize([width, height]); // bind tracer.output again
-tracer.dispose();
-```
+`tr.resize([width,height])` replaces `tr.output`; rebind it. Call `tr.dispose()` when done.
 ## Keep in mind
-- Put the light triangles first and give their count in `lights`; emission is two-sided.
-- Use the hierarchy's triangle layout and one material per original triangle, with three padded normals.
-- Zero roughness means diffuse; 0.05 to 1 means metal with colour as normal-incidence reflectance.
-- Encode once per submitted frame and call `reset()` after editing buffers or cancelling a frame.
-- Read linear RGB from `tracer.output`; the two passes use 32 bytes per pixel plus your scene.
+- Put two-sided emitters first: `lights` is fixed at creation; each triangle is equally likely regardless of area.
+- Roughness 0 is diffuse, 0.05–1 is single-scatter metal; near normal incidence a white metal loses about 1%, 18% and two thirds at 0.3, 0.6 and 1. See `multiscatter-energy-compensation` for the remedy.
+- Encode once per submitted frame; call `reset()` after editing buffers or cancelling a frame.
+- Output is linear `vec4f`; the two compute passes use 32 bytes per pixel plus your scene.
 ## Check
 `pnpm exec vitest run apps/docs/registry/mis-path-tracer`
