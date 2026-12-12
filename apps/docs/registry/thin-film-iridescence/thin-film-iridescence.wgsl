@@ -31,12 +31,19 @@ export fn thinFilmComplexDiv(a: vec2f, b: vec2f) -> vec2f {
   return vec2f(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / dot(b, b);
 }
 
-// The principal square root of a complex number.
+// The principal square root of a complex number. The larger of the two parts comes from a sum that does
+// not cancel, the other from y / (2 larger), so neither loses digits near the real axis.
 export fn thinFilmComplexSqrt(z: vec2f) -> vec2f {
   let r = length(z);
-  let re = sqrt(max(0.5 * (r + z.x), 0.0));
-  let im = sqrt(max(0.5 * (r - z.x), 0.0));
-  return vec2f(re, select(im, -im, z.y < 0.0));
+  if (r == 0.0) {
+    return vec2f(0.0);
+  }
+  if (z.x >= 0.0) {
+    let re = sqrt(0.5 * (r + z.x));
+    return vec2f(re, z.y / (2.0 * re));
+  }
+  let im = select(1.0, -1.0, z.y < 0.0) * sqrt(0.5 * (r - z.x));
+  return vec2f(z.y / (2.0 * im), im);
 }
 
 // The base index at a wavelength: linear between the values at 450 (b), 550 (g) and 650 nm (r), held
