@@ -12,6 +12,7 @@ export const registryPrimitiveSlugs = [
   'pcg-hash',
   'pyramid-bloom',
   'raymarched-cloud-layer',
+  'simplex-noise',
   'sky-view-lut',
 ] as const;
 
@@ -34,5 +35,6 @@ export const primitivePageLoaders = {
   'pcg-hash': () => import('../registry/pcg-hash/page'),
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
+  'simplex-noise': () => import('../registry/simplex-noise/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
