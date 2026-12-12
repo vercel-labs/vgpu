@@ -26,16 +26,16 @@ primitive is implemented here.
 
 ## Summary
 
-80 candidates, beside the 7 primitives already on `canary`.
+88 candidates, beside the 7 primitives already on `canary`.
 
 | Verdict | Count | Where |
 | --- | --- | --- |
-| `clear` | 56 | in the waves |
+| `clear` | 63 | in the waves |
 | `clear with attribution` | 5 | in the waves |
-| `avoid` | 8 | [own table](#not-to-be-proposed-again-without-new-evidence) |
+| `avoid` | 9 | [own table](#not-to-be-proposed-again-without-new-evidence) |
 | `unsure` | 11 | [own table](#not-to-be-proposed-again-without-new-evidence) |
 
-45 of the 61 cleared candidates have a source that was opened during this screening. The other 16
+51 of the 68 cleared candidates have a source that was opened during this screening. The other 17
 are marked **(source not opened)**: their patent and licence screening is done, but the link to the
 paper could not be opened here (a download over the size limit, a host that did not resolve, a page
 that rendered empty or refused the request). They are placed in waves 5 and 6, and the brief of each
@@ -43,7 +43,9 @@ one must start by opening its source.
 
 The cleared candidates form six waves. Wave 1 is the foundations (hashing, noise, sampling, the GGX
 terms, ray intersections); wave 2 is lighting, materials and the sky; wave 3 is ray tracing,
-distance fields and 2D light with text.
+distance fields and 2D light with text. The vegetation family (grass) was screened later the same
+day; its first two primitives are [proposed apart from the waves](#vegetation-what-to-build-first),
+since they need only `pcg-hash` and `improved-perlin-noise` from wave 1.
 
 ## How the screening was done
 
@@ -61,7 +63,8 @@ distance fields and 2D light with text.
   the primitive is written from the description.
 - **Names.** Product names and marks of other companies are not used as an item's name; the slug is
   named after the technique.
-- **Budget.** About 200 web requests out of the 300 allowed.
+- **Budget.** About 200 web requests out of the 300 allowed, and about 45 more for the vegetation
+  family.
 
 ## The candidates
 
@@ -198,6 +201,22 @@ The four water primitives on `canary` cover the rest of this family.
 | `cdlod-terrain` | Distance-based level of detail for height maps over a quadtree, with smooth morphing. **(source not opened)** | Strugar, Continuous Distance-Dependent Level of Detail for Rendering Heightmaps, JGT 14(4), 2009 | TS quadtree selection; WGSL `cdlodMorph` | none | M | clear |
 | `virtual-pipe-erosion` | Rain, rivers and erosion on a height map, simulated live on the GPU. **(source not opened)** | Mei, Decaudin, Hu, Fast Hydraulic Erosion Simulation and Visualization on GPU, Pacific Graphics 2007 (archive page blocked automated requests) | passes: water, flux, velocity, erosion, transport; TS `createVirtualPipeErosion` | none | M | clear |
 
+### Vegetation
+
+| Slug | Gives | Source | Exports | Uses | Size | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| `bezier-blade-grass` | Every blade of grass as its own curved geometry, placed on any mesh or height field by a compute pass, bent by gravity, wind and spheres that push it, culled by orientation, frustum and distance, and drawn indirectly. | Jahrmann, Wimmer, [Responsive Real-Time Grass Rendering for General 3D Scenes](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/JAHRMANN-2017-RRTG-draft.pdf), I3D 2017 | WGSL `bezierBladePoint`, `bezierBladeTangent`, `bezierBladeValidate` (above ground, middle point from the tip, length kept), `bezierBladeForces`, `bezierBladeShadingNormal`, `bezierBladeRootOcclusion`; passes: place, simulate, cull into indirect arguments; TS `createBezierBladeGrass(gpu, { maxBlades, surface })` | `pcg-hash`, `improved-perlin-noise` | L | clear |
+| `stochastic-density-lod` | Fewer instances with distance without popping: each instance gets a hashed threshold and is kept, faded or dropped by comparing it with the distance. | Santodomingo, Waskey, Dent (Microsoft), [US7158135B2](https://patents.google.com/patent/US20050156928A1/en), "Efficient scenery object rendering", priority 2002; the distance test of Jahrmann, Wimmer 2017 (above) | WGSL `stochasticDensityKeep(id, distance, near, far) -> f32` (0 dropped, 1 kept, fade between) | `pcg-hash` | S | clear |
+| `tiled-blade-lod` | Grass over a whole terrain in square tiles around the camera; farther rings are twice as large with the same number of blades, and near tiles thin out at the seam. **(source not opened)** | Wohllaib, talk on procedural grass, GDC 2021 Advanced Graphics Summit, [GDC Vault](https://gdcvault.com/play/1027033/Advanced-Graphics-Summit-Procedural-Grass) (abstract read; the video was not watched) | TS tile ring selection; passes: per-tile blade generation into `bezier-blade-grass` buffers | `bezier-blade-grass`, `stochastic-density-lod` | M | clear |
+| `length-preserving-wind-bend` | Wind on any plant mesh in the vertex shader: a whole-plant bend along the wind that keeps each vertex's distance from the root, plus small leaf and edge flutter from summed triangle waves. | Sousa, Vegetation procedural animation and shading, [GPU Gems 3, chapter 16](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis), 2008 | WGSL `windBendMain(position, wind, bendScale) -> vec3f`, `windDetailFlutter(...)`, `windTriangleWave`, `windSmoothCurve` | `improved-perlin-noise` (an optional wind field) | S | clear |
+| `thickness-translucency` | Light through thin leaves, blades, ears and wax from behind, from a local thickness value and four parameters (distortion, power, scale, ambient). | Barré-Brisebois, Bouchard, [Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look](https://colinbarrebrisebois.com/wp-content/uploads/2022/06/gdc2011-approximatingtranslucency-1.pdf), GDC 2011 | WGSL `thicknessTranslucency(normal, toLight, toEye, thickness, params) -> f32`, struct `ThicknessTranslucencyParams` | none | S | clear |
+| `concentric-shells` | Short grass, moss, lawn at a distance, and fur, as stacked semi-transparent shells offset along the normal and sampling a volume of strands. | Lengyel, Praun, Finkelstein, Hoppe, [Real-Time Fur over Arbitrary Surfaces](https://people.csail.mit.edu/ericchan/bib/pdf/p227-lengyel.pdf), I3D 2001 | WGSL `shellOffset(position, normal, layer, count)`, `shellCoverage(...)`; passes: strand volume bake; TS `createConcentricShells(gpu, { layers })` | `pcg-hash` | M | clear |
+| `crossed-quad-grass` | The cheapest grass: three crossed alpha-tested quads per clump, only the upper vertices moved by the wind. | Pelzer, [Rendering Countless Blades of Waving Grass](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass), GPU Gems, 2004 | WGSL `crossedQuadVertex(...)`; TS clump mesh builder | `length-preserving-wind-bend` | S | clear |
+
+Grass that parts around a player by moving blades along a ripple animation image is not cleared
+([table](#not-to-be-proposed-again-without-new-evidence)); `bezier-blade-grass` reacts to spheres
+instead.
+
 ### Particles and simulation
 
 | Slug | Gives | Source | Exports | Uses | Size | Verdict |
@@ -299,6 +318,13 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `msdf-text` | None found (Chlumský, multi-channel distance fields). | The generator is MIT ([repository](https://github.com/Chlumsky/msdfgen)); atlases are made offline with it, and its notice comes along only if its code is ported into the helpers. | none | clear |
 | `quadratic-glyph-coverage` | US10373352 (Terathon; Lengyel): its author dedicated it to the public domain on 2026-03-17 by filing a terminal disclaimer (form SB/43), [author's note](https://terathon.com/blog/decade-slug.html). | Reference shaders MIT (same note): keep the notice if copied. | Not named after the author's commercial library. | clear |
 | `loop-blinn-curves` | [US7564459B2](https://patents.google.com/patent/US7564459B2/en) (Microsoft; Loop, Blinn), expired 2026-03-25 (seen through search); the surface patent US7466314B2 expired in 2025. | None. | none | clear |
+| `bezier-blade-grass` | None found (Jahrmann, Wimmer, TU Wien, grass blades as Bézier curves, compute shader, indirect draw; and grass-blade rendering patents of Sony Interactive Entertainment, Nvidia, Unity, Epic and Microsoft). Tencent's [US10839587B2](https://patents.google.com/patent/US10839587B2/en) moves grass along a ripple animation image (see `ripple-image-grass-interaction`); this item's sphere displacement and force map are the paper's own and use no ripple image. | None if written from the paper. The authors' demo is BSD-3-Clause ([repository](https://github.com/klejah/ResponsiveGrassDemo)): keep its notice if any of its code (the length correction, for example) is ported. | none | clear (no ripple-image interaction) |
+| `stochastic-density-lod` | [US7158135B2](https://patents.google.com/patent/US20050156928A1/en) (Microsoft; pseudo-random per-object LOD thresholds compared with a tile's distance, fading by opacity), expired 2022-07-23 (fee related). | None. | none | clear |
+| `tiled-blade-lod` | None found (Wohllaib, Sucker Punch Productions, Sony Interactive Entertainment, procedural grass blades, tiles). Distance thinning by threshold is the expired US7158135B2 above. | None; the talk's slides were not read and nothing is copied from it. | Not named after the game the talk is about. | clear |
+| `length-preserving-wind-bend` | None found (Sousa, Crytek, vegetation bending, wind). | None; the chapter's listings carry no licence, so the item is written from the formulas. | Not named after the game the chapter is about. | clear |
+| `thickness-translucency` | None found on local-thickness translucency (Barré-Brisebois, Bouchard, Electronic Arts, inverted-normal ambient occlusion as thickness). Barré-Brisebois's later patents (US10970913, US11620786) claim texture-space ray tracing of translucent objects, a different method. | None; the thickness is baked by the user or computed by the item. | none | clear |
+| `concentric-shells` | [US6940508B2](https://patents.google.com/patent/US6940508B2/en) (Microsoft; Lengyel, concentric shells claimed), expired 2021-09-12, and its continuation [US7233337B2](https://patents.google.com/patent/US7233337B2/en), expired 2021-06-21. Intel's WO2016045016A1 (shell maps sampled from bent strands for avatars) was found and its status not checked: implement the paper's shells only. | None. | none | clear (the 2001 shells only) |
+| `crossed-quad-grass` | Not searched separately (2002 effect, 2004 publication). | None; the chapter's listings are © Nvidia with all rights reserved, so the item is written from the description. | none | clear |
 
 ## Not to be proposed again without new evidence
 
@@ -325,6 +351,7 @@ expires or a person with legal training clears it.
 | `hierarchical-screen-space-reflections` | unsure | Electronic Arts' US10796474 (Uludag, "rendering reflections", filed 2018) and related grants; whether the claims cover a depth-pyramid march alone was not established. |
 | `variance-clipping-taa` | unsure | Nvidia's US20180343436A1 / US10116916 claims variance clipping in temporal AA; its status was not checked. `temporal-reprojection-aa` uses the min/max clamp instead. |
 | `conservative-morphological-aa` | unsure | Intel's US20150093026A1 and US20190236758A1; status not checked. |
+| `ripple-image-grass-interaction` | avoid | [US10839587B2](https://patents.google.com/patent/US10839587B2/en), Tencent, priority 2016-04-06, active, anticipated expiry 2037-04-06: an interaction area, a water-wave animation image generated for it, objects such as grass moved to the position of a ripple in that image. The claims were read only as summarised on the page. |
 | `prague-sky-model` | unsure | Code Apache-2.0, but the 2.2 GB dataset was first shared without a licence; a later re-upload marked Apache-2.0 could not be tied to the authors. |
 
 ## What a primitive must ship
@@ -505,6 +532,32 @@ sources still to open. `boids` and `sph-fluid` freeze on `spatial-hash-grid`, an
   `parallel-split-shadow-maps` over `variance-shadow-maps`, grounded by `scalable-ambient-obscurance`,
   with `motion-blur-reconstruction` on a moving camera. No model beyond the example's own.
 
+### Vegetation: what to build first
+
+Two primitives, built at once as soon as `pcg-hash` and `improved-perlin-noise` (wave 1) have frozen
+exports. Neither depends on the other.
+
+| Slug | Source | Verdict | Exports | Uses |
+| --- | --- | --- | --- | --- |
+| `bezier-blade-grass` | Jahrmann, Wimmer 2017 | clear (no ripple-image interaction) | WGSL blade curve, validation, forces, shading normal and root occlusion; passes place, simulate, cull; TS `createBezierBladeGrass` | `pcg-hash` (placement, per-blade variation), `improved-perlin-noise` (the wind field) |
+| `thickness-translucency` | Barré-Brisebois, Bouchard 2011 | clear | WGSL `thicknessTranslucency`, `ThicknessTranslucencyParams` | none |
+
+Why these two: `bezier-blade-grass` is the technique the brief asked about end to end (geometry,
+placement, wind, culling, level of detail by distance), its source is open and fully read, and it
+gives the registry its first compute-to-indirect-draw primitive. `thickness-translucency` is what
+makes grass read as grass when the sun is behind it, costs a few lines of WGSL, and serves leaves,
+ears and wax as well. `stochastic-density-lod` (S) can join them if the distance test of
+`bezier-blade-grass` should be shared with other instanced items; `tiled-blade-lod` waits until its
+talk has been watched.
+
+Example:
+
+- **Wind meadow**: rolling hills from `improved-perlin-noise` covered by about a million blades of
+  `bezier-blade-grass`, a wind field from the same noise sweeping across in gusts, the low sun of
+  `sky-view-lut` behind the grass lighting it through `thickness-translucency`, and a ball the pointer
+  rolls through the field that the blades bend around. Panels show the raw blade curves, the culling
+  counts per test and the translucency term alone. No model.
+
 ## Adding ten primitives at once without conflicts
 
 Today a new primitive edits three shared files besides its own folder:
@@ -530,13 +583,13 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
    The few assertions about a particular item (`usedBy` of `sky-view-lut`) move to that item's test.
 5. **Categories once, before wave 1.** The families above need categories that `itemCategories` does
    not have yet. Proposed additions: `utility`, `raytracing`, `lighting`, `shading`, `terrain`,
-   `simulation`, `text` (beside `water`, `sky`, `post`, `noise`, `geometry`, `input`).
+   `simulation`, `text`, `vegetation` (beside `water`, `sky`, `post`, `noise`, `geometry`, `input`).
 6. **A scaffold.** `pnpm registry:new <slug> --category <c>` writes the folder with an empty
    `meta.ts` (including `screening`), README shape, test and thumbnail stubs, so lanes start alike.
 
 ## What is still open
 
-- The 16 sources marked **(source not opened)** must be opened at the start of their brief; a source
+- The 17 sources marked **(source not opened)** must be opened at the start of their brief; a source
   that does not say what this roadmap assumes moves its row to `unsure`.
 - The five verdicts this screening is least sure of:
   1. `temporal-reprojection-aa`: temporal anti-aliasing is crowded with refinement patents; the
@@ -550,6 +603,12 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
   5. `ltc-area-lights`: no patent found in one search, while the authors' employer at the time files
      rendering patents; the tables' licence is clear.
 - Patents not searched for these rows: `ggx-vndf-sampling`, `cdlod-terrain`, `cellular-noise`, `improved-perlin-noise`, and the rows published before 2004 (a United States patent must be filed within a year of publication, so any would have expired, term adjustments aside). Search them again before their brief.
+- Vegetation: grass patents from companies in China (where many game-rendering patents are filed)
+  were searched only in English and only one was found (`ripple-image-grass-interaction`); a search in
+  Chinese was not done. The claims of US10839587B2 were not read in full, so whether the force map of
+  `bezier-blade-grass` stays outside them rests on the abstract. The talk behind `tiled-blade-lod` was
+  not watched, and the Boulanger, Pattanaik, Bouatouch density scheme (IEEE CG&A 2009) could not be
+  opened (the archive blocked automated requests).
 - Not searched: jurisdictions other than the United States beyond what turned up incidentally, and
   claims in full (claims were read only as summarised on the patent pages).
 - The WGSL convention for functions the caller provides (point 2 of
