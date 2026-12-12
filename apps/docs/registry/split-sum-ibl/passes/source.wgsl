@@ -1,6 +1,6 @@
 // The first pass of `split-sum-ibl`'s prefilter: resamples the caller's equirectangular environment into
-// level 0 of the item's own source texture (bilinear, wrapping in u), which the next passes reduce to a
-// mip chain for filtered importance sampling.
+// the item's base texture (one mip level; bilinear, wrapping in u), from which the next passes build the
+// source mip chain for filtered importance sampling.
 @group(0) @binding(0) var environment: texture_2d<f32>;
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;

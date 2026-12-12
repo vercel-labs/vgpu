@@ -6,11 +6,13 @@
  * `createSplitSumIbl(gpu, options)` owns three textures:
  *
  *   dfg          dfgSize x dfgSize rgba16float, (A, B) in rg over (nv, roughness); baked by the first encode
- *   source       size x size/2 rgba16float with a full mip chain: the caller's environment, resampled
+ *   base         size x size/2 rgba16float, one mip: the caller's environment, resampled
+ *   source       size x size/2 rgba16float with a full mip chain, each level the box mean of `base`
  *   prefiltered  size x size/2 rgba16float, `levels` mips; level k is roughness k / (levels - 1)
  *
- * `encode(frame, environment)` adds one compute pass: the DFG table the first time, then the resample, the
- * source mip chain and one dispatch per prefiltered level. It never submits, presents or reads the clock.
+ * `encode(frame, environment)` adds one compute pass: the DFG table the first time, then the resample, one
+ * dispatch per source level (each reading `base`) and one per prefiltered level. It never submits,
+ * presents or reads the clock.
  *
  * The CPU twins follow the contract: `splitSumDfgCpu` is the same visible-normal estimator as the shader
  * (with the GGX twins of ggx-microfacet-brdf and ggx-vndf-sampling); `splitSumDfgQuadratureCpu` is an
@@ -233,6 +235,7 @@ export async function createSplitSumIbl(gpu: Gpu, options: SplitSumIblOptions = 
   const clamped = sampler(gpu, { minFilter: 'linear', magFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const usage = ['texture_binding', 'storage_binding', 'copy_src'] as const;
   let dfg: Texture;
+  let base: Texture;
   let source: Texture;
   let prefiltered: Texture;
   let dfgPass: Compute;
@@ -241,6 +244,7 @@ export async function createSplitSumIbl(gpu: Gpu, options: SplitSumIblOptions = 
   const prefilterPasses: Compute[] = [];
   try {
     dfg = own(textures, texture(gpu, { kind: '2d', size: [dfgSize, dfgSize], format: 'rgba16float', usage: [...usage], label: `${label}-dfg` }));
+    base = own(textures, texture(gpu, { kind: '2d', size: [size, size / 2], format: 'rgba16float', usage: [...usage], label: `${label}-base` }));
     source = own(
       textures,
       texture(gpu, { kind: '2d', size: [size, size / 2], format: 'rgba16float', mipLevelCount: sourceLevels, usage: [...usage], label: `${label}-source` }),
@@ -251,10 +255,17 @@ export async function createSplitSumIbl(gpu: Gpu, options: SplitSumIblOptions = 
     );
     const mip = (t: Texture, level: number) => t.createView({ baseMipLevel: level, mipLevelCount: 1 });
     dfgPass = own(kernels, compute(gpu, dfgShader, { label: `${label}-dfg`, set: { table: { sampleCount: dfgSamples, _pad0: 0, _pad1: 0, _pad2: 0 }, dfg } }));
-    sourcePass = own(kernels, compute(gpu, sourceShader, { label: `${label}-source`, set: { linearSampler: linear, destination: mip(source, 0) } }));
-    for (let k = 0; k + 1 < sourceLevels; k++) {
+    // Storage views select one mip; sampled bindings always take whole textures (compatibility mode).
+    sourcePass = own(kernels, compute(gpu, sourceShader, { label: `${label}-source`, set: { linearSampler: linear, destination: base } }));
+    for (let k = 0; k < sourceLevels; k++) {
       downsamplePasses.push(
-        own(kernels, compute(gpu, downsampleShader, { label: `${label}-downsample-${k}`, set: { source: mip(source, k), destination: mip(source, k + 1) } })),
+        own(
+          kernels,
+          compute(gpu, downsampleShader, {
+            label: `${label}-downsample-${k}`,
+            set: { downsample: { scale: 2 ** k, _pad0: 0, _pad1: 0, _pad2: 0 }, base, destination: mip(source, k) },
+          }),
+        ),
       );
     }
     for (let k = 0; k < levels; k++) {
@@ -306,7 +317,7 @@ export async function createSplitSumIbl(gpu: Gpu, options: SplitSumIblOptions = 
       frame.computePass({ label }, (pass) => {
         if (bakeDfg) pass.dispatch(dfgPass!, ...groups(dfgSize, dfgSize));
         pass.dispatch(sourcePass!, ...groups(size, size / 2));
-        downsamplePasses.forEach((kernel, k) => pass.dispatch(kernel, ...groups(Math.max(1, size >> (k + 1)), Math.max(1, size >> (k + 2)))));
+        downsamplePasses.forEach((kernel, k) => pass.dispatch(kernel, ...groups(Math.max(1, size >> k), Math.max(1, size >> (k + 1)))));
         prefilterPasses.forEach((kernel, k) => pass.dispatch(kernel, ...groups(Math.max(1, size >> k), Math.max(1, size >> (k + 1)))));
       });
       dfgBaked = true;
