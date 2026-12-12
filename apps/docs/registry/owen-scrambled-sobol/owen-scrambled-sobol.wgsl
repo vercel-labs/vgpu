@@ -32,7 +32,7 @@
 //   IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 import { pcgHash, pcgHashToUnit } from "../pcg-hash/pcg-hash.wgsl";
 
-const SOBOL_OWEN_DIRECTIONS = array<u32, 96>(
+var<private> SOBOL_OWEN_DIRECTIONS: array<u32, 96> = array<u32, 96>(
   // dimension 1 (Joe-Kuo d = 2)
   0x80000000u, 0xc0000000u, 0xa0000000u, 0xf0000000u, 0x88000000u, 0xcc000000u, 0xaa000000u, 0xff000000u,
   0x80800000u, 0xc0c00000u, 0xa0a00000u, 0xf0f00000u, 0x88880000u, 0xcccc0000u, 0xaaaa0000u, 0xffff0000u,
@@ -66,18 +66,18 @@ export fn sobolOwenScramble(value: u32, seed: u32) -> u32 {
 }
 
 // The unscrambled Sobol value of `index` in dimension 0..3, as 32 bits (natural order, not Gray code).
+// Larger dimensions clamp to 3: use sobolOwenBits for any dimension.
 export fn sobolOwenSobol(index: u32, dimension: u32) -> u32 {
   if (dimension == 0u) {
     return reverseBits(index);
   }
-  var table = SOBOL_OWEN_DIRECTIONS;
   let base = (min(dimension, 3u) - 1u) * 32u;
   var x = 0u;
   var bits = index;
   var j = 0u;
   loop {
     if (bits == 0u) { break; }
-    if ((bits & 1u) == 1u) { x ^= table[base + j]; }
+    if ((bits & 1u) == 1u) { x ^= SOBOL_OWEN_DIRECTIONS[base + j]; }
     bits >>= 1u;
     j += 1u;
   }

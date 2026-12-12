@@ -66,7 +66,7 @@ export function sobolOwenScrambleCpu(value: number, seed: number): number {
   return reverseBits(sobolOwenLaineKarrasCpu(reverseBits(value), seed));
 }
 
-/** `sobolOwenSobol(index, dimension)`: the unscrambled value, dimension 0..3. */
+/** `sobolOwenSobol(index, dimension)`: the unscrambled value, dimension 0..3; larger dimensions clamp to 3. */
 export function sobolOwenSobolCpu(index: number, dimension: number): number {
   if (dimension === 0) return reverseBits(index);
   const V = SOBOL_OWEN_DIRECTIONS[Math.min(dimension, 3) - 1]!;

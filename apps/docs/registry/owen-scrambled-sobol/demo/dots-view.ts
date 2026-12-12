@@ -48,6 +48,8 @@ export async function createDotsView(gpu: Gpu, output: Target | Surface): Promis
       dots.dispose();
       fill.dispose();
       releaseTarget(picture);
+      // The public StorageBuffer type has no destroy; the buffers implement it (as release-target does for targets).
+      for (const buffer of [points, random]) (buffer as { destroy?: () => void }).destroy?.();
     },
   };
 }
