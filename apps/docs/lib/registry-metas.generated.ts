@@ -9,6 +9,7 @@ import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
@@ -24,6 +25,7 @@ export const registryPrimitiveMetas = {
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
+  'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
   'pyramid-bloom': pyramidBloomMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
