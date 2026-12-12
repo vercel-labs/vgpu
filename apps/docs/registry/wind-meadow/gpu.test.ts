@@ -1,8 +1,12 @@
 import { it, expect } from 'vitest';
 import { init, frame, target } from 'vgpu/node';
+import { meta } from './meta';
 import { createWindMeadow } from './wind-meadow';
 it('renders finite HDR and identical pixels from the same seed and steps', async (ctx) => {
-  const gpu = await init().catch(() => undefined);
+  const gpu = await init({ requiredLimits: meta.thumb.requiredLimits }).catch((error) => {
+    if (process.env.VGPU_VALIDATE === 'require') throw error;
+    return undefined;
+  });
   if (!gpu) return ctx.skip('No native adapter');
   try {
     const output = target(gpu, { size: [192, 108], format: 'rgba8unorm' });

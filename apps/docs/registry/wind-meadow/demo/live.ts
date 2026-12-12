@@ -1,5 +1,6 @@
 import GUI from 'lil-gui';
 import { clock, frame, init, surface, frameLoop, type Gpu } from 'vgpu';
+import { meta } from '../meta';
 import { createWindMeadow, initialView, meadowCamera } from '../wind-meadow';
 
 export function mountMeadow(canvas: HTMLCanvasElement) {
@@ -16,7 +17,7 @@ export function mountMeadow(canvas: HTMLCanvasElement) {
     gpu?.dispose();
   }
   async function start() {
-    const device = await init();
+    const device = await init({ requiredLimits: meta.thumb.requiredLimits });
     if (disposed) {
       device.dispose();
       return;

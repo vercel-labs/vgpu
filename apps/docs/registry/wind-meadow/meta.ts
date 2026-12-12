@@ -6,6 +6,7 @@ export const meta = {
   category: 'terrain',
   description: 'Watch gusts cross a field of backlit grass at low sun, or lower the camera to blade height.',
   uses: ['sky-view-lut', 'bezier-blade-grass', 'thickness-translucency', 'oklab-color', 'improved-perlin-noise'],
+  thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   dependencies: ['vgpu'],
   files: {
     wgsl: 'wind-meadow.wgsl',
