@@ -3,6 +3,7 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
@@ -15,6 +16,7 @@ import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'bokeh-gather-dof': bokehGatherDofMeta,
   'fft-ocean': fftOceanMeta,
   'gerstner-waves': gerstnerWavesMeta,
