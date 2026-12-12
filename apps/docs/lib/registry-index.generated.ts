@@ -4,13 +4,17 @@ import type { ExampleComponentLoader } from './example-components';
 
 /** The registry primitives, by folder name. */
 export const registryPrimitiveSlugs = [
+  'aerial-perspective-volume',
   'blelloch-scan',
   'charlie-sheen',
   'curl-noise',
   'fft-ocean',
+  'filmic-tone-curves',
+  'froxel-volumetric-fog',
   'gerstner-waves',
   'ggx-microfacet-brdf',
   'ggx-vndf-sampling',
+  'hosek-wilkie-sky',
   'improved-perlin-noise',
   'jacobian-foam',
   'ltc-area-lights',
@@ -40,13 +44,17 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 
 /** The `page.tsx` of each primitive. A primitive without one fails the `satisfies`. */
 export const primitivePageLoaders = {
+  'aerial-perspective-volume': () => import('../registry/aerial-perspective-volume/page'),
   'blelloch-scan': () => import('../registry/blelloch-scan/page'),
   'charlie-sheen': () => import('../registry/charlie-sheen/page'),
   'curl-noise': () => import('../registry/curl-noise/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
+  'filmic-tone-curves': () => import('../registry/filmic-tone-curves/page'),
+  'froxel-volumetric-fog': () => import('../registry/froxel-volumetric-fog/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
   'ggx-microfacet-brdf': () => import('../registry/ggx-microfacet-brdf/page'),
   'ggx-vndf-sampling': () => import('../registry/ggx-vndf-sampling/page'),
+  'hosek-wilkie-sky': () => import('../registry/hosek-wilkie-sky/page'),
   'improved-perlin-noise': () => import('../registry/improved-perlin-noise/page'),
   'jacobian-foam': () => import('../registry/jacobian-foam/page'),
   'ltc-area-lights': () => import('../registry/ltc-area-lights/page'),

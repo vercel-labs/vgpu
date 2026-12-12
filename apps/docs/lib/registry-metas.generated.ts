@@ -3,13 +3,17 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
+import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
+import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
+import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
@@ -30,13 +34,17 @@ import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescen
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'blelloch-scan': blellochScanMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,
+  'filmic-tone-curves': filmicToneCurvesMeta,
+  'froxel-volumetric-fog': froxelVolumetricFogMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
+  'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
