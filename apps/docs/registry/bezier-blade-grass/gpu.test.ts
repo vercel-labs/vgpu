@@ -1,10 +1,14 @@
 import { it, expect } from 'vitest';
+import { meta } from './meta';
 import probe from './probe.wgsl';
 import { init, frame, target, compute, storage } from 'vgpu/node';
 import { createGrassView } from './demo/view';
 import * as ref from './reference';
 it('preserves length and rejects invalid input before changing wind', async (ctx) => {
-  const gpu = await init().catch(() => undefined);
+  const gpu = await init({ requiredLimits: meta.thumb.requiredLimits }).catch((error) => {
+    if (process.env.VGPU_VALIDATE === 'require') throw error;
+    return undefined;
+  });
   if (!gpu) return ctx.skip('No native adapter');
   try {
     const output = target(gpu, { size: [320, 180], format: 'rgba8unorm' });

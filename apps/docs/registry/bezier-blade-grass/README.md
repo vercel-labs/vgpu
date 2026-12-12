@@ -6,6 +6,7 @@ Each blade follows a quadratic curve as in [Jahrmann and Wimmer (2017)](https://
 ## Use
 ```ts
 import { createBezierBladeGrass } from './bezier-blade-grass';
+const gpu = await init({ requiredLimits: { maxStorageBuffersInVertexStage: 2 } });
 const grass = await createBezierBladeGrass(gpu, { maxBlades: 200000, surface: new Float32Array(4) });
 frameLoop(gpu, (frame) => {
   grass.set({ camera }); // eye: [x,y,z], viewProjection: column-major Float32Array(16)
