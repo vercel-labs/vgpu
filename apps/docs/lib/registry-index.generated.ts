@@ -6,6 +6,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const registryPrimitiveSlugs = [
   'fft-ocean',
   'gerstner-waves',
+  'improved-perlin-noise',
   'jacobian-foam',
   'microfacet-water',
   'pcg-hash',
@@ -27,6 +28,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 export const primitivePageLoaders = {
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
+  'improved-perlin-noise': () => import('../registry/improved-perlin-noise/page'),
   'jacobian-foam': () => import('../registry/jacobian-foam/page'),
   'microfacet-water': () => import('../registry/microfacet-water/page'),
   'pcg-hash': () => import('../registry/pcg-hash/page'),
