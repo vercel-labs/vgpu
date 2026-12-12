@@ -29,9 +29,9 @@ clouds.dispose(); // after submitting the final frame
 ```
 ## Keep in mind
 - Encode once per frame with absolute seconds and a raymarched-cloud-layer camera in metres, Y up.
-- Submit the first frame to bake the four noise textures; recreate the layer if you discard it.
+- Submit each encoded frame: if you discard a noise bake or chart refresh, recreate the layer.
 - Sample `view` with `sampler` and screen UVs; alpha is transmission, not opacity.
-- Sample `reflection` with `reflectionSampler` and a unit direction above the horizon; the table is coarse, for rough surfaces.
-- Quarter size softens small clouds and can sparkle while moving; no scene depth or previous pixels are read.
+- Sample `reflection` with `reflectionSampler` and a unit direction above the horizon; the table follows the wind at half-second ticks, not camera turns.
+- Quarter size softens small clouds; the view filters only this frame, without scene depth or screen history.
 ## Check
 `pnpm exec vitest run apps/docs/registry/adaptive-cloud-layer`

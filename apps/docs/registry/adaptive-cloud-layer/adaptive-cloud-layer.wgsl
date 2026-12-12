@@ -6,7 +6,15 @@ export fn adaptiveCloudLayerUv(dir: vec3f) -> vec2f {
 }
 
 export fn adaptiveCloudLayerReflect(table: texture_2d<f32>, samp: sampler, dir: vec3f) -> vec4f {
-  return textureSampleLevel(table, samp, adaptiveCloudLayerUv(dir), 0.0);
+  return adaptiveCloudLayerTent(table, samp, adaptiveCloudLayerUv(dir));
+}
+
+/** Bilinear taps at half-texel offsets form a separable 1:2:1 tent at texel centres. */
+export fn adaptiveCloudLayerTent(table: texture_2d<f32>, samp: sampler, uv: vec2f) -> vec4f {
+  let d = 0.5 / vec2f(textureDimensions(table));
+  let e = vec2f(d.x, -d.y);
+  return 0.25 * (textureSampleLevel(table, samp, uv+d, 0.) + textureSampleLevel(table, samp, uv-d, 0.)
+    + textureSampleLevel(table, samp, uv+e, 0.) + textureSampleLevel(table, samp, uv-e, 0.));
 }
 
 export fn adaptiveCloudLayerStep(density: f32, stepKm: f32) -> vec2f {

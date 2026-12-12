@@ -6,6 +6,7 @@ import detail from '../raymarched-cloud-layer/passes/detail-noise.wgsl';
 import weather from '../raymarched-cloud-layer/passes/weather-map.wgsl';
 import curl from '../raymarched-cloud-layer/passes/curl-noise.wgsl';
 import march from './passes/march.wgsl';
+import smooth from './passes/smooth.wgsl';
 
 type Size = readonly [number, number];
 export interface AdaptiveCloudLayerOptions {
@@ -57,6 +58,8 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
   try {
     let view = image(size);
     cleanup.push(() => release(view));
+    const samples = image(size);
+    cleanup.push(() => release(samples));
     const reflection = image([192, 48]);
     cleanup.push(() => release(reflection));
     function bake(key: string, shader: typeof shape, side: number, volume: boolean) {
@@ -81,7 +84,10 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
       return draw;
     }
     const screen = pass(), chart = pass();
-    await Promise.all([...fields.map(f => f.kernel.compile()), screen.compile(view), chart.compile(reflection)]);
+    const filter = effect(gpu, smooth, { set: { samples, linear: viewSampler } });
+    cleanup.push(() => filter.dispose());
+    await Promise.all([...fields.map(f => f.kernel.compile()), screen.compile(samples), filter.compile(view), chart.compile(reflection)]);
+    let chartKey: string | undefined;
     let baked = false;
     const encoded = new WeakSet<Frame>();
     return {
@@ -92,7 +98,9 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
         const next = dimensions(output, scale);
         if (next.some((n,i) => n !== view.size[i])) {
           const previous = view;
-          view = image(next);
+          const replacement = image(next);
+          try { samples.resize(next); } catch (error) { release(replacement); throw error; }
+          view = replacement;
           release(previous);
         }
         divisor = scale;
@@ -114,7 +122,7 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
         const eye = [0, params.groundRadius + Math.max(1,y)/1000, 0];
         const layer = { bottom: 1.6, top: 4.2, coverage, density: 1, shapeScale: 7, detailScale: 1.1,
           weatherScale: 80, wind: 0.03*time, detailStrength: 1, groundRadius: params.groundRadius,
-          curlStrength: 0.25, detailLodDistance: 32, typeBias: 0, seed: 0, offsetX: x/1000, offsetZ: z/1000 };
+          curlStrength: 0.25, detailLodDistance: 8, typeBias: 0, seed: 0, offsetX: x/1000, offsetZ: z/1000 };
         encoded.add(frame);
         if (!baked) {
           for (const f of fields) frame.computePass({ label: f.key }, p => p.dispatch(f.kernel, f.groups, f.groups, f.layers));
@@ -122,9 +130,19 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
         }
         const ray = { eye, forward, right, up };
         screen.set({ sky: params, layer, view: { ...ray, chart: 0, size: view.size } });
-        chart.set({ sky: params, layer, view: { ...ray, chart: 1, size: reflection.size } });
-        frame.pass({ target: view }, screen);
-        frame.pass({ target: reflection }, chart);
+        frame.pass({ target: samples }, screen);
+        frame.pass({ target: view }, filter);
+
+        // The chart is indexed in world directions. It never depends on the camera basis.
+        // Quantize its wind to 15 m bins, including the value used to draw it, so seeking
+        // to the same time from either side of a boundary yields identical texels.
+        const wind = Math.round(time * 2) * 0.015;
+        const key = JSON.stringify([params, x, eye[1], z, coverage, wind]);
+        if (key !== chartKey) {
+          chart.set({ sky: params, layer: { ...layer, wind }, view: { ...ray, chart: 1, size: reflection.size } });
+          frame.pass({ target: reflection }, chart);
+          chartKey = key;
+        }
       },
     };
   } catch (error) { dispose(); throw error; }

@@ -29,11 +29,13 @@ fn density(p: vec3f, t: f32, cheap: bool) -> f32 {
     p, length(p) - layer.groundRadius, t, cheap);
 }
 
-fn shadow(p: vec3f, t: f32) -> f32 {
-  let sun = sky.sunDirection;
-  if (t > 15.0) { return 9.6 * density(p + sun * 0.14, t, true); }
-  return 32.0 * (0.06 * density(p + sun * 0.03, t, true)
-    + 0.16 * density(p + sun * 0.14, t, true) + 0.42 * density(p + sun * 0.43, t, true));
+fn shadow(p: vec3f, t: f32, rho: f32) -> f32 {
+  // In the distance the light cone is subpixel. Estimate its column from the
+  // current sample rather than resolving small-scale variations in more taps.
+  let far = smoothstep(9., 16., t);
+  if (far == 1.) { return (2.8 + 9.0 * rho); }
+  let probe = density(p + sky.sunDirection * 0.18, t, true);
+  return mix(14.0 * probe, (2.8 + 9.0 * rho), far);
 }
 
 @fragment fn fs_main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
@@ -41,8 +43,14 @@ fn shadow(p: vec3f, t: f32) -> f32 {
   let interval = raymarchedCloudLayerRange(layer, view.eye, dir);
   let empty = vec4f(0.,0.,0.,1.);
   if (!interval.valid || layer.coverage == 0.0 || dir.y <= 0.0) { return empty; }
-  let h = (interval.end - interval.start) / mix(54.,28.,dir.y);
-  let start = interval.start + h * raymarchedCloudLayerNoise(vec2i(pixel.xy));
+  // Probe the broad envelope sparsely; spend the short steps only on its support.
+  let stride = (interval.end - interval.start) / mix(11.,8.,dir.y);
+  let h = stride / 4.;
+  // Spread adjacent coarse probes over one stride so a grazing wisp cannot
+  // fall between the same two probe planes across a whole patch of sky.
+  let cell = vec2i(pixel.xy) & vec2i(1);
+  let phase = f32(2 * (cell.x ^ cell.y) + cell.y);
+  let start = interval.start + stride * (phase + raymarchedCloudLayerNoise(vec2i(pixel.xy))) * 0.25;
   let sun = skyViewLutSunLight(sky, transmittance, skySampler);
   let ambient = skyViewLutAmbient(sky, skyView, skySampler);
   let phases = raymarchedCloudLayerOctavePhases(dot(dir, sky.sunDirection));
@@ -50,32 +58,41 @@ fn shadow(p: vec3f, t: f32) -> f32 {
   var light = vec3f(0.);
   var through = 1.0;
   var coarse = true;
-  var misses = 0;
-  for (var i = 0; i < 100; i++) {
+  var probeEnd = start;
+  var shadowEnd = -1.;
+  var depthToSun = 0.;
+  for (var i = 0; i < 17; i++) {
     if (t >= interval.end || through < 0.015) { break; }
     let p = view.eye + dir*t;
+    let rho = density(p,t,coarse);
     if (coarse) {
-      if (density(p,t,true) <= 0.0) { t += 3.0*h; continue; }
+      if (rho <= 0.0) { t += stride; continue; }
       // The first nonempty coarse probe bounds the far end of the skipped interval.
-      t = max(start, t - 3.0*h);
+      probeEnd = t;
+      t = max(interval.start + 0.5*h, t - stride + h);
       coarse = false;
-      misses = 0;
       continue;
     }
-    let rho = density(p,t,false);
     if (rho > 0.0) {
-      misses = 0;
       let height = raymarchedCloudLayerHeightFraction(layer, length(p)-layer.groundRadius);
       let optical = adaptiveCloudLayerStep(rho,min(h,interval.end-t));
-      let depthToSun = shadow(p,t);
+      // The light cone is broader than one integration step.
+      if (t > shadowEnd) {
+        depthToSun = shadow(p,t,rho);
+        shadowEnd = t + 1.5*h;
+      }
       let scatter = raymarchedCloudLayerMultiScatter(depthToSun, phases);
       let diffuse = ambient * adaptiveCloudLayerFill(height) + sun * (0.034 + 0.095*height + 0.125*exp(-0.14*depthToSun));
       let source = diffuse + sun * scatter * (0.65 + 0.7*optical.y);
       light += through * (1.0-optical.x) * source;
       through *= optical.x;
     } else {
-      misses++;
-      coarse = misses >= 5;
+      // Once we have reached the triggering probe, skip the next empty span.
+      if (t >= probeEnd + 0.99*h) {
+        coarse = true;
+        t += stride;
+        continue;
+      }
     }
     t += h;
   }

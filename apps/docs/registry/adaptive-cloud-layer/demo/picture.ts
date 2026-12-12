@@ -11,6 +11,7 @@ export async function createPicture(gpu: Gpu, output: Target | Surface, scale: 2
     linear: clouds.sampler, reflection: clouds.reflection, wrap: clouds.reflectionSampler,
   } });
   return {
+    clouds,
     encode(frame: Frame, current: Target | Surface, time: number, yaw = 0) {
       const [w,h] = current.size;
       const pitch = 0.22, s = Math.sin(pitch), c = Math.cos(pitch);
