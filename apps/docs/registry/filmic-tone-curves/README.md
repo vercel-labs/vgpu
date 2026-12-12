@@ -27,6 +27,7 @@ pass.set({ curve: filmicToneCurvesHableUniform({ whitePoint: 8 }) });
 ## Keep in mind
 - The curves take linear colour already multiplied by your exposure, and return linear display values: encode them as sRGB.
 - Negative channels count as 0; the curves assume Rec. 709 primaries (sRGB's).
+- Hable and extended Reinhard pass 1 above their white (`W / b`, 5.6 at the defaults, and `white`): saturate, or pick the white.
 - `...Inverse` functions take display values 0..1 and give back the colour that maps to them (for colour grading, or to undo a curve on an image).
 - The WGSL does not check its inputs: a `white` of 0 gives infinities. `filmicToneCurvesHableUniform` and the CPU twins (`...Cpu`) throw a `RangeError` naming the field.
 - A few multiplications per pixel and one 32-byte uniform for Hable; no passes or textures.

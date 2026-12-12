@@ -67,7 +67,9 @@ export fn filmicToneCurvesReinhardExtendedInverse(mapped: vec3f, white: f32) -> 
   let y = saturate(mapped);
   let w2 = white * white;
   let b = y - 1.0;
-  return 0.5 * w2 * (b + sqrt(b * b + 4.0 * y / w2));
+  // (W^2 / 2)(b + sqrt(b^2 + 4y/W^2)) written as 2y / (sqrt(b^2 + 4y/W^2) - b): the same root without
+  // the cancellation of b + sqrt(...) near black, where b is near -1.
+  return 2.0 * y / (sqrt(b * b + 4.0 * y / w2) - b);
 }
 
 /** Hable's f(x) per channel, before the division by f(W). */
@@ -79,7 +81,10 @@ export fn filmicToneCurvesHablePartial(x: vec3f, curve: FilmicToneCurvesHable) -
   return numerator / denominator - curve.toeNumerator / curve.toeDenominator;
 }
 
-/** Hable's filmic curve per channel: f(b L) / f(W), so L = W / b maps to 1. */
+/**
+ * Hable's filmic curve per channel: f(b L) / f(W), so L = W / b maps to 1. In f32, D E / D F - E / F
+ * does not cancel exactly: black gives about 6e-9 instead of 0.
+ */
 export fn filmicToneCurvesHable(color: vec3f, curve: FilmicToneCurvesHable) -> vec3f {
   let l = max(color, vec3f(0.0));
   let white = filmicToneCurvesHablePartial(vec3f(curve.whitePoint), curve).x;
