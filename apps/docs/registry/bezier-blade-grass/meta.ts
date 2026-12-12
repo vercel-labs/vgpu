@@ -14,7 +14,7 @@ export const meta = {
     typescript: 'bezier-blade-grass.ts',
     passes: ['passes/place.wgsl', 'passes/simulate.wgsl', 'passes/draw.wgsl'],
     page: ['page.tsx', 'demo/view.ts'],
-    tests: ['gpu.test.ts', 'probe.wgsl', 'reference.ts'],
+    tests: ['gpu.test.ts', 'passes.test.ts', 'probe.wgsl', 'reference.ts'],
   },
   sources: [
     {
@@ -27,10 +27,10 @@ export const meta = {
   derivation: {
     equations: [
       'P(t)=root+2t(1-t)middle+t²tip; width factor 1-t².',
-      'Tip velocity = 4(rest-tip) + h(front/4-up) + wind(1-cos(angle))tip.y/h.',
+      'Tip velocity = stiffness(rest-tip) + h(front/4-up) + wind(1-|cos(angle)|)tip.y/h.',
       'Scale both offsets by 3h/(2 chord + control polygon length).',
     ],
-    note: 'Y up, metres, seconds. Wind only; fixed strips replace tessellation. Use the rejection direction in the text of section 6.',
+    note: 'Y up, metres, seconds. Wind only on a height grid; symmetric taper about the centreline instead of the one-sided profile of eq. 23; fixed strips replace tessellation. Use the rejection direction in the text of section 6.',
   },
   licence: 'MIT',
   provenance: 'Independent implementation from sections 5 and 6, without demonstration code.',

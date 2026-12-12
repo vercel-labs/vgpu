@@ -7,12 +7,17 @@ export interface BezierBladeCamera {
   viewProjection: Float32Array;
   eye: readonly [number, number, number];
 }
-export interface BezierBladeGrassOptions {
+interface WindOptions {
+  wind?: number;
+  windDirection?: readonly [number, number];
+  stiffness?: number;
+}
+export interface BezierBladeGrassOptions extends WindOptions {
   maxBlades: number;
   surface: Float32Array;
   size?: number;
   height?: number;
-  wind?: number;
+  tolerance?: number;
   range?: number;
   lod?: number;
 }
@@ -20,7 +25,7 @@ export interface BezierBladeGrass {
   readonly blades: StorageBuffer;
   readonly visible: StorageBuffer;
   readonly args: StorageBuffer;
-  set(values: { camera?: BezierBladeCamera; wind?: number }): void;
+  set(values: WindOptions & { camera?: BezierBladeCamera }): void;
   simulate(frame: Frame, dt: number): void;
   draw(pass: FramePass, camera: BezierBladeCamera): void;
   reset(): void;
@@ -38,11 +43,21 @@ function checkCamera(c: BezierBladeCamera) {
     'camera.viewProjection',
   );
 }
+function windSettings({ wind = 1, windDirection = [1, 0], stiffness = 4 }: WindOptions) {
+  requireField(Number.isFinite(wind) && wind >= 0, 'wind');
+  requireField(Number.isFinite(stiffness) && stiffness >= 0, 'stiffness');
+  requireField(windDirection?.length === 2 && windDirection.every(Number.isFinite), 'windDirection');
+  const length = Math.hypot(...windDirection);
+  requireField(length > 0 && Number.isFinite(length), 'windDirection');
+  const direction: [number, number] = [windDirection[0] / length, windDirection[1] / length];
+  return { wind, direction, stiffness };
+}
 // firstVertex selects the far strip; firstInstance remains zero on both draws.
 const counters = new Uint32Array([12, 0, 0, 0, 6, 0, 12, 0]);
 export async function createBezierBladeGrass(gpu: Gpu, options: BezierBladeGrassOptions): Promise<BezierBladeGrass> {
   const { maxBlades: n, surface, size = 20, height = 0.45, range = 22, lod = 6 } = options;
-  let wind = options.wind === undefined ? 1 : options.wind;
+  let settings = windSettings(options);
+  const { tolerance = 0.05 } = options;
   requireField(Number.isInteger(n) && n >= 1 && n <= 1e6, 'maxBlades');
   requireField(
     surface instanceof Float32Array &&
@@ -53,7 +68,7 @@ export async function createBezierBladeGrass(gpu: Gpu, options: BezierBladeGrass
   );
   for (const [key, value] of Object.entries({ size, height, range, lod }))
     requireField(Number.isFinite(value) && value > 0, key);
-  requireField(Number.isFinite(wind) && wind >= 0, 'wind');
+  requireField(Number.isFinite(tolerance) && tolerance >= 0, 'tolerance');
   const cleanups: Array<() => void> = [];
   function allocate(bytes: number, indirect = false) {
     const buffer = storage(gpu, bytes, { indirect });
@@ -97,17 +112,31 @@ export async function createBezierBladeGrass(gpu: Gpu, options: BezierBladeGrass
         time = 0;
       },
       set(values) {
-        if (values.wind !== undefined) requireField(Number.isFinite(values.wind) && values.wind >= 0, 'wind');
+        const { wind = settings.wind, windDirection = settings.direction, stiffness = settings.stiffness } = values;
+        const next = windSettings({ wind, windDirection, stiffness });
         if (values.camera !== undefined) {
           checkCamera(values.camera);
           camera = { eye: [...values.camera.eye], viewProjection: values.camera.viewProjection.slice() };
         }
-        wind = values.wind ?? wind;
+        settings = next;
       },
       simulate(frame, dt) {
         requireField(Number.isFinite(dt) && dt >= 0 && dt <= 0.1, 'dt');
         if (!camera) throw new Error('set camera before simulate');
-        update.set({ stepData: { vp: camera.viewProjection, eye: camera.eye, time: time + dt, dt, wind, range, lod } });
+        const steps = Math.max(1, Math.ceil(dt * 30));
+        update.set({
+          stepData: {
+            vp: camera.viewProjection,
+            eye: camera.eye,
+            time,
+            dt: dt / steps,
+            steps,
+            ...settings,
+            range,
+            lod,
+            tolerance,
+          },
+        });
         args.write(counters);
         frame.computePass((pass) => {
           if (dirty) pass.dispatch(place, groups);
@@ -118,13 +147,7 @@ export async function createBezierBladeGrass(gpu: Gpu, options: BezierBladeGrass
       },
       draw(pass, c) {
         checkCamera(c);
-        if (
-          dirty ||
-          !camera ||
-          !camera.viewProjection.every((x, i) => x === c.viewProjection[i]) ||
-          !camera.eye.every((x, i) => x === c.eye[i])
-        )
-          throw new Error('simulate with the same camera before draw');
+        if (dirty) throw new Error('simulate before draw');
         render.set({ vp: c.viewProjection });
         pass.draw(render, { indirect: args });
         pass.draw(render, { indirect: { buffer: args, offset: 16 } });
