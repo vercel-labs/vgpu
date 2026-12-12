@@ -2,7 +2,7 @@ import 'server-only';
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CatalogueItem, CatalogueItemRef, PrimitiveCatalogueItem } from './catalogue';
+import type { CatalogueItem, CatalogueItemRef } from './catalogue';
 import { getCatalogueItem } from './catalogue';
 import type { ItemFileRoles } from './item-meta';
 
@@ -45,8 +45,15 @@ export interface CatalogueSourceFile {
   readonly code: string;
 }
 
-/** The source of the files a primitive installs, for the example page's source viewer. */
-export async function readPrimitiveSources(item: PrimitiveCatalogueItem): Promise<CatalogueSourceFile[]> {
+/** A registry item: its files are listed by role. Gallery examples list theirs in order instead. */
+export type RegistryCatalogueItem = CatalogueItem & { readonly meta: { readonly files: ItemFileRoles } };
+
+export function isRegistryCatalogueItem(item: CatalogueItem): item is RegistryCatalogueItem {
+  return !Array.isArray(item.meta.files);
+}
+
+/** The source of the files a registry item installs, for the example page's source viewer. */
+export async function readRegistrySources(item: RegistryCatalogueItem): Promise<CatalogueSourceFile[]> {
   const folder = folderOf(item);
   return Promise.all(
     installedFilesOf(item.meta.files).map(async (name) => ({

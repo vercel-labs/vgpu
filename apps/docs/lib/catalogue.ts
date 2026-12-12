@@ -3,6 +3,7 @@ import type { ExampleMetaDefinition } from './example-meta';
 import { examplesMetadata } from './examples-metadata';
 import type { ExampleItemMeta, ItemCategory, PrimitiveItemMeta } from './item-meta';
 import { primitivePageLoaders } from './primitive-pages';
+import { registryExamplePageLoaders } from './registry-example-pages';
 import type { PrimitiveSlug } from './registry-slugs';
 
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -96,7 +97,7 @@ const registryExampleItems = registryExamples.map(
     category: meta.category,
     folder: `registry/${meta.slug}`,
     preview: { card: `/registry/${meta.slug}.card.png`, hero: `/registry/${meta.slug}.hero.png` },
-    loadPage: undefined,
+    loadPage: registryExamplePageLoaders[meta.slug],
     uses: meta.uses,
     meta,
   }),

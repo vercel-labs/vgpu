@@ -15,7 +15,10 @@ vi.mock('@/components/example-actions', () => ({
 }));
 vi.mock('@/components/example-preview', () => ({ ExamplePreview: () => null }));
 vi.mock('@/components/example-source-viewer', () => ({ ExampleSourceViewer: () => null }));
+vi.mock('@/components/registry-example-page', () => ({ RegistryExamplePage: () => null }));
 vi.mock('@/geistdocs', () => ({ translations: { en: {} } }));
+vi.mock('@/lib/catalogue', async () => import('./catalogue'));
+vi.mock('@/lib/registry-example-pages', async () => import('./registry-example-pages'));
 vi.mock('@/lib/example-actions', () => ({
   buildExamplePrompt: () => 'example prompt',
   buildV0OpenUrl: () => 'https://v0.dev/chat',
