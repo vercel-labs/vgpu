@@ -134,10 +134,16 @@ export function splitSumLevelCpu(roughness: number, levels: number): number {
   return Math.min(Math.max(finite('splitSumLevelCpu', 'roughness', roughness), 0), 1) * (levels - 1);
 }
 
-/** The source mip of one prefilter sample: max(0.5 log2((1 / (n pdf)) / (4 pi / texels)) + 1, 0). */
-export function splitSumSampleLevelCpu(pdf: number, sampleCount: number, texels: number): number {
+/** The solid angle of a level-0 texel around a direction: (2 pi / W)(pi / H) max(sin theta, pi / (2 H)). */
+export function splitSumTexelSolidAngleCpu(direction: Vec3, width: number, height: number): number {
+  const sinTheta = Math.max(Math.sqrt(Math.max(1 - direction[1] * direction[1], 0)), Math.PI / (2 * height));
+  return ((2 * Math.PI) / width) * (Math.PI / height) * sinTheta;
+}
+
+/** The source mip of one prefilter sample: max(0.5 log2((1 / (n pdf)) / texelSolidAngle) + 1, 0). */
+export function splitSumSampleLevelCpu(pdf: number, sampleCount: number, texelSolidAngle: number): number {
   const solid = 1 / (sampleCount * Math.max(pdf, 1e-8));
-  return Math.max(0.5 * Math.log2(solid / ((4 * Math.PI) / texels)) + 1, 0);
+  return Math.max(0.5 * Math.log2(solid / Math.max(texelSolidAngle, 1e-12)) + 1, 0);
 }
 
 /**
@@ -165,6 +171,87 @@ export function splitSumPrefilterCpu(radiance: (direction: Vec3) => Vec3, reflec
     weight += l[2];
   }
   return [sum[0] / weight, sum[1] / weight, sum[2] / weight];
+}
+
+/**
+ * The prefilter pass on the CPU, with filtered importance sampling, from the contract: a box mip chain
+ * of the map (level k the mean of 2^k x 2^k texels of level 0), and for each of `sampleCount`
+ * visible-normal samples a trilinear read (bilinear in each level, repeating in u, clamped in v, linear
+ * between levels) at splitSumSampleLevel(D / 4, sampleCount, splitSumTexelSolidAngle(l)). `pixels` holds
+ * the map's level 0, rgba, rows from v = 0. Returns sum L nl / sum nl for the reflection `reflection`.
+ */
+export function splitSumPrefilterFilteredCpu(pixels: ArrayLike<number>, width: number, height: number, reflection: Vec3, roughness: number, sampleCount: number): Vec3 {
+  const alpha = roughness * roughness;
+  const mips = filteredMips(pixels, width, height);
+  const top = mips.length - 1;
+  const bilinear = (level: number, u: number, v: number, k: number) => {
+    const { data, w, h } = mips[level]!;
+    const x = u * w - 0.5;
+    const y = Math.min(Math.max(v * h - 0.5, 0), h - 1);
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    const at = (i: number, j: number) => data[(Math.min(j, h - 1) * w + (((i % w) + w) % w)) * 4 + k]!;
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+  };
+  const read = (d: Vec3, level: number): Vec3 => {
+    const u = Math.atan2(d[0], -d[2]) / (2 * Math.PI) + 0.5;
+    const v = Math.acos(Math.min(Math.max(d[1], -1), 1)) / Math.PI;
+    const l = Math.min(level, top);
+    const l0 = Math.floor(l);
+    const l1 = Math.min(l0 + 1, top);
+    const t = l - l0;
+    return [0, 1, 2].map((k) => bilinear(l0, u, v, k) * (1 - t) + bilinear(l1, u, v, k) * t) as Vec3;
+  };
+  if (alpha < 1e-4) return read(reflection, 0);
+  const n = reflection;
+  const up: Vec3 = Math.abs(n[1]) > 0.999 ? [1, 0, 0] : [0, 1, 0];
+  const c: Vec3 = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]];
+  const cl = Math.hypot(...c);
+  const t: Vec3 = [c[0] / cl, c[1] / cl, c[2] / cl];
+  const b: Vec3 = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]];
+  const sum: Vec3 = [0, 0, 0];
+  let weight = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const h = ggxSampleVisibleNormalCpu([0, 0, 1], [alpha, alpha], splitSumHammersleyCpu(i, sampleCount));
+    const l: Vec3 = [2 * h[2] * h[0], 2 * h[2] * h[1], 2 * h[2] * h[2] - 1];
+    if (l[2] <= 0) continue;
+    const world: Vec3 = [0, 1, 2].map((k) => t[k]! * l[0] + b[k]! * l[1] + n[k]! * l[2]) as Vec3;
+    const level = splitSumSampleLevelCpu(ggxDistributionCpu([0, 0, 1], h, alpha) / 4, sampleCount, splitSumTexelSolidAngleCpu(world, width, height));
+    const value = read(world, level);
+    for (let k = 0; k < 3; k++) sum[k] += value[k]! * l[2];
+    weight += l[2];
+  }
+  return [sum[0] / weight, sum[1] / weight, sum[2] / weight];
+}
+
+const mipCache = new WeakMap<object, { data: Float64Array; w: number; h: number }[]>();
+
+/** The box mip chain of an rgba map down to one row, cached per pixel array. */
+function filteredMips(pixels: ArrayLike<number>, width: number, height: number) {
+  const cached = mipCache.get(pixels as object);
+  if (cached) return cached;
+  const base = Float64Array.from(pixels as ArrayLike<number>);
+  const mips = [{ data: base, w: width, h: height }];
+  for (let k = 1; height >> k >= 1; k++) {
+    const s = 2 ** k;
+    const w = width >> k;
+    const h = height >> k;
+    const data = new Float64Array(w * h * 4);
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        for (let c = 0; c < 4; c++) {
+          let total = 0;
+          for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) total += base[((j * s + y) * width + i * s + x) * 4 + c]!;
+          data[(j * w + i) * 4 + c] = total / (s * s);
+        }
+      }
+    }
+    mips.push({ data, w, h });
+  }
+  mipCache.set(pixels as object, mips);
+  return mips;
 }
 
 export interface SplitSumIblOptions {
@@ -275,7 +362,7 @@ export async function createSplitSumIbl(gpu: Gpu, options: SplitSumIblOptions = 
           compute(gpu, prefilterShader, {
             label: `${label}-prefilter-${k}`,
             set: {
-              prefilter: { roughness: k / (levels - 1), sampleCount: samples, sourceTexels: size * (size / 2), _pad: 0 },
+              prefilter: { roughness: k / (levels - 1), sampleCount: samples, sourceWidth: size, sourceHeight: size / 2 },
               source,
               linearSampler: linear,
               destination: mip(prefiltered, k),

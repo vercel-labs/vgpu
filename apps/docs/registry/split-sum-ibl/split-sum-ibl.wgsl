@@ -77,12 +77,20 @@ export fn splitSumFrame(n: vec3f) -> mat3x3f {
   return mat3x3f(t, cross(n, t), n);
 }
 
+// The solid angle of one texel of level 0 of an equirectangular map `size` texels wide and high, around
+// `direction` (unit, y up): (2 pi / W) (pi / H) sin(theta), with sin(theta) kept above pi / (2 H), the
+// mean of the rows at the poles. Equator texels cover pi / 2 times the average 4 pi / (W H); pole texels
+// much less.
+export fn splitSumTexelSolidAngle(direction: vec3f, size: vec2f) -> f32 {
+  let sinTheta = max(sqrt(max(1.0 - direction.y * direction.y, 0.0)), 1.5707963267948966 / size.y);
+  return 19.739208802178716 / (size.x * size.y) * sinTheta;
+}
+
 // The mip of the source environment to read for one prefilter sample (filtered importance sampling,
-// Colbert and Krivanek, GPU Gems 3, chapter 20): half the log2 of the sample's solid angle over a texel's,
-// plus 1. `pdf` is the density of the light direction per steradian (D / 4 when N = V); `texels` is the
-// texel count of the source's level 0.
-export fn splitSumSampleLevel(pdf: f32, sampleCount: u32, texels: f32) -> f32 {
+// Colbert and Krivanek, GPU Gems 3, chapter 20): half the log2 of the sample's solid angle over the
+// solid angle of a level-0 texel where the sample lands (splitSumTexelSolidAngle), plus 1. `pdf` is the
+// density of the light direction per steradian (D / 4 when N = V).
+export fn splitSumSampleLevel(pdf: f32, sampleCount: u32, texelSolidAngle: f32) -> f32 {
   let sampleSolidAngle = 1.0 / (f32(sampleCount) * max(pdf, 1e-8));
-  let texelSolidAngle = 12.566370614359172 / texels;
-  return max(0.5 * log2(sampleSolidAngle / texelSolidAngle) + 1.0, 0.0);
+  return max(0.5 * log2(sampleSolidAngle / max(texelSolidAngle, 1e-12)) + 1.0, 0.0);
 }

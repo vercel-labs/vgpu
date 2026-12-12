@@ -41,7 +41,7 @@ export const meta = {
       'integral L(l) f(v, l) nl dl ~= prefiltered(R) (f0 A + B)',
       'A = (1/N) sum (1 - Fc) G2(V, L) / G1(V), B = (1/N) sum Fc G2(V, L) / G1(V), Fc = (1 - V.H)^5, H from ggxSampleVisibleNormal(V, alpha, Hammersley(i, N)), V = (sqrt(1 - nv^2), 0, nv)',
       'prefiltered(R) = sum L(l_i) nl_i / sum nl_i with N = V = R, alpha = roughness^2',
-      'source level of a sample = max(0.5 log2((1 / (N pdf)) / (4 pi / texels)) + 1, 0), pdf = D / 4',
+      'source level of a sample = max(0.5 log2((1 / (N pdf)) / texel(l)) + 1, 0), pdf = D / 4, texel(l) = (2 pi / W)(pi / H) max(sin theta_l, pi / (2 H))',
       'prefiltered level k holds roughness k / (levels - 1)',
     ],
     note: 'Karis samples H in proportion to D cos(theta_h); this item samples the visible normals (ggx-vndf-sampling), whose weight for the specular is G2 / G1 and whose variance is lower; with N = V the two densities are the same. The Hammersley set replaces owen-scrambled-sobol, which is not on canary yet. The CPU test checks the estimator against an independent D-sampled integral and against the closed form A + B = 1 - ln 2 at nv = 1, roughness 1.',

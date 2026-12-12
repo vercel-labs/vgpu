@@ -1,17 +1,18 @@
 // One level of `split-sum-ibl`'s prefiltered environment: texel t of `destination` (an equirectangular
 // mip level) holds sum L(l_i) nl_i / sum nl_i over `sampleCount` visible-normal samples around the
 // texel's direction R, with N = V = R and alpha = roughness^2. Each sample reads the source mip chain at
-// splitSumSampleLevel(D / 4, ...) (filtered importance sampling). Roughness 0 copies the source.
+// splitSumSampleLevel(D / 4, ...) with the solid angle of a level-0 texel where the sample lands
+// (filtered importance sampling). Roughness 0 copies the source.
 import { ggxDistribution } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { ggxSampleVisibleNormal } from "../../ggx-vndf-sampling/ggx-vndf-sampling.wgsl";
 import { shEquirectDirection, shEquirectUv } from "../../sh-irradiance/sh-irradiance.wgsl";
-import { splitSumFrame, splitSumHammersley, splitSumSampleLevel } from "../split-sum-ibl.wgsl";
+import { splitSumFrame, splitSumHammersley, splitSumSampleLevel, splitSumTexelSolidAngle } from "../split-sum-ibl.wgsl";
 
 struct Prefilter {
   roughness: f32,
   sampleCount: u32,
-  sourceTexels: f32,
-  _pad: f32,
+  sourceWidth: f32,
+  sourceHeight: f32,
 }
 
 @group(0) @binding(0) var<uniform> prefilter: Prefilter;
@@ -39,8 +40,10 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
     let h = ggxSampleVisibleNormal(up, vec2f(alpha), splitSumHammersley(i, prefilter.sampleCount));
     let l = 2.0 * h.z * h - up;
     if (l.z > 0.0) {
-      let level = splitSumSampleLevel(ggxDistribution(up, h, alpha) * 0.25, prefilter.sampleCount, prefilter.sourceTexels);
-      sum += textureSampleLevel(source, linearSampler, shEquirectUv(frame * l), level).rgb * l.z;
+      let world = frame * l;
+      let texel = splitSumTexelSolidAngle(world, vec2f(prefilter.sourceWidth, prefilter.sourceHeight));
+      let level = splitSumSampleLevel(ggxDistribution(up, h, alpha) * 0.25, prefilter.sampleCount, texel);
+      sum += textureSampleLevel(source, linearSampler, shEquirectUv(world), level).rgb * l.z;
       weight += l.z;
     }
   }

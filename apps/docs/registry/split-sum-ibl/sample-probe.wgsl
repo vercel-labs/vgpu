@@ -2,9 +2,10 @@
 // 64 x 1 rgba32float target: texel i evaluates `batch.cases[i]`. `probe.mode` picks the function:
 //   0: splitSumDfg(nv, roughness, sampleCount) in xy     1: splitSumHammersley(index, sampleCount) in xy
 //   2: splitSumSpecular(prefiltered, dfg, f0)            3: splitSumLevel(roughness, levels) in x
-//   4: splitSumSampleLevel(pdf, sampleCount, texels) in x
+//   4: splitSumSampleLevel(pdf, sampleCount, texels as a solid angle) in x
+//   7: splitSumTexelSolidAngle(normal, (dfg.x, dfg.y) as the size) in x
 //   5: splitSumFrame(normal) * (0.3, 0.5, 0.81)          6: splitSumDfgUv(nv, roughness) in xy
-import { splitSumDfg, splitSumDfgUv, splitSumFrame, splitSumHammersley, splitSumLevel, splitSumSampleLevel, splitSumSpecular } from "./split-sum-ibl.wgsl";
+import { splitSumDfg, splitSumDfgUv, splitSumFrame, splitSumHammersley, splitSumLevel, splitSumSampleLevel, splitSumSpecular, splitSumTexelSolidAngle } from "./split-sum-ibl.wgsl";
 
 struct Case {
   prefiltered: vec3f, nv: f32,
@@ -28,6 +29,7 @@ struct Probe { mode: u32 }
     case 3u: { return vec4f(splitSumLevel(c.roughness, c.levels), 0.0, 0.0, 1.0); }
     case 4u: { return vec4f(splitSumSampleLevel(c.pdf, c.sampleCount, c.texels), 0.0, 0.0, 1.0); }
     case 5u: { return vec4f(splitSumFrame(c.normal) * vec3f(0.3, 0.5, 0.81), 1.0); }
-    default: { return vec4f(splitSumDfgUv(c.nv, c.roughness), 0.0, 1.0); }
+    case 6u: { return vec4f(splitSumDfgUv(c.nv, c.roughness), 0.0, 1.0); }
+    default: { return vec4f(splitSumTexelSolidAngle(c.normal, c.dfg), 0.0, 0.0, 1.0); }
   }
 }

@@ -6,8 +6,11 @@
  *   (b) the DFG table of `createSplitSumIbl` (16 x 16, 256 samples) against `splitSumDfgCpu` at the texel
  *       centres; pass within the rgba16float rounding, 1e-4 + 1e-3 |cpu|;
  *   (c) the prefiltered environment: a constant environment stays constant at every level (1e-3), level 0
- *       is the environment itself (1e-3), and a smooth environment matches `splitSumPrefilterCpu` within
- *       0.02 (the source mips are box-filtered, the CPU reads the function itself).
+ *       is the environment itself (1e-3), and a smooth environment stays within 0.02 of
+ *       `splitSumPrefilterCpu` on the function. That bound is not derived: it is a regression bound at
+ *       about 1.4 times the measured worst (1.47e-2 at level 3, an 8 x 4 image of the box-filtered mips);
+ *   (d) filtered importance sampling itself: every level of a map with a small bright light against
+ *       `splitSumPrefilterFilteredCpu`, the CPU twin of the pass, within 1e-2 + 1e-2 |cpu|.
  * The CPU gets the f32-rounded inputs the shader gets. Skipped with a message when no native adapter can
  * be acquired, failed instead in the GPU job of CI. Each run prints the measured error.
  */
@@ -21,8 +24,10 @@ import {
   splitSumHammersleyCpu,
   splitSumLevelCpu,
   splitSumPrefilterCpu,
+  splitSumPrefilterFilteredCpu,
   splitSumSampleLevelCpu,
   splitSumSpecularCpu,
+  splitSumTexelSolidAngleCpu,
   type Vec3,
 } from './split-sum-ibl';
 import {
@@ -34,6 +39,7 @@ import {
   MODE_LEVEL,
   MODE_SAMPLE_LEVEL,
   MODE_SPECULAR,
+  MODE_TEXEL_SOLID_ANGLE,
   roundedCase,
   runProbe,
   type NodeGpu,
@@ -109,7 +115,7 @@ function cases(seed: number): ProbeCase[] {
       sampleCount,
       levels: 2 + Math.floor(next() * 8),
       index: Math.floor(next() * sampleCount),
-      texels: 2 ** (8 + Math.floor(next() * 12)),
+      texels: 10 ** (next() * 6 - 7),
     };
   });
   const edges: ProbeCase[] = [
@@ -129,6 +135,15 @@ const FUNCTIONS = [
   { name: 'splitSumLevel', mode: MODE_LEVEL, channels: 1, absolute: 1e-6, relative: 2e-5, cpu: (c: ProbeCase) => [splitSumLevelCpu(c.roughness, c.levels)] },
   { name: 'splitSumSampleLevel', mode: MODE_SAMPLE_LEVEL, channels: 1, absolute: 1e-5, relative: 2e-5, cpu: (c: ProbeCase) => [splitSumSampleLevelCpu(c.pdf, c.sampleCount, c.texels)] },
   { name: 'splitSumFrame', mode: MODE_FRAME, channels: 3, absolute: 1e-6, relative: 2e-5, cpu: (c: ProbeCase) => frameCpu(c.normal) },
+  {
+    name: 'splitSumTexelSolidAngle',
+    mode: MODE_TEXEL_SOLID_ANGLE,
+    channels: 1,
+    absolute: 0,
+    relative: 2e-5,
+    // dfg holds a map size here: width 16..2048, height half of it.
+    cpu: (c: ProbeCase) => [splitSumTexelSolidAngleCpu(c.normal, c.dfg[0], c.dfg[1])],
+  },
   { name: 'splitSumDfgUv', mode: MODE_DFG_UV, channels: 2, absolute: 0, relative: 1e-7, cpu: (c: ProbeCase) => [Math.min(Math.max(c.nv, 0), 1), Math.min(Math.max(c.roughness, 0), 1)] },
 ] as const;
 
@@ -166,7 +181,7 @@ function environmentTexture(g: NodeGpu, width: number, height: number, radiance:
 describe('split-sum-ibl on the GPU', () => {
   for (const fn of FUNCTIONS) {
     gpuTest(`${fn.name}: random inputs and the edges match the CPU twin`, async (g) => {
-      const list = cases(0x5b1 + fn.mode);
+      const list = cases(0x5b1 + fn.mode).map((c, i) => (fn.mode === MODE_TEXEL_SOLID_ANGLE ? { ...c, dfg: [16 * 2 ** (i % 8), 8 * 2 ** (i % 8)] as [number, number] } : c));
       const results = await runProbe(g, list, fn.mode);
       let worst = 0;
       let use = 0;
@@ -253,6 +268,54 @@ describe('split-sum-ibl on the GPU', () => {
         ibl.dispose();
         environment.destroy();
       }
+    }
+  });
+
+  gpuTest('filtered importance sampling: with a small bright light, every level matches the CPU twin of the filtered prefilter', async (g) => {
+    // A disc of angular radius 0.2 rad and radiance 40 on a dim background, where reading the wrong mip
+    // shows at once. The twin (splitSumPrefilterFilteredCpu) builds the same box mips and reads them
+    // trilinearly at the contract's level. Bound: 1e-2 + 1e-2 |cpu| (half-float mips and the GPU's
+    // filtering weights). Also printed, not asserted: the error of both against a dense integral of the
+    // map, which is the bias filtered importance sampling trades for less aliasing.
+    const width = 64;
+    const height = 32;
+    const centre: Vec3 = [0.6, 0.48, -0.64];
+    const radiance = (d: Vec3): Vec3 => {
+      const c = d[0] * centre[0] + d[1] * centre[1] + d[2] * centre[2];
+      const inside = 1 - Math.min(Math.max((Math.acos(Math.min(c, 1)) - 0.17) / 0.06, 0), 1);
+      return [0.05 + 40 * inside, 0.05 + 36 * inside, 0.05 + 30 * inside];
+    };
+    const { environment, pixels } = environmentTexture(g, width, height, radiance);
+    const ibl = await createSplitSumIbl(g, { size: width, levels: 4, samples: 64, dfgSize: 4, dfgSamples: 4 });
+    try {
+      frame(g, (current) => ibl.encode(current, environment));
+      for (const level of [1, 2, 3]) {
+        const w = width >> level;
+        const h = height >> level;
+        const roughness = level / 3;
+        const floats = await ibl.prefiltered.readFloats({ mipLevel: level, region: 'all' });
+        let worst = 0;
+        let use = 0;
+        let largest = 0;
+        for (let row = 0; row < h; row++) {
+          for (let column = 0; column < w; column++) {
+            const d = shEquirectDirectionCpu((column + 0.5) / w, (row + 0.5) / h);
+            const want = splitSumPrefilterFilteredCpu(pixels, width, height, d, roughness, 64);
+            for (let k = 0; k < 3; k++) {
+              const error = Math.abs(floats[(row * w + column) * 4 + k]! - want[k]!);
+              worst = Math.max(worst, error);
+              use = Math.max(use, error / (1e-2 + 1e-2 * Math.abs(want[k]!)));
+              largest = Math.max(largest, Math.abs(want[k]!));
+            }
+          }
+        }
+        console.info(`[split-sum-ibl gpu] filtered prefilter level ${level}: worst |gpu - cpu| = ${worst.toExponential(2)}, tolerance use = ${use.toFixed(3)}, largest ${largest.toPrecision(4)}`);
+        expect(use, `level ${level}`).toBeLessThanOrEqual(1);
+        expect(largest).toBeGreaterThan(1);
+      }
+    } finally {
+      ibl.dispose();
+      environment.destroy();
     }
   });
 });

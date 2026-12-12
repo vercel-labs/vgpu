@@ -15,6 +15,7 @@ import {
   splitSumPrefilterCpu,
   splitSumSampleLevelCpu,
   splitSumSpecularCpu,
+  splitSumTexelSolidAngleCpu,
   type Vec3,
 } from './split-sum-ibl';
 
@@ -53,7 +54,11 @@ describe('worked values of the contract', () => {
     expect(splitSumLevelCpu(0.5, 6)).toBe(2.5);
     expect(splitSumLevelCpu(2, 6)).toBe(5);
     // A sample covering 16 texels' worth of solid angle reads level 0.5 log2(16) + 1 = 3.
-    expect(splitSumSampleLevelCpu(1 / (8 * 16 * ((4 * Math.PI) / 1024)), 8, 1024)).toBeCloseTo(3, 10);
+    expect(splitSumSampleLevelCpu(1 / (8 * 16 * 0.001), 8, 0.001)).toBeCloseTo(3, 10);
+    // Equator texels of a 256 x 128 map cover (2 pi / 256)(pi / 128) = pi^2 / 16384 sr; at the poles
+    // sin(theta) is kept at pi / (2 H).
+    expect(splitSumTexelSolidAngleCpu([1, 0, 0], 256, 128)).toBeCloseTo(Math.PI ** 2 / 16384, 15);
+    expect(splitSumTexelSolidAngleCpu([0, 1, 0], 256, 128)).toBeCloseTo((Math.PI ** 2 / 16384) * (Math.PI / 256), 15);
   });
 });
 

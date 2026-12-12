@@ -19,6 +19,7 @@ export const MODE_LEVEL = 3;
 export const MODE_SAMPLE_LEVEL = 4;
 export const MODE_FRAME = 5;
 export const MODE_DFG_UV = 6;
+export const MODE_TEXEL_SOLID_ANGLE = 7;
 
 export interface ProbeCase {
   prefiltered: Vec3;
