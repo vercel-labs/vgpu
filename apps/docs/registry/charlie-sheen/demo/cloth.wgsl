@@ -1,7 +1,7 @@
 // The picture of `charlie-sheen`'s page and card, in linear radiance (the present pass encodes it): two
 // rows of five cloth balls, sheen roughness alpha 0.15 to 1 from left to right, seen from the front and
 // lit by a warm key light, a strong cool rim light from behind and a weak fill:
-//   row 1: the sheen alone on a black base (grey sheen colour): the lobe the item adds
+//   row 1: deep blue velvet: a dark base under a pale blue sheen
 //   row 2: velvet, a deep base colour under a tinted sheen, the base dimmed by charlieSheenBaseScale
 // Lambda and the albedo come from the item's table. Tone mapped with 1 - exp(-x).
 import { charlieSheen, charlieSheenBaseScale, charlieSheenTableUv } from "../charlie-sheen.wgsl";
@@ -36,12 +36,13 @@ fn lookup(cosTheta: f32, alpha: f32) -> vec2f {
 
 fn shade(row: u32, alpha: f32, n: vec3f) -> vec3f {
   let v = vec3f(0.0, 0.0, 1.0);
-  let nv = max(dot(n, v), 1e-3);
+  // Kept above 0.05: at the silhouette the visibility grows without bound and the edge would sparkle.
+  let nv = max(dot(n, v), 0.05);
   let view = lookup(nv, alpha);
-  let base = vec3f(0.22, 0.01, 0.05);
-  let sheenColor = select(vec3f(0.6), vec3f(0.62, 0.3, 0.42), row == 1u);
+  let base = select(vec3f(0.012, 0.03, 0.12), vec3f(0.22, 0.01, 0.05), row == 1u);
+  let sheenColor = select(vec3f(0.35, 0.45, 0.7), vec3f(0.62, 0.3, 0.42), row == 1u);
   let baseScale = charlieSheenBaseScale(view.y, sheenColor);
-  var color = select(vec3f(0.0), base * 0.08 * baseScale, row == 1u);
+  var color = base * 0.08 * baseScale;
   for (var i = 0u; i < 3u; i++) {
     let light = lights(i);
     let l = light.direction;
@@ -50,12 +51,9 @@ fn shade(row: u32, alpha: f32, n: vec3f) -> vec3f {
       continue;
     }
     let h = normalize(v + l);
-    let sheen = charlieSheen(saturate(dot(n, h)), nv, nl, alpha, view.x, lookup(nl, alpha).x);
-    var c = sheenColor * sheen;
-    if (row == 1u) {
-      c += base / 3.141592653589793 * baseScale;
-    }
-    color += c * nl * light.color;
+    let nlc = max(nl, 0.05);
+    let sheen = charlieSheen(saturate(dot(n, h)), nv, nlc, alpha, view.x, lookup(nlc, alpha).x);
+    color += (sheenColor * sheen + base / 3.141592653589793 * baseScale) * nl * light.color;
   }
   return color;
 }
@@ -72,7 +70,7 @@ fn shade(row: u32, alpha: f32, n: vec3f) -> vec3f {
     let local = (fract(grid) - 0.5) * 2.0 / 0.86;
     let r2 = dot(local, local);
     let pixel = 2.0 / (0.86 * cell);
-    let coverage = saturate((1.0 - sqrt(r2)) / pixel + 0.5);
+    let coverage = saturate((1.0 - sqrt(r2)) / (1.5 * pixel) + 0.5);
     if (coverage > 0.0) {
       let p = local * min(1.0, inverseSqrt(max(r2, 1e-8)));
       let n = normalize(vec3f(p.x, -p.y, sqrt(max(1.0 - dot(p, p), 0.0))));

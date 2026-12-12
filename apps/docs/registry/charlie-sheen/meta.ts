@@ -41,7 +41,7 @@ export const meta = {
       'Vis = 1 / ((1 + Lambda(nv) + Lambda(nl)) 4 nv nl)',
       'E(mu) = integral D Vis nl dw_l; base scale = 1 - max(sheenColor) E(nv)',
     ],
-    note: 'The supplemental fits Lambda and the albedo with formulas whose coefficients state no licence. This item fits neither: Lambda is the Smith projected-area integral of the distribution, computed by the item, and the albedo the integral of the resulting BRDF. The supplemental\'s Lambda is not this Smith Lambda (it differs by up to 3x at alpha 1, measured), so the sheen here is somewhat brighter at grazing angles than the supplemental\'s. Its terminator softening is not included.',
+    note: 'The supplemental fits Lambda and the albedo with formulas whose coefficients state no licence. This item uses neither: Lambda is the Smith projected-area integral of the distribution, computed by the item, and the albedo the integral of the resulting BRDF. The published Lambda fit approximates this Smith Lambda within about 4% at alpha 1 and about 15% at alpha 0.25 (measured by the review); it is not used because its coefficients state no licence. The supplemental\'s terminator softening is not included.',
   },
   licence: 'MIT',
   provenance:

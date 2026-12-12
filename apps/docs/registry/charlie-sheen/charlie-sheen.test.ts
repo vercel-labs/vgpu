@@ -16,6 +16,7 @@ import {
   charlieSheenToHalf,
   charlieSheenVisibilityCpu,
   createCharlieSheenTable,
+  type Vec3,
 } from './charlie-sheen';
 
 describe('worked values of the contract', () => {
@@ -78,6 +79,47 @@ describe('identities', () => {
         expect(e).toBeGreaterThan(0);
         expect(e).toBeLessThan(1);
       }
+    }
+  });
+
+  it('the albedo channel matches a Monte Carlo integral of D Vis nl over the hemisphere within 5%', () => {
+    // Independent of the table's own integration: uniform hemisphere sampling (not the cos-theta grid),
+    // with Lambda from a fine curve of charlieSheenLambdaCpu (256 points, not the table's 16 texels).
+    const size = 16;
+    const table = charlieSheenTableCpu(size, 64);
+    let state = 0x5eed;
+    const next = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 2 ** 32;
+    };
+    for (const [i, j] of [
+      [15, 15],
+      [7, 7],
+      [3, 12],
+      [12, 3],
+    ] as const) {
+      const mu = (i + 0.5) / size;
+      const alpha = (j + 0.5) / size;
+      const fine = Array.from({ length: 256 }, (_, k) => charlieSheenLambdaCpu((k + 0.5) / 256, alpha, 48));
+      const lambda = (c: number) => {
+        const x = Math.min(Math.max(c * 256 - 0.5, 0), 255);
+        const k = Math.floor(x);
+        return fine[k]! + (fine[Math.min(k + 1, 255)]! - fine[k]!) * (x - k);
+      };
+      const v: Vec3 = [Math.sqrt(1 - mu * mu), 0, mu];
+      let sum = 0;
+      const n = 100000;
+      for (let k = 0; k < n; k++) {
+        const z = next();
+        const phi = 2 * Math.PI * next();
+        const r = Math.sqrt(1 - z * z);
+        if (z < 1e-3) continue;
+        const h: Vec3 = [v[0] + r * Math.cos(phi), r * Math.sin(phi), v[2] + z];
+        sum += charlieSheenCpu(h[2] / Math.hypot(...h), mu, z, alpha, lambda(mu), lambda(z)) * z * 2 * Math.PI;
+      }
+      const monteCarlo = sum / n;
+      const tabled = table[(j * size + i) * 4 + 1]!;
+      expect(Math.abs(tabled - monteCarlo) / monteCarlo, `mu ${mu}, alpha ${alpha}: table ${tabled}, Monte Carlo ${monteCarlo}`).toBeLessThan(0.05);
     }
   });
 
