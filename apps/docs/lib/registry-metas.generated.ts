@@ -12,6 +12,7 @@ import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta'
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as misPathTracerMeta } from '../registry/mis-path-tracer/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
@@ -34,6 +35,7 @@ export const registryPrimitiveMetas = {
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
+  'mis-path-tracer': misPathTracerMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
