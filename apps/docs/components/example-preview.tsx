@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 interface ExamplePreviewProps {
   slug: string;
   title: string;
+  /** The page the iframe shows; `/preview/<slug>` by default. */
+  src?: string;
 }
 
 interface PreviewErrorMessage {
@@ -26,7 +28,7 @@ function isPreviewErrorMessage(value: unknown): value is PreviewErrorMessage {
   );
 }
 
-export function ExamplePreview({ slug, title }: ExamplePreviewProps) {
+export function ExamplePreview({ slug, title, src = `/preview/${slug}` }: ExamplePreviewProps) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function ExamplePreview({ slug, title }: ExamplePreviewProps) {
       <iframe
         allow="fullscreen"
         className="h-full w-full border-0 bg-black"
-        src={`/preview/${slug}`}
+        src={src}
         title={`${title} preview`}
       />
       {error ? (
