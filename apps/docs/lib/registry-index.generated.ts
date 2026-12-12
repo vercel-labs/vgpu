@@ -5,6 +5,7 @@ import type { ExampleComponentLoader } from './example-components';
 /** The registry primitives, by folder name. */
 export const registryPrimitiveSlugs = [
   'blelloch-scan',
+  'charlie-sheen',
   'fft-ocean',
   'gerstner-waves',
   'ggx-microfacet-brdf',
@@ -33,6 +34,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 /** The `page.tsx` of each primitive. A primitive without one fails the `satisfies`. */
 export const primitivePageLoaders = {
   'blelloch-scan': () => import('../registry/blelloch-scan/page'),
+  'charlie-sheen': () => import('../registry/charlie-sheen/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
   'ggx-microfacet-brdf': () => import('../registry/ggx-microfacet-brdf/page'),

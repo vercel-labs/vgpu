@@ -4,6 +4,7 @@ import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
+import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
@@ -23,6 +24,7 @@ import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
   'blelloch-scan': blellochScanMeta,
+  'charlie-sheen': charlieSheenMeta,
   'fft-ocean': fftOceanMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
