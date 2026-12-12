@@ -26,7 +26,7 @@ export const meta = {
   derivation: {
     equations: [
       'A = 2(xy + yz + zx) for box extents x,y,z. Split only if 1 + (A_left N_left + A_right N_right) / A < N.',
-      'Bin triangle box midpoints independently on x, y, z. Store the index after each subtree for stackless skipping.',
+      'Bin triangle box midpoints on all three axes, rather than only the widest centroid axis in Wald §3.1. Store the index after each subtree for stackless skipping.',
     ],
   },
   licence: 'MIT',

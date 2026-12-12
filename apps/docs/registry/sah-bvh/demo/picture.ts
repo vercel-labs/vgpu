@@ -1,5 +1,5 @@
 import { effect, storage, type StorageBuffer, type Frame, type Gpu, type Target } from 'vgpu';
-import { buildSahBvh } from '../sah-bvh';
+import { buildSahBvh, packSahBvhTriangles } from '../sah-bvh';
 import shader from './heat.wgsl';
 
 export const TIME = 0;
@@ -31,8 +31,7 @@ export function knot(rings = 300, sides = 24) {
 export function createScenePicture(gpu: Gpu) {
   const { positions, indices } = knot();
   const { nodes, order } = buildSahBvh(positions, indices);
-  const triangles = new Float32Array(indices.length * 4);
-  indices.forEach((id, i) => triangles.set(positions.subarray(id * 3, id * 3 + 3), 4 * i));
+  const triangles = packSahBvhTriangles(positions, indices);
   const buffers: (StorageBuffer & { destroy?: () => void })[] = [];
   function upload(data: Uint32Array<ArrayBuffer> | Float32Array<ArrayBuffer>) {
     const buf = storage(gpu, data.byteLength, 'read');

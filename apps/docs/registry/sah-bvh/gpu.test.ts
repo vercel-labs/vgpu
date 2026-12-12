@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { init, compute, storage } from 'vgpu/node';
 import { rayCreate, type Vec3 } from '../ray-primitive-intersections/ray-primitive-intersections';
-import { buildSahBvh } from './sah-bvh';
+import { buildSahBvh, packSahBvhTriangles } from './sah-bvh';
 import { exhaustive } from './reference';
 import shader from './probe.wgsl';
 
@@ -29,30 +29,40 @@ it('closest and any agree with exhaustive rays, including flat, empty and degene
   };
   try {
     const tri = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+    // On the high face of a parallel slab the finite inverse substitutes a zero exit
+    // distance unless the box is padded. Integer vertices also exercise inclusive ties.
+    const grid: number[] = [];
+    const vertices = [];
+    for (let y = 0; y <= 10; y++)
+      for (let x = 0; x <= 10; x++) {
+        vertices.push(rayCreate([x, y, 1], [0, 0, -1]));
+        if (x < 10 && y < 10) grid.push(x, y, 0, x + 1, y, 0, x, y + 1, 0, x + 1, y, 0, x + 1, y + 1, 0, x, y + 1, 0);
+      }
     for (const coordinates of [
+      grid,
       [],
       Array(9).fill(0),
       [...tri, ...tri],
       ...[30, 80, 160].map((n) => Array.from({ length: n * 9 }, random)),
     ]) {
+      const batch = coordinates === grid ? vertices : rays;
       const p = new Float32Array(coordinates);
       const indices = Uint32Array.from({ length: p.length / 3 }, (_, i) => i);
       const tree = buildSahBvh(p, indices);
-      const triangles = new Float32Array(Math.max(12, indices.length * 4));
-      indices.forEach((i) => triangles.set(p.subarray(i * 3, i * 3 + 3), i * 4));
-      const results = storage(gpu, rays.length * 32, 'read-write');
+      const triangles = indices.length ? packSahBvhTriangles(p, indices) : new Float32Array(12);
+      const results = storage(gpu, batch.length * 32, 'read-write');
       const kernel = compute(gpu, shader, {
         set: {
           nodes: upload(tree.nodes),
           order: upload(tree.order.length ? tree.order : new Uint32Array(1)),
           triangles: upload(triangles),
-          rays: upload(new Float32Array(rays.flatMap((r) => [...r.origin, r.tMin, ...r.direction, r.tMax]))),
+          rays: upload(new Float32Array(batch.flatMap((r) => [...r.origin, r.tMin, ...r.direction, r.tMax]))),
           results,
         },
       });
-      kernel.dispatch(Math.ceil(rays.length / 64));
+      kernel.dispatch(Math.ceil(batch.length / 64));
       const actual = new Float32Array(await results.read());
-      rays.forEach((ray, i) => {
+      batch.forEach((ray, i) => {
         const expected = exhaustive(ray, p, indices);
         expect(actual[8 * i + 3]).toBe(expected.id + 1);
         expect(actual[8 * i + 4]).toBe(Number(expected.id >= 0));
