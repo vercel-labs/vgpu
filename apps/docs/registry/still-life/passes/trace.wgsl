@@ -88,8 +88,13 @@ fn trace(primary: Ray, seed: u32) -> vec3f {
   let seed = pcgHash(u32(pos.y) * size.x + u32(pos.x));
   let jitter = samples(seed).xy;
   let delta = floor(pos.xy) + jitter - 0.5 * vec2f(size);
-  let uv = delta * vec2f(1, -1) / min(f32(size.y), f32(size.x) / 1.42);
-  let eye = vec3f(sin(view.yaw) * 6.7, 2.8, cos(view.yaw) * 6.7);
+  // In portrait, look down the plinth rather than exposing the rig above it.
+  let portrait = smoothstep(1.05, 1.8, f32(size.y) / f32(size.x));
+  let span = mix(1.42, 1.21, portrait);
+  let uv = delta * vec2f(1, -1) / min(f32(size.y), f32(size.x) / span);
+  let yaw = view.yaw + 1.05 * portrait;
+  let radius = mix(6.7, 4.9, portrait);
+  let eye = vec3f(sin(yaw) * radius, 2.8 + 3.2 * portrait, cos(yaw) * radius);
   let forward = normalize(vec3f(0, 1.0, 0) - eye);
   let right = normalize(cross(forward, vec3f(0, 1, 0)));
   let dir = normalize(forward + (right * uv.x + cross(right, forward) * uv.y) * 0.48 / view.zoom);
