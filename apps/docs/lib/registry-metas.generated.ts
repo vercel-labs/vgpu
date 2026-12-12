@@ -19,6 +19,7 @@ import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
+import { meta as sahBvhMeta } from '../registry/sah-bvh/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 
@@ -39,6 +40,7 @@ export const registryPrimitiveMetas = {
   'pyramid-bloom': pyramidBloomMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
+  'sah-bvh': sahBvhMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
