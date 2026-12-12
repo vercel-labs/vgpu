@@ -28,6 +28,9 @@ export const LTC_TABLE_SIZE: f32 = 64.0;
 // The most vertices a light may have.
 export const LTC_MAX_VERTICES: u32 = 8u;
 
+// The identity transform: pass it as `inverseMatrix` for the diffuse (cosine) integral.
+export const LTC_IDENTITY: mat3x3f = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+
 // Where the tables are sampled: (roughness, sqrt(1 - nv)) mapped onto the texel centres.
 export fn ltcTableUv(roughness: f32, nv: f32) -> vec2f {
   let at = vec2f(saturate(roughness), sqrt(1.0 - saturate(nv)));

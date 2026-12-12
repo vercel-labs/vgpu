@@ -34,7 +34,7 @@ export const meta = {
       'clip L_i against z = 0; E = -(1 / 2 pi) sum acos(l_i . l_j) ((l_i x l_j) / |l_i x l_j|).z, l = L / |L|',
       'radiance = L_light (albedo E_identity + (f0 t2.x + (1 - f0) t2.y) E_Minv)',
     ],
-    note: 'Written from the paper; the tables are the authors\' fit, copied with their notice. The edge integral uses acos exactly (with a series for nearly equal vectors) and the polygon is clipped to the horizon, so the sphere form-factor channel of the amplitude table is shipped but not used. Line and disc lights (a later paper by Heitz and Hill) are not included.',
+    note: 'Written from the paper; the tables are the authors\' fit, copied with their notice. The edge angle is computed as 2 atan(|a - b| / |a + b|), exact for unit vectors and stable in f32, and the polygon is clipped to the horizon, so the sphere form-factor channel of the amplitude table is shipped but not used. The fit is within 7% of GGX where the lobe reaches the light (views up to 60 degrees) and 24 to 77% too dark at grazing views for roughness 0.4 or less (measured by the tests). Line and disc lights (a later paper by Heitz and Hill) are not included.',
   },
   licence: 'MIT, except ltc-tables.ts: BSD-style licence of selfshadow/ltc_code, copyright 2017 Heitz, Dupuy, Hill, Neubelt (notice in the file)',
   provenance:

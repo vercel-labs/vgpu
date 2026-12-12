@@ -110,29 +110,49 @@ describe('the diffuse integral (identity matrix)', () => {
 });
 
 describe('the specular integral with the fitted tables', () => {
-  it('approximates the brute-force integral of the GGX BRDF over the light within 12% (roughness 0.4 to 0.9; the fit, not the code)', () => {
+  /** LTC with the tables against a brute-force integral of the GGX BRDF of ggx-microfacet-brdf over the light. */
+  function relativeError(roughness: number, view: Vec3): { ltc: number; brute: number; error: number } {
     const position: Vec3 = [0, 0, 0];
     const normal: Vec3 = [0, 1, 0];
-    for (const [roughness, view] of [
-      [0.4, [0, 0.8, 0.6]],
-      [0.6, [0.3, 0.9, -0.3]],
-      [0.9, [0, 0.5, 0.866]],
-    ] as [number, Vec3][]) {
-      const v = view.map((x) => x / Math.hypot(...view)) as Vec3;
-      const centre: Vec3 = [0, 1.2, -1.2];
-      const hx: Vec3 = [0.6, 0, 0];
-      const hy: Vec3 = [0, 0.4, 0.4];
-      const brute = overLight(position, centre, hx, hy, (l) => {
-        const nl = Math.max(0, l[1]);
-        return nl > 0 ? ggxSpecularCpu(normal, v, l, roughness * roughness, [1, 1, 1])[0] * nl : 0;
+    const centre: Vec3 = [0, 1.2, -1.2];
+    const hx: Vec3 = [0.6, 0, 0];
+    const hy: Vec3 = [0, 0.4, 0.4];
+    const brute = overLight(position, centre, hx, hy, (l) => {
+      const nl = Math.max(0, l[1]);
+      return nl > 0 ? ggxSpecularCpu(normal, view, l, roughness * roughness, [1, 1, 1])[0] * nl : 0;
+    }, 300);
+    const uv = ltcTableUvCpu(roughness, view[1]);
+    const minv = ltcInverseMatrixCpu(ltcTableSampleCpu(matrixTable, uv));
+    const t2 = ltcTableSampleCpu(amplitudeTable, uv);
+    const ltc = ltcRectLightCpu(normal, view, position, minv, centre, hx, hy, false) * ltcSpecularScaleCpu(t2, [1, 1, 1])[0];
+    return { ltc, brute, error: (ltc - brute) / brute };
+  }
+
+  const ROUGHNESS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+
+  it('approximates brute-force GGX where the lobe reaches the light: views up to 60 degrees, in the light plane, within 8%', () => {
+    // The view on the far side of the normal from the light, so the reflection lobe points at it. The
+    // error is the fit's, not the code's (the diffuse tests check the integral itself): measured worst
+    // 6.8% at roughness 0.6; 8% is that with a margin, not a derived bound.
+    let worst = 0;
+    for (const roughness of ROUGHNESS) {
+      for (const degrees of [0, 20, 40, 60]) {
+        const t = (degrees * Math.PI) / 180;
+        const { error } = relativeError(roughness, [0, Math.cos(t), Math.sin(t)]);
+        worst = Math.max(worst, Math.abs(error));
+        expect(Math.abs(error), `roughness ${roughness}, view ${degrees} degrees`).toBeLessThan(0.08);
+      }
+    }
+    console.info(`[ltc-area-lights] lobe on the light, views 0 to 60 degrees: worst relative error ${worst.toFixed(4)}`);
+  });
+
+  it('records, without asserting, the error at grazing views (75 and 85 degrees): the fit is darker there for smooth surfaces', () => {
+    for (const roughness of ROUGHNESS) {
+      const row = [75, 85].map((degrees) => {
+        const t = (degrees * Math.PI) / 180;
+        return `${degrees} deg ${(relativeError(roughness, [0, Math.cos(t), Math.sin(t)]).error * 100).toFixed(1)}%`;
       });
-      const nv = v[1];
-      const uv = ltcTableUvCpu(roughness, nv);
-      const minv = ltcInverseMatrixCpu(ltcTableSampleCpu(matrixTable, uv));
-      const t2 = ltcTableSampleCpu(amplitudeTable, uv);
-      const ltc = ltcRectLightCpu(normal, v, position, minv, centre, hx, hy, false) * ltcSpecularScaleCpu(t2, [1, 1, 1])[0];
-      console.info(`[ltc-area-lights] roughness ${roughness}: ltc ${ltc.toPrecision(5)}, brute force ${brute.toPrecision(5)}, relative ${((ltc - brute) / brute).toFixed(4)}`);
-      expect(Math.abs(ltc - brute) / brute, `roughness ${roughness}: ltc ${ltc}, brute ${brute}`).toBeLessThan(0.12);
+      console.info(`[ltc-area-lights] grazing, roughness ${roughness}: ${row.join(', ')}`);
     }
   });
 });
