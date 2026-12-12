@@ -33,11 +33,13 @@ export function Carousel({
   }, [children]);
 
   return (
-    <section aria-label={title} className={compact ? "mt-5" : "mt-16"}>
-      <div className="mb-2 flex h-8 items-center justify-between">
-        <h2 className={compact ? "text-label-14" : "text-heading-24 tracking-tight"}>{title}</h2>
+    <section aria-label={title} className={compact ? "mt-4" : "mt-14"}>
+      <div className="mb-1 flex h-8 items-center justify-between">
+        <h2 className={compact ? "text-label-13 text-gray-900" : "text-heading-20 tracking-tight"}>
+          {title}
+        </h2>
         {edges.start && edges.end ? null : (
-          <div className="flex gap-1">
+          <div className="-mr-2 flex text-gray-900">
             {([-1, 1] as const).map((direction) => (
               <button
                 key={direction}
@@ -50,7 +52,7 @@ export function Carousel({
                   node.scrollBy({ left: direction * node.clientWidth });
                 }}
               >
-                {direction < 0 ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+                {direction < 0 ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
               </button>
             ))}
           </div>

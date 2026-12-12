@@ -77,21 +77,20 @@ const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
 
   return (
     <CatalogueDetail item={item} files={example?.sources}>
-      <Button asChild size="sm" variant="outline">
-        <Link href={`/preview/${slug}`}>Open fullscreen</Link>
-      </Button>
-      {example?.meta.guide ? (
-        <Button asChild size="sm" variant="outline">
-          <Link href={localizedSitePath(example.meta.guide, lang)}>Read guide</Link>
-        </Button>
-      ) : null}
       {example ? (
-        <ExampleActions
-          downloadUrl={`/examples/${slug}/download`}
-          prompt={buildExamplePrompt(example)}
-          source={buildExampleSourceMarkdown(example)}
-          v0Url={buildV0OpenUrl(example)}
-        />
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          {example.meta.guide ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={localizedSitePath(example.meta.guide, lang)}>Read guide</Link>
+            </Button>
+          ) : null}
+          <ExampleActions
+            downloadUrl={`/examples/${slug}/download`}
+            prompt={buildExamplePrompt(example)}
+            source={buildExampleSourceMarkdown(example)}
+            v0Url={buildV0OpenUrl(example)}
+          />
+        </div>
       ) : null}
     </CatalogueDetail>
   );

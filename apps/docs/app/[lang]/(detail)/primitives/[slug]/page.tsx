@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@vercel/geistdocs/components/button";
 import { CatalogueDetail } from "@/components/catalogue-detail";
 import { translations } from "@/geistdocs";
 import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
@@ -45,13 +43,7 @@ const PrimitivePage = async ({ params }: PrimitivePageProps) => {
   const item = getCatalogueItem("primitive", slug);
   if (!item) notFound();
 
-  return (
-    <CatalogueDetail item={item}>
-      <Button asChild size="sm" variant="outline">
-        <Link href={`/preview/primitives/${slug}`}>Open fullscreen</Link>
-      </Button>
-    </CatalogueDetail>
-  );
+  return <CatalogueDetail item={item} />;
 };
 
 export default PrimitivePage;

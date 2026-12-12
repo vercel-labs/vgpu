@@ -17,10 +17,10 @@ test('recommendations keep catalogue order within each group and exclude the cur
   }
 });
 
-test('the README supplies one title and links to primitives even when a gallery slug collides', () => {
+test('the catalogue supplies the display title and links to primitives even when a gallery slug collides', () => {
   const item = getCatalogueItem('example', 'realistic-ocean')!;
   expect(pageCopy(item, '# Sea\n\nSee [waves](../fft-ocean).')).toEqual({
-    title: 'Sea',
+    title: 'Realistic ocean',
     markdown: 'See [waves](/primitives/fft-ocean).',
   });
   expect(pageCopy(item, undefined)).toEqual({ title: item.title, markdown: undefined });

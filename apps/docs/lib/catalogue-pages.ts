@@ -71,18 +71,17 @@ export function moreItems(item: CatalogueItem) {
 }
 
 export function pageCopy(item: CatalogueItem, readme: string | undefined) {
-  const heading = /^# (.+)(?:\r?\n|$)/u.exec(readme ?? '');
   // Registry READMEs link to sibling folders, not sibling routes (slugs can overlap).
   // Some tables have no blank line before the following paragraph. GFM would
   // otherwise consume that paragraph as a single cell in the final row.
   const markdown = readme
-    ?.slice(heading?.[0].length ?? 0)
+    ?.replace(/^# .*(?:\r?\n|$)/u, '')
     .trim()
     .replace(/^(\|.*\|)\r?\n(?=[A-Za-z])/gmu, '$1\n\n')
     .replace(/\]\(\.\.\/([a-z0-9-]+)\)/gu, (link, slug) =>
       getCatalogueItem('primitive', slug) ? `](/primitives/${slug})` : link,
     );
-  return { title: heading?.[1].trim() ?? item.title, markdown };
+  return { title: item.title, markdown };
 }
 
 export async function readCatalogueReadme(item: CatalogueItem): Promise<string | undefined> {

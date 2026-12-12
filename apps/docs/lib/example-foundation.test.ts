@@ -125,7 +125,8 @@ test('example detail keeps its actions and renders a guide CTA only when declare
 
   expect(hasLink(three, '/docs/guides/threejs', 'Read guide')).toBe(true);
   expect(hasLink(gradient, '/docs/guides/threejs', 'Read guide')).toBe(false);
-  expect(hasLink(three, '/preview/three-tsl', 'Open fullscreen')).toBe(true);
+  // Fullscreen now belongs to the preview, not the gallery action group.
+  expect(hasLink(three, '/preview/three-tsl', 'Open fullscreen')).toBe(false);
   expect(hasElementType(three, 'example-actions')).toBe(true);
   expect(hasElementType(gradient, 'example-actions')).toBe(true);
 });

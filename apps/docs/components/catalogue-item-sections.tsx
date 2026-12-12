@@ -4,7 +4,7 @@ import type { ItemSource } from "@/lib/item-meta";
 export function CatalogueSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="font-medium text-heading-24 text-gray-1000 tracking-tight">{title}</h2>
+      <h2 className="text-heading-20 text-gray-1000 tracking-tight">{title}</h2>
       {children}
     </section>
   );

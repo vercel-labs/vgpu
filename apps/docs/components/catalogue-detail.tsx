@@ -33,7 +33,7 @@ function Cards({
       return (
         <li
           key={href}
-          className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)]" : "w-64 sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-3rem)/4)]"}`}
+          className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)]" : "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-5rem)/6)]"}`}
         >
           <Link
             href={href}
@@ -46,12 +46,12 @@ function Cards({
                   alt=""
                   src={item.preview.card}
                   fill
-                  sizes={compact ? "(max-width: 1023px) 32vw, 200px" : "(max-width: 1023px) 50vw, 312px"}
+                  sizes={compact ? "(max-width: 1023px) 32vw, 200px" : "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 204px"}
                   className="object-cover"
                 />
               ) : null}
             </div>
-            <span className="mt-2 block truncate text-label-14 text-gray-1000" title={item.title}>
+            <span className="mt-2 block truncate text-copy-13 text-gray-900 group-hover:text-gray-1000" title={item.title}>
               {item.title}
             </span>
           </Link>
@@ -73,7 +73,7 @@ export async function CatalogueDetail({
 }: {
   item: CatalogueItem;
   files?: readonly SourceFile[];
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const [readme, sources] = await Promise.all([
     readCatalogueReadme(item),
@@ -101,10 +101,9 @@ export async function CatalogueDetail({
           <Cards compact items={related} title={primitive ? "Used by" : "Primitives it uses"} />
         </aside>
         <article className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <h1 className="text-heading-32 font-medium! tracking-tight text-gray-1000 [overflow-wrap:anywhere]">
+          <h1 className="mb-4 text-heading-32 sm:text-heading-40 tracking-tighter text-gray-1000 [overflow-wrap:anywhere]">
             {title}
           </h1>
-          <div className="mt-4 mb-7 flex flex-wrap items-center gap-2">{children}</div>
           {markdown ? (
             <CatalogueReadme markdown={markdown} />
           ) : (
@@ -118,8 +117,9 @@ export async function CatalogueDetail({
             </div>
           ) : null}
           {primitive ? <Cards compact items={uses} title="Uses" /> : null}
-          <details className="mt-8 border-y border-gray-200">
-            <summary className="cursor-pointer py-4 text-label-16 text-gray-1000">Source</summary>
+          {children}
+          <details className="mt-4">
+            <summary className="cursor-pointer py-3 text-label-14 text-gray-900">Source</summary>
             <div className="pb-4">
               <ExampleSourceViewer files={sources} />
             </div>
