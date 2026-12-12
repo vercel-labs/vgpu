@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'The terms of a physically based BRDF: the GGX distribution (isotropic and anisotropic), height-correlated Smith visibility and masking, Schlick Fresnel, Burley diffuse, and the specular they make together. WGSL functions with no uniforms, plus the same functions in TypeScript. Extracted from microfacet-water, which now uses it.',
+    'The terms of a physically based BRDF: the GGX distribution (isotropic and anisotropic), height-correlated Smith visibility and masking, Schlick Fresnel, Burley diffuse, and the isotropic and anisotropic specular they make together. WGSL functions with no uniforms, plus the same functions in TypeScript. Extracted from microfacet-water, which now uses it.',
   dependencies: [],
   files: {
     wgsl: 'ggx-microfacet-brdf.wgsl',
@@ -54,7 +54,7 @@ export const meta = {
     extractedFrom: 'apps/docs/registry/microfacet-water',
     equations: [
       'alpha = roughness^2',
-      'D = alpha^2 / (pi ((1 - nh^2) + nh^2 alpha^2)^2), nh = sat(N.H), 1 - nh^2 = |N x H|^2 when N.H > 0',
+      'D = alpha^2 / (pi ((1 - nh^2) + nh^2 alpha^2)^2), 1 - nh^2 = |N x H|^2; 0 when N.H <= 0',
       'Vis = G2 / (4 nl nv) = 0.5 / (nl sqrt(nv^2 (1 - alpha^2) + alpha^2) + nv sqrt(nl^2 (1 - alpha^2) + alpha^2))',
       'G1(v) = 2 nv / (nv + sqrt(alpha^2 + (1 - alpha^2) nv^2))',
       'F(c) = f0 + (1 - f0) (1 - sat(c))^5',
@@ -62,8 +62,9 @@ export const meta = {
       'specular = D Vis F(vh), nv = max(N.V, 1e-4), 0 when N.L <= 0 or V = -L',
       'D_aniso = 1 / (pi ax ay ((hx/ax)^2 + (hy/ay)^2 + hz^2)^2), 0 when hz <= 0',
       'Vis_aniso = 0.5 / (lz sqrt((ax vx)^2 + (ay vy)^2 + vz^2) + vz sqrt((ax lx)^2 + (ay ly)^2 + lz^2))',
+      'specular_aniso = D_aniso Vis_aniso F(vh), vz = max(vz, 1e-4), 0 when lz <= 0 or V = -L',
     ],
-    note: 'The isotropic D clamps nh to 0..1 like every cosine here, so N.H <= 0 gives alpha^2 / pi instead of the paper\'s 0; it only happens with the view below the surface, and microfacet-water\'s pictures depend on it (they are byte-identical before and after the extraction). The anisotropic D returns 0 there. Burley\'s diffuse takes the perceptual roughness, as in his notes; every other function takes alpha.',
+    note: 'D is 0 for N.H <= 0, as in the paper. microfacet-water, extracted from here, used D(0) = alpha^2 / pi in that case (a view below the water surface) and keeps that value locally, so its demo pictures are byte-identical. Burley\'s diffuse takes the perceptual roughness, as in his notes; every other function takes alpha.',
   },
   licence: 'MIT',
   provenance:

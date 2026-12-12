@@ -7,8 +7,7 @@
  * perceptual roughness in 0..1; every function takes alpha except `ggxBurleyDiffuseCpu`, which takes
  * the perceptual roughness as Burley does. Local (tangent-space) vectors are (tangent, bitangent, normal).
  *
- *   D(h)      = alpha^2 / (pi ((1 - nh^2) + nh^2 alpha^2)^2), nh = sat(N.H)         (Walter et al. 2007)
- *               (N.H <= 0 gives D(0) = alpha^2 / pi, not the paper's 0)
+ *   D(h)      = alpha^2 / (pi ((1 - nh^2) + nh^2 alpha^2)^2), 0 when N.H <= 0       (Walter et al. 2007)
  *   Vis       = G2 / (4 nl nv) = 0.5 / (nl sqrt(nv^2 (1 - a^2) + a^2) + nv sqrt(nl^2 (1 - a^2) + a^2))
  *                                                     (height-correlated Smith, Heitz 2014)
  *   G1(v)     = 2 nv / (nv + sqrt(a^2 + (1 - a^2) nv^2))
@@ -17,6 +16,7 @@
  *   specular  = D Vis F(vh), nv = max(N.V, 1e-4); 0 when N.L <= 0 or V = -L
  *   D_aniso   = 1 / (pi ax ay ((hx/ax)^2 + (hy/ay)^2 + hz^2)^2), 0 when hz <= 0
  *   Vis_aniso = 0.5 / (lz sqrt((ax vx)^2 + (ay vy)^2 + vz^2) + vz sqrt((ax lx)^2 + (ay ly)^2 + lz^2))
+ *   specular_aniso = D_aniso Vis_aniso F(vh), vz = max(vz, 1e-4); 0 when lz <= 0 or V = -L
  *
  * Every function throws a RangeError naming the argument when a vector is not three finite numbers, a
  * number is not finite, or alpha is not above 0, before computing anything.
@@ -55,12 +55,14 @@ export function ggxAlphaFromRoughness(roughness: number): number {
   return r * r;
 }
 
-/** GGX normal distribution D for the microfacet normal `halfVector` around `normal`; nh clamped to 0..1. */
+/** GGX normal distribution D for the microfacet normal `halfVector` around `normal`; 0 when N.H <= 0. */
 export function ggxDistributionCpu(normal: Vec3, halfVector: Vec3, alpha: number): number {
   const n = vector('ggxDistributionCpu', 'normal', normal);
   const h = vector('ggxDistributionCpu', 'halfVector', halfVector);
   const a = alphaOf('ggxDistributionCpu', 'alpha', alpha);
-  const nh = saturate(dot(n, h));
+  const ndh = dot(n, h);
+  if (ndh <= 0) return 0;
+  const nh = Math.min(ndh, 1);
   const d = 1 - nh * nh + nh * nh * a * a;
   return (a * a) / (Math.PI * d * d);
 }
@@ -145,4 +147,22 @@ export function ggxAnisotropicVisibilityCpu(viewLocal: Vec3, lightLocal: Vec3, a
   const lambdaV = Math.hypot(ax * v[0], ay * v[1], v[2]);
   const lambdaL = Math.hypot(ax * l[0], ay * l[1], l[2]);
   return 0.5 / (l[2] * lambdaV + v[2] * lambdaL);
+}
+
+/** The anisotropic specular BRDF D Vis F(vh), view and light in the local frame (multiply by light.z and the light). */
+export function ggxAnisotropicSpecularCpu(viewLocal: Vec3, lightLocal: Vec3, alpha: Vec2, f0: Vec3): Vec3 {
+  const fn = 'ggxAnisotropicSpecularCpu';
+  const v = vector(fn, 'viewLocal', viewLocal);
+  const l = vector(fn, 'lightLocal', lightLocal);
+  alphaOf(fn, 'alpha[0]', alpha?.[0]);
+  alphaOf(fn, 'alpha[1]', alpha?.[1]);
+  const f = vector(fn, 'f0', f0);
+  const sum: Vec3 = [v[0] + l[0], v[1] + l[1], v[2] + l[2]];
+  const length2 = dot(sum, sum);
+  if (l[2] <= 0 || length2 < 1e-8) return [0, 0, 0];
+  const h: Vec3 = [sum[0] / Math.sqrt(length2), sum[1] / Math.sqrt(length2), sum[2] / Math.sqrt(length2)];
+  const scale =
+    ggxAnisotropicDistributionCpu(h, alpha) * ggxAnisotropicVisibilityCpu([v[0], v[1], Math.max(v[2], 1e-4)], l, alpha);
+  const fresnel = ggxSchlickFresnelRgbCpu(dot(v, h), f);
+  return [scale * fresnel[0], scale * fresnel[1], scale * fresnel[2]];
 }

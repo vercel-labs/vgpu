@@ -22,6 +22,7 @@ export const MODE_SPECULAR = 6;
 export const MODE_ANISOTROPIC_DISTRIBUTION = 7;
 export const MODE_ANISOTROPIC_VISIBILITY = 8;
 export const MODE_ALPHA = 9;
+export const MODE_ANISOTROPIC_SPECULAR = 10;
 
 /** Every argument any function takes; each mode reads the ones it needs (see `sample-probe.wgsl`). */
 export interface ProbeCase {

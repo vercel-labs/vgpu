@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ggxAlphaFromRoughness,
   ggxAnisotropicDistributionCpu,
+  ggxAnisotropicSpecularCpu,
   ggxAnisotropicVisibilityCpu,
   ggxBurleyDiffuseCpu,
   ggxDistributionCpu,
@@ -61,8 +62,8 @@ describe('worked values of the contract', () => {
     expect(ggxSpecularCpu(UP, [0.6, 0, 0.8], [-0.6, 0, -0.8], 0.25, [1, 1, 1])).toEqual([0, 0, 0]);
   });
 
-  it('a half vector below the surface gives D(0) = alpha^2 / pi (nh clamped), the anisotropic D gives 0', () => {
-    expect(ggxDistributionCpu(UP, [0, 0.6, -0.8], 0.5)).toBeCloseTo(0.25 / Math.PI, 12);
+  it('a half vector below the surface gives D = 0, isotropic and anisotropic (the paper)', () => {
+    expect(ggxDistributionCpu(UP, [0, 0.6, -0.8], 0.5)).toBe(0);
     expect(ggxAnisotropicDistributionCpu([0, 0.6, -0.8], [0.5, 0.5])).toBe(0);
   });
 
@@ -122,6 +123,16 @@ describe('identities of the papers', () => {
     const l: Vec3 = [0, -0.6, 0.8];
     expect(ggxAnisotropicDistributionCpu(h, [0.4, 0.4])).toBeCloseTo(ggxDistributionCpu(UP, h, 0.4), 10);
     expect(ggxAnisotropicVisibilityCpu(v, l, [0.4, 0.4])).toBeCloseTo(ggxVisibilityCpu(0.8, 0.8, 0.4), 10);
+  });
+
+  it('with ax = ay the anisotropic specular equals the isotropic one (local frame, N = up)', () => {
+    const v: Vec3 = [0.6, 0, 0.8];
+    const l: Vec3 = [-0.28, 0.48, 0.83];
+    const len = Math.hypot(...l);
+    const ln: Vec3 = [l[0] / len, l[1] / len, l[2] / len];
+    const iso = ggxSpecularCpu(UP, v, ln, 0.3, [0.9, 0.6, 0.2]);
+    ggxAnisotropicSpecularCpu(v, ln, [0.3, 0.3], [0.9, 0.6, 0.2]).forEach((x, i) => expect(x).toBeCloseTo(iso[i]!, 10));
+    expect(ggxAnisotropicSpecularCpu(v, [0, 0.6, -0.8], [0.3, 0.3], [1, 1, 1])).toEqual([0, 0, 0]);
   });
 
   it('the anisotropic D is normalised too', () => {

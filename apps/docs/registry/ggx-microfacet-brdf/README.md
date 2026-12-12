@@ -21,7 +21,7 @@ const brdf = ggxSpecularCpu([0, 0, 1], [0, 0, 1], [0, 0, 1], ggxAlphaFromRoughne
 - Every function takes `alpha = roughness^2` except `ggxBurleyDiffuse`, which takes the roughness itself.
 - Keep alpha above about 0.002 (roughness 0.045): smaller values overflow at the centre of the highlight.
 - The results are BRDF values: multiply by `nl` and the light's colour; for a metal pass no diffuse.
-- For brushed metal use `ggxAnisotropicDistribution` and `ggxAnisotropicVisibility` with vectors in the tangent frame, view and light above the surface.
+- For brushed metal use `ggxAnisotropicSpecular(viewLocal, lightLocal, vec2f(ax, ay), f0)` with view and light in the tangent frame (tangent, bitangent, normal).
 - A few dozen operations per light: no textures, no tables.
 ## Check
 ```sh

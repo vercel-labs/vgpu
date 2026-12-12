@@ -86,7 +86,9 @@ export fn microfacetWaterSunSpecular(
   let vh = saturate(dot(view, h));
 
   // The GGX terms of ggx-microfacet-brdf (D with |N x H|^2 for 1 - nh^2, height-correlated Smith).
-  let distribution = ggxDistribution(normal, h, a);
+  // Below the surface (N.H <= 0, a view under the water's surface) this item has always used D at
+  // nh = 0, alpha^2 / pi, where the primitive returns the paper's 0: kept here so the glitter is unchanged.
+  let distribution = select(a * a / MICROFACET_WATER_PI, ggxDistribution(normal, h, a), dot(normal, h) > 0.0);
   let visibility = ggxVisibility(nv, nl, a);
   let fresnel = microfacetWaterFresnel(vh, shading.f0);
   let specular = sunLight * (distribution * visibility * fresnel * nl);

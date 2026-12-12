@@ -8,8 +8,7 @@
 // Keep alpha above about 0.002: below it D overflows f32 at the peak. Local (tangent-space) vectors
 // are (tangent, bitangent, normal).
 //
-//   D(h)      = alpha^2 / (pi ((1 - nh^2) + nh^2 alpha^2)^2), nh = sat(N.H)         (Walter et al. 2007)
-//               (N.H <= 0 gives D(0) = alpha^2 / pi, not the paper's 0: see ggxDistribution)
+//   D(h)      = alpha^2 / (pi ((1 - nh^2) + nh^2 alpha^2)^2), 0 when N.H <= 0       (Walter et al. 2007)
 //   Vis       = G2 / (4 nl nv) = 0.5 / (nl sqrt(nv^2 (1 - a^2) + a^2) + nv sqrt(nl^2 (1 - a^2) + a^2))
 //                                                     (height-correlated Smith, Heitz 2014)
 //   G1(v)     = 2 nv / (nv + sqrt(a^2 + (1 - a^2) nv^2))                         (Heitz 2014)
@@ -18,6 +17,7 @@
 //   specular  = D Vis F(vh), nv = max(N.V, 1e-4); 0 when N.L <= 0 or V = -L
 //   D_aniso   = 1 / (pi ax ay ((hx/ax)^2 + (hy/ay)^2 + hz^2)^2), 0 when hz <= 0
 //   Vis_aniso = 0.5 / (lz sqrt((ax vx)^2 + (ay vy)^2 + vz^2) + vz sqrt((ax lx)^2 + (ay ly)^2 + lz^2))
+//   specular_aniso = D_aniso Vis_aniso F(vh), vz = max(vz, 1e-4); 0 when lz <= 0 or V = -L
 //
 // A BRDF times nl times the light gives the reflected radiance:
 //   radiance = (albedo * ggxBurleyDiffuse(...) + ggxSpecular(...)) * nl * lightColor
@@ -31,9 +31,8 @@ export fn ggxAlphaFromRoughness(roughness: f32) -> f32 {
 
 // GGX normal distribution D of the microfacet normal `halfVector` around `normal`.
 // 1 - nh^2 is taken as |N x H|^2, which keeps its precision in f32 at the peak where 1 - nh^2 cancels.
-// nh is clamped to 0..1 like every cosine here, so a half vector below the surface (N.H <= 0, only
-// when the view is below it too) gives D(0) = alpha^2 / pi rather than the paper's 0; multiply by
-// step(0.0, dot(normal, halfVector)) when that case matters. (microfacet-water's glitter relies on it.)
+// A half vector at or below the surface (N.H <= 0) gives 0, as in the paper (its positive
+// characteristic function).
 export fn ggxDistribution(normal: vec3f, halfVector: vec3f, alpha: f32) -> f32 {
   let a2 = alpha * alpha;
   let ndh = dot(normal, halfVector);
@@ -41,7 +40,7 @@ export fn ggxDistribution(normal: vec3f, halfVector: vec3f, alpha: f32) -> f32 {
   let c = cross(normal, halfVector);
   let oneMinusNh2 = select(1.0, dot(c, c), ndh > 0.0);
   let d0 = oneMinusNh2 + nh * nh * a2;
-  return a2 / (GGX_PI * d0 * d0);
+  return select(0.0, a2 / (GGX_PI * d0 * d0), ndh > 0.0);
 }
 
 // Height-correlated Smith visibility G2 / (4 nl nv). Pass nv clamped above 0 (as `ggxSpecular` does).
@@ -107,4 +106,18 @@ export fn ggxAnisotropicVisibility(viewLocal: vec3f, lightLocal: vec3f, alpha: v
   let lambdaV = length(vec3f(alpha * viewLocal.xy, viewLocal.z));
   let lambdaL = length(vec3f(alpha * lightLocal.xy, lightLocal.z));
   return 0.5 / (lightLocal.z * lambdaV + viewLocal.z * lambdaL);
+}
+
+// The anisotropic specular BRDF D Vis F(vh) for a colour f0, view and light in the local frame
+// (tangent, bitangent, normal): multiply by light.z and the light. 0 when the light is below the
+// surface (z <= 0) or straight behind the view; view.z is clamped to 1e-4 like nv in `ggxSpecular`.
+export fn ggxAnisotropicSpecular(viewLocal: vec3f, lightLocal: vec3f, alpha: vec2f, f0: vec3f) -> vec3f {
+  let sum = viewLocal + lightLocal;
+  let sum2 = dot(sum, sum);
+  let h = sum * inverseSqrt(max(sum2, 1e-8));
+  let v = vec3f(viewLocal.xy, max(viewLocal.z, 1e-4));
+  let l = vec3f(lightLocal.xy, max(lightLocal.z, 0.0));
+  let scale = ggxAnisotropicDistribution(h, alpha) * ggxAnisotropicVisibility(v, l, alpha);
+  let specular = scale * ggxSchlickFresnelRgb(dot(viewLocal, h), f0);
+  return select(specular, vec3f(0.0), lightLocal.z <= 0.0 || sum2 < 1e-8);
 }

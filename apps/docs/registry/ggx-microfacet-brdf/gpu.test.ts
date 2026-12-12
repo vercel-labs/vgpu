@@ -16,6 +16,7 @@ import { init } from 'vgpu/node';
 import {
   ggxAlphaFromRoughness,
   ggxAnisotropicDistributionCpu,
+  ggxAnisotropicSpecularCpu,
   ggxAnisotropicVisibilityCpu,
   ggxBurleyDiffuseCpu,
   ggxDistributionCpu,
@@ -30,6 +31,7 @@ import {
   DEFAULT_CASE,
   MODE_ALPHA,
   MODE_ANISOTROPIC_DISTRIBUTION,
+  MODE_ANISOTROPIC_SPECULAR,
   MODE_ANISOTROPIC_VISIBILITY,
   MODE_BURLEY,
   MODE_DISTRIBUTION,
@@ -100,6 +102,12 @@ const FUNCTIONS = [
     cpu: (c: ProbeCase) => one(ggxAnisotropicVisibilityCpu(c.view, c.light, c.alpha2)),
   },
   { name: 'ggxAlphaFromRoughness', mode: MODE_ALPHA, channels: 1, cpu: (c: ProbeCase) => one(ggxAlphaFromRoughness(c.roughness)) },
+  {
+    name: 'ggxAnisotropicSpecular',
+    mode: MODE_ANISOTROPIC_SPECULAR,
+    channels: 3,
+    cpu: (c: ProbeCase) => ggxAnisotropicSpecularCpu(c.view, c.light, c.alpha2, c.f0),
+  },
 ] as const;
 
 type Fn = (typeof FUNCTIONS)[number];

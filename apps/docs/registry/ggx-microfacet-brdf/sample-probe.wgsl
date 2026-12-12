@@ -8,9 +8,11 @@
 //   7: ggxAnisotropicDistribution(light, alpha2)       (light used as the local half vector)
 //   8: ggxAnisotropicVisibility(view, light, alpha2)   (local vectors)
 //   9: ggxAlphaFromRoughness(roughness)
+//  10: ggxAnisotropicSpecular(view, light, alpha2, f0)  (local vectors)
 import {
   ggxAlphaFromRoughness,
   ggxAnisotropicDistribution,
+  ggxAnisotropicSpecular,
   ggxAnisotropicVisibility,
   ggxBurleyDiffuse,
   ggxDistribution,
@@ -46,6 +48,7 @@ struct Probe { mode: u32 }
     case 6u: { return vec4f(ggxSpecular(c.normal, c.view, c.light, c.alpha, c.f0), 1.0); }
     case 7u: { return vec4f(ggxAnisotropicDistribution(c.light, c.alpha2), 0.0, 0.0, 1.0); }
     case 8u: { return vec4f(ggxAnisotropicVisibility(c.view, c.light, c.alpha2), 0.0, 0.0, 1.0); }
-    default: { return vec4f(ggxAlphaFromRoughness(c.roughness), 0.0, 0.0, 1.0); }
+    case 9u: { return vec4f(ggxAlphaFromRoughness(c.roughness), 0.0, 0.0, 1.0); }
+    default: { return vec4f(ggxAnisotropicSpecular(c.view, c.light, c.alpha2, c.f0), 1.0); }
   }
 }

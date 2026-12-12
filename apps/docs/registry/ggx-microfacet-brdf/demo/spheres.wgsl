@@ -9,10 +9,8 @@
 // with 1 - exp(-x) so highlights saturate smoothly.
 import {
   ggxAlphaFromRoughness,
-  ggxAnisotropicDistribution,
-  ggxAnisotropicVisibility,
+  ggxAnisotropicSpecular,
   ggxBurleyDiffuse,
-  ggxSchlickFresnelRgb,
   ggxSpecular,
 } from "../ggx-microfacet-brdf.wgsl";
 
@@ -72,11 +70,7 @@ fn shade(row: u32, roughness: f32, n: vec3f) -> vec3f {
       let ax = max(alpha, 0.01);
       let a2 = vec2f(ax, max(ax / 6.0, 0.004));
       let toLocal = transpose(mat3x3f(t, b, n));
-      let hl = toLocal * h;
-      let vl = toLocal * v;
-      let ll = toLocal * l;
-      let specular = ggxAnisotropicDistribution(hl, a2) * ggxAnisotropicVisibility(vec3f(vl.xy, max(vl.z, 1e-4)), ll, a2)
-        * ggxSchlickFresnelRgb(dot(v, h), vec3f(0.91, 0.92, 0.92));
+      let specular = ggxAnisotropicSpecular(toLocal * v, toLocal * l, a2, vec3f(0.91, 0.92, 0.92));
       color += specular * nl * light.color;
     }
   }
