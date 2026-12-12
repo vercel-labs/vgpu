@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
+import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
@@ -19,6 +20,7 @@ export const registryPrimitiveMetas = {
   'fft-ocean': fftOceanMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
+  'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'jacobian-foam': jacobianFoamMeta,
   'microfacet-water': microfacetWaterMeta,
   'oklab-color': oklabColorMeta,
