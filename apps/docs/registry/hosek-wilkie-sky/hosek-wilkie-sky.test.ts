@@ -106,11 +106,12 @@ describe('interpolation', () => {
     expect(mixed.radiance[2]).toBe(hosekWilkieSkyState({ sunDirection: sunAt(25), albedo: 1 }).radiance[2]);
   });
 
-  it('counts a sun below the horizon as on it, and keeps the direction it was given', () => {
-    const below = hosekWilkieSkyState({ sunDirection: [1, -0.2, 0] });
-    const on = hosekWilkieSkyState({ sunDirection: [1, 0, 0] });
+  it('lifts a sun below the horizon onto it, glow included; a sun straight down is rejected', () => {
+    const below = hosekWilkieSkyState({ sunDirection: [3, -0.6, 4] });
+    const on = hosekWilkieSkyState({ sunDirection: [0.6, 0, 0.8] });
     expect(below.c).toEqual(on.c);
-    expect(below.sunDirection[1]).toBeLessThan(0);
+    expectClose(below.sunDirection, [0.6, 0, 0.8], 1e-15, 1e-15);
+    expect(() => hosekWilkieSkyState({ sunDirection: [0, -1, 0] })).toThrow(/sunDirection must not point straight down/);
   });
 });
 
