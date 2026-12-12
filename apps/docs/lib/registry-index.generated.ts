@@ -4,6 +4,7 @@ import type { ExampleComponentLoader } from './example-components';
 
 /** The registry primitives, by folder name. */
 export const registryPrimitiveSlugs = [
+  'bokeh-gather-dof',
   'fft-ocean',
   'gerstner-waves',
   'jacobian-foam',
@@ -24,6 +25,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 
 /** The `page.tsx` of each primitive. A primitive without one fails the `satisfies`. */
 export const primitivePageLoaders = {
+  'bokeh-gather-dof': () => import('../registry/bokeh-gather-dof/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
   'jacobian-foam': () => import('../registry/jacobian-foam/page'),

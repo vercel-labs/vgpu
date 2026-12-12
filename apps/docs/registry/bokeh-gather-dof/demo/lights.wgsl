@@ -1,0 +1,44 @@
+// Strings of festival lights; distance in metres in alpha.
+struct View { size: vec2f, depthOnly: f32 }
+@group(0) @binding(0) var<uniform> view: View;
+fn hash(a: f32) -> f32 { return fract(sin(a * 78.233) * 4375.5453); }
+@fragment fn fs_main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let uv = (pixel.xy - view.size * 0.5) / view.size.y;
+  var z = 40.0;
+  var rgb = vec3f(0.005,0.013,0.045) + vec3f(0.04,0.1,0.15) * exp(-5.0*length(uv - vec2f(-0.3,0.15)));
+  for (var i = 0; i < 15; i++) {
+    let row = f32(i);
+    let spacing = 0.055 + row * 0.002;
+    let cell = round(uv.x / spacing + row * 0.37);
+    let seed = row * 63.0 + cell;
+    let center = vec2f((cell - row * 0.37)*spacing, 0.048*row - 0.26 + 0.14*sin(row*1.7 + uv.x*2.) + 0.043*hash(seed));
+    let dist = length(uv - center);
+    let tint = mix(vec3f(0.04,0.6,1.), vec3f(1.,0.23,0.035), step(0.36,hash(seed+5.)));
+    let light = tint * pow(hash(seed+1.), 3.);
+    rgb += light * (0.3*exp(-55.*dist)*(1.-smoothstep(0.014,0.027,dist)) + 35.*(1.0-smoothstep(0.003,0.006,dist)));
+  }
+  for (var i = 0; i < 3; i++) {
+    let j = f32(i);
+    let pitch = 0.10 + 0.065*j;
+    let x = round((uv.x + j*0.06)/pitch)*pitch - j*0.06;
+    let slope = 0.45 - 0.42*j;
+    let height = -0.31 + j*0.25;
+    let cord = height + slope*uv.x - 0.35*uv.x*uv.x;
+    let local = uv - vec2f(x, height + slope*x - 0.35*x*x);
+    let size = 0.010 + 0.009*j;
+    let q = local / size;
+    let distance = array<f32,3>(3., 0.85, 0.48)[i];
+    if (abs(uv.y-cord)<size*0.085 || (abs(q.x)<0.39 && q.y>0. && q.y<1.)) {
+      rgb = vec3f(0.006,0.009,0.015) + vec3f(0.1,0.042,0.008)*smoothstep(0.22,0.4,q.x);
+      z = distance;
+    }
+    let d = length(q-vec2f(0.,1.65));
+    let gold = vec3f(1.,0.33,0.055);
+    rgb += gold * (0.65*exp(-1.2*d) + 0.08*exp(-0.35*d));
+    if (d<0.91) {
+      rgb = gold * (0.5 + 1.8*pow(d,6.) + 14.*exp(-4.*d*d));
+      z = distance;
+    }
+  }
+  return select(vec4f(rgb,1.),vec4f(z),view.depthOnly > 0.5);
+}
