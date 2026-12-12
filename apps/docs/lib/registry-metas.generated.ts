@@ -20,6 +20,7 @@ import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
+import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
@@ -39,6 +40,7 @@ export const registryPrimitiveMetas = {
   'sh-irradiance': shIrradianceMeta,
   'sky-view-lut': skyViewLutMeta,
   'split-sum-ibl': splitSumIblMeta,
+  'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */

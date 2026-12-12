@@ -20,6 +20,7 @@ export const registryPrimitiveSlugs = [
   'sh-irradiance',
   'sky-view-lut',
   'split-sum-ibl',
+  'thin-film-iridescence',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -49,4 +50,5 @@ export const primitivePageLoaders = {
   'sh-irradiance': () => import('../registry/sh-irradiance/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
+  'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;

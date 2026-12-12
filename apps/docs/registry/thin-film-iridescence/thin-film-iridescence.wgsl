@@ -1,0 +1,122 @@
+// Thin-film interference: the colours of soap bubbles, oil and anodised metal, from a thin transparent
+// layer over a surface (Belcour, Barla, "A Practical Extension to Microfacet Theory for the Modeling of
+// Varying Iridescence", SIGGRAPH 2017, section 3: the two-interface Airy summation). Pure primitive
+// module: functions only, no uniforms, no bindings, no entry points.
+//
+// Conventions: light arrives from air (eta 1) at cosine `cosTheta` (0..1) onto a film of index `etaFilm`
+// and `thickness` nanometres over a base of complex index etaBase + i kappaBase (kappa 0 for a
+// dielectric; a base of eta 1, kappa 0 is a free film such as a soap bubble). Base indices are given at
+// 650, 550 and 450 nm (r, g, b) and interpolated linearly in wavelength between them. Complex numbers are
+// vec2f (re, im). Amplitude Fresnel coefficients for s and p polarisation:
+//
+//   r_s = (n_i c_i - n_j c_j) / (n_i c_i + n_j c_j),   r_p = (n_j c_i - n_i c_j) / (n_j c_i + n_i c_j)
+//   delta = 4 pi etaFilm thickness cos(theta_film) / lambda
+//   r = (r12 + r23 e^(i delta)) / (1 + r12 r23 e^(i delta)),  R(lambda) = (|r_s|^2 + |r_p|^2) / 2
+//
+// The RGB reflectance integrates R(lambda) over 380..780 nm with THIN_FILM_SAMPLES midpoint wavelengths
+// against the CIE 1931 colour matching functions (the analytic fit of Wyman, Sloan, Shirley 2013), turns
+// XYZ into linear sRGB and divides by the RGB of a flat spectrum, so a constant reflectance R gives
+// (R, R, R). Films up to about 1500 nm stay free of wavelength aliasing with 32 samples.
+
+const THIN_FILM_PI: f32 = 3.141592653589793;
+
+// Wavelengths per RGB evaluation, spread over 380..780 nm.
+export const THIN_FILM_SAMPLES: u32 = 32u;
+
+export fn thinFilmComplexMul(a: vec2f, b: vec2f) -> vec2f {
+  return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+export fn thinFilmComplexDiv(a: vec2f, b: vec2f) -> vec2f {
+  return vec2f(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / dot(b, b);
+}
+
+// The principal square root of a complex number.
+export fn thinFilmComplexSqrt(z: vec2f) -> vec2f {
+  let r = length(z);
+  let re = sqrt(max(0.5 * (r + z.x), 0.0));
+  let im = sqrt(max(0.5 * (r - z.x), 0.0));
+  return vec2f(re, select(im, -im, z.y < 0.0));
+}
+
+// The base index at a wavelength: linear between the values at 450 (b), 550 (g) and 650 nm (r), held
+// beyond them.
+export fn thinFilmBaseIndex(wavelength: f32, rgb: vec3f) -> f32 {
+  let t = clamp((wavelength - 450.0) / 100.0, 0.0, 2.0);
+  return select(mix(rgb.g, rgb.r, t - 1.0), mix(rgb.b, rgb.g, t), t < 1.0);
+}
+
+// The amplitude Fresnel coefficients (s in xy, p in zw) from a medium of index ni at cosine ci into a
+// medium of complex index nj at complex cosine cj.
+export fn thinFilmAmplitudes(ni: vec2f, ci: vec2f, nj: vec2f, cj: vec2f) -> vec4f {
+  let a = thinFilmComplexMul(ni, ci);
+  let b = thinFilmComplexMul(nj, cj);
+  let c = thinFilmComplexMul(nj, ci);
+  let d = thinFilmComplexMul(ni, cj);
+  return vec4f(thinFilmComplexDiv(a - b, a + b), thinFilmComplexDiv(c - d, c + d));
+}
+
+// The reflectance R(lambda) of the air / film / base stack at one wavelength (nm), averaged over the two
+// polarisations. 1 when the light cannot enter the film (total internal reflection, etaFilm < 1).
+export fn thinFilmReflectance(wavelength: f32, cosTheta: f32, thickness: f32, etaFilm: f32, etaBase: f32, kappaBase: f32) -> f32 {
+  let c1 = saturate(cosTheta);
+  let sin2Film = (1.0 - c1 * c1) / (etaFilm * etaFilm);
+  if (sin2Film >= 1.0) {
+    return 1.0;
+  }
+  let c2 = sqrt(1.0 - sin2Film);
+  let nBase = vec2f(etaBase, kappaBase);
+  // cos(theta_base) = sqrt(1 - (etaFilm sin_film / nBase)^2), complex for a conductor.
+  let ratio = thinFilmComplexDiv(vec2f(etaFilm, 0.0), nBase);
+  let c3 = thinFilmComplexSqrt(vec2f(1.0, 0.0) - thinFilmComplexMul(thinFilmComplexMul(ratio, ratio), vec2f(sin2Film, 0.0)));
+  let r12 = thinFilmAmplitudes(vec2f(1.0, 0.0), vec2f(c1, 0.0), vec2f(etaFilm, 0.0), vec2f(c2, 0.0));
+  let r23 = thinFilmAmplitudes(vec2f(etaFilm, 0.0), vec2f(c2, 0.0), nBase, c3);
+  let delta = 4.0 * THIN_FILM_PI * etaFilm * thickness * c2 / wavelength;
+  let phase = vec2f(cos(delta), sin(delta));
+  let one = vec2f(1.0, 0.0);
+  let s23 = thinFilmComplexMul(r23.xy, phase);
+  let p23 = thinFilmComplexMul(r23.zw, phase);
+  let rs = thinFilmComplexDiv(r12.xy + s23, one + thinFilmComplexMul(r12.xy, s23));
+  let rp = thinFilmComplexDiv(r12.zw + p23, one + thinFilmComplexMul(r12.zw, p23));
+  return 0.5 * (dot(rs, rs) + dot(rp, rp));
+}
+
+fn thinFilmLobe(x: f32, mu: f32, below: f32, above: f32) -> f32 {
+  let t = (x - mu) / select(above, below, x < mu);
+  return exp(-0.5 * t * t);
+}
+
+// The CIE 1931 2-degree colour matching functions at a wavelength (nm), by the multi-lobe fit of
+// Wyman, Sloan and Shirley (JCGT 2(2), 2013, equation 2).
+export fn thinFilmColorMatching(wavelength: f32) -> vec3f {
+  let x = 1.056 * thinFilmLobe(wavelength, 599.8, 37.9, 31.0) + 0.362 * thinFilmLobe(wavelength, 442.0, 16.0, 26.7)
+    - 0.065 * thinFilmLobe(wavelength, 501.1, 20.4, 26.2);
+  let y = 0.821 * thinFilmLobe(wavelength, 568.8, 46.9, 40.5) + 0.286 * thinFilmLobe(wavelength, 530.9, 16.3, 31.1);
+  let z = 1.217 * thinFilmLobe(wavelength, 437.0, 11.8, 36.0) + 0.681 * thinFilmLobe(wavelength, 459.0, 26.0, 13.8);
+  return vec3f(x, y, z);
+}
+
+// CIE XYZ to linear sRGB (D65 primaries).
+export fn thinFilmXyzToRgb(xyz: vec3f) -> vec3f {
+  return mat3x3f(
+    vec3f(3.2404542, -0.9692660, 0.0556434),
+    vec3f(-1.5371385, 1.8760108, -0.2040259),
+    vec3f(-0.4985314, 0.0415560, 1.0572252),
+  ) * xyz;
+}
+
+// The RGB reflectance of the stack: R(lambda) integrated against the colour matching functions over
+// THIN_FILM_SAMPLES wavelengths, in linear sRGB, normalised so a flat spectrum R gives (R, R, R).
+// etaBase and kappaBase are the base's index at (650, 550, 450) nm.
+export fn thinFilmFresnel(cosTheta: f32, thickness: f32, etaFilm: f32, etaBase: vec3f, kappaBase: vec3f) -> vec3f {
+  var xyz = vec3f(0.0);
+  var flat = vec3f(0.0);
+  for (var i = 0u; i < THIN_FILM_SAMPLES; i++) {
+    let wavelength = 380.0 + 400.0 * (f32(i) + 0.5) / f32(THIN_FILM_SAMPLES);
+    let cmf = thinFilmColorMatching(wavelength);
+    let r = thinFilmReflectance(wavelength, cosTheta, thickness, etaFilm, thinFilmBaseIndex(wavelength, etaBase), thinFilmBaseIndex(wavelength, kappaBase));
+    xyz += r * cmf;
+    flat += cmf;
+  }
+  return thinFilmXyzToRgb(xyz) / thinFilmXyzToRgb(flat);
+}
