@@ -1,0 +1,22 @@
+export struct InteriorMappingHit { position: vec3f, uv: vec2f, face: u32 }
+export struct InteriorMappingLayer { uv: vec2f, visible: bool }
+
+// Start on the opening at z=0. Parallel components cannot select a side,
+// even when the entry is on that boundary. Back, x, y in order of priority.
+export fn interiorMappingHit(entry: vec2f, slope: vec2f, depth: f32) -> InteriorMappingHit {
+  let boundary = select(vec2f(0), vec2f(1), slope > vec2f(0));
+  let parallel = slope == vec2f(0);
+  let planes = (boundary-entry)/select(slope,vec2f(1),parallel);
+  let limit = select(planes,vec2f(depth),parallel);
+  let z = min(depth,min(limit.x,limit.y));
+  let p = vec3f(saturate(entry+z*slope),z);
+  if (z == depth) { return InteriorMappingHit(p,p.xy,0u); }
+  if (z == limit.x) {
+    return InteriorMappingHit(p,vec2f(z/depth,p.y),select(1u,2u,slope.x>0.0));
+  }
+  return InteriorMappingHit(p,vec2f(p.x,z/depth),select(3u,4u,slope.y>0.0));
+}
+
+export fn interiorMappingLayer(entry: vec2f, slope: vec2f, hit: InteriorMappingHit, depth: f32) -> InteriorMappingLayer {
+  return InteriorMappingLayer(entry+depth*slope,depth<hit.position.z);
+}
