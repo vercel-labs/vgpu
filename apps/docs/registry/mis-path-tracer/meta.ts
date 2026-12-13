@@ -5,15 +5,15 @@ export const meta = {
   title: 'Multiple importance path tracing',
   category: 'raytracing',
   description:
-    'Accumulate linear radiance from area lights and diffuse or polished triangles. The four plates show reflections of progressively larger emitters.',
+    'Step through rays and material requests in your own shader or accumulate radiance with the supplied passes. The four plates show reflections of progressively larger emitters.',
   dependencies: ['vgpu'],
   uses: ['sah-bvh', 'ray-primitive-intersections', 'ggx-microfacet-brdf', 'ggx-vndf-sampling', 'owen-scrambled-sobol'],
   files: {
     wgsl: 'mis-path-tracer.wgsl',
-    passes: ['access.wgsl', 'passes/trace.wgsl', 'passes/accumulate.wgsl'],
+    passes: ['passes/trace.wgsl', 'passes/accumulate.wgsl'],
     typescript: 'mis-path-tracer.ts',
-    page: ['page.tsx', 'demo/plates.ts', 'demo/picture.ts', 'demo/display.wgsl'],
-    tests: ['gpu.test.ts', 'reference.ts', 'probe.wgsl'],
+    page: ['page.tsx', 'demo/plates.ts', 'demo/picture.ts', 'demo/display.wgsl', 'demo/compare.wgsl'],
+    tests: ['gpu.test.ts', 'integrator.test.ts', 'reference.ts', 'probe.wgsl'],
   },
   sources: [
     {
@@ -45,5 +45,5 @@ export const meta = {
     copied: [],
   },
   frameMs: null,
-  thumb: { warmupFrames: 32 },
+  thumb: { warmupFrames: 16 },
 } as const satisfies PrimitiveItemMeta;
