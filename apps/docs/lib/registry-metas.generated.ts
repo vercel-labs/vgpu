@@ -19,6 +19,7 @@ import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-f
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
+import { meta as histogramPreservingTilingMeta } from '../registry/histogram-preserving-tiling/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
@@ -60,6 +61,7 @@ export const registryPrimitiveMetas = {
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
+  'histogram-preserving-tiling': histogramPreservingTilingMeta,
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
