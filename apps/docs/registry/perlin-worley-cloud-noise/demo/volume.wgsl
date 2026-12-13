@@ -5,13 +5,26 @@ struct View { size: vec2f, time: f32 }
 @group(0) @binding(2) var detail: texture_3d<f32>;
 @group(0) @binding(3) var repeat: sampler;
 
+fn density(p: vec3f) -> f32 {
+  let b = textureSampleLevel(base,repeat,p,0.0).r;
+  let w = textureSampleLevel(detail,repeat,p*3.0,0.0).rgb;
+  return perlinWorleyErode(smoothstep(0.72,0.95,b),w);
+}
+
 @fragment
 fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
-  let p = vec3f(frag.xy * 0.78 / view.size.y, view.time * 0.037);
-  let b = textureSampleLevel(base, repeat, p, 0.0);
-  let w = textureSampleLevel(detail, repeat, p * 4.0, 0.0).rgb;
-  let d = perlinWorleyErode(smoothstep(0.52,0.91,b.r), w);
-  let low = mix(vec3f(0.009,0.018,0.093), vec3f(0.15,0.34,0.64), smoothstep(0.0,0.42,d));
-  let high = mix(vec3f(0.83,0.55,0.51), vec3f(1.0,0.97,0.84), smoothstep(0.65,0.98,d));
-  return vec4f(mix(low,high,smoothstep(0.34,0.8,d)),1.0);
+  let uv = (frag.xy-view.size*0.5) / max(view.size.x,view.size.y);
+  let sky = mix(vec3f(0.021,0.081,0.24),vec3f(0.4,0.67,0.93),frag.y/view.size.y);
+  var color = vec3f(0);
+  var trans = 1.0;
+  for (var i=0; i<32; i++) {
+    let z = f32(i)/32.0;
+    let p = vec3f(uv*0.68+0.5,0.14*z+view.time*0.015);
+    let alpha = density(p) * 0.46;
+    let shadow = density(p+vec3f(-0.014,-0.017,-0.012));
+    let light = mix(vec3f(1.02,0.91,0.83),vec3f(0.15,0.23,0.42),shadow);
+    color += trans*alpha*light;
+    trans *= 1.0-alpha;
+  }
+  return vec4f(color+trans*sky,1.0);
 }

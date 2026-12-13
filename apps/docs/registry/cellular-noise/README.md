@@ -14,6 +14,7 @@ let cloud = cellularNoise3Tiled(p, vec3i(8)).f1;
 ## Keep in mind
 - Use `cellularNoise2Tiled` or `cellularNoise3Tiled` with a positive integer repeat count per axis.
 - Positions are in cells; keep their magnitudes and repeat counts at or below 1048576.
+- Fine detail degrades past about 65536 cells; wrap or offset large coordinates before conversion to f32.
 - The gap goes to zero at borders, where rounding can change which seed wins.
 - The `id` is a colour key, not a unique index.
 - The shader checks up to 25 boxes in 2D and 125 in 3D; bake volumes you sample often.
