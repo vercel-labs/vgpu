@@ -15,7 +15,9 @@ export fn stableFluidsProject(v: vec2f,p: f32,right: f32,up: f32) -> vec2f {
 }
 export fn stableFluidsCurl(dx: vec2f,dy: vec2f) -> f32 { return dx.y-dy.x; }
 export fn stableFluidsConfinement(gradient: vec2f,curl: f32) -> vec2f {
-  if (all(gradient == vec2f(0))) { return vec2f(0); }
-  let n = normalize(gradient);
+  // Squaring a tiny but nonzero gradient in normalize can underflow to zero.
+  let scale = max(abs(gradient.x),abs(gradient.y));
+  if (scale < 1.18e-38) { return vec2f(0); }
+  let n = normalize(gradient/scale);
   return vec2f(n.y,-n.x)*curl;
 }
