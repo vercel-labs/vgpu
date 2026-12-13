@@ -8,7 +8,7 @@ export const meta = {
   files: {
     wgsl: 'quadratic-glyph-coverage.wgsl', typescript: 'quadratic-glyph-coverage.ts',
     page: ['page.tsx','demo/picture.ts','demo/outline.ts','demo/ofl.txt','demo/glyph.wgsl'],
-    tests: ['gpu.test.ts','reference.ts'],
+    tests: ['gpu.test.ts','reference.ts','alphabet.test.ts','demo/alphabet.ts'],
   },
   sources: [{title: 'GPU-Centered Font Rendering Directly from Glyph Outlines',
     authors: ['Eric Lengyel'], year: 2017, url: 'https://jcgt.org/published/0006/02/02/paper.pdf'}],
@@ -20,7 +20,7 @@ export const meta = {
   screening: {
     verdict: 'clear', checked: '2026-12-12',
     patents: [{searched: 'Quadratic glyph outlines, Lengyel', result: 'US10373352 dedicated to the public domain by terminal disclaimer on 2026-03-17 per author.', url: 'https://terathon.com/blog/decade-slug.html'}],
-    copied: [{what:'Demo only: Geist SemiBold ampersand',licence:'SIL OFL 1.1',url:font,notice:'demo/ofl.txt'}],
+    copied: [{what:'Demo and tests: Geist SemiBold ampersand and Regular alphabet',licence:'SIL OFL 1.1',url:font,notice:'demo/ofl.txt'}],
   },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

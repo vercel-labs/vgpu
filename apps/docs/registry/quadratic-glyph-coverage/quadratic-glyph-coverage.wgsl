@@ -7,8 +7,8 @@ export fn glyphBand(p: vec2f, bounds: vec4f, count: u32, axis: u32) -> u32 {
 
 export fn glyphCoverageStart() -> vec2f { return vec2f(0.0); }
 
-// Eq. 1, with the conjugate form for the cancelling numerator. A double
-// root contributes opposite equal fractions and can be omitted.
+// Eq. 1, with the conjugate form for the cancelling numerator. At a tangent,
+// keep the repeated root so adjacent curves can cancel at a shared endpoint.
 export fn glyphCoverageStep(sum: vec2f, axis: u32, p: vec2f, pixelsPerEm: vec2f,
                             a: vec2f, b: vec2f, c: vec2f) -> vec2f {
   let k = 1u-axis;
@@ -18,8 +18,7 @@ export fn glyphCoverageStep(sum: vec2f, axis: u32, p: vec2f, pixelsPerEm: vec2f,
   let q = y.x-2.0*y.y+y.z;
   let h = y.x-y.y;
   let disc = h*h-q*y.x;
-  if (disc <= 0.0) { return sum; }
-  let root = sqrt(disc);
+  let root = sqrt(max(disc, 0.0));
   var value = sum;
   // Opposite endpoint signs select one crossing. Equal signs with a
   // different control sign select both. Never test a rounded t against 1.
