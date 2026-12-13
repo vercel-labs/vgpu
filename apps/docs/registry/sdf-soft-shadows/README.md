@@ -1,26 +1,28 @@
 # sdf-soft-shadows
 
-Estimate how much of a light reaches a point and how open the space above it is.
-This follows [Quilez (2010)](https://iquilezles.org/articles/rmshadows/) and the refinements credited there.
+Smoothly approximate light visibility from signed clearance, not exact disc coverage.
+This uses [Inigo Quilez’s soft shadows](https://iquilezles.org/articles/rmshadows/) with the inner penumbra credited to nurof3n.
 
 ## Use
+Prefer the step API so `myScene` stays in your shader. Use unit directions and an outward normal.
 ```wgsl
-// Supply this function in access.wgsl, importing your field there.
-export fn sdfShadowScene(p: vec3f) -> f32 { return length(p - vec3f(0,2,0)) - 1.0; }
+import { SdfShadowOptions, sdfShadowStart, sdfShadowStep, sdfShadowVisibility } from "./sdf-soft-shadows.wgsl";
+// Near, far, disc radius / range, minimum step, sample budget.
+let opt = SdfShadowOptions(0.002, 8.0, 0.04, 0.004, 256u);
+let origin = p + 0.001 * normal;
+var s = sdfShadowStart(opt);
+while (!s.done) {
+  s = sdfShadowStep(s, opt, myScene(origin + s.t * lightDirection));
+}
+let sun = sdfShadowVisibility(s);
 ```
-```wgsl
-import { SdfShadowOptions, sdfSoftShadow, sdfAmbientOcclusion } from "./sdf-soft-shadows.wgsl";
-let settings = SdfShadowOptions(0.002, 8.0, 0.04, 0.004, 256u);
-let sun = sdfSoftShadow(p + 0.001 * normal, lightDirection, settings);
-let ambient = sdfAmbientOcclusion(p, normal, 0.25);
-```
+For `sdfSoftShadow` and `sdfAmbientOcclusion`, instead define `export fn sdfShadowScene(p: vec3f) -> f32` in `access.wgsl`.
 
 ## Keep in mind
-- Give near, far, light radius divided by distance, minimum step and sample budget in that order.
-- Use unit directions and outward normals; both outputs run from zero for blocked to one for open.
-- Smaller minimum steps preserve thin casters but need more samples inside the soft edge.
-- The four normal samples measure local clearance, not the whole sky.
-- To leave the adapter untouched, feed distances at `state.t` to `sdfShadowStep` from `sdfShadowStart` until `state.done`, then call `sdfShadowVisibility`.
+- Zero means blocked and one means open; the direct term smooths the minimum signed clearance divided by distance and disc slope.
+- Fine steps preserve thin casters but need a larger sample budget to cross the soft edge.
+- The preview scales both distance and disc slope by 1/8 for shorter strides without changing the ratio.
+- The four ambient samples measure local clearance; a conservative bound darkens even flat surfaces (half the plane distance gives 0.5).
 
 ## Check
 `pnpm exec vitest run apps/docs/registry/sdf-soft-shadows`

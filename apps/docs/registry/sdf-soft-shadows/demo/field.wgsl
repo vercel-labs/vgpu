@@ -15,9 +15,14 @@ fn mobile(p: vec3f) -> f32 {
   let uv = (frag.xy - image.size*0.5) / min(image.size.y, image.size.x*0.68);
   let start = vec3f(uv.x*2.2-0.23,0,uv.y*2.2);
   let sun = normalize(vec3f(0.32+0.24*sin(image.time*0.43),1,0.11));
-  let options = SdfShadowOptions(0.005,2.4,0.084,0.012,96u);
+  // Resolve the thin rod crossing both rings. Scaling distance and disc slope
+  // together shortens the stride without changing signed angular clearance.
+  let stride = 0.125;
+  let options = SdfShadowOptions(0.005, 2.4, 0.084 * stride, 0.002, 512u);
   var s = sdfShadowStart(options);
-  while (!s.done) { s = sdfShadowStep(s,options,mobile(start+s.t*sun)); }
+  while (!s.done) {
+    s = sdfShadowStep(s, options, stride * mobile(start + s.t * sun));
+  }
   let v = sdfShadowVisibility(s);
   return vec4f(mix(vec3f(0.018,0.023,0.058),vec3f(1,0.77,0.48),v),1);
 }

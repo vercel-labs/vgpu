@@ -4,6 +4,7 @@ export struct SdfShadowOptions {
   near: f32, far: f32, width: f32, minStep: f32, maxSteps: u32,
 }
 export struct SdfShadowState {
+  // previous retains the last signed sample for callers inspecting the march.
   t: f32, previous: f32, ratio: f32, steps: u32, done: bool,
 }
 export fn sdfShadowStart(options: SdfShadowOptions) -> SdfShadowState {
@@ -11,18 +12,9 @@ export fn sdfShadowStart(options: SdfShadowOptions) -> SdfShadowState {
 }
 
 export fn sdfShadowStep(state: SdfShadowState, options: SdfShadowOptions, distance: f32) -> SdfShadowState {
-  var ratio = distance / (state.t * options.width);
-  // Only intersect balls separated by the previous radius, with their common
-  // chord between the samples. A minimum step breaks that construction.
-  if (state.previous >= options.minStep && distance > 0.0) {
-    let y = 0.5 * distance * (distance / state.previous);
-    if (y <= state.previous && state.t > y) {
-      let chord = sqrt(max(0.0, (distance - y) * (distance + y)));
-      let estimate = chord / ((state.t - y) * options.width);
-      // Limit the dark bias where smooth casters differ from a point blocker.
-      ratio = clamp(estimate, ratio - 0.015, ratio);
-    }
-  }
+  // Signed clearance also measures the inner penumbra. No chord correction:
+  // consecutive samples need not refer to the same point on the caster.
+  let ratio = distance / (state.t * options.width);
   let t = state.t + max(options.minStep, abs(distance));
   let steps = state.steps + 1u;
   let done = t > options.far || ratio <= -1.0 || steps >= options.maxSteps;
