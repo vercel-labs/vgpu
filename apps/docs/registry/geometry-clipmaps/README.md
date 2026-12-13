@@ -24,6 +24,8 @@ terrain.set({grid: mesh.uniform([x,z])});
 
 ## Keep in mind
 - Give the camera in finest grid cells, with y up and x and z within ±1048576.
+- Project `v.relative` to avoid rounding the morph at world scale; rebase the camera before f32 conversion for large worlds.
+- Unlike the paper, the smooth transition collapses horizontal positions instead of blending heights and stitching triangles.
 - Use the same height for a shared position on both levels to avoid cracks.
 - The default draw submits 204800 triangles including collapsed edges and owns no buffers.
 - Dispose your draw and call `mesh.dispose()` when finished.

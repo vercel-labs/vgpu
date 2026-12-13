@@ -21,17 +21,31 @@ it('matches exhaustive distances, ids and exact three-axis repeats', async ctx =
     if (process.env.VGPU_DOCKER_TEST) throw error;
     return ctx.skip(String(error));
   });
-  const count = 1024;
+  // Exhaustive search found the runner-up in the x=-2 column (first
+  // eight, 2D) or z=-2 slab (last eight, 3D), relative to floor(p).
+  const rare = [
+    [14,-18,0], [-72,-97,0], [-47,-65,0], [171,153,0],
+    [163,-17,0], [201,35,0], [12,15,0], [179,182,0],
+    [150,-30,-50], [6,171,33], [172,48,92], [-220,205,-89],
+    [-59,-85,71], [-140,38,-26], [128,52,13], [-119,2,-68],
+  ] as const;
+  const count = 1024 + rare.length;
+  const positions = new Float32Array(count*4);
+  for (let i=0; i<count; i++) {
+    positions.set(rare[i-1024] ?? [(i%257-128)/16, (i*41%313-156)/16, (i*73%349-174)/16],i*4);
+  }
+  const inputs = storage(gpu,positions.byteLength,'read');
+  inputs.write(positions);
   const out = storage(gpu, count * 6 * 16, 'read-write');
-  const kernel = compute(gpu, probe, { set: { results: out } });
+  const kernel = compute(gpu, probe, { set: { inputs, results: out } });
   try {
-    kernel.dispatch(count / 64);
+    kernel.dispatch(Math.ceil(count / 64));
     const data = await out.read();
     const values = new Float32Array(data);
     const ids = new Uint32Array(data);
     let error = 0;
     for (let i = 0; i < count; i++) {
-      const x = (i % 257 - 128) / 16, y = ((i * 41) % 313 - 156) / 16, z = ((i * 73) % 349 - 174) / 16;
+      const x = positions[4*i]!, y = positions[4*i+1]!, z = positions[4*i+2]!;
       const refs = [cellularNoise2Cpu([x,y]), cellularNoise3Cpu([x,y,z]),
         cellularNoise2TiledCpu([x,y],[5,3]), cellularNoise3TiledCpu([x,y,z],[5,3,7])];
       refs.forEach(({f1,f2,id}, j) => {

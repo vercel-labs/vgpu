@@ -1,14 +1,33 @@
 import { compute, storage, type Frame, type Gpu, type StorageBuffer } from 'vgpu';
 import shader from './passes/step.wgsl';
-export { virtualPipeStepCpu } from './reference';
+import type { VirtualPipeMaterial } from './reference';
+export { virtualPipeStepCpu, type VirtualPipeMaterial } from './reference';
 
 export interface VirtualPipeErosion {
   readonly state: StorageBuffer;
   readonly flux: StorageBuffer;
-  set(values: { rain?: number; evaporation?: number }): void;
+  set(values: VirtualPipeMaterial & { rain?: number; evaporation?: number }): void;
   encode(frame: Frame, dt: number): void;
   reset(): void;
   dispose(): void;
+}
+
+export function virtualPipeInitial(size: number, fields: {
+  bed: ArrayLike<number>; water?: ArrayLike<number>; sediment?: ArrayLike<number>; source?: ArrayLike<number>;
+}) {
+  if (!Number.isInteger(size) || size<2 || size>1024) throw new RangeError('size must be an integer in [2,1024]');
+  const packed = new Float32Array(4*size*size);
+  (['bed','water','sediment','source'] as const).forEach((name,lane) => {
+    const values = fields[name];
+    if (lane && values === undefined) return;
+    if (values?.length !== size*size) throw new RangeError(`${name} needs one value per cell`);
+    for (let i=0;i<values.length;i++) {
+      const v = values[i]!;
+      if (!Number.isFinite(v) || Math.abs(v)>10000 || (lane && v<0)) throw new RangeError(`${name}[${i}] out of range`);
+      packed[4*i+lane] = v;
+    }
+  });
+  return packed;
 }
 
 export async function createVirtualPipeErosion(gpu: Gpu, {size,initial}: {size: number; initial: Float32Array}): Promise<VirtualPipeErosion> {
@@ -38,21 +57,27 @@ export async function createVirtualPipeErosion(gpu: Gpu, {size,initial}: {size: 
       flux.write(new Float32Array(snapshot.length));
     }
     reset();
-    let rain = 0, evaporation = 0;
+    const settings = {rain:0, evaporation:0, capacity:0.5, dissolve:1, deposit:1, minTilt:0, depthRamp:0};
+    const limits = {rain:1, evaporation:1, capacity:10, dissolve:10, deposit:10, minTilt:Math.PI/2, depthRamp:100};
     return {
       state, flux, dispose, reset,
-      set({rain: r=rain, evaporation: e=evaporation}) {
+      set(values) {
         live();
-        if (!Number.isFinite(r) || r<0 || r>1) throw new RangeError('rain outside [0,1]');
-        if (!Number.isFinite(e) || e<0 || e>1) throw new RangeError('evaporation outside [0,1]');
-        rain = r; evaporation = e;
+        const next = {...settings};
+        for (const name of Object.keys(limits) as (keyof typeof limits)[]) {
+          const v = values[name];
+          if (v === undefined) continue;
+          if (!Number.isFinite(v) || v<0 || v>limits[name]) throw new RangeError(`${name} outside [0,${limits[name]}]`);
+          next[name] = v;
+        }
+        Object.assign(settings,next);
       },
       encode(frame,dt) {
         live();
         if (!Number.isFinite(dt) || dt<=0 || dt>0.1) throw new RangeError('dt outside (0,0.1]');
         frame.computePass({label:'virtual-pipe-step'}, pass => {
           for (const kernel of stages) {
-            kernel.set({sim:{ n:size, dt, rain, evaporation }});
+            kernel.set({sim:{ n:size, dt, ...settings }});
             pass.dispatch(kernel, Math.ceil(size*size/64));
           }
         });

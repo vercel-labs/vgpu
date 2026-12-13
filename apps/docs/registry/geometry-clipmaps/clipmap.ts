@@ -2,7 +2,7 @@ import type { Gpu } from 'vgpu';
 
 type Pair = readonly [number, number];
 export interface ClipmapGrid { camera: Pair; size: number; levels: number }
-export interface ClipmapPoint { xz: Pair; level: number; blend: number }
+export interface ClipmapPoint { xz: Pair; relative: Pair; level: number; blend: number }
 
 function dimensions(size: number, levels: number) {
   if (!Number.isInteger(size) || size < 32 || size > 512 || size % 4) throw new RangeError('size must be a multiple of four in [32,512]');
@@ -50,7 +50,7 @@ export function clipmapVertexCpu({ size, levels, camera }: ClipmapGrid, index: n
   const distance = Math.max(...point.map((x,j) => Math.abs(x - camera[j]!/s)));
   const blend = level === levels-1 ? 0 : clipmapBlendCpu(distance,size);
   const [x,z] = point.map(x => s*(x - blend * Math.abs(x%2)));
-  return { xz: [x!,z!], level, blend };
+  return { xz: [x!,z!], relative: [x!-camera[0],z!-camera[1]], level, blend };
 }
 
 // Geometry is synthesized by vertex_index. No device allocation is needed.

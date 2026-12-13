@@ -1,5 +1,6 @@
 import { virtualPipeLimit, virtualPipeExchange, virtualPipeShare } from "../pipe.wgsl";
-struct Settings { n: u32, dt: f32, rain: f32, evaporation: f32 }
+struct Settings { n: u32, dt: f32, rain: f32, evaporation: f32,
+  capacity: f32, dissolve: f32, deposit: f32, minTilt: f32, depthRamp: f32 }
 @group(0) @binding(0) var<uniform> sim: Settings;
 @group(0) @binding(1) var<storage,read_write> state: array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> flux: array<vec4f>;
@@ -51,10 +52,13 @@ fn exchange(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
   if (i >= sim.n*sim.n) { return; }
   let j = neighbors(i);
-  let slope = 0.5*length(vec2f(state[j.y].x-state[j.x].x,state[j.w].x-state[j.z].x));
+  // Wall differences span only one cell, not two.
+  let span = vec2f(f32(j.y-j.x),f32((j.w-j.z)/sim.n));
+  let slope = length(vec2f(state[j.y].x-state[j.x].x,state[j.w].x-state[j.z].x)/span);
   let speed = select(0.0,length(motion[i].xy),motion[i].z>0.0);
   let c = state[i];
-  let delta = virtualPipeExchange(slope,speed,c.z,sim.dt);
+  let delta = virtualPipeExchange(slope,speed,c.z,sim.dt,motion[i].z,
+    sim.capacity,sim.dissolve,sim.deposit,sim.minTilt,sim.depthRamp);
   load[i] = vec4f(c.x-delta,motion[i].z,c.z+delta,virtualPipeShare(c.z+delta,c.y,sim.dt));
 }
 
