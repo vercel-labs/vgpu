@@ -3,7 +3,7 @@ import { createSkyViewLut, skyViewLutUniform } from '../../sky-view-lut/sky-view
 import { createAdaptiveCloudLayer } from '../adaptive-cloud-layer';
 import shader from './sky.wgsl';
 
-export async function createPicture(gpu: Gpu, output: Target | Surface, scale: 2 | 4 = 4) {
+export async function createPicture(gpu: Gpu, output: Target | Surface, scale: 2 | 4 = 2) {
   const sky = await createSkyViewLut(gpu, { sunDirection: [0.92,0.24,0.31], altitude: 4 });
   const clouds = await createAdaptiveCloudLayer(gpu, { sky, size: output.size, renderScale: scale, coverage: 0.82 });
   const scene = effect(gpu, shader, { set: {
@@ -11,6 +11,7 @@ export async function createPicture(gpu: Gpu, output: Target | Surface, scale: 2
     linear: clouds.sampler, reflection: clouds.reflection, wrap: clouds.reflectionSampler,
   } });
   return {
+    sky, clouds,
     encode(frame: Frame, current: Target | Surface, time: number, yaw = 0) {
       const [w,h] = current.size;
       const pitch = 0.22, s = Math.sin(pitch), c = Math.cos(pitch);
