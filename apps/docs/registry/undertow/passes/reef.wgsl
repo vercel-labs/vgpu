@@ -1,0 +1,72 @@
+import { Tide, Rig, reefSkin, reefLight, reefSun } from "../undertow.wgsl";
+import { ggxSpecular } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
+import { ThicknessTranslucencyParams, thicknessTranslucency } from "../../thickness-translucency/thickness-translucency.wgsl";
+import { PcssOptions, pcssShadowRotated } from "../../pcss-shadows/pcss.wgsl";
+import { FroxelVolumetricFogGrid, froxelVolumetricFogSample, froxelVolumetricFogApply } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
+import { perlinNoise3 } from "../../improved-perlin-noise/improved-perlin-noise.wgsl";
+@group(0) @binding(0) var<uniform> tide:Tide;
+@group(0) @binding(1) var<uniform> rig:Rig;
+@group(0) @binding(2) var<uniform> grid:FroxelVolumetricFogGrid;
+@group(0) @binding(3) var map:texture_2d<f32>;
+@group(0) @binding(4) var nearest:sampler;
+@group(0) @binding(5) var<uniform> settings:PcssOptions;
+@group(0) @binding(6) var integrated:texture_3d<f32>;
+@group(0) @binding(7) var filterFog:sampler;
+struct Varying { @builtin(position) clip:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) finish:f32, @location(3) rest:vec3f }
+@vertex fn vs_main(@location(0) position:vec4f,@location(1) normal:vec4f,@location(2) ids:vec4f,@location(3) weights:vec4f)->Varying {
+  let v=reefSkin(tide,rig,position,normal,ids,weights);
+  let d=v.p-grid.position;
+  let z=dot(d,grid.forward);
+  let xy=vec2f(dot(d,grid.right)/grid.aspect,dot(d,grid.up))/grid.tanHalfFov;
+  return Varying(vec4f(xy,1.003*z-.1,z),v.p,v.n,position.w,position.xyz);
+}
+fn visibility(p:vec3f,n:vec3f,noise:f32)->f32 {
+  let loc=reefLight(p+.014*n);
+  let angle=6.283185*noise;
+  return pcssShadowRotated(map,nearest,loc.xy,loc.z,settings,vec2f(cos(angle),sin(angle)));
+}
+@fragment fn fs_main(v:Varying)->@location(0) vec4f {
+  let eye=normalize(grid.position-v.p);
+  var n=normalize(v.n);
+  n=select(-n,n,dot(n,eye)>0.);
+  let sun=reefSun();
+  let rim=normalize(vec3f(.52,.74,-.9));
+  let grain=fract(52.982*fract(dot(floor(v.clip.xy),vec2f(.06711,.00583))));
+  let lit=visibility(v.p,n,grain);
+  let nl=saturate(dot(n,sun));
+  let edge=pow(1.-saturate(dot(n,eye)),3.);
+  let id=i32(round(v.finish));
+  let caustic=perlinNoise3(vec3f(v.p.xz*1.35+v.p.y*vec2f(.58,-.32),sin(tide.time*1.0472)*.28),42u);
+  let lace=pow(1.-saturate(abs(caustic)*5.),3.);
+  var colour=vec3f(0.);
+  if(id<8){
+    let skin=vec3f(1.12,.071,.011);
+    let finishes=array(skin,vec3f(1.,.36,.17),vec3f(1.,.76,.42),vec3f(.29,.025,.011),vec3f(1.,.47,.026),vec3f(.007,.002,.014),vec3f(1.),vec3f(1.,.29,.05));
+    let base=finishes[id];
+    let wrap=saturate((dot(n,sun)+.44)/1.44);
+    let sheen=normalize(vec3f(-.38,.67,.68));
+    let spec=ggxSpecular(n,eye,sheen,.126,vec3f(.067))*saturate(dot(n,sheen));
+    let light=vec3f(1.48,1.39,1.18)*(.23+.77*lit)*(1.+.23*lace);
+    let transmitted=thicknessTranslucency(n,rim,eye,select(.3,.95,v.rest.y<1.1),ThicknessTranslucencyParams(.29,3.,.92,.025));
+    colour=base*(vec3f(.22,.14,.21)+light*wrap)+spec*vec3f(1.6,1.62,1.57);
+    colour+=vec3f(.8,.105,.022)*transmitted+vec3f(.42,.91,1.)*(.22+edge*1.8)*pow(saturate(dot(n,rim)),2.);
+    if(id==5){colour=base+vec3f(.04,.09,.17)*edge+spec*.13;}
+    if(id==6){colour=vec3f(2.);}
+  }else{
+    let rough=perlinNoise3(v.p*5.,5u)+.36*perlinNoise3(v.p*24.,8u);
+    var base=mix(vec3f(.024,.055,.098),vec3f(.22,.365,.31),saturate(n.y*.77+rough*.38));
+    if(id==8){base=vec3f(.49,.44,.29)*(.81+.14*sin(v.p.z*19.+caustic*4.)+.16*rough+.16*grain);}
+    if(id==10){base=vec3f(.84,.33,.19);}
+    if(id==11){base=vec3f(.013,.27,.18);}
+    if(id==12){base=vec3f(.035,.51,.41);}
+    colour=base*(vec3f(.12,.27,.39)+nl*lit*vec3f(.87,1.16,1.)*(.8+1.75*lace));
+  }
+  let dist=length(grid.position-v.p);
+  let fog=froxelVolumetricFogSample(grid,integrated,filterFog,v.clip.xy/tide.size,dist);
+  let depth=smoothstep(8.,17.,dist);
+  colour=mix(colour,froxelVolumetricFogApply(colour,fog),select(1.,.28,id<8));
+  colour=mix(colour,vec3f(.003,.081,.135),depth);
+  // Alpha encodes the background lens blur, leaving the arms in focus.
+  let blur=select(smoothstep(8.6,14.,dist),0.,id<8);
+  return vec4f(pow(colour/(.7+colour*.66),vec3f(1./2.2)),1.-blur*.8);
+}
