@@ -9,8 +9,38 @@ function checked(value: number) {
   return value;
 }
 
-export function createEdgeAdaptiveUpscale(gpu: Gpu, options: { size: Size; strength?: number }) {
+/** Just the contrast pass: no resampling and no intermediate target. */
+export function createEdgeAdaptiveSharpen(gpu: Gpu, options: { strength?: number } = {}) {
   let strength = checked(options.strength === undefined ? 0.5 : options.strength);
+  const pass = effect(gpu,sharpen);
+  let disposed = false;
+  function live() {
+    if (disposed) throw Error('edge adaptive sharpen disposed');
+  }
+  return {
+    encode(frame: Frame, input: Target, output: Target | Surface) {
+      live();
+      if (!formats.includes(input?.format)) throw Error('input format');
+      if (input === output || !formats.includes(output?.format) || input.size.some((n,i) => n !== output.size[i])) {
+        throw Error('output must be distinct, display encoded and match input size');
+      }
+      pass.set({ src:input, params:{ strength } });
+      frame.pass(output,pass);
+    },
+    set(values: { strength?: number }) {
+      live();
+      if (values.strength !== undefined) strength = checked(values.strength);
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      pass.dispose();
+    },
+  };
+}
+
+export function createEdgeAdaptiveUpscale(gpu: Gpu, options: { size: Size; strength?: number }) {
+  const strength = checked(options.strength === undefined ? 0.5 : options.strength);
   function allocate(size: Size) {
     if (size?.length !== 2 || !size.every(n => Number.isInteger(n) && n > 0 && n <= gpu.device.limits.maxTextureDimension2D)) {
       throw RangeError('Invalid output size');
@@ -29,7 +59,7 @@ export function createEdgeAdaptiveUpscale(gpu: Gpu, options: { size: Size; stren
   try {
     const first = effect(gpu,upsample);
     release.push(() => first.dispose());
-    const second = effect(gpu,sharpen);
+    const second = createEdgeAdaptiveSharpen(gpu,{ strength });
     release.push(() => second.dispose());
     return {
       encode(frame: Frame,input: Target,output: Target | Surface) {
@@ -39,13 +69,12 @@ export function createEdgeAdaptiveUpscale(gpu: Gpu, options: { size: Size; stren
         }
         if (input === output || !formats.includes(output?.format) || !matches(output.size)) throw Error('output alias, format or size');
         first.set({ src:input, params:{ size:high.size } });
-        second.set({ src:high, params:{ strength } });
         frame.pass(high,first);
-        frame.pass(output,second);
+        second.encode(frame,high,output);
       },
       set(values: { strength?: number }) {
         live();
-        if (values.strength !== undefined) strength = checked(values.strength);
+        second.set(values);
       },
       resize(size: Size) {
         live();
