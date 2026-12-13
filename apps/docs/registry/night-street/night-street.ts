@@ -5,7 +5,7 @@ import { createBokehGatherDof } from '../bokeh-gather-dof/bokeh-gather-dof';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import { createLumaEdgeAa } from '../luma-edge-aa/luma-edge-aa';
 import { createSubpixelMorphologicalAa } from '../subpixel-morphological-aa/subpixel-morphological-aa';
-import { createTemporalReprojectionAa, temporalJitter } from '../temporal-reprojection-aa/temporal-reprojection-aa';
+import { createTemporalReprojectionAa, temporalReprojectionAaJitter } from '../temporal-reprojection-aa/temporal-reprojection-aa';
 import { createEdgeAdaptiveUpscale } from '../edge-adaptive-upscale/edge-adaptive-upscale';
 import { streetGeometry } from './geometry';
 import street from './passes/street.wgsl';
@@ -94,7 +94,7 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
         for (const pass of [lens,bloom,morph,temporal]) pass.resize(renderSize);
       }
       const taa = state.mode === 'Temporal';
-      const jitter = taa ? temporalJitter(index % 32) : [0,0];
+      const jitter = taa ? temporalReprojectionAaJitter(index % 32) : [0,0];
       fog.set({ camera:camera(renderSize,state) });
       sky.encode(f);
       fog.encode(f);
