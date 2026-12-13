@@ -34,19 +34,11 @@ export function sdfSoftShadow(
   positive('minStep', minStep);
   valid('maxSteps', Number.isInteger(maxSteps) && maxSteps >= 1 && maxSteps <= 65535);
   let slope = width,
-    t = near,
-    last = 0;
+    t = near;
   for (let i = 0; i < maxSteps && t <= far; i++) {
     const h = along(origin, direction, t, field);
     slope = Math.min(slope, h / t);
     if (slope <= -width) return 0;
-    // Intersection of consecutive empty balls projected onto their line of centres.
-    if (last >= minStep && h > 0 && h <= Math.SQRT2 * last) {
-      const back = (h * h) / (2 * last);
-      const estimate = Math.sqrt(h * h - back * back) / (t - back);
-      slope = Math.min(slope, Math.max(estimate, h / t - width * 0.015));
-    }
-    last = h;
     t += Math.max(minStep, Math.abs(h));
   }
   const u = clamp(0.5 + (0.5 * slope) / width);

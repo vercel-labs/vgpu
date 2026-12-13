@@ -20,13 +20,12 @@ export const meta = {
       authors: ['Inigo Quilez'],
       year: 2010,
       url: 'https://iquilezles.org/articles/rmshadows/',
-      note: 'Includes the later two-sample improvement by Sebastian Aaltonen and the inner penumbra extension credited to nurof3n.',
+      note: 'Uses the inner penumbra extension credited to nurof3n, not the two-sample chord estimate.',
     },
   ],
   derivation: {
     equations: [
       'Minimum signed clearance h/(t*width), smoothed over [-1,1]. Advance by max(abs(h),minStep).',
-      'For two positive full steps use y=h²/(2 previous) and sqrt(h²-y²)/(width*(t-y)) when the chord projects inside the segment. Limit the correction to 0.015 to reduce bias on curved objects.',
       'Local visibility: mean of saturate(field(p+n*t)/t), t=radius*i/4, i=1…4.',
     ],
   },
