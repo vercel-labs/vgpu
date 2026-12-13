@@ -28,7 +28,7 @@ it('projects both hemispheres, selects accurate grid points and wraps all border
       const q = 2 ** (bits - 1) - 1;
       const actual = [values[3 * i + 2]!, values[3 * i + 3]!] as const;
       const error = (a: readonly number[]) => Math.hypot(...a.map((x, k) => x - octDecode(p)[k]!));
-      const reference = [...p, ...actual, ...octDecode([n[0], n[1]]), 0, ...octWrap([3 * n[0], 3 * n[1]]), 0, 0];
+      const reference = [...p, ...actual, ...octDecode([1.5 * n[0], 1.5 * n[1]]), 0, ...octWrap([3 * n[0], 3 * n[1]]), 0, 0];
       max = Math.max(max, ...reference.map((x, k) => Math.abs(values[3 * i + k]! - x)),
         ...actual.map(x => Math.abs(x - Math.round(x * q) / q)),
         error(octDecode(actual)) - error(octDecode(octEncodePrecise(n, bits))));
