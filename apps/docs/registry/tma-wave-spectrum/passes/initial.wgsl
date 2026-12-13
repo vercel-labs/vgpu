@@ -5,7 +5,7 @@ import { pcgHash3d, pcgHashToUnit } from "../../pcg-hash/pcg-hash.wgsl";
 
 fn coefficient(cell: vec2i) -> vec2f {
   let dk = 6.28318530718 / params.patchSize;
-  let h = pcgHash3d(vec3u(bitcast<vec2u>(cell), 7919u));
+  let h = pcgHash3d(vec3u(bitcast<vec2u>(cell), params.seed));
   let normal = sqrt(-2.0 * log(max(1e-7, pcgHashToUnit(h.x)))) * cos(6.28318530718 * pcgHashToUnit(h.y));
   let phase = 6.28318530718 * pcgHashToUnit(h.z);
   // The FFT divides by N², and uses +omega*t, hence travel opposite the stored wave vector.

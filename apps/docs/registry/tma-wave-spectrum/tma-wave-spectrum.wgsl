@@ -1,14 +1,14 @@
 export struct TmaParams {
-  windSpeed: f32, fetch: f32, depth: f32, direction: f32, swell: f32, patchSize: f32,
+  windSpeed: f32, fetch: f32, depth: f32, direction: f32, swell: f32, patchSize: f32, seed: u32,
 }
 
-fn tmaPeak(p: TmaParams) -> f32 {
+export fn tmaPeak(p: TmaParams) -> f32 {
   return 22.0 * pow(9.81 * 9.81 / (p.windSpeed * p.fetch), 1.0 / 3.0);
 }
 
 // Q(s) = Gamma(s+1)/(2 sqrt(pi) Gamma(s+1/2)). Shift the ratio to x>=4
 // by recurrence, then apply Stirling's expansion in inverse powers of x.
-fn tmaNormalisation(s: f32) -> f32 {
+export fn tmaNormalisation(s: f32) -> f32 {
   var x = s;
   var factor = 1.0;
   for (var i = 0; i < 4 && x < 4.0; i++) {
@@ -20,7 +20,7 @@ fn tmaNormalisation(s: f32) -> f32 {
   return factor * sqrt(x / 12.5663706144) * exp(correction);
 }
 
-export fn directionalSpreading(omega: f32, theta: f32, params: TmaParams) -> f32 {
+export fn tmaDirectionalSpreading(omega: f32, theta: f32, params: TmaParams) -> f32 {
   if (omega <= 0.0) { return 0.0; }
   let peak = tmaPeak(params);
   let ratio = omega / peak;
@@ -49,6 +49,6 @@ export fn tmaSpectrum(k: vec2f, params: TmaParams) -> f32 {
   let x = min(2.0, w * sqrt(params.depth / 9.81));
   let phi = select(1.0 - 0.5 * (2.0 - x) * (2.0 - x), 0.5 * x * x, x <= 1.0);
   let group = 9.81 * (th + kh * (1.0 - th * th)) / (2.0 * w);
-  let spreading = directionalSpreading(w, atan2(k.y, k.x), params);
+  let spreading = tmaDirectionalSpreading(w, atan2(k.y, k.x), params);
   return j * phi * spreading * group / magnitude;
 }

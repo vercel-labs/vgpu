@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { effect, frame, init, target } from 'vgpu/node';
-import { tmaParams, directionalSpreading, tmaSpectrum, createTmaWaveSpectrum } from './tma-wave-spectrum';
+import { tmaParams, tmaDirectionalSpreading, tmaSpectrum, createTmaWaveSpectrum } from './tma-wave-spectrum';
 import shader from './probe.wgsl';
 
 it('matches six CPU spectra and drives the field with repeatable depth changes', async ctx => {
@@ -27,7 +27,7 @@ it('matches six CPU spectra and drives the field with repeatable depth changes',
         const x = i % 25;
         const y = Math.floor(i / 25);
         const density = tmaSpectrum([(x - 12) * 0.021, (y - 12) * 0.021], params);
-        const d = directionalSpreading((x + 0.5) * 0.12, (y + 0.5) * 0.25 - 3, params);
+        const d = tmaDirectionalSpreading((x + 0.5) * 0.12, (y + 0.5) * 0.25 - 3, params);
         residual = Math.max(residual, Math.abs(pixels[i * 4]! - density) / (1 + density), Math.abs(pixels[i * 4 + 1]! - d));
       }
       sea.set(params);
@@ -43,6 +43,14 @@ it('matches six CPU spectra and drives the field with repeatable depth changes',
     expect(residual).toBeLessThan(0.001);
     expect(heights[0]!).toBeLessThan(heights[2]!);
     expect(heights[2]!).toBeLessThan(heights[5]!);
+    const original = await capture();
+    expect(() => sea.set({ seed: 2.5 })).toThrow(/seed/);
+    sea.set({ seed: 42 });
+    const changed = await capture();
+    expect(changed.some((x, i) => Math.abs(x - original[i]!) > 0.01)).toBe(true);
+    sea.set({ seed: 7919 });
+    const restored = await capture();
+    expect(restored.every((v, i) => v === original[i])).toBe(true);
     sea.dispose();
   } finally {
     gpu.dispose();
