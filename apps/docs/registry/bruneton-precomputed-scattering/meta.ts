@@ -45,7 +45,7 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Independent quadrature from the transport equations, with separate aerosol RGB and ozone absorption. No third-party implementation or tables copied.',
+    'Independent implementation of the transport equations and atlas mapping. Earth parameters, solar disc radius, selected texture dimensions, horizon visibility and the tilted-sky approximation follow Eric Bruneton’s 2017 demo. Only numerical settings and formulas were used, not source code or tabulated spectra.',
   screening: {
     verdict: 'clear',
     checked: '2026-12-12',
@@ -55,7 +55,18 @@ export const meta = {
         result: 'No claim found on the method. WO2018227305A1 and CN109783862B use or extend it.',
       },
     ],
-    copied: [],
+    copied: [
+      {
+        what: 'Earth defaults: RGB scattering and ozone absorption at 680/550/440 nm, 6360/6420 km radii, 8/1.2 km scale heights, 25 ± 15 km ozone, Mie extinction and albedo, g = 0.8, ground albedo 0.1, solar radius 0.004675 rad (values only).',
+        licence: 'BSD-3-Clause',
+        url: 'https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/demo/demo.cc.html',
+      },
+      {
+        what: 'Transmission 256 × 64, irradiance 64 × 16, 32 solar and 8 angular samples (dimensions only; our view and altitude counts and angle mapping differ).',
+        licence: 'BSD-3-Clause',
+        url: 'https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/constants.h.html',
+      },
+    ],
   },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

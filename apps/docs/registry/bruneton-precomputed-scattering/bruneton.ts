@@ -34,6 +34,10 @@ export interface BrunetonAtmosphere {
   encode(frame: Frame): void;
   dispose(): void;
 }
+// CPU allocation twins of BRUNETON_TILE and BRUNETON_GRID. The probe checks
+// the shader dimensions against the allocated textures, including the two 2D tables.
+const tile = [32, 80] as const;
+const grid = [8, 24] as const;
 const earth: BrunetonOptions = {
   radius: 6360,
   height: 60,
@@ -99,7 +103,7 @@ export async function createBrunetonAtmosphere(
   const owned: Target[] = [];
   const passes: [Target, Effect][] = [];
   let disposed = false;
-  function allocate(label: string, size: [number, number] = [256, 1920]) {
+  function allocate(label: string, size: [number, number] = [tile[0] * grid[0], tile[1] * grid[1]]) {
     const out = target(gpu, { size, format: 'rgba16float', label: `bruneton-${label}` });
     owned.push(out);
     return out;

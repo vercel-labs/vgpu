@@ -1,7 +1,7 @@
-import { Bruneton, brunetonCircle, brunetonHorizon, brunetonExtinction } from "../bruneton.wgsl";
+import { BRUNETON_TRANSMISSION, Bruneton, brunetonCircle, brunetonHorizon, brunetonExtinction } from "../bruneton.wgsl";
 @group(0) @binding(0) var<uniform> air: Bruneton;
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
-  let q=floor(uv*vec2f(256.,64.))/vec2f(255.,63.);
+  let q=floor(uv*BRUNETON_TRANSMISSION)/(BRUNETON_TRANSMISSION-1.);
   let r=air.ray.w+air.ozone.w*q.y*q.y;
   let mu=mix(brunetonHorizon(air,r),1.,q.x*q.x);
   let top=air.ray.w+air.ozone.w;
