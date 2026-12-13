@@ -70,21 +70,23 @@ export function createRadianceCascades2d(gpu: Gpu, {size, spacing = 4}: Radiance
         const raw = image([Math.ceil(dimensions[0]/level.pitch),rows*level.angles]);
         const trace = keep(effect(gpu,traceShader,{set: {field: flood.distance, level: {...level,rows,scale}}}));
         const result = i === 0 ? raw : image(raw.size);
-        return {raw, trace, rows, result};
+        return {raw, trace, rows, result, level};
       });
       const chain = layers.map((layer,i) => {
         const parent = layers[i-1];
         const merge = parent && keep(effect(gpu,mergeShader,{set: {
           linearClamp, local: layer.raw, parent: parent.result,
-          grid: {rows: layer.rows, parentRows: parent.rows},
+          field: flood.distance,
+          grid: {rows: layer.rows, parentRows: parent.rows, pitch: layer.level.pitch,
+            angles: layer.level.angles, end: layer.level.end, scale},
         }}));
         return {...layer, merge};
       });
       const base = chain[chain.length-1]!;
       const meanLight = image([base.result.size[0],base.rows]);
-      const average = keep(effect(gpu,averageShader,{set:{rays:base.result}}));
+      const average = keep(effect(gpu,averageShader,{set:{rays:base.result,base:{pitch:spacing}}}));
       const resolve = keep(effect(gpu,resolveShader,{set: {
-        linearClamp, meanLight, base: {pitch: spacing},
+        linearClamp, meanLight, field: flood.distance, base: {pitch: spacing, scale},
       }}));
       function check(input: Target, field: string) {
         if (input === light || input.size[0] !== light.size[0] || input.size[1] !== light.size[1] ||
@@ -102,8 +104,12 @@ export function createRadianceCascades2d(gpu: Gpu, {size, spacing = 4}: Radiance
         for (const layer of chain) {
           layer.trace.set(sources);
           frame.pass(layer.raw,layer.trace);
-          if (layer.merge) frame.pass(layer.result,layer.merge);
+          if (layer.merge) {
+            layer.merge.set(sources);
+            frame.pass(layer.result,layer.merge);
+          }
         }
+        average.set(sources);
         frame.pass(meanLight,average);
         resolve.set(sources);
         frame.pass(light,resolve);
