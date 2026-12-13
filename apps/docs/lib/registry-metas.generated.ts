@@ -30,6 +30,7 @@ import { meta as multiscatterEnergyCompensationMeta } from '../registry/multisca
 import { meta as octahedralEncodingMeta } from '../registry/octahedral-encoding/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
+import { meta as parallaxOcclusionMappingMeta } from '../registry/parallax-occlusion-mapping/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pcssShadowsMeta } from '../registry/pcss-shadows/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
@@ -72,6 +73,7 @@ export const registryPrimitiveMetas = {
   'octahedral-encoding': octahedralEncodingMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
+  'parallax-occlusion-mapping': parallaxOcclusionMappingMeta,
   'pcg-hash': pcgHashMeta,
   'pcss-shadows': pcssShadowsMeta,
   'pyramid-bloom': pyramidBloomMeta,
