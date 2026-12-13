@@ -32,8 +32,10 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 
   // Horvath (2015), equations 7 and 8. Keep the deep-water arithmetic unchanged.
   var w = sqrt(GRAVITY * kmag);
-  if (sim.depth > 0.0) {
-    w = sqrt(GRAVITY * kmag * tanh(kmag * sim.depth));
+  // tanh(10) rounds to 1 in f32. Beyond it some adapters lose the short waves.
+  let kh = kmag * sim.depth;
+  if (sim.depth > 0.0 && kh < 10.0) {
+    w = sqrt(GRAVITY * kmag * tanh(kh));
   }
   let e = cexp(w * sim.time);
   let ec = vec2f(e.x, -e.y);
