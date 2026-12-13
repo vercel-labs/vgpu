@@ -23,12 +23,11 @@ cull.resize(depth.size);
 cull.dispose();
 ```
 ## Keep in mind
-- Use an r32float colour target; call once per frame after rendering opaque occluders.
-- Pack eight floats per instance: left, top, right, bottom, nearest depth, three zeros.
-- Clip to the viewport first; for near-plane crossings use the entire viewport at depth zero.
-- Depth increases away from the camera; clear empty pixels to one.
-- Round the top left outwards and include the last covered pixel.
-- Equal depth stays visible.
+- Use an r32float colour copy once per frame; depth increases away from the camera, clear to one, ties survive.
+- Pack eight floats per box: left, top, right, bottom (inclusive pixels), nearest depth, three zeros.
+- `depthPyramidProjectBox` takes a world-to-clip matrix, box corners, size and minimum w; near crossings stay visible.
+- For custom tests use `depthPyramidLevel`, `depthPyramidCells` and `depthPyramidVisible` with `cull.pyramid` and `cull.levels` after encoding, rebinding on resize.
+- At 720p even cheap boxes pay for the whole pyramid: the first city took 8.65 ms vs 8.05 ms off, so prefer a cheap occluder pass and expensive draws.
 
 ## Check
 `pnpm exec vitest run apps/docs/registry/depth-pyramid-culling`

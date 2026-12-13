@@ -17,3 +17,12 @@ export fn parallelSplitShadowSelect(depth: f32, near: f32, ends: vec4f, count: u
 export fn parallelSplitShadowBlend(choice: ParallelSplitShadowChoice, a: f32, b: f32) -> f32 {
   return mix(a,b,choice.weight);
 }
+
+// Orthographic matrices from parallelSplitShadowSplits have homogeneous w=1.
+export fn parallelSplitShadowCoord(matrix: mat4x4f, world: vec3f) -> vec3f {
+  let p = matrix * vec4f(world,1);
+  return vec3f(vec2f(0.5)+p.xy*vec2f(0.5,-0.5),p.z);
+}
+export fn parallelSplitShadowInside(coord: vec3f) -> bool {
+  return all(coord>=vec3f(0)) && all(coord<=vec3f(1));
+}

@@ -71,3 +71,51 @@ it('moves only in integer light texels under translation across the light plane'
   for (let i = 0; i < 10000; i++) fit(camera, light, 4);
   console.info('four splits mean ms', (performance.now() - start) / 10000);
 });
+
+it('admits off-camera casters by default and honours explicit lightward reach', () => {
+  const depth = (height: number, casterPadding?: number) => {
+    const m = fit(camera, { ...light, casterPadding }, 1).matrices[0]!;
+    return m[6]! * height - 8 * m[10]! + m[14]!;
+  };
+  expect(depth(40, 0)).toBeLessThan(0);
+  expect(depth(40)).toBeGreaterThan(0);
+  expect(depth(40)).toBeLessThan(1);
+  expect(depth(90)).toBeLessThan(0);
+  expect(depth(90, 80)).toBeGreaterThan(0);
+  expect(depth(90, 80)).toBeLessThan(1);
+});
+
+it('keeps a tangent far corner inside after a nearly half-texel snap', () => {
+  // Roll to put the far diagonal in the horizontal plane, then yaw until
+  // the ray from the slice centre to that corner lies along light-space x.
+  const diagonal = Math.hypot(24, 16),
+    radius = Math.hypot(diagonal, 7.5);
+  const s = 7.5 / radius,
+    c = diagonal / radius;
+  const bias = (0.49 * 2 * radius) / 32;
+  const m = fit(
+    {
+      ...camera,
+      forward: [s, 0, -c],
+      up: [(c * 16) / diagonal, 24 / diagonal, (s * 16) / diagonal],
+      position: [bias - 8.5 * s, 0, 8.5 * c],
+    },
+    { direction: [0, 0, -1], resolution: 32 },
+    1
+  ).matrices[0]!;
+  const x = m[0]! * (bias + radius) + m[12]!;
+  expect(x).toBeGreaterThan(0.99);
+  expect(x).toBeLessThanOrEqual(1);
+});
+
+it('preserves scale and integer texel offsets while rotating the camera', () => {
+  const original = fit(camera, light, 3);
+  for (const angle of [0.002, 0.78, 1.6, 3.14]) {
+    const rotated = fit({ ...camera, forward: [Math.sin(angle), 0, -Math.cos(angle)] }, light, 3);
+    expect(rotated.texelSizes).toEqual(original.texelSizes);
+    rotated.matrices.forEach((m, i) => {
+      expect(m.slice(0, 12)).toEqual(original.matrices[i]!.slice(0, 12));
+      for (const k of [12, 13]) expect(Number.isInteger(m[k]! * 512)).toBe(true);
+    });
+  }
+});
