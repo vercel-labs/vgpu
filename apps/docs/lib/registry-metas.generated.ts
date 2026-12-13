@@ -3,6 +3,7 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
@@ -30,4 +31,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [courtyardMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
