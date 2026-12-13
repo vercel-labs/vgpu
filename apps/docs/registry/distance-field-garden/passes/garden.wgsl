@@ -1,5 +1,5 @@
 import { simplexNoise3, simplexNoise3Gradient } from "../../simplex-noise/simplex-noise.wgsl";
-import { SphereTraceOptions, sphereTraceStart, sphereTraceStep } from "../../sphere-tracing/sphere-tracing.wgsl";
+import { SphereTracingOptions, sphereTracingStart, sphereTracingStep } from "../../sphere-tracing/sphere-tracing.wgsl";
 import { gardenField, gardenNormal, gardenLight, gardenTrace } from "../garden.wgsl";
 import { SkyViewLut, skyViewLutSunLight, skyViewLutAmbient, skyViewLutLuminance } from "../../sky-view-lut/sky-view-lut.wgsl";
 import { filmicToneCurvesPbrNeutral } from "../../filmic-tone-curves/filmic-tone-curves.wgsl";
@@ -63,9 +63,9 @@ fn shade(p: vec3f, ray: vec3f, light: vec3f, fill: vec3f) -> vec3f {
     let r = length(p.xz-vec2f(-0.42,0.31));
     let wave = 0.038*sin(55.0*r)*exp(-2.7*r)+0.006*sin(37.0*p.z+4.0*sin(5.0*p.x));
     let reflected = reflect(ray,normalize(vec3f(wave,1,wave*1.3)));
-    let options = SphereTraceOptions(0.02,3.6,0.006,0.009,1.0,28u);
-    var s = sphereTraceStart(options);
-    while (!s.done) { s = sphereTraceStep(s,options,gardenField(p+s.t*reflected).x); }
+    let options = SphereTracingOptions(0.02,3.6,0.006,0.009,1.0,28u);
+    var s = sphereTracingStart(options);
+    while (!s.done) { s = sphereTracingStep(s,options,gardenField(p+s.t*reflected).x); }
     var reflection = skyViewLutLuminance(sky,skyView,skySampler,reflected)*3.2;
     if (s.hit) {
       let q = p+s.t*reflected;
