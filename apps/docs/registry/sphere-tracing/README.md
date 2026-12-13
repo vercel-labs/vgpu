@@ -4,7 +4,7 @@ Trace a signed distance field with a sample limit; brighter preview bands mean m
 The march follows [Hart (1996)](https://doi.org/10.1007/s003710050084) with [Keinert et al. (2014)](https://diglib.eg.org/server/api/core/bitstreams/49b646cd-d4bd-4a55-ad25-ffe05830f0ee/content).
 
 ## Use
-Prefer the step API: call your own `myScene` in the entry shader with origin `o` and unit direction `d`.
+Call your own `myScene` in the entry shader with origin `o` and unit direction `d`.
 ```wgsl
 import { SphereTracingOptions, sphereTracingStart, sphereTracingStep } from "./sphere-tracing.wgsl";
 import { sdfOperatorsNormalTetra } from "../sdf-operators/sdf-operators.wgsl";
@@ -21,7 +21,6 @@ if (s.hit) {
                               myScene(p+e.yxy), myScene(p+e.yyx)));
 }
 ```
-For `sphereTracingCpu` and `sphereTracingNormalCpu`, instead define `export fn sphereTracingScene(p: vec3f) -> f32` in `access.wgsl`.
 
 ## Keep in mind
 - Use a conservative field; a ray starting inside a solid seeks the exit.

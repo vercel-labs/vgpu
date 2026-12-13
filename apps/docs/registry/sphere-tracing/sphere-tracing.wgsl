@@ -1,6 +1,3 @@
-import { sphereTracingScene } from "./access.wgsl";
-import { sdfOperatorsNormalTetra } from "../sdf-operators/sdf-operators.wgsl";
-
 export struct SphereTracingOptions {
   near: f32, far: f32, epsilon: f32, cone: f32, relaxation: f32, maxSteps: u32,
 }
@@ -53,18 +50,4 @@ export fn sphereTracingStep(state: SphereTracingState, options: SphereTracingOpt
     s.t = options.far;
   }
   return s;
-}
-
-export fn sphereTracingCpu(origin: vec3f, direction: vec3f, options: SphereTracingOptions) -> SphereTracingHit {
-  var s = sphereTracingStart(options);
-  while (!s.done) {
-    s = sphereTracingStep(s, options, sphereTracingScene(origin + direction * s.t));
-  }
-  return SphereTracingHit(s.t, s.steps, s.hit);
-}
-
-export fn sphereTracingNormalCpu(p: vec3f, epsilon: f32) -> vec3f {
-  let e = vec2f(epsilon, -epsilon);
-  return sdfOperatorsNormalTetra(vec4f(sphereTracingScene(p + e.xxx), sphereTracingScene(p + e.xyy),
-    sphereTracingScene(p + e.yxy), sphereTracingScene(p + e.yyx)));
 }
