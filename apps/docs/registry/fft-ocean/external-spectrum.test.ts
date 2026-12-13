@@ -25,7 +25,7 @@ it('borrows a spectrum and evolves a unit cosine at finite and infinite depth', 
       expect(() => ocean.set({ patchSize: 200, depth: bad })).toThrow(/depth/);
       expect(ocean.patchSize).toBe(2 * Math.PI);
     }
-    for (const d of [depth, Infinity, 0.1]) {
+    for (const d of [depth, Infinity, 0.1, 100, 5000]) {
       if (d !== depth) ocean.set({ depth: d, seed: 42 });
       frame(gpu, current => ocean.encode(current, 0.7));
       const data = await ocean.texture.color.readFloats({ mipLevel: 0, region: 'all' });
