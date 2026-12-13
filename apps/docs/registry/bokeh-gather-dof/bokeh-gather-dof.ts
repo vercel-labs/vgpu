@@ -1,4 +1,5 @@
 import { effect, sampler, target, type Frame, type Gpu, type Target } from 'vgpu';
+import classify from './passes/tiles.wgsl';
 import coc from './passes/coc.wgsl';
 import gather from './passes/gather.wgsl';
 import composite from './passes/composite.wgsl';
@@ -39,6 +40,11 @@ function lens(options: BokehGatherDofOptions) {
   return { optics: { focus: focusDistance, scale, limit: maxRadius }, field: { blades, area, reach: Math.ceil(maxRadius / 2) } };
 }
 
+/** Pixel factor for the binding-free WGSL circle-of-confusion function. */
+export function bokehGatherDofScale(options: BokehGatherDofOptions): number {
+  return lens(options).optics.scale;
+}
+
 export function bokehGatherDofCoc(depth: number, options: BokehGatherDofOptions): number {
   if (!Number.isFinite(depth) || depth <= 0) throw Error('Invalid depth');
   const { scale, focus, limit } = lens(options).optics;
@@ -61,10 +67,13 @@ function build(gpu: Gpu, size: Size) {
   try {
     const half: Size = [Math.ceil(size[0] / 2), Math.ceil(size[1] / 2)];
     const packedLens = image(size), foreground = image(half), background = image(half);
+    const tiles = image([Math.ceil(size[0]/8), Math.ceil(size[1]/8)]);
+    const bounds = pass(classify);
     const pack = pass(coc), near = pass(gather), far = pass(gather), combine = pass(composite);
     const samp = sampler(gpu, { minFilter: 'linear', magFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
+    bounds.set({ packedLens, samp });
     combine.set({ packedLens, foreground, background, samp });
-    return { dispose, packedLens, foreground, background, pack, near, far, combine };
+    return { dispose, samp, tiles, bounds, packedLens, foreground, background, pack, near, far, combine };
   } catch (error) { dispose(); throw error; }
 }
 
@@ -96,13 +105,15 @@ export function createBokehGatherDof(gpu: Gpu, options: BokehGatherDofOptions): 
       live();
       if (color === depth || color === output || depth === output) throw Error('color, depth and output must be distinct');
       for (const [key, t] of Object.entries({ color, depth, output })) {
-        if (t.format !== 'rgba16float' || config.size.some((n,i) => n !== t.size[i])) throw Error(`Invalid ${key} format or size`);
+        const valid = t.format === 'rgba16float' || (key === 'depth' && t.format === 'r16float');
+        if (!valid || config.size.some((n,i) => n !== t.size[i])) throw Error(`Invalid ${key} format or size`);
       }
-      const { pack, packedLens, foreground, background, near, far, combine } = resources;
+      const { pack, samp, tiles, bounds, packedLens, foreground, background, near, far, combine } = resources;
       pack.set({ color, depth, lens: params.optics });
-      near.set({ packedLens, field: { ...params.field, sign: -1 } });
-      far.set({ packedLens, field: { ...params.field, sign: 1 } });
+      near.set({ packedLens, tiles, samp, field: { ...params.field, sign: -1 } });
+      far.set({ packedLens, tiles, samp, field: { ...params.field, sign: 1 } });
       frame.pass(packedLens, pack);
+      frame.pass(tiles, bounds);
       frame.pass(foreground, near);
       frame.pass(background, far);
       frame.pass(output, combine);

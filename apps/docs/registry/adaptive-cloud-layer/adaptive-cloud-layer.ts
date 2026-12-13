@@ -6,6 +6,7 @@ import detail from '../raymarched-cloud-layer/passes/detail-noise.wgsl';
 import weather from '../raymarched-cloud-layer/passes/weather-map.wgsl';
 import curl from '../raymarched-cloud-layer/passes/curl-noise.wgsl';
 import march from './passes/march.wgsl';
+import smooth from './passes/smooth.wgsl';
 
 type Size = readonly [number, number];
 export interface AdaptiveCloudLayerOptions {
@@ -13,6 +14,13 @@ export interface AdaptiveCloudLayerOptions {
   size: Size;
   renderScale?: 2 | 4;
   coverage?: number;
+  /** Altitudes in km, above sea level. */
+  bottom?: number;
+  top?: number;
+  density?: number;
+  /** Signed km/s. */
+  windSpeed?: number;
+  seed?: number;
 }
 export interface AdaptiveCloudLayer {
   readonly view: Target;
@@ -20,20 +28,44 @@ export interface AdaptiveCloudLayer {
   readonly sampler: GPUSampler;
   readonly reflectionSampler: GPUSampler;
   encode(frame: Frame, values: { time: number; camera: RaymarchedCloudLayerCamera }): void;
-  set(values: { coverage: number }): void;
+  set(values: Omit<AdaptiveCloudLayerOptions, 'sky' | 'size' | 'renderScale'>): void;
   resize(size: Size, renderScale?: 2 | 4): void;
   dispose(): void;
 }
 
-function fraction(value: number) {
-  if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError('coverage must be in [0,1]');
-  return value;
+const defaults = { coverage: 0.6, bottom: 1.6, top: 4.2, density: 1, windSpeed: 0.03, seed: 0 };
+
+function resolveWeather(current: typeof defaults, values: Parameters<AdaptiveCloudLayer['set']>[0]) {
+  const next = { ...current };
+  for (const name of Object.keys(defaults) as (keyof typeof defaults)[]) {
+    const value = values[name];
+    if (value === undefined) continue;
+    if (!Number.isFinite(value)) throw RangeError(`Invalid ${name}`);
+    next[name] = value;
+  }
+  if (next.coverage < 0 || next.coverage > 1) throw RangeError('coverage must be in [0,1]');
+  if (next.bottom < 0.01 || next.top > 50 || next.top - next.bottom < 0.01) throw RangeError('Invalid bottom/top in km');
+  if (next.density < 0 || next.density > 4) throw RangeError('density must be in [0,4]');
+  if (Math.abs(next.windSpeed) > 1) throw RangeError('windSpeed must be in [-1,1]');
+  if (!Number.isInteger(next.seed) || Math.abs(next.seed) > 65535) throw RangeError('Invalid seed');
+  return next;
+}
+
+// A 192-column chart spans 1.875° per column. Keep the angular error
+// much smaller than that while the primary view tracks the exact light.
+function chartLight(sky: ReturnType<typeof skyViewLutUniform>) {
+  const [x,y,z] = sky.sunDirection;
+  const bins = 720 / Math.PI;
+  return { ...sky,
+    sunDirection: [Math.round(Math.atan2(z,x)*bins), Math.round(Math.asin(Math.max(-1,Math.min(1,y)))*bins)],
+    sunIlluminance: sky.sunIlluminance.map(n => Math.round(n*100)),
+  };
 }
 
 export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudLayerOptions): Promise<AdaptiveCloudLayer> {
   const { sky } = options;
   skyViewLutUniform(sky);
-  let coverage = fraction(options.coverage ?? 0.6);
+  let state = resolveWeather(defaults, options);
   let divisor = options.renderScale ?? 4;
   function dimensions(size: Size, scale: number): Size {
     if (scale !== 2 && scale !== 4) throw RangeError('renderScale must be 2 or 4');
@@ -57,6 +89,8 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
   try {
     let view = image(size);
     cleanup.push(() => release(view));
+    const samples = image(size);
+    cleanup.push(() => release(samples));
     const reflection = image([192, 48]);
     cleanup.push(() => release(reflection));
     function bake(key: string, shader: typeof shape, side: number, volume: boolean) {
@@ -81,18 +115,23 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
       return draw;
     }
     const screen = pass(), chart = pass();
-    await Promise.all([...fields.map(f => f.kernel.compile()), screen.compile(view), chart.compile(reflection)]);
+    const filter = effect(gpu, smooth, { set: { samples, linear: viewSampler } });
+    cleanup.push(() => filter.dispose());
+    await Promise.all([...fields.map(f => f.kernel.compile()), screen.compile(samples), filter.compile(view), chart.compile(reflection)]);
+    let chartKey: string | undefined;
     let baked = false;
     const encoded = new WeakSet<Frame>();
     return {
       get view() { live(); return view; }, reflection, reflectionSampler, sampler: viewSampler, dispose,
-      set(values) { live(); coverage = fraction(values.coverage); },
+      set(values) { live(); state = resolveWeather(state, values); },
       resize(output, scale = divisor) {
         live();
         const next = dimensions(output, scale);
         if (next.some((n,i) => n !== view.size[i])) {
           const previous = view;
-          view = image(next);
+          const replacement = image(next);
+          try { samples.resize(next); } catch (error) { release(replacement); throw error; }
+          view = replacement;
           release(previous);
         }
         divisor = scale;
@@ -112,9 +151,10 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
         if (Math.abs(determinant) < 1e-8) throw RangeError('Degenerate camera.rayForward/rayRight/rayUp');
         const params = skyViewLutUniform(sky);
         const eye = [0, params.groundRadius + Math.max(1,y)/1000, 0];
-        const layer = { bottom: 1.6, top: 4.2, coverage, density: 1, shapeScale: 7, detailScale: 1.1,
-          weatherScale: 80, wind: 0.03*time, detailStrength: 1, groundRadius: params.groundRadius,
-          curlStrength: 0.25, detailLodDistance: 32, typeBias: 0, seed: 0, offsetX: x/1000, offsetZ: z/1000 };
+        const { bottom, top, coverage, density, windSpeed, seed } = state;
+        const layer = { bottom, top, coverage, density, shapeScale: 7, detailScale: 1.1,
+          weatherScale: 80, wind: windSpeed*time, detailStrength: 1, groundRadius: params.groundRadius,
+          curlStrength: 0.25, detailLodDistance: 8, typeBias: 0, seed, offsetX: x/1000, offsetZ: z/1000 };
         encoded.add(frame);
         if (!baked) {
           for (const f of fields) frame.computePass({ label: f.key }, p => p.dispatch(f.kernel, f.groups, f.groups, f.layers));
@@ -122,9 +162,19 @@ export async function createAdaptiveCloudLayer(gpu: Gpu, options: AdaptiveCloudL
         }
         const ray = { eye, forward, right, up };
         screen.set({ sky: params, layer, view: { ...ray, chart: 0, size: view.size } });
-        chart.set({ sky: params, layer, view: { ...ray, chart: 1, size: reflection.size } });
-        frame.pass({ target: view }, screen);
-        frame.pass({ target: reflection }, chart);
+        frame.pass({ target: samples }, screen);
+        frame.pass({ target: view }, filter);
+
+        // The chart is indexed in world directions. It never depends on the camera basis.
+        // Quantize wind time, not camera time. Light bins cache the first sky in each
+        // bin; the exact current sky and continuous wind always feed the view.
+        const wind = Math.round(time * 2) * 0.5 * windSpeed;
+        const key = JSON.stringify([chartLight(params), x, eye[1], z, state, wind]);
+        if (key !== chartKey) {
+          chart.set({ sky: params, layer: { ...layer, wind }, view: { ...ray, chart: 1, size: reflection.size } });
+          frame.pass({ target: reflection }, chart);
+          chartKey = key;
+        }
       },
     };
   } catch (error) { dispose(); throw error; }
