@@ -8,6 +8,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
+import { meta as blockCloudLayerMeta } from '../registry/block-cloud-layer/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as courtyardMeta } from '../registry/courtyard/meta';
@@ -56,6 +57,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
+  'block-cloud-layer': blockCloudLayerMeta,
   'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
