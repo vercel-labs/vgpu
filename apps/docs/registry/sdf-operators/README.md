@@ -3,6 +3,9 @@
 Measure a signed distance, combine shapes and find the outward normal.
 The distance bounds follow [Hart (1996)](https://doi.org/10.1007/s003710050084).
 
+Inigo Quilez: [3D SDFs](https://iquilezles.org/articles/distfunctions/), [smooth minimum](https://iquilezles.org/articles/smin/) and [numerical normals](https://iquilezles.org/articles/normalsSDF/).
+Keep the [MIT](https://iquilezles.org/articles/) notice in both installed files when redistributing the snippets.
+
 ## Use
 ```wgsl
 import { sdfSphere, sdfRoundedBox, sdfSmoothUnion } from "./sdf-operators.wgsl";

@@ -20,6 +20,30 @@ export const meta = {
       year: 1996,
       doi: 'https://doi.org/10.1007/s003710050084',
     },
+    {
+      title: '3D SDFs',
+      authors: ['Inigo Quilez'],
+      term: 'Sphere, box, rounded box, capsule, torus, cone, plane, CSG and domain operations',
+      year: 2026, // Access year, not a publication date.
+      url: 'https://iquilezles.org/articles/distfunctions/',
+      note: 'Accessed December 2026. Technical snippets: MIT per https://iquilezles.org/articles/',
+    },
+    {
+      title: 'Smooth minimum for SDFs',
+      authors: ['Inigo Quilez'],
+      term: 'Quadratic smooth union and its duals; here k is the full cutoff gap, not the peak deviation',
+      year: 2026, // Access year, not a publication date.
+      url: 'https://iquilezles.org/articles/smin/',
+      note: 'Accessed December 2026. Technical snippets: MIT per https://iquilezles.org/articles/',
+    },
+    {
+      title: 'Numerical normals for SDFs',
+      authors: ['Inigo Quilez'],
+      term: 'Central differences and tetrahedral stencil; the article credits Paulo Falcao and Paul Malin',
+      year: 2026, // Access year, not a publication date.
+      url: 'https://iquilezles.org/articles/normalsSDF/',
+      note: 'Accessed December 2026. Technical snippets: MIT per https://iquilezles.org/articles/',
+    },
   ],
   derivation: {
     equations: [
@@ -31,14 +55,21 @@ export const meta = {
     ],
   },
   licence: 'MIT',
-  provenance: 'Original geometric derivations and double reference; no shader code copied.',
+  provenance: 'WGSL and double reference credit the MIT technical snippets by Inigo Quilez; no shader artwork used.',
   screening: {
-    verdict: 'clear',
+    verdict: 'clear with attribution',
     checked: '2026-12-12',
     patents: [
       { searched: 'Not searched separately', result: 'Standard elementary geometry per registry roadmap' },
     ],
-    copied: [],
+    copied: [
+      {
+        what: 'Shape distances, quadratic blend and numerical normals corresponding to the cited technical snippets',
+        licence: 'MIT',
+        url: 'https://iquilezles.org/articles/',
+        notice: 'Copyright (c) Inigo Quilez. Full MIT notice in sdf-operators.wgsl and sdf-operators.ts.',
+      },
+    ],
   },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;
