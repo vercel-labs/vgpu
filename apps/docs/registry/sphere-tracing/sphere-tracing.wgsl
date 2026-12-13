@@ -7,6 +7,7 @@ export struct SphereTraceOptions {
 export struct SphereTraceHit { t: f32, steps: u32, hit: bool }
 
 export struct SphereTraceState {
+  // previous is signed for the overlap test, but an absolute residual when refining.
   t: f32, safe: f32, previous: f32, factor: f32,
   steps: u32, refining: bool, done: bool, hit: bool,
 }

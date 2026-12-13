@@ -10,11 +10,16 @@ it('recovers rejected steps, refines and terminates at the projected footprint',
   });
   if (!gpu) return;
   try {
-    const out = target(gpu, { size: [80, 3], format: 'rgba32float' });
+    const out = target(gpu, { size: [80, 4], format: 'rgba32float' });
     const pass = effect(gpu, probe);
     pass.draw({ target: out });
     const data = await out.color.readFloats({ mipLevel: 0, region: 'all' });
     pass.dispose();
+    // Analytic expectations, independent of the CPU implementation.
+    const offset = 3 * 80 * 4;
+    expect(Array.from(data.slice(offset, offset + 3))).toEqual([0, 2, 1]);
+    expect(data[offset + 4]).toBeCloseTo(0.125, 6);
+    expect(Array.from(data.slice(offset + 5, offset + 7))).toEqual([2, 1]);
     let worst = 0;
     const field = (p: SdfPoint) => sdfSphere(p, 1);
     for (let j = 0; j < 3; j++)
@@ -35,7 +40,14 @@ it('recovers rejected steps, refines and terminates at the projected footprint',
           field
         );
         expect(data[k + 2]).toBe(Number(h.hit));
-        expect(Math.abs(data[k + 1]! - h.steps)).toBeLessThanOrEqual(1);
+        // An f32 root can round to zero (or t+r back to t), skipping the final
+        // evaluation. On Metal this happened at x=2/64 and 1/64, rows 0 and 1.
+        const residual = Math.abs(field([x, 0, 3 - h.t]));
+        if (h.hit && residual <= 4 * 2 ** -23) {
+          expect(Math.abs(data[k + 1]! - h.steps)).toBeLessThanOrEqual(1);
+        } else {
+          expect(data[k + 1]).toBe(h.steps);
+        }
         worst = Math.max(worst, Math.abs(data[k]! - h.t));
         expect(data[k + 3]).toBeCloseTo(sphereTraceNormal([x, 0, 3 - h.t], 0.01, field)[0], 4);
       }

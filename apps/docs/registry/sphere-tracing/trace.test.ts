@@ -51,3 +51,11 @@ it('reduces work on grazing rays and resolves a subpixel gap only with a footpri
   expect(sphereTraceNormal([0, 0, 1], 0.001, sphere)[2]).toBeCloseTo(1);
   expect(() => march(2)).toThrow('relaxation');
 });
+
+it('keeps the smaller residual when the refinement ray recedes or approaches', () => {
+  // At z=1.125 the first point is inside the tolerance. Moving out doubles
+  // the distance to the surface, while moving in reaches the root exactly.
+  const settings = { ...o, epsilon: 0.15, maxSteps: 2 };
+  expect(sphereTrace([0, 0, 1.125], [0, 0, 1], settings, sphere)).toEqual({ t: 0, steps: 2, hit: true });
+  expect(sphereTrace([0, 0, 1.125], dir, settings, sphere)).toEqual({ t: 0.125, steps: 2, hit: true });
+});
