@@ -3,8 +3,11 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
+import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
+import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -34,8 +37,10 @@ import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescen
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'blelloch-scan': blellochScanMeta,
+  'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,
@@ -64,4 +69,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
