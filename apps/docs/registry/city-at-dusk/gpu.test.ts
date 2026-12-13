@@ -1,0 +1,37 @@
+import { it, expect } from 'vitest';
+import { init, target, frame } from 'vgpu/node';
+import { createCity } from './city-at-dusk';
+import { count, initial } from './district';
+import { meta } from './meta';
+it('keeps every visible surface and repeats finite dusk frames', async (ctx) => {
+  const gpu = await init({ requiredLimits: meta.thumb.requiredLimits }).catch((e) => {
+    if (process.env.VGPU_DOCKER_TEST) throw e;
+    return ctx.skip(String(e));
+  });
+  try {
+    const out = target(gpu, { size: [320, 180], format: 'rgba16float' });
+    const city = await createCity(gpu, out);
+    async function render(changes: Partial<typeof initial> = {}) {
+      frame(gpu, (f) => city.encode(f, out, { ...initial, ...changes }));
+      const data = await out.color.readFloats({ mipLevel: 0, region: 'all' });
+      expect(data.every(Number.isFinite)).toBe(true);
+      return data;
+    }
+    const a = await render(),
+      b = await render();
+    const drawn = await city.visibleCount();
+    console.info({ drawn, count });
+    expect(drawn).toBeGreaterThan(10);
+    expect(drawn).toBeLessThan(count);
+    expect(a.every((v, i) => v === b[i])).toBe(true);
+    const full = await render({ culling: false });
+    expect(a.filter((v, i) => Math.abs(v - full[i]!) > 0.002).length).toBe(0);
+    const map = await render({ inspect: true });
+    expect(a.filter((v, i) => Math.abs(v - map[i]!) > 0.01).length).toBeGreaterThan(1000);
+    out.resize([117, 253]);
+    await render({ speed: 180, distance: 340 });
+    city.dispose();
+  } finally {
+    gpu.dispose();
+  }
+}, 90000);
