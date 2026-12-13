@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { init, target, frame } from 'vgpu/node';
 import { createCity } from './city-at-dusk';
-import { count, initial } from './district';
+import { count, initial, viewpoints } from './district';
 import { meta } from './meta';
 it('keeps every visible surface and repeats finite dusk frames', async (ctx) => {
   const gpu = await init({ requiredLimits: meta.thumb.requiredLimits }).catch((e) => {
@@ -28,6 +28,17 @@ it('keeps every visible surface and repeats finite dusk frames', async (ctx) => 
     expect(a.filter((v, i) => Math.abs(v - full[i]!) > 0.002).length).toBe(0);
     const map = await render({ inspect: true });
     expect(a.filter((v, i) => Math.abs(v - map[i]!) > 0.01).length).toBeGreaterThan(1000);
+    for (const state of [
+      { ...initial, distance: 1.99 },
+      { ...initial, distance: 2.01 },
+      viewpoints.Avenue,
+      viewpoints.Facade,
+      { ...initial, yaw: 3.1, distance: 420, time: 2.5 },
+    ]) {
+      const compact = await render(state);
+      const reference = await render({ ...state, culling: false });
+      expect(compact.filter((v, i) => Math.abs(v - reference[i]!) > 0.002).length).toBe(0);
+    }
     out.resize([117, 253]);
     await render({ speed: 180, distance: 340 });
     city.dispose();

@@ -42,43 +42,50 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
     camera: cameraFor(size, initial).air,
     maxDistance: 4800,
   });
-  const cull = await createDepthPyramid(gpu, { size, maxCount: count });
+  const occluderSize = [320, 180] as const;
+  const cull = await createDepthPyramid(gpu, { size: occluderSize, maxCount: count });
   const ao = createScalableAmbientObscurance(gpu, { size, radius: 4, strength: 1.2, edge: 1 });
   const motion = createMotionBlurReconstruction(gpu, { size });
   const bloom = createPyramidBloom(gpu, { size, intensity: 0.12 });
-  const resolution = 1024;
+  const resolution = 768;
   const model = district();
-  const kit = storage(gpu, model.kit.byteLength, 'read');
-  kit.write(model.kit);
+
   const lots = storage(gpu, model.lots.byteLength, 'read');
   lots.write(model.lots);
-  const all = storage(gpu, count * 4, 'read');
-  all.write(Uint32Array.from({ length: count }, (_, i) => i));
+  const pieces = model.commands.length / 5;
+  const slots = storage(gpu, pieces * model.instances * 4, 'read-write');
   const boxes = storage(gpu, count * 32, 'read-write');
-  const args = storage(gpu, 20, { indirect: true });
+  const args = storage(gpu, model.commands.byteLength, { indirect: true });
   const mesh = geometry(gpu, {
-    buffers: [{ data: model.vertices, stride: 16, attributes: { vertex: 'float32x4' } }],
+    buffers: [{ data: model.vertices, stride: 32, attributes: { vertex: 'float32x4', attributes: 'float32x4' } }],
     indices: model.indices,
   });
-  const makeDraw = (shader: typeof depthShader) =>
-    draw(gpu, { shader, geometry: mesh, cull: 'back', instances: count, set: { lots, kit } });
+  const hulls = (shader: typeof depthShader, instances: number) =>
+    draw(gpu, { shader, vertices: 36, cull: 'none', instances, set: { lots } });
   const cascades = Array.from({ length: 2 }, () => ({
-    cast: makeDraw(shadowShader),
+    cast: hulls(shadowShader, count),
     depth: target(gpu, { size: [resolution, resolution], format: 'r32float', depth: true }),
-    filter: createVarianceShadowMaps(gpu, { size: resolution }),
+    filter: createVarianceShadowMaps(gpu, { size: resolution, mipmaps: false }),
   }));
-  const depth = target(gpu, { size, format: 'r32float', depth: true });
+  const depth = target(gpu, { size: occluderSize, format: 'r32float', depth: true });
   const surfaces = target(gpu, {
     size,
-    colors: [{ format: 'r32float' }, { format: 'rgba16float' }, { format: 'rg16float' }],
+    colors: [{ format: 'r32float' }, { format: 'rgba16float' }, { format: 'rgba16float' }],
     depth: true,
   });
   const hdr = target(gpu, { size, format: 'rgba16float' }),
     glow = target(gpu, { size, format: 'rgba16float' });
-  const prepass = makeDraw(depthShader),
-    city = makeDraw(surfaceShader);
-  const project = compute(gpu, boundsShader, { set: { lots, boxes } });
-  const indirect = compute(gpu, argumentsShader, { set: { args, total: cull.total } });
+  // Test the entire four-metre rail segment once: in the anchor camera,
+  // the swept buildings grow by two metres and each occluder core shrinks
+  // by two. No previous-frame depth or visibility assumption on camera cuts.
+  const sweep = 2;
+  let visibilityKey = '';
+  const prepass = hulls(depthShader, 18 * 18),
+    city = draw(gpu, { shader: surfaceShader, geometry: mesh, cull: 'back', set: { lots, slots } });
+  const project = compute(gpu, boundsShader, { set: { lots, boxes, size: occluderSize } });
+  const indirect = compute(gpu, argumentsShader, {
+    set: { args, total: cull.total, ids: cull.visible, lots, slots },
+  });
   const shade = effect(gpu, lightShader);
   const finish = effect(gpu, finishShader, { set: { flags: cull.flags, image: glow } });
   return {
@@ -87,8 +94,8 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
     },
     encode(f: Frame, out: Target | Surface, state: Flight) {
       const current = out.size;
-      if (current.some((n, i) => n !== depth.size[i])) {
-        for (const resource of [depth, surfaces, hdr, glow, cull, ao, motion, bloom]) resource.resize(current);
+      if (current.some((n, i) => n !== hdr.size[i])) {
+        for (const resource of [surfaces, hdr, glow, ao, motion, bloom]) resource.resize(current);
       }
       const camera = cameraFor(current, state),
         view = camera.view;
@@ -114,18 +121,24 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
         f.pass({ target: depth, clear: [1, 1, 1, 1] }, cast);
         filter.encode(f, depth.color);
       });
-      if (state.culling || state.inspect) {
-        prepass.set({ view });
-        f.pass({ target: depth, clear: [0.99, 0, 0, 1] }, prepass);
-        project.set({ view });
+      const z = Math.round(view.eye[2] / (2 * sweep)) * 2 * sweep;
+      const key = [...current, state.yaw, state.pitch, state.offset, state.height, z].join('/');
+      if ((state.culling || state.inspect) && key !== visibilityKey) {
+        const anchor = { ...view, eye: [view.eye[0], view.eye[1], z] as [number, number, number] };
+        prepass.set({ view: anchor, sweep });
+        f.pass({ target: depth, clear: [0.99999, 0, 0, 1] }, prepass);
+        project.set({ view: anchor, sweep });
         f.computePass({ label: 'city-bounds' }, (p) => p.dispatch(project, Math.ceil(count / 64)));
         cull.encode(f, depth, boxes);
-        f.computePass({ label: 'city-count' }, (p) => p.dispatch(indirect, 1));
+        visibilityKey = key;
       }
-      city.set({ view, ids: state.culling ? cull.visible : all });
-      f.pass({ target: surfaces, clear: [0, 0, 0, 0] }, (p) =>
-        p.draw(city, state.culling ? { indirect: args } : { instances: count })
-      );
+      args.write(model.commands);
+      indirect.set({ view, mode: [count, Number(state.culling)] });
+      f.computePass({ label: 'city-count' }, (p) => p.dispatch(indirect, Math.ceil(model.instances / 64)));
+      city.set({ view });
+      f.pass({ target: surfaces, clear: [0, 0, 0, 0] }, (p) => {
+        for (let i = 0; i < pieces; i++) p.draw(city, { indirect: { buffer: args, offset: 20 * i } });
+      });
       ao.set({ focal: view.focal });
       ao.encode(f, surfaces.color);
       shade.set({
@@ -139,6 +152,8 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
         extinction: air.transmittance,
         depths: surfaces.color,
         surfaces: surfaces.colors[1]!,
+        coordinates: surfaces.colors[2]!,
+        traffic: lots,
         ao: ao.visibility,
         localMap: cascades[0]!.filter.moments,
         farMap: cascades[1]!.filter.moments,
@@ -161,8 +176,7 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
       for (const resource of [
         args,
         boxes,
-        all,
-        kit,
+        slots,
         lots,
         depth,
         surfaces,
