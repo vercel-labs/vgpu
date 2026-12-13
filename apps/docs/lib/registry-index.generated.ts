@@ -39,6 +39,7 @@ export const registryPrimitiveSlugs = [
   'split-sum-ibl',
   'thickness-translucency',
   'thin-film-iridescence',
+  'variance-shadow-maps',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -92,4 +93,5 @@ export const primitivePageLoaders = {
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
   'thickness-translucency': () => import('../registry/thickness-translucency/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
+  'variance-shadow-maps': () => import('../registry/variance-shadow-maps/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
