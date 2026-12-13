@@ -6,7 +6,7 @@ export const meta = {
   dependencies: ['vgpu'],
   files: {
     wgsl: 'luma-edge-aa.wgsl', typescript: 'luma-edge-aa.ts', passes: ['passes/filter.wgsl'],
-    demo: ['demo/render.ts', 'demo/picture.ts', 'demo/paper.wgsl'], page: ['page.tsx'],
+    demo: ['demo/render.ts', 'demo/picture.ts', 'demo/compare.wgsl', 'demo/paper.wgsl'], page: ['page.tsx'],
     tests: ['gpu.test.ts', 'reference.ts'],
   },
   sources: [{ title: 'White paper on approximate antialiasing', authors: ['Timothy Lottes'], year: 2009,
