@@ -65,7 +65,7 @@ it('closest and any agree with exhaustive rays, including flat, empty and degene
         },
       });
       kernel.dispatch(Math.ceil(batch.length / 64));
-      const baseline = new Float32Array(await results.read());
+      const packed = new Float32Array(await results.read());
       // Reverse vertex storage while preserving triangle order. A loop that mistakes
       // an index for a position or a leaf slot for an original ID must fail.
       const xyz = new Float32Array(Math.max(3, p.length));
@@ -85,7 +85,7 @@ it('closest and any agree with exhaustive rays, including flat, empty and degene
       stepped.dispatch(Math.ceil(batch.length / 64));
       const actual = new Float32Array(await output.read());
       // Includes closest and first IDs, both node counts, and all hit coordinates.
-      expect(actual).toEqual(baseline);
+      expect(actual).toEqual(packed);
       stepped.dispose();
       batch.forEach((ray, i) => {
         const expected = exhaustive(ray, p, indices);

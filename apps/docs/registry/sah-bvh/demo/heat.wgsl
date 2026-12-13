@@ -1,11 +1,25 @@
-import { SahBvhNode, SahBvhTriangle } from "../types.wgsl";
+import { SahBvhNode, SahBvhTriangle, SahBvhHit } from "../types.wgsl";
 import { Ray } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-import { sahBvhClosestHit } from "../sah-bvh.wgsl";
+import { sahBvhStart, sahBvhStep, sahBvhTriangleStep } from "../sah-bvh.wgsl";
 @group(0) @binding(0) var<storage, read> nodes: array<SahBvhNode>;
 @group(0) @binding(1) var<storage, read> order: array<u32>;
 @group(0) @binding(2) var<storage, read> triangles: array<SahBvhTriangle>;
 struct Camera { size: vec2f, time: f32 }
 @group(0) @binding(3) var<uniform> camera: Camera;
+
+
+fn trace(ray: Ray, stopEarly: bool) -> SahBvhHit {
+  var s = sahBvhStart(ray, arrayLength(&nodes), stopEarly);
+  while (!s.done) {
+    if (s.first < s.end) {
+      let id = order[s.first];
+      s = sahBvhTriangleStep(s, id, triangles[id]);
+    } else {
+      s = sahBvhStep(s, nodes[s.node]);
+    }
+  }
+  return s.best;
+}
 
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let uv = (frag.xy - 0.5 * camera.size) / camera.size.y;
@@ -14,7 +28,7 @@ struct Camera { size: vec2f, time: f32 }
   let right = vec3f(cos(angle), 0., sin(angle));
   let up = vec3f(0., 1., 0.);
   let origin = -forward * 6. + up * 0.22;
-  let h = sahBvhClosestHit(Ray(origin, 0., normalize(forward * 1.49 + uv.x * right - uv.y * up), 20.));
+  let h = trace(Ray(origin, 0., normalize(forward * 1.49 + uv.x * right - uv.y * up), 20.), false);
   // Misses can visit many nodes too. Keep those stripes off the background.
   let background = vec3f(.0024,.005,.017);
   let scale = max(1.,floor(min(camera.size.x / 300., camera.size.y / 210.)));
