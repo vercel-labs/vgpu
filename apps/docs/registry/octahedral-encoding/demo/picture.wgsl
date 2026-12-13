@@ -2,7 +2,7 @@ import { octDecode, octEncodePrecise, octWrap } from "../octahedral-encoding.wgs
 struct View { size: vec2f, time: f32 }
 @group(0) @binding(0) var<uniform> view: View;
 
-// The same graticule in the extended square and on the 24-bit normal sphere.
+// The same graticule in the extended square and on the 16-bit normal sphere.
 fn ink(n: vec3f) -> vec3f {
   let a = view.time * 0.18;
   let v = vec3f(n.x * cos(a) + n.z * sin(a), n.y, n.z * cos(a) - n.x * sin(a));
@@ -23,7 +23,7 @@ fn ink(n: vec3f) -> vec3f {
   }
   if (dot(ball, ball) < 1.0) {
     let n = vec3f(ball.x, -ball.y, sqrt(1.0 - dot(ball, ball)));
-    rgb = ink(octDecode(octEncodePrecise(n, 12u)));
+    rgb = ink(octDecode(octEncodePrecise(n, 8u)));
   }
   return vec4f(rgb, 1);
 }
