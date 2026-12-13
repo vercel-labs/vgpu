@@ -5,6 +5,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
+import { meta as boidsMeta } from '../registry/boids/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -37,6 +38,7 @@ import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescen
 export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'blelloch-scan': blellochScanMeta,
+  'boids': boidsMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,

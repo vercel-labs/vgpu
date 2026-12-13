@@ -6,6 +6,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const registryPrimitiveSlugs = [
   'aerial-perspective-volume',
   'blelloch-scan',
+  'boids',
   'charlie-sheen',
   'curl-noise',
   'fft-ocean',
@@ -47,6 +48,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 export const primitivePageLoaders = {
   'aerial-perspective-volume': () => import('../registry/aerial-perspective-volume/page'),
   'blelloch-scan': () => import('../registry/blelloch-scan/page'),
+  'boids': () => import('../registry/boids/page'),
   'charlie-sheen': () => import('../registry/charlie-sheen/page'),
   'curl-noise': () => import('../registry/curl-noise/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
