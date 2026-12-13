@@ -3,7 +3,7 @@ import { CourtyardView } from "../courtyard.wgsl";
 struct Vertex {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
-  @location(1) @interpolate(flat) id: f32,
+  @location(1) @interpolate(flat, either) id: f32,
 }
 @vertex fn vs_main(@location(0) point: vec3f, @location(1) material: f32) -> Vertex {
   let delta = point - camera.eye;

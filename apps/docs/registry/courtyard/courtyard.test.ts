@@ -9,6 +9,13 @@ it('decodes complete triangles, floor contacts and finite camera parameters', ()
   expect(vertices.every(Number.isFinite)).toBe(true);
   expect(indices.length % 3).toBe(0);
   expect(indices.every((i) => i < vertices.length / 4)).toBe(true);
+  // Compatibility mode can choose any provoking vertex for the flat surface ID.
+  const material = (corner: number) => vertices[indices[corner]! * 4 + 3];
+  for (let i = 0; i < indices.length; i += 3) {
+    if (material(i) !== material(i + 1) || material(i) !== material(i + 2)) {
+      throw new Error(`Mixed materials in triangle ${i / 3}`);
+    }
+  }
   for (const id of [2, 9])
     expect(vertices.some((x, i) => i % 4 === 3 && x === id && vertices[i - 2] === 0)).toBe(true);
   for (const hour of [12, 18])
