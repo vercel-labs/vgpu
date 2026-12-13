@@ -1,0 +1,71 @@
+// Negative inside. The caller supplies nonnegative radii and positive dimensions.
+export fn sdfSphere(p: vec3f, r: f32) -> f32 { return length(p) - r; }
+
+export fn sdfBox(p: vec3f, halfSize: vec3f) -> f32 {
+  let d = abs(p) - halfSize;
+  return length(max(d, vec3f(0))) + min(0.0, max(d.x, max(d.y, d.z)));
+}
+
+// halfSize measures the outside, not the core.
+export fn sdfRoundedBox(p: vec3f, halfSize: vec3f, r: f32) -> f32 {
+  return sdfBox(p, halfSize - vec3f(r)) - r;
+}
+
+export fn sdfCapsule(p: vec3f, a: vec3f, b: vec3f, r: f32) -> f32 {
+  let axis = b - a;
+  let q = p - a;
+  let span = dot(axis, axis);
+  if (span == 0.0) { return length(q) - r; }
+  return length(q - axis * saturate(dot(axis, q) / span)) - r;
+}
+
+export fn sdfTorus(p: vec3f, major: f32, minor: f32) -> f32 {
+  return length(vec2f(length(p.xz) - major, p.y)) - minor;
+}
+
+// Project the radial section onto both the sloping generator and the bottom disk.
+export fn sdfCone(p: vec3f, r: f32, height: f32) -> f32 {
+  let q = vec2f(length(p.xz) - r, p.y);
+  let side = vec2f(-r, height);
+  let edge = q - side * saturate(dot(q, side) / dot(side, side));
+  let base = vec2f(max(q.x, 0.0), q.y);
+  let inside = q.y >= 0.0 && q.x * height + q.y * r <= 0.0;
+  return select(1.0, -1.0, inside) * sqrt(min(dot(edge, edge), dot(base, base)));
+}
+
+export fn sdfPlane(p: vec3f, n: vec3f, offset: f32) -> f32 { return dot(n, p) - offset; }
+export fn sdfUnion(a: f32, b: f32) -> f32 { return min(a, b); }
+export fn sdfIntersection(a: f32, b: f32) -> f32 { return max(a, b); }
+export fn sdfSubtract(a: f32, b: f32) -> f32 { return max(a, -b); }
+
+// The two partial derivatives are nonnegative and sum to one throughout the blend.
+export fn sdfSmoothUnion(a: f32, b: f32, k: f32) -> f32 {
+  if (k <= 0.0) { return min(a, b); }
+  let gap = max(k - abs(a - b), 0.0);
+  return min(a, b) - 0.25 * gap * (gap / k);
+}
+export fn sdfSmoothIntersection(a: f32, b: f32, k: f32) -> f32 { return -sdfSmoothUnion(-a, -b, k); }
+export fn sdfSmoothSubtract(a: f32, b: f32, k: f32) -> f32 { return -sdfSmoothUnion(-a, b, k); }
+
+export fn sdfRepeat(p: vec3f, period: vec3f) -> vec3f {
+  let local = p - floor(p / period) * period;
+  return select(local, local - period, local >= 0.5 * period);
+}
+export fn sdfMirror(p: vec3f) -> vec3f { return abs(p); }
+export fn sdfTwist(p: vec3f, rate: f32) -> vec3f {
+  let c = cos(rate * p.y);
+  let s = sin(rate * p.y);
+  return vec3f(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
+}
+// Rotation has norm one, the extra column has norm |rate| times radial distance.
+export fn sdfTwistBound(rate: f32, radius: f32) -> f32 { return 1.0 + abs(rate) * radius; }
+
+export fn sdfNormal(plus: vec3f, minus: vec3f) -> vec3f {
+  let d = plus - minus;
+  if (dot(d, d) == 0.0) { return vec3f(0); }
+  return normalize(d);
+}
+// Samples at equal offsets in the directions +++, +--, -+-, --+.
+export fn sdfNormalTetra(samples: vec4f) -> vec3f {
+  return sdfNormal(vec3f(samples.x) + samples.yzw, samples.zwy + samples.wyz);
+}

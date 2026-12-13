@@ -1,0 +1,110 @@
+import { expect, it } from 'vitest';
+import * as s from './sdf-operators';
+type V = s.SdfPoint;
+const size: V = [1, 1, 1];
+const fields = [
+  (p: V) => s.sdfSphere(p, 1),
+  (p: V) => s.sdfBox(p, size),
+  (p: V) => s.sdfRoundedBox(p, size, 0.25),
+  (p: V) => s.sdfCapsule(p, [0, -1, 0], [0, 1, 0], 0.5),
+  (p: V) => s.sdfTorus(p, 1, 0.5),
+  (p: V) => s.sdfCone(p, 1, 2),
+  (p: V) => s.sdfPlane(p, [0, 1, 0], 0),
+];
+it('matches brute force on independent boundary meshes in a symmetry octant', () => {
+  // Cube faces offset by a spherical patch at corners and quarter cylinders along edges.
+  const surfaces = fields.map(() => [] as V[]);
+  for (let i = 0; i <= 128; i++)
+    for (let j = 0; j <= 128; j++) {
+      const u = i / 128,
+        v = j / 128,
+        a = (u * Math.PI) / 2,
+        b = (v * Math.PI) / 2;
+      const x = Math.cos(a),
+        z = Math.sin(a),
+        y = Math.sin(b),
+        h = Math.cos(b);
+      surfaces[0]!.push([x * h, y, z * h]);
+      for (let axis = 0; axis < 3; axis++) {
+        const spin = (x: number, y: number, z: number): V =>
+          axis === 0 ? [x, y, z] : axis === 1 ? [z, x, y] : [y, z, x];
+        surfaces[1]!.push(spin(1, u, v));
+        surfaces[2]!.push(spin(1, 0.75 * u, 0.75 * v), spin(0.75 + 0.25 * x, 0.75 + 0.25 * z, 0.75 * v));
+      }
+      surfaces[2]!.push([0.75 + 0.25 * x * h, 0.75 + 0.25 * y, 0.75 + 0.25 * z * h]);
+      surfaces[3]!.push([0.5 * x, v, 0.5 * z], [0.5 * x * h, 1 + 0.5 * y, 0.5 * z * h]);
+      const r = 1 + 0.5 * Math.cos(2 * b);
+      surfaces[4]!.push([r * x, 0.5 * Math.sin(2 * b), r * z]);
+      surfaces[5]!.push([v * x, 0, v * z], [v * x, 2 - 2 * v, v * z]);
+      surfaces[6]!.push([2 * u, 0, 2 * v]);
+    }
+  const errors = fields.map((field, i) => {
+    let worst = 0;
+    for (let k = 0; k < 24; k++) {
+      const p: V = [(k % 7) / 4, (k % 11) / 6, (k % 13) / 8];
+      let nearest = Infinity;
+      for (const [x, y, z] of surfaces[i]!)
+        nearest = Math.min(nearest, (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2);
+      worst = Math.max(worst, Math.abs(Math.sqrt(nearest) - Math.abs(field(p))));
+    }
+    return worst;
+  });
+  console.log('surface sampling errors', errors);
+  expect(Math.max(...errors)).toBeLessThan(0.016);
+  expect(fields.map((f) => f([0.25, 0.125, 0]) < 0)).toEqual([true, true, true, true, false, true, false]);
+});
+it('preserves unit slope on both sides of folds, seams and blends', () => {
+  const sample = (p: V) => {
+    const a = p[0],
+      b = p[1];
+    return [
+      ...fields.map((f) => f(p)),
+      s.sdfUnion(a, b),
+      s.sdfIntersection(a, b),
+      s.sdfSubtract(a, b),
+      s.sdfSmoothUnion(a, b, 0.4),
+      s.sdfSmoothIntersection(a, b, 0.4),
+      s.sdfSmoothSubtract(a, b, 0.4),
+      s.sdfMirror(p)[0],
+      s.sdfSphere(s.sdfRepeat(p, size), 0.25),
+      s.sdfTwist(p, -2)[2] / s.sdfTwistBound(-2, 3),
+    ];
+  };
+  let max = 0;
+  for (let i = 0; i < 1024; i++) {
+    const x = i / 256 - 2,
+      y = Math.sin(i),
+      z = Math.cos(i),
+      v = sample([x, y, z]);
+    sample([x + 0.003, y - 0.004, z]).forEach((d, j) => {
+      max = Math.max(max, Math.abs(d - v[j]!) / 0.005);
+    });
+  }
+  expect(max).toBeLessThanOrEqual(1 + 1e-10);
+  expect(s.sdfSmoothUnion(0, 0, 0.4)).toBeCloseTo(-0.1);
+  expect(s.sdfTwistBound(-2, 3)).toBe(7);
+  expect(s.sdfIntersection(3, 4)).toBe(4); // true distance to the negative quadrant is 5
+});
+it('rejects invalid parameters without changing arguments', () => {
+  expect(() => s.sdfRoundedBox(size, size, 2)).toThrow('r');
+  expect(() => s.sdfRepeat(size, [0, 1, 1])).toThrow('period');
+  expect(() => s.sdfPlane(size, size, 0)).toThrow('n');
+  expect(() => s.sdfTwist(size, NaN)).toThrow('rate');
+  expect(size).toEqual([1, 1, 1]);
+});
+
+it('recovers a plane gradient with both sampling stencils', () => {
+  const n: V = [0, 0.6, 0.8];
+  const distance = (x: number, y: number, z: number) => s.sdfPlane([x, y, z], n, 1);
+  const central = s.sdfNormal(
+    [distance(1, 0, 0), distance(0, 1, 0), distance(0, 0, 1)],
+    [distance(-1, 0, 0), distance(0, -1, 0), distance(0, 0, -1)],
+  );
+  const tetra = s.sdfNormalTetra([
+    distance(1, 1, 1), distance(1, -1, -1), distance(-1, 1, -1), distance(-1, -1, 1),
+  ]);
+  n.forEach((v, i) => {
+    expect(central[i]).toBeCloseTo(v, 10);
+    expect(tetra[i]).toBeCloseTo(v, 10);
+  });
+});
