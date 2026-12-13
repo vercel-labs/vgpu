@@ -23,10 +23,10 @@ Live page: `/examples/rocky-coast`.
 - `rocky-coast.ts` advances the wave field and carries foam forward where waves compress.
 - `passes/sky.wgsl` combines the atmosphere and clouds after the sky tables and cloud view are ready.
 - `passes/rock.wgsl` traces small grooves in tiled stone; `passes/sea.wgsl` displaces a second grid and breaks up foam near the shore.
-- `passes/grade.wgsl` maps the lighting to the display.
+- `passes/spray.wgsl` lifts wisps where the water reaches the rocks; `passes/grade.wgsl` maps the lighting to the display.
 
 ## Uses
-- `simplex-noise`, `octahedral-encoding`, `parallax-occlusion-mapping`, `histogram-preserving-tiling`, `ggx-microfacet-brdf`
+- `pcg-hash`, `simplex-noise`, `octahedral-encoding`, `parallax-occlusion-mapping`, `histogram-preserving-tiling`, `ggx-microfacet-brdf`
 - `tma-wave-spectrum`, `fft-ocean`, `jacobian-foam`, `microfacet-water`, `sky-view-lut`, `raymarched-cloud-layer`
 
 ## Keep in mind

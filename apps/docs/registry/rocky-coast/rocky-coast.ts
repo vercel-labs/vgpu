@@ -10,6 +10,7 @@ import terrainShader from './passes/land.wgsl';
 import skyShader from './passes/sky.wgsl';
 import seaShader from './passes/sea.wgsl';
 import rockShader from './passes/rock.wgsl';
+import sprayShader from './passes/spray.wgsl';
 import gradeShader from './passes/grade.wgsl';
 
 type Vec = [number, number, number];
@@ -72,6 +73,11 @@ export async function createRockyCoast(gpu: Gpu, size: readonly [number, number]
         lace: jacobianFoamLaceUniform({ windDirection: [-0.36,0.93], cellSize: 0.57 }), land, linear: sky.sampler,
       },
     }));
+    const spray = own(draw(gpu, {
+      shader: sprayShader, vertices: 6 * 160 * 128, cull: 'none', label: 'coast-spray',
+      depth: { compare: 'greater', write: false }, blend: 'alpha',
+      set: { land, linear: sky.sampler, field: ocean.texture, repeated: ocean.sampler },
+    }));
     const grade = own(effect(gpu, gradeShader, { label: 'coast-grade', set: { hdr } }));
     let fresh = true;
     return {
@@ -101,11 +107,13 @@ export async function createRockyCoast(gpu: Gpu, size: readonly [number, number]
         } });
         weather.set({ camera });
         rocks.set({ camera });
+        spray.set({ camera });
         sea.set({ camera, foam: foam.texture });
         frame.pass({ target: hdr, clearDepth: 0 }, pass => {
           pass.draw(weather);
           pass.draw(rocks);
           pass.draw(sea);
+          pass.draw(spray);
         });
         frame.pass(output, grade);
         fresh = false;

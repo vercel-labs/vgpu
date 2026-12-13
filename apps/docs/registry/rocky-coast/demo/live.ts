@@ -28,6 +28,8 @@ export function createLiveCoast(canvas: HTMLCanvasElement) {
     signal.addEventListener('abort', () => observer.disconnect());
     panel = new GUI({ container: canvas.parentElement!, title: 'Rocky coast', width: 216 });
     Object.assign(panel.domElement.style, { position: 'absolute', top: '12px', right: '12px' });
+    panel.domElement.classList.add('coast-controls');
+    panel.domElement.querySelector('button')?.setAttribute('aria-label', 'Rocky coast controls');
     panel.add(state, 'depth', 2, 60, 0.5).name('Depth (m)').onChange(refresh);
     panel.add(state, 'windSpeed', 4, 24, 0.5).name('Wind (m/s)').onChange(refresh);
     panel.add(state, 'moving').name('Motion').onChange(refresh);

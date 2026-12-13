@@ -5,10 +5,10 @@ export const meta = {
   description: 'A cold morning on a basalt shelf. Change water depth and wind to see how the swell breaks around the rocks.',
   dependencies: ['vgpu'],
   uses: ['tma-wave-spectrum', 'fft-ocean', 'jacobian-foam', 'microfacet-water', 'sky-view-lut', 'raymarched-cloud-layer',
-    'simplex-noise', 'octahedral-encoding', 'parallax-occlusion-mapping', 'histogram-preserving-tiling', 'ggx-microfacet-brdf'],
+    'pcg-hash', 'simplex-noise', 'octahedral-encoding', 'parallax-occlusion-mapping', 'histogram-preserving-tiling', 'ggx-microfacet-brdf'],
   files: {
     typescript: 'rocky-coast.ts', wgsl: 'rocky-coast.wgsl',
-    passes: ['passes/land.wgsl', 'passes/sky.wgsl', 'passes/rock.wgsl', 'passes/sea.wgsl', 'passes/grade.wgsl'],
+    passes: ['passes/land.wgsl', 'passes/sky.wgsl', 'passes/rock.wgsl', 'passes/sea.wgsl', 'passes/spray.wgsl', 'passes/grade.wgsl'],
     page: ['page.tsx', 'demo/live.ts'], tests: ['rocky-coast.test.ts', 'gpu.test.ts'],
   },
   derivation: { equations: [
