@@ -29,6 +29,7 @@ import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mappi
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
+import { meta as parallelSplitShadowMapsMeta } from '../registry/parallel-split-shadow-maps/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pcssShadowsMeta } from '../registry/pcss-shadows/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
@@ -71,6 +72,7 @@ export const registryPrimitiveMetas = {
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
+  'parallel-split-shadow-maps': parallelSplitShadowMapsMeta,
   'pcg-hash': pcgHashMeta,
   'pcss-shadows': pcssShadowsMeta,
   'pyramid-bloom': pyramidBloomMeta,

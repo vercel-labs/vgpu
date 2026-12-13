@@ -1,0 +1,73 @@
+import { expect, it } from 'vitest';
+import {
+  parallelSplitShadowSplits as fit,
+  parallelSplitShadowSelectCpu as select,
+} from './parallel-split-shadow-maps';
+const camera = {
+  position: [0, 0, 0],
+  forward: [0, 0, -1],
+  up: [0, 1, 0],
+  near: 1,
+  far: 16,
+  fovY: Math.PI / 2,
+  aspect: 1.5,
+} as const;
+const light = { direction: [0, -1, 0], resolution: 1024 } as const;
+
+it('uses the practical mean and rejects degenerate inputs', () => {
+  expect(fit(camera, light, 2).ends).toEqual([6.25, 16]);
+  expect(fit({ ...camera, far: 9 }, light, 2).ends).toEqual([4, 9]);
+  expect(select(3.85, 1, [4, 9]).weight).toBeCloseTo(0.5, 12);
+  expect(() => fit({ ...camera, up: camera.forward }, light, 2)).toThrow('up');
+  expect(() => fit(camera, { direction: [0, 0, 0] }, 2)).toThrow('direction');
+  expect(() => fit(camera, light, 5)).toThrow('count');
+});
+
+it('covers every corner of the expanded slices, and interior samples', () => {
+  let samples = 0,
+    peak = 0;
+  for (const count of [1, 2, 3, 4])
+    for (const direction of [light.direction, [1, -2, 3] as const, [0, 0, -1] as const]) {
+      const position = [13.2, 3, -17] as const;
+      const { ends, matrices } = fit(
+        { ...camera, position },
+        { direction, resolution: 73, casterPadding: 10 },
+        count
+      );
+      matrices.forEach((m, i) => {
+        const start = ends[i - 1] ?? 1;
+        const lo = i ? start - 0.1 * (start - (ends[i - 2] ?? 1)) : 1;
+        const hi = ends[i]!;
+        for (let j = 0; j <= 10; j++)
+          for (const u of [-1, -0.3, 1])
+            for (const v of [-1, 0.45, 1]) {
+              const d = lo + ((hi - lo) * j) / 10;
+              const x = position[0] + u * 1.5 * d,
+                y = position[1] + v * d,
+                z = position[2] - d;
+              const row = (k: number) => m[k]! * x + m[k + 4]! * y + m[k + 8]! * z + m[k + 12]!;
+              peak = Math.max(peak, Math.abs(row(0)), Math.abs(row(1)), Math.abs(2 * row(2) - 1));
+              samples++;
+            }
+      });
+    }
+  console.info({ samples, peak });
+  expect(peak).toBeLessThanOrEqual(1.000001);
+});
+
+it('moves only in integer light texels under translation across the light plane', () => {
+  const a = fit(camera, light, 4);
+  for (const step of [0.1, 0.75, 3.4]) {
+    const b = fit({ ...camera, position: [step * a.texelSizes[0]!, 0, 0] }, light, 4);
+    b.matrices.forEach((m, i) => {
+      const old = a.matrices[i]!;
+      if (step === 0.1) expect(m).toEqual(old);
+      const pixels = Math.hypot(m[12]! - old[12]!, m[13]! - old[13]!) * 512;
+      expect(pixels).toBeCloseTo(Math.round(pixels), 5);
+      if (i === 0) expect(pixels).toBeCloseTo(Math.round(step), 5);
+    });
+  }
+  const start = performance.now();
+  for (let i = 0; i < 10000; i++) fit(camera, light, 4);
+  console.info('four splits mean ms', (performance.now() - start) / 10000);
+});
