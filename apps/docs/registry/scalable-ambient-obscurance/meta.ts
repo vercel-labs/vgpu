@@ -10,10 +10,10 @@ export const meta = {
   files: {
     wgsl: 'obscurance.wgsl',
     typescript: 'scalable-ambient-obscurance.ts',
-    passes: ['passes/reduce.wgsl', 'passes/estimate.wgsl', 'passes/blur.wgsl'],
+    passes: ['passes/reduce.wgsl', 'passes/estimate.wgsl', 'passes/prefilter.wgsl', 'passes/blur.wgsl'],
     demo: ['demo/picture.ts', 'demo/still-life.wgsl', 'demo/picture.wgsl'],
     page: ['page.tsx'],
-    tests: ['reference.test.ts', 'gpu.test.ts', 'fixture.wgsl'],
+    tests: ['reference.test.ts', 'gpu.test.ts', 'fixture.wgsl', 'checker.wgsl'],
   },
   sources: [
     {
@@ -27,10 +27,10 @@ export const meta = {
     equations: [
       'For positive axial depth d, P = ((pixel + 0.5 - size/2) (1,-1) d / focal, -d); n = normalize(dP/dy × dP/dx).',
       'Nine spiral points: a=(i+0.5)/9, h=a radius focal/d, angle=14πa + low 16 bits of ((30x XOR y) + 10xy). Depth level = clamp(floor(log2(h/8)),0,3).',
-      'With v=Q-P inside radius, A=max(0,1-2 strength Σ max(0,v·n-d bias)/(9 (v·v+0.0001))).',
+      'With v=Q-P inside radius, A=max(0,1-2 strength Σ max(0,v·n-d bias)/(9 (v·v+0.0001)))^contrast.',
       'Two seven-tap filters with weight exp(-i²/4.5) max(0,1-|Δd|/edge).',
     ],
-    note: 'Linear input replaces equation 2. Table 1 rotated-grid reduction. Closer one-sided differences at depth edges; unit blur stride without quad prefilter.',
+    note: 'Linear input replaces equation 2. Table 1 rotated-grid reduction. Closer one-sided differences at depth edges; 2×2 bilateral quad prefilter followed by stride-three blur.',
   },
   licence: 'MIT',
   provenance:
@@ -46,6 +46,6 @@ export const meta = {
     ],
     copied: [],
   },
-  // Apple M5 Max, 2026-12-12: 1280 × 720 still life, six isolated GPU passes from first to last timestamp, median of 120 after 20 warmups.
-  frameMs: 0.262 as number | null,
+  // Apple M5 Max, 2026-12-13: 1280 × 720 still life, seven passes including submission, median of five 400-frame blocks after 20 warmups.
+  frameMs: 0.183 as number | null,
 } as const satisfies PrimitiveItemMeta;

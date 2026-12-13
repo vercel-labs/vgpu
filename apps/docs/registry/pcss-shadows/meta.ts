@@ -25,7 +25,7 @@ export const meta = {
   ],
   derivation: {
     equations: [
-      'z = receiver - bias; positive axial distances from light, in metres.',
+      'z = receiver - bias; positive axial distances in one unit, R and W in one unit. Positive bias has a half-float half-step floor.',
       'Search UV radius = R max(z - near, 0) / (near W); B = mean of depths below z, or fully lit if none.',
       'PCF radius = R (z - B) / (B W); R is emitter radius, W orthographic span. Visibility = mean(depth >= z).',
     ],
@@ -39,7 +39,7 @@ export const meta = {
     patents: [
       {
         searched: 'Fernando, PCSS',
-        result: 'US8462156B1: computed expiry 2026-11-14, not independently confirmed by the patent office.',
+        result: 'US8462156B1: expired 2026-11-14 per roadmap (adjusted term, all fees paid); computed date, not independently verified.',
         url: 'https://patents.google.com/patent/US8462156B1/en',
       },
     ],

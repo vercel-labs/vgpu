@@ -6,26 +6,39 @@ export interface ScalableAmbientOptions {
   bias: number;
   edge: number;
   fovY: number;
+  focal?: number;
+  contrast: number;
 }
 export function scalableAmbientUniform(size: Pair, input: Partial<ScalableAmbientOptions> = {}) {
   if (size.length !== 2 || size.some((x) => !Number.isSafeInteger(x) || x < 1))
     throw new RangeError('size must be two positive integers');
-  const settings = { radius: 0.5, strength: 0.15, bias: 0.001, edge: 0.1, fovY: Math.PI / 3, ...input };
-  for (const key of ['radius', 'strength', 'bias', 'edge', 'fovY'] as const) {
+  const settings = {
+    contrast: 1,
+    radius: 0.5,
+    strength: 0.15,
+    bias: 0.001,
+    edge: 0.1,
+    fovY: Math.PI / 3,
+    ...input,
+  };
+  for (const key of ['radius', 'strength', 'bias', 'edge', 'fovY', 'contrast'] as const) {
     const value = settings[key];
     if (
       !Number.isFinite(value) ||
       !Number.isFinite(Math.fround(value)) ||
       value < 0 ||
-      ((key === 'edge' || key === 'radius' || key === 'fovY') && Math.fround(value) === 0) ||
+      ((key === 'contrast' || key === 'edge' || key === 'radius' || key === 'fovY') && Math.fround(value) === 0) ||
       (key === 'fovY' && value >= Math.PI)
     )
       throw new RangeError(`invalid ${key}`);
   }
   const { fovY, radius, strength, bias, edge } = settings;
-  const focal = size[1] / (2 * Math.tan(fovY / 2));
-  if (!Number.isFinite(Math.fround(focal))) throw new RangeError('invalid fovY');
-  return { radius, strength, bias, edge, focal };
+  if (input.focal !== undefined && input.fovY !== undefined)
+    throw new RangeError('supply focal or fovY, not both');
+  const focal = input.focal ?? size[1] / (2 * Math.tan(fovY / 2));
+  if (!(Math.fround(focal) > 0) || !Number.isFinite(focal)) throw new RangeError('invalid focal');
+  if (!Number.isFinite(Math.fround(focal))) throw new RangeError('invalid focal or fovY');
+  return { radius, strength, bias, edge, focal, contrast: settings.contrast };
 }
 export function scalableAmbientPositionCpu([x, y]: Pair, [w, h]: Pair, d: number, focal: number): Vector {
   return [((2 * x + 1 - w) * d) / (2 * focal), ((h - 2 * y - 1) * d) / (2 * focal), -d];
@@ -47,7 +60,7 @@ export function scalableAmbientCpu(
   size: Pair,
   input: Partial<ScalableAmbientOptions> = {},
 ) {
-  const { radius, strength, bias, edge, focal } = scalableAmbientUniform(size, input);
+  const { radius, strength, bias, edge, focal, contrast } = scalableAmbientUniform(size, input);
   const [w, h] = size;
   if (depth.length !== w * h || Array.from(depth).some((z) => !Number.isFinite(z) || z < 0))
     throw new RangeError('invalid depth');
@@ -93,7 +106,25 @@ export function scalableAmbientCpu(
       const z = coarse(u, v, Math.min(3, Math.max(0, Math.floor(Math.log2(r / 8)))));
       if (z > 0) sum += scalableAmbientContributionCpu(sub(pos(u, v, z), p), n, d, radius, bias);
     }
-    return Math.max(0, 1 - (2 * strength * sum) / 9);
+    return Math.max(0, 1 - (2 * strength * sum) / 9) ** contrast;
+  });
+  // The four pixels in a fragment quad share samples only across shallow depth changes.
+  const prefiltered = raw.map((_, index) => {
+    const d = depth[index]!;
+    if (!d) return 1;
+    const x0 = (index % w) & ~1,
+      y0 = Math.floor(index / w) & ~1;
+    let sum = 0,
+      total = 0;
+    for (let y = y0; y < Math.min(h, y0 + 2); y++)
+      for (let x = x0; x < Math.min(w, x0 + 2); x++) {
+        const z = at(x, y);
+        if (!z) continue;
+        const weight = Math.max(0, 1 - Math.abs(z - d) / edge);
+        sum += raw[y * w + x]! * weight;
+        total += weight;
+      }
+    return sum / total;
   });
   function blur(src: Float64Array, dx: number, dy: number) {
     return src.map((_, index) => {
@@ -104,12 +135,12 @@ export function scalableAmbientCpu(
       for (let k = -3; k <= 3; k++) {
         const x = Math.min(w - 1, Math.max(0, (index % w) + k * dx)),
           y = Math.min(h - 1, Math.max(0, Math.floor(index / w) + k * dy));
-        const weight = scalableAmbientWeightCpu(k, d - at(x, y), edge);
+        const weight = at(x, y) > 0 ? scalableAmbientWeightCpu(k, d - at(x, y), edge) : 0;
         sum += weight * src[y * w + x]!;
         total += weight;
       }
       return sum / total;
     });
   }
-  return blur(blur(raw, 1, 0), 0, 1);
+  return blur(blur(prefiltered, 3, 0), 0, 3);
 }

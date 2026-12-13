@@ -6,6 +6,7 @@ import {
   momentShadowEncodeCpu,
   type MomentShadowVector,
 } from './moment-shadow-map';
+import lookup from './lookup.wgsl';
 import fixture from './fixture.wgsl';
 import probe from './probe.wgsl';
 
@@ -14,7 +15,7 @@ function filtered(x: number, y: number): MomentShadowVector {
   const result: [number, number, number, number] = [0, 0, 0, 0];
   w.forEach((a, i) =>
     w.forEach((b, j) => {
-      const z = x + i - 2 < 6 ? 0.125 : y + j - 2 < 9 ? 0.5 : 0.875;
+      const z = x + i >= 17 || y + j >= 17 ? 0.25 : x + i - 2 < 6 ? 0.125 : y + j - 2 < 9 ? 0.5 : 0.875;
       momentShadowEncodeCpu(z).forEach((value, k) => (result[k] = result[k]! + (a * b * value) / 256));
     }),
   );
@@ -62,6 +63,20 @@ it('filters powers across both axes, preserves all mip means and resolves visibi
       }
     }
     expect(worst).toBeLessThan(0.002);
+    const sample = effect(gpu, lookup, { set: { image: map.moments } });
+    frame(gpu, (f) => f.pass(output, sample));
+    const result = await output.color.readFloats({ region: 'all', mipLevel: 0 });
+    // Lower-left border, half-texel blend at the depth step, and clamped coarsest level.
+    const last = await map.moments.readFloats({ region: 'all', mipLevel: 4 });
+    for (let k = 0; k < 4; k++) {
+      expect(result[k]).toBeCloseTo(filtered(0, 15)[k]!, 6);
+      expect(result[4 + k]).toBeCloseTo((filtered(5, 5)[k]! + filtered(6, 5)[k]!) / 2, 6);
+      expect(result[8 + k]).toBeCloseTo(last[k]!, 6);
+      expect(result[16 + k]).toBeCloseTo(filtered(15, 15)[k]!, 6);
+    }
+    expect(result[12]).toBeCloseTo(0.5, 6);
+    expect(result[13]).toBeCloseTo(0.000001, 7);
+    expect(result[14]).toBe(1);
     const original = map.moments;
     expect(() => map.resize(3)).toThrow('size');
     expect(map.moments).toBe(original);

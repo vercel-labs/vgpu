@@ -40,7 +40,16 @@ export struct PcssOptions {
   bias: f32,
 }
 
-// Fernando §3, using half-widths on both planes. The near plane bounds the search.
+// Half a step at the receiver (10 stored fraction bits for f16, 23 for f32).
+// Slope is absolute axial depth change per texel; footprint is a radius in texels.
+export fn pcssBias(receiver: f32, slope: f32, footprint: f32, minimum: f32, bits: u32) -> f32 {
+  let exponent = max(select(-126, -14, bits == 10u), i32((bitcast<u32>(receiver) >> 23u) & 255u) - 127);
+  let halfStep = exp2(f32(exponent - i32(bits) - 1));
+  return max(minimum, halfStep) + abs(slope) * max(0.0, footprint);
+}
+
+// Fernando §3: with parallel planes the nearest allowed blocker gives the widest
+// possible filter. Unlike perspective projection, the map span does not vary with z.
 export fn pcssRadius(z: f32, blocker: f32, options: PcssOptions) -> f32 {
   if (blocker <= 0.0 || options.width <= 0.0) { return 0.0; }
   return max(z - blocker, 0.0) * max(options.lightRadius, 0.0) / (blocker * options.width);
@@ -70,7 +79,7 @@ export fn pcssShadow(map: texture_2d<f32>, s: sampler, uv: vec2f, receiver: f32,
 export fn pcssShadowRotated(map: texture_2d<f32>, s: sampler, uv: vec2f, receiver: f32, options: PcssOptions, axis: vec2f) -> f32 {
   let rotation = mat2x2f(axis, vec2f(-axis.y, axis.x));
   if (any(uv != saturate(uv))) { return 1.0; }
-  let z = receiver - max(options.bias, 0.0);
+  let z = receiver - select(0.0, pcssBias(receiver, 0.0, 0.0, options.bias, 10u), options.bias > 0.0);
   let search = pcssRadius(z, options.near, options);
   var sum = 0.0;
   var count = 0.0;

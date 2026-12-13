@@ -2,6 +2,7 @@ import { effect, target, type Frame, type Effect, type Gpu, type Target, type Te
 import { scalableAmbientUniform, type ScalableAmbientOptions } from './reference';
 import reduce from './passes/reduce.wgsl';
 import estimate from './passes/estimate.wgsl';
+import prefilter from './passes/prefilter.wgsl';
 import blur from './passes/blur.wgsl';
 export * from './reference';
 
@@ -31,20 +32,21 @@ function allocate(gpu: Gpu, dimensions: Size) {
   function image(divisor: number) {
     const t = target(gpu, {
       size: [Math.ceil(size[0] / divisor), Math.ceil(size[1] / divisor)],
-      format: divisor === 1 ? 'rgba16float' : 'r32float',
+      format: divisor === 1 ? 'rg32float' : 'r32float',
     });
     targets.push(t);
     return t;
   }
-  const names = ['half', 'quarter', 'eighth', 'estimate', 'horizontal', 'vertical'];
+  const names = ['half', 'quarter', 'eighth', 'estimate', 'quad', 'horizontal', 'vertical'];
   try {
     const halfDepth = image(2),
       quarterDepth = image(4),
       eighthDepth = image(8),
       raw = image(1),
+      quad = image(1),
       horizontal = image(1),
       visibility = image(1);
-    for (const shader of [reduce, reduce, reduce, estimate, blur, blur])
+    for (const shader of [reduce, reduce, reduce, estimate, prefilter, blur, blur])
       effects.push(effect(gpu, shader, { label: `sao-${names[effects.length]}` }));
     effects[1]!.set({ source: halfDepth });
     effects[2]!.set({ source: quarterDepth });
@@ -66,8 +68,9 @@ function allocate(gpu: Gpu, dimensions: Size) {
         const { edge, ...settings } = uniform;
         effects[0]!.set({ source: depth });
         effects[3]!.set({ settings, depths: depth, halfDepth, quarterDepth, eighthDepth });
-        effects[4]!.set({ image: raw, settings: { axis: [1, 0], edge } });
-        effects[5]!.set({ image: horizontal, settings: { axis: [0, 1], edge } });
+        effects[4]!.set({ image: raw, edge });
+        effects[5]!.set({ image: quad, settings: { axis: [1, 0], edge } });
+        effects[6]!.set({ image: horizontal, settings: { axis: [0, 1], edge } });
         effects.forEach((e, i) =>
           frame.pass({ target: targets[i]!, timer: timer?.span(`sao-${names[i]}`) }, (pass) => pass.draw(e)),
         );
@@ -98,6 +101,8 @@ export function createScalableAmbientObscurance(
     set(input) {
       live();
       const next = { ...current, ...input };
+      if (input.focal !== undefined && input.fovY === undefined) delete next.fovY;
+      if (input.fovY !== undefined && input.focal === undefined) delete next.focal;
       uniform = scalableAmbientUniform(state.size, next);
       current = next;
     },
