@@ -1,25 +1,26 @@
 # mis-path-tracer
-
-Trace one camera sample per frame and combine light and surface samples using [Veach (1997)](https://graphics.stanford.edu/papers/veach_thesis/).
-On four plates at 16 proposals per vertex, luminance variance was 0.034 light (16 spp), 0.232 BSDF (16), 0.023 both (8 pairs).
-
+Trace one camera sample per frame and combine light and surface samples using [Veach (1997)](https://graphics.stanford.edu/papers/veach_thesis/). On four plates at 16 proposals per vertex, luminance variance was 0.034 light (16 spp), 0.232 BSDF (16), 0.023 both (8 pairs).
 ## Use
-`access.wgsl` reads `materials` by name. The trace pass also imports `sah-bvh/access.wgsl`, which reads `nodes`, `order`, `triangles`; edit adapters and entry bindings together.
+For custom storage, copy `trace` from [sah-bvh](../sah-bvh) into your entry. The [trace pass](passes/trace.wgsl) supplies this loop for packed buffers:
 ```wgsl
-// In access.wgsl, not the entry:
-export fn misMaterial(id: u32) -> MisMaterial { return materials[id]; }
+var s = misPathTracerStart(primary, seed, index, options);
+while (!s.done) {
+  let hit = trace(s.ray, false);
+  s = misPathTracerStep(s, hit);
+  if (s.done) { break; }
+  var light: SahBvhTriangle;
+  var emission: vec3f;
+  if (s.lightId != 0xffffffffu) {
+    light = triangles[s.lightId];
+    emission = materials[s.lightId].emission;
+  }
+  s = misPathTracerShade(s, triangles[hit.id], materials[hit.id], light, emission);
+  if (s.shadow) { s = misPathTracerStep(s, trace(s.ray, true)); }
+}
 ```
 ```ts
-import { buildSahBvh, packSahBvhTriangles } from '../sah-bvh/sah-bvh';
-import { misMaterialRecord } from './materials';
-import { createMisPathTracer } from './mis-path-tracer';
-const { nodes, order } = buildSahBvh(positions, indices);
-const triangles = packSahBvhTriangles(positions, indices); // 48 bytes each
-const materials = new Float32Array(order.length * 20); // 80 bytes: colour + roughness, emission, three padded normals
-faces.forEach(({ colour, roughness, a, b, c, emission }, id) => materials.set(misMaterialRecord(colour, roughness, a, b, c, emission), 20 * id));
-const upload = data => { const b = storage(gpu, data.byteLength, 'read'); b.write(data); return b; };
-const tr = await createMisPathTracer(gpu, { size: [1280,720], nodes: upload(nodes), order: upload(order), triangles: upload(triangles), materials: upload(materials), lights: 2 });
-frame(gpu, f => { tr.encode(f); display.set({ mean: tr.output, display: { width: 1280, encode: 1 } }); f.pass(output, display); }); // demo/display.wgsl
+const tr = await createMisPathTracer(gpu, { size: [1280,720], nodes, order, triangles, materials, lights: 2 });
+frame(gpu, f => tr.encode(f)); // display tr.output with demo/display.wgsl
 ```
 ## Options
 | Name | Default | What it changes |
@@ -30,6 +31,7 @@ frame(gpu, f => { tr.encode(f); display.set({ mean: tr.output, display: { width:
 ## Resize and cleanup
 `tr.resize([width,height])` replaces `tr.output`; rebind it. Call `tr.dispose()` when done.
 ## Keep in mind
+- Upload `packSahBvhTriangles` (48 bytes/triangle) and `misMaterialRecord(colour, roughness, a, b, c, emission)` (80 bytes with three normals) in original order; see [plates](demo/plates.ts).
 - Put two-sided emitters first: `lights` is fixed at creation; each triangle is equally likely regardless of area.
 - Roughness 0 is diffuse, 0.05–1 is single-scatter metal; near normal incidence a white metal loses about 1%, 18% and two thirds at 0.3, 0.6 and 1. See `multiscatter-energy-compensation` for the remedy.
 - Encode once per submitted frame; call `reset()` after editing buffers or cancelling a frame.

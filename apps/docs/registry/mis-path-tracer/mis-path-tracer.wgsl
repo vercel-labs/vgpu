@@ -1,4 +1,6 @@
-import { SahBvhTriangle } from "../sah-bvh/types.wgsl";
+import { Ray, rayAt } from "../ray-primitive-intersections/ray-primitive-intersections.wgsl";
+import { sobolOwen2d, sobolOwen4d, sobolOwenHashCombine } from "../owen-scrambled-sobol/owen-scrambled-sobol.wgsl";
+import { SahBvhTriangle, SahBvhHit } from "../sah-bvh/types.wgsl";
 import { ggxSpecular, ggxAlphaFromRoughness } from "../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { ggxSampleReflection, ggxReflectionPdf } from "../ggx-vndf-sampling/ggx-vndf-sampling.wgsl";
 
@@ -67,4 +69,123 @@ export fn misSampleLight(p: vec3f, t: SahBvhTriangle, u: vec2f, count: u32) -> M
   let d = length(delta);
   if (d == 0.) { return MisLightSample(vec3f(0.),0.,0.); }
   return MisLightSample(delta/d,d,misLightPdf(delta,misAreaVector(t),count));
+}
+
+// Mode 0 combines both proposals, 1 samples lights, 2 samples the BSDF.
+export struct MisPathTracerOptions { depth: u32, lights: u32, mode: u32, roulette: bool }
+
+// Answer the initial ray with a closest hit. After shading, a shadow
+// query temporarily borrows the ray slot until Step restores the continuation.
+export struct MisPathTracerState {
+  ray: Ray,
+  shadow: bool,
+  done: bool,
+  lightId: u32,
+  radiance: vec3f,
+  depth: u32,
+  beta: vec3f,
+  lastPdf: f32,
+  options: MisPathTracerOptions,
+  seed: u32,
+  index: u32,
+  hit: SahBvhHit,
+  random: vec4f,
+  continuation: Ray,
+  direct: vec3f,
+  terminate: bool,
+}
+
+export fn misPathTracerStart(primary: Ray, seed: u32, index: u32, options: MisPathTracerOptions) -> MisPathTracerState {
+  var s: MisPathTracerState;
+  s.ray = primary;
+  s.seed = seed;
+  s.index = index;
+  s.options = options;
+  s.lightId = 0xffffffffu;
+  s.beta = vec3f(1.);
+  return s;
+}
+
+// Answer the requested closest or any-hit ray. A miss never indexes storage.
+export fn misPathTracerStep(state: MisPathTracerState, hit: SahBvhHit) -> MisPathTracerState {
+  var s = state;
+  if (s.shadow) {
+    if (hit.id == 0xffffffffu) { s.radiance += s.direct; }
+    s.shadow = false;
+    s.ray = s.continuation;
+    s.done = s.terminate;
+    return s;
+  }
+  if (hit.id == 0xffffffffu || (s.depth == s.options.depth && hit.id >= s.options.lights)) {
+    s.done = true;
+    return s;
+  }
+  s.hit = hit;
+  if (hit.id >= s.options.lights) {
+    let key = sobolOwenHashCombine(s.seed,s.depth*2u+1u);
+    s.random = sobolOwen4d(s.index,key);
+    if (s.options.lights > 0u && s.options.mode != 2u) {
+      s.lightId = misLightIndex(s.options.lights,s.random.x);
+    }
+  }
+  return s;
+}
+
+// Answer the surface request. The last two arguments are ignored without a
+// light request. Visibility must resolve even if roulette kills the next bounce.
+export fn misPathTracerShade(state: MisPathTracerState, tri: SahBvhTriangle, m: MisMaterial,
+                            emitter: SahBvhTriangle, emission: vec3f) -> MisPathTracerState {
+  var s = state;
+  s.lightId = 0xffffffffu;
+  let h = state.hit;
+  let opt = s.options;
+  let ray = s.ray;
+  if (h.id < opt.lights) {
+    var w = 1.;
+    if (s.depth > 0u && opt.mode != 2u) {
+      let lightPdf = misLightPdf(ray.direction*h.t,misAreaVector(tri),opt.lights);
+      w = select(misPowerHeuristic(s.lastPdf,lightPdf),0.,opt.mode == 1u);
+    }
+    s.radiance += s.beta * m.emission * w;
+    s.done = true;
+    return s;
+  }
+  let point = rayAt(ray,h.t);
+  let normal = normalize((1.-h.u-h.v)*m.a+h.u*m.b+h.v*m.c);
+  let face = normalize(misAreaVector(tri));
+  let geometric = faceForward(face,ray.direction,face);
+  let n = select(normal,-normal,dot(normal,geometric)<0.);
+  let frame = misBasis(n);
+  let v = transpose(frame)*(-ray.direction);
+  if (v.z <= 0.) { s.done = true; return s; }
+  let p = point + geometric*.0001;
+  if (state.lightId != 0xffffffffu) {
+    let light = misSampleLight(p,emitter,s.random.yz,opt.lights);
+    if (light.distance > .0004 && dot(light.direction,geometric) > 0.) {
+      let f = misEvaluate(v,transpose(frame)*light.direction,m.colour,m.roughness);
+      if (f.w > 0.) {
+        let w = select(misPowerHeuristic(light.pdf,f.w),1.,opt.mode == 1u);
+        s.direct = s.beta * (f.rgb * emission * (w / light.pdf));
+        s.ray = Ray(p,.0001,light.direction,light.distance-.0002);
+        s.shadow = true;
+      }
+    }
+  }
+  s.terminate = opt.mode == 1u && s.depth+1u == opt.depth;
+  if (!s.terminate) {
+    let xi = sobolOwen2d(s.index,sobolOwenHashCombine(s.seed,s.depth*2u+2u));
+    let next = misPathTracerBounce(v,m.colour,m.roughness,xi);
+    let outgoing = frame*next.direction;
+    s.lastPdf = next.pdf;
+    s.beta *= next.weight;
+    if (s.depth >= 2u && opt.roulette) { s.beta = misRoulette(s.beta,s.random.w); }
+    s.terminate = dot(outgoing,geometric) <= 0. || all(s.beta == vec3f(0.));
+    if (!s.terminate) { s.continuation = Ray(p,.0001,normalize(outgoing),1e20); }
+  }
+  s.depth++;
+  if (!s.shadow) {
+    s.ray = s.continuation;
+    s.done = s.terminate;
+  }
+  return s;
 }
