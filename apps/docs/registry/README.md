@@ -16,6 +16,40 @@ in one catalogue, `apps/docs/lib/catalogue.ts`. A `slug` is unique within its ki
 a primitive may both be `fft-ocean`. The family of an item (`water`, `sky`, `post`, `noise`,
 `geometry`, `input`) is its `category`, whatever its kind.
 
+## The bar
+
+This registry aims to be the frontier of real-time graphics in the browser: the reference people
+judge the state of the art by. Correct is not finished. An example must look amazing and
+intentional; a primitive must work, and a simple picture of it is enough.
+
+1. **Every choice in an example's frame is a decision you can state**: the style, the palette, the
+   lens, the light, the detail of each model. Commit to one style and carry it through every
+   asset: realistic (true proportions, real construction, materials that hold up close) or
+   stylised (deliberate cartoon proportions, designed shapes, a controlled palette). Fails: a city
+   of realistically proportioned boxes with a window texture. Passes: the same city with modelled
+   floors and recessed windows, or a toy city with chunky, rounded proportions and five colours.
+2. **Photorealism is not required, but it sells a technique.** When the technique is about light,
+   materials, atmosphere or water, prefer a photoreal scene, because that is where a viewer sees it
+   work. Fails: an ocean shader shown on a flat blue cartoon sea. Passes: the same shader under a
+   low sun, with spray and a horizon in haze.
+3. **Models have real construction detail at the scale the camera sees**, and several variants so
+   repetition does not show. Render a model alone and look at it before it enters the scene.
+   Fails: a street that is one grey plane between identical towers. Passes: lanes, kerbs,
+   pavements, crossings, lamps and trees, between buildings with cornices, roof plant and a ground
+   floor, no two alike.
+4. **Materials are recognisable by how they take light, and a still frame is clean.** Fails:
+   metal, stone and plastic that differ only in colour; grain in the shadows; stepped edges on flat
+   surfaces. Passes: you can name each material with the colour removed, and a paused frame has
+   smooth penumbrae.
+5. **The frame is the 3D scene.** No lettering, titles, captions or page-like graphics over the
+   picture (the small controls panel aside); text exists only as an object in the world. No human
+   figures unless the brief asks for one. Fails: a title card over the hero. Passes: the name on a
+   shop sign inside the scene.
+6. **A primitive needs only a simple render.** Its page and card show the primitive working on the
+   simplest scene that makes it readable; the effort goes to correctness, tests and an easy API.
+   Fails: a week of modelling around a blur. Passes: the blur on a checkerboard and a bright dot,
+   with tests against a CPU reference.
+
 ## The metadata of an item
 
 `meta.ts` exports `meta`, typed with `as const satisfies PrimitiveItemMeta` (or `ExampleItemMeta`)
