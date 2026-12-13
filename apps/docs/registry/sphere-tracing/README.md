@@ -6,22 +6,22 @@ The march follows [Hart (1996)](https://doi.org/10.1007/s003710050084) with [Kei
 ## Use
 Prefer the step API: call your own `myScene` in the entry shader with origin `o` and unit direction `d`.
 ```wgsl
-import { SphereTraceOptions, sphereTraceStart, sphereTraceStep } from "./sphere-tracing.wgsl";
-import { sdfNormalTetra } from "../sdf-operators/sdf-operators.wgsl";
+import { SphereTracingOptions, sphereTracingStart, sphereTracingStep } from "./sphere-tracing.wgsl";
+import { sdfOperatorsNormalTetra } from "../sdf-operators/sdf-operators.wgsl";
 // Near, far, tolerance, pixel radius per unit range, step multiplier, sample budget.
-let opt = SphereTraceOptions(0.0, 10.0, 0.0001, 0.0, 1.0, 128u);
-var s = sphereTraceStart(opt);
+let opt = SphereTracingOptions(0.0, 10.0, 0.0001, 0.0, 1.0, 128u);
+var s = sphereTracingStart(opt);
 while (!s.done) {
-  s = sphereTraceStep(s, opt, myScene(o + s.t * d));
+  s = sphereTracingStep(s, opt, myScene(o + s.t * d));
 }
 if (s.hit) {
   let p = o + s.t * d;
   let e = vec2f(0.001, -0.001);
-  let n = sdfNormalTetra(vec4f(myScene(p+e.xxx), myScene(p+e.xyy),
+  let n = sdfOperatorsNormalTetra(vec4f(myScene(p+e.xxx), myScene(p+e.xyy),
                               myScene(p+e.yxy), myScene(p+e.yyx)));
 }
 ```
-For `sphereTrace` and `sphereTraceNormal`, instead define `export fn sphereTracingScene(p: vec3f) -> f32` in `access.wgsl`.
+For `sphereTracingCpu` and `sphereTracingNormalCpu`, instead define `export fn sphereTracingScene(p: vec3f) -> f32` in `access.wgsl`.
 
 ## Keep in mind
 - Use a conservative field; a ray starting inside a solid seeks the exit.
