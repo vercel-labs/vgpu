@@ -96,6 +96,12 @@ function commonReadmeProblems(lines, required) {
 
 /** Check 2: README.md exists, is short, and has the required headings. */
 export function checkReadme(itemDir) {
+  // Registry examples with a live page use the gallery contract. Older examples
+  // without a page still document their factory like a primitive.
+  const meta = join(itemDir, "meta.ts");
+  if (existsSync(join(itemDir, "page.tsx")) && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
+    return checkExampleReadme(itemDir);
+  }
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
   // Registry examples can use the gallery format. Keep the older Use format for
