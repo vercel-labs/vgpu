@@ -5,12 +5,13 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Triangulate paths and fill quadratic and cubic edges in the fragment shader. Each blade pairs one cubic with a quadratic return.',
-  dependencies: [],
+    'Triangulate paths and fill quadratic and cubic edges in the fragment shader. The open-work rosette includes closed cubic loops.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'loop-blinn-curves.wgsl',
     typescript: 'loop-blinn-curves.ts',
-    page: ['page.tsx', 'demo/picture.ts', 'demo/study-view.ts', 'demo/study.wgsl', 'fill.wgsl', 'fill.ts'],
+    passes: ['fill.wgsl'],
+    page: ['page.tsx', 'demo/picture.ts', 'demo/study-view.ts', 'demo/study.wgsl'],
     tests: ['gpu.test.ts', 'reference.ts'],
   },
   sources: [

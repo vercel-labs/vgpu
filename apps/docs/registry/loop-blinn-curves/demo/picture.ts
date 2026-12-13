@@ -1,6 +1,6 @@
 import { effect, target, type Gpu, type Frame, type Target } from 'vgpu';
 import { releaseTarget } from '../../page-support/release-target';
-import { createFill } from '../fill';
+import { createLoopBlinnFill } from '../fill';
 import type { LoopBlinnPoint } from '../loop-blinn-curves';
 import shader from './study.wgsl';
 export const TIME = 0;
@@ -13,12 +13,13 @@ export function createStudyPicture(gpu: Gpu) {
         0.5 + x * Math.sin(angle) + y * Math.cos(angle),
       ];
     }
+    if (i % 3 === 0) return [[p(0.07, 0), p(0.48, -0.36), p(0.61, 0.095), p(0.07, 0)]];
     return [
       [p(0.07, 0), p(0.13, -0.15), p(0.42, -0.18), p(0.45, 0.06)],
       [p(0.45, 0.06), p(0.32, -0.13), p(0.07, 0)],
     ];
   });
-  const fill = createFill(gpu, paths);
+  const fill = createLoopBlinnFill(gpu, paths);
   const mask = target(gpu, { size: [1, 1], format: 'rgba16float' });
   const ink = effect(gpu, shader, { set: { mask } });
   return {
