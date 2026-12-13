@@ -23,6 +23,7 @@ import { meta as multiscatterEnergyCompensationMeta } from '../registry/multisca
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
+import { meta as planetFromOrbitMeta } from '../registry/planet-from-orbit/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
@@ -66,4 +67,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [planetFromOrbitMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];

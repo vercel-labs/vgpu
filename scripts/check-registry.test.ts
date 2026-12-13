@@ -191,6 +191,14 @@ function exampleReadme(overrides: { intro?: string; controls?: string | null; ho
 const example = (readme: string | undefined, metaSource = exampleMeta) =>
   join(item({ "wave/meta.ts": metaSource, ...(readme === undefined ? {} : { "wave/README.md": readme }) }), "wave");
 
+test("live registry examples require example sections rather than a primitive usage snippet", () => {
+  const dir = example(exampleReadme(), "export const meta = { kind: 'example', title: 'Wave & Foam' };");
+  writeFileSync(join(dir, "page.tsx"), "");
+  expect(checkReadme(dir).ok).toBe(true);
+  writeFileSync(join(dir, "README.md"), "# Wave & Foam\n\n## Use\n## Keep in mind\n## Check\n");
+  expect(checkReadme(dir).ok).toBe(false);
+});
+
 test("an example README of the documented shape passes, with or without its optional sections", () => {
   expect(checkExampleReadme(example(exampleReadme())).detail).toBe("README.md");
   expect(checkExampleReadme(example(exampleReadme()))).toEqual({ ok: true, detail: "README.md" });
