@@ -10,6 +10,7 @@ export interface SpatialHashGridOptions {
   readonly cellSize?: number;
 }
 export interface SpatialHashGrid {
+  readonly params: Required<Pick<SpatialHashGridOptions, 'dimensions' | 'cellSize'>>;
   readonly counts: StorageBuffer;
   readonly offsets: StorageBuffer;
   readonly indices: StorageBuffer;
@@ -26,7 +27,7 @@ export async function createSpatialHashGrid(gpu: Gpu, options: SpatialHashGridOp
   if (cells > BLELLOCH_SCAN_MAX_COUNT) throw new RangeError('dimensions exceed scan capacity');
   if (!Number.isFinite(cellSize) || !(Math.fround(cellSize) >= 2 ** -126) || !Number.isFinite(Math.fround(cellSize)))
     throw new RangeError('cellSize must be positive normal f32');
-  const grid = { dimensions: [...dimensions], cellSize };
+  const grid = { dimensions: [...dimensions] as [number, number, number], cellSize };
   const scan = await createBlellochScan(gpu, { maxCount: cells });
   const buffers: StorageBuffer[] = [];
   const kernels: Compute[] = [];
@@ -53,9 +54,10 @@ export async function createSpatialHashGrid(gpu: Gpu, options: SpatialHashGridOp
     const scatter = compute(gpu, scatterShader, { set: { grid, offsets, slots, indices } });
     kernels.push(scatter);
     await Promise.all(kernels.map(k => k.compile()));
-    const rows = count > 65535 * 128 ? 2 : 1;
+    // Exercise the same row stride for ordinary grids and the 128 MiB limit.
+    const rows = count > 256 ? 2 : 1;
     const groups = Math.ceil(count / (128 * rows));
-    return { counts, offsets, indices, dispose,
+    return { params: grid, counts, offsets, indices, dispose,
       encode(frame, positions) {
         if (disposed) throw new Error('spatial hash grid disposed');
         if (!(positions?.size >= count * 16) || buffers.includes(positions)) throw new RangeError('positions must contain count independent vec4f records');

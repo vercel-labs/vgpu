@@ -25,7 +25,7 @@ export async function createFluidPicture(gpu: Gpu) {
     encode(frame:Frame,output:Target,time:number) {
       solver.encode(frame,Math.max(0.001,Math.min(0.035,time-last)));
       last=time;
-      view.set({screen:{size:[...output.size],pad:[0,0]}});
+      view.set({screen:{size:[...output.size],cells:size,pad:0}});
       frame.pass(output,view);
     },
     dispose() {view.dispose();solver.dispose();},

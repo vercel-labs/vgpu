@@ -14,10 +14,10 @@ it('agrees with doubles and removes divergent motion with confinement', async ct
     const size=13;
     let seed=29;
     const initial=Float32Array.from({length:4*size*size},()=>2*(seed=seed*16807%2147483647)/2147483647-1);
-    const options={size,initial,viscosity:0.45,confinement:2,iterations:121};
+    const options={size,initial,viscosity:0.45,confinement:2,iterations:121,cycles:6};
     const fluid=await createStableFluids(gpu,options);
     expect(()=>fluid.set({viscosity:0,confinement:-1})).toThrow('confinement');
-    const ref=stableFluidsReference(initial,size,0.08,0.45,2,121);
+    const ref=stableFluidsReference(initial,size,0.08,0.45,2);
     frame(gpu,f=>fluid.encode(f,0.08));
     const a=new Float32Array(await fluid.state.read());
     const error=Math.max(...a.map((x,i)=>Math.abs(x-ref.state[i]!)));
@@ -59,5 +59,88 @@ it('tracks Taylor–Green decay and transports dye across a periodic seam',async
       }
       fluid.dispose();
     }
+  } finally {gpu.dispose();}
+});
+
+for (const size of [512,1024]) {
+  it(`projects smooth modes at ${size}² on the first default step`, async ctx=>{
+    const gpu=await init().catch(e=>{if(process.env.VGPU_DOCKER_TEST) throw e;return ctx.skip(String(e));});
+    try {
+      const initial=new Float32Array(4*size*size), k=2*Math.PI/size;
+      for(let i=0;i<size*size;i++) {
+        const x=k*(i%size),y=k*Math.floor(i/size);
+        initial[4*i]=Math.sin(x)+0.3*Math.cos(3*x+y)+0.2*Math.sin(5*x);
+        initial[4*i+1]=Math.cos(y)+0.5*Math.sin(2*y-x)+0.25*Math.cos(4*y);
+      }
+      const fluid=await createStableFluids(gpu,{size,initial});
+      frame(gpu,f=>fluid.encode(f,1e-6));
+      const a=new Float32Array(await fluid.state.read());
+      const before=divergence(initial,size),after=divergence(a,size);
+      console.log({size,before,after,ratio:after/before});
+      expect(after/before).toBeLessThan(0.01);
+      fluid.dispose();
+    } finally {gpu.dispose();}
+  },60000);
+}
+
+it('distinguishes inviscid and viscous Taylor–Green decay on a 512² lattice',async ctx=>{
+  const gpu=await init().catch(e=>{if(process.env.VGPU_DOCKER_TEST) throw e;return ctx.skip(String(e));});
+  try {
+    const size=512, k=2*Math.PI*8/size;
+    const initial=new Float32Array(4*size*size);
+    for(let i=0;i<size*size;i++) {
+      const x=i%size,y=Math.floor(i/size);
+      initial[4*i]=Math.sin(k*(x+0.5))*Math.cos(k*y);
+      initial[4*i+1]=-Math.cos(k*x)*Math.sin(k*(y+0.5));
+    }
+    for(const viscosity of [0,2]) {
+      const fluid=await createStableFluids(gpu,{size,initial,viscosity});
+      for(let i=0;i<10;i++) frame(gpu,f=>fluid.encode(f,0.1));
+      const a=new Float32Array(await fluid.state.read());
+      const decay=Math.exp(-2*viscosity*k*k);
+      const relative=rms(a.map((x,i)=>x-initial[i]!*decay))/(decay*rms(initial));
+      console.log({size,viscosity,decay,relative});
+      expect(relative).toBeLessThan(0.009);
+      fluid.dispose();
+    }
+  } finally {gpu.dispose();}
+},120000);
+
+it('resolves implicit shear diffusion at moderate and large viscosity without advection',async ctx=>{
+  const gpu=await init().catch(e=>{if(process.env.VGPU_DOCKER_TEST) throw e;return ctx.skip(String(e));});
+  try {
+    const size=32,k=Math.PI/4;
+    const initial=new Float32Array(4*size*size);
+    for(let i=0;i<size*size;i++) initial[i*4]=Math.sin(k*Math.floor(i/size));
+    for(const a of [0.4,2]) {
+      const fluid=await createStableFluids(gpu,{size,initial,viscosity:10*a,diffusionIterations:a===2?undefined:10});
+      frame(gpu,f=>fluid.encode(f,0.1));
+      const data=new Float32Array(await fluid.state.read());
+      const exact=1/(1+2*a*(1-Math.cos(k)));
+      expect(data[8*size]).toBeCloseTo(exact,a===2?5:3);
+      fluid.dispose();
+    }
+  } finally {gpu.dispose();}
+});
+
+it('applies one periodic dye and force impulse and rejects invalid changes atomically',async ctx=>{
+  const gpu=await init().catch(e=>{if(process.env.VGPU_DOCKER_TEST) throw e;return ctx.skip(String(e));});
+  try {
+    const fluid=await createStableFluids(gpu,{size:16});
+    const impulse={position:[0,0],radius:2,force:[3,0],dye:1} as const;
+    fluid.splat(impulse);
+    expect(()=>fluid.splat({...impulse,radius:-1})).toThrow('radius');
+    for(let k=0;k<2;k++) {
+      frame(gpu,f=>fluid.encode(f,1e-6));
+      const field=new Float32Array(await fluid.state.read());
+      expect(field[2]).toBeCloseTo(1,4);
+      expect(field[62]).toBeCloseTo(Math.exp(-1/8),4);
+      expect(field[0]).toBeGreaterThan(0.1);
+    }
+    fluid.splat(impulse);
+    fluid.reset();
+    frame(gpu,f=>fluid.encode(f,1e-6));
+    expect(new Float32Array(await fluid.state.read()).every(x=>x===0)).toBe(true);
+    fluid.dispose();
   } finally {gpu.dispose();}
 });

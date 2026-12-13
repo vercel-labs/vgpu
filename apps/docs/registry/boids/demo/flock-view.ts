@@ -12,10 +12,11 @@ import { releaseTarget } from '../../page-support/release-target';
 import { createPresent } from '../../thumbnail-support/present';
 import { TIME, createFlockPicture } from './picture';
 
-/** The time of the card, seconds: the page's first frame. */
+/** The start of the simulation in seconds. */
 export const FLOCK_VIEW_TIME = TIME;
 
 export interface FlockView {
+  step(frame: Frame, time: number): void;
   /** Draws the picture at `time` seconds over the whole `output`. */
   encode(frame: Frame, output: Target | Surface, time: number): void;
   dispose(): void;
@@ -27,6 +28,7 @@ export async function createFlockView(gpu: Gpu, output: Target | Surface): Promi
   const picture = await createFlockPicture(gpu);
   const present = createPresent(gpu);
   return {
+    step: picture.step,
     encode(frame, current, time) {
       const size = current.size;
       // The canvas resizes itself before the frame; the linear target follows it.
