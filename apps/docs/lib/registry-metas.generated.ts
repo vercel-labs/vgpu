@@ -26,6 +26,7 @@ import { meta as multiscatterEnergyCompensationMeta } from '../registry/multisca
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
+import { meta as perlinWorleyCloudNoiseMeta } from '../registry/perlin-worley-cloud-noise/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
@@ -60,6 +61,7 @@ export const registryPrimitiveMetas = {
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
+  'perlin-worley-cloud-noise': perlinWorleyCloudNoiseMeta,
   'pyramid-bloom': pyramidBloomMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
