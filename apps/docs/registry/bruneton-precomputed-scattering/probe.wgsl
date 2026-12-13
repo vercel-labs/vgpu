@@ -1,4 +1,4 @@
-import { Bruneton, brunetonPhase, brunetonAtlas, brunetonDecode, brunetonSky, brunetonAerial, brunetonIrradiance } from "./bruneton.wgsl";
+import { BRUNETON_TRANSMISSION, BRUNETON_IRRADIANCE, BRUNETON_GRID, BRUNETON_TILE, brunetonBottom, brunetonTop, brunetonAtlasSide, Bruneton, brunetonPhase, brunetonAtlas, brunetonDecode, brunetonSky, brunetonAerial, brunetonIrradiance } from "./bruneton.wgsl";
 @group(0) @binding(0) var<uniform> air: Bruneton;
 @group(0) @binding(1) var molecular: texture_2d<f32>;
 @group(0) @binding(2) var aerosol: texture_2d<f32>;
@@ -7,7 +7,7 @@ import { Bruneton, brunetonPhase, brunetonAtlas, brunetonDecode, brunetonSky, br
 @group(0) @binding(5) var transmittance: texture_2d<f32>;
 @group(0) @binding(6) var irradiance: texture_2d<f32>;
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
-  let i=i32(uv.x*18.);
+  let i=i32(uv.x*20.);
   let p=vec3f(0.,6360.002,0.);
   let sun=vec3f(0.,.6,.8);
   let up=vec3f(0.,1.,0.);
@@ -35,6 +35,18 @@ import { Bruneton, brunetonPhase, brunetonAtlas, brunetonDecode, brunetonSky, br
     // Interior of azimuth tile 5, height tile 8. Neither direction is radial.
     let ray=brunetonDecode(air,vec2f(180.5,700.5)/vec2f(256.,1920.));
     return brunetonAtlas(air,ray.p,ray.v,ray.sun);
+  }
+  if(i==18){
+    let atlas=BRUNETON_GRID*BRUNETON_TILE-vec2f(textureDimensions(molecular));
+    let t=BRUNETON_TRANSMISSION-vec2f(textureDimensions(transmittance));
+    let e=BRUNETON_IRRADIANCE-vec2f(textureDimensions(irradiance));
+    return vec4f(length(atlas),length(t),length(e),brunetonTop(air)-brunetonBottom(air));
+  }
+  if(i==19){
+    let horizontal=vec3f(1.,0.,0.);
+    let below=brunetonAtlasSide(air,up*6360.,horizontal,sun,true);
+    let above=brunetonAtlasSide(air,up*6360.,horizontal,sun,false);
+    return vec4f(below.y,above.y,0.,1.);
   }
   if(i>=16){
     let nearTop=up*select(6419.999,6420.001,i==17);

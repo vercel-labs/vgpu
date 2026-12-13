@@ -19,7 +19,7 @@ for (const orders of [1, 2, 3, 4])
       const probe = effect(gpu, shader, {
         set: { air: a.uniform, molecular, aerosol, multiple, transmittance, irradiance, samp: a.sampler },
       });
-      const out = target(gpu, { size: [18, 1], format: 'rgba32float' });
+      const out = target(gpu, { size: [20, 1], format: 'rgba32float' });
       const start = performance.now();
       frame(gpu, (f) => a.encode(f));
       await gpu.settled();
@@ -27,7 +27,7 @@ for (const orders of [1, 2, 3, 4])
       frame(gpu, (f) => f.pass(out, probe));
       const pixels = await out.color.readFloats({ mipLevel: 0, region: 'all' });
       const rgb = (i: number) => Array.from(pixels.slice(i * 4, i * 4 + 3));
-      console.log(Array.from({ length: 18 }, (_, i) => rgb(i).map((n) => +n.toFixed(6))));
+      console.log(Array.from({ length: 20 }, (_, i) => rgb(i).map((n) => +n.toFixed(6))));
       expect(Array.from(pixels).every(Number.isFinite)).toBe(true);
       expect(rgb(7)).toEqual([0, 0, 0]);
       expect(pixels[31]).toBe(1);
@@ -40,6 +40,8 @@ for (const orders of [1, 2, 3, 4])
       expect(pixels[59]).toBeCloseTo(brunetonPhase(1)[1], 4);
       for (const [k, x] of [20.5, 60.5, 5, 8].entries()) expect(pixels[60 + k]).toBeCloseTo(x, 2);
       relative(16, rgb(17), 0.002);
+      expect(Array.from(pixels.slice(72, 76))).toEqual([0, 0, 0, 60]);
+      expect(rgb(19)).toEqual([39.5, 40.5, 0]);
       expect(pixels[67]).toBe(0);
       expect(pixels[71]).toBe(0);
       if (orders === 1) {

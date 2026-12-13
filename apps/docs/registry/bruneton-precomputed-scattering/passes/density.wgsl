@@ -1,4 +1,4 @@
-import { Bruneton, brunetonDecode, brunetonDensities, brunetonCircle, brunetonPhase, brunetonRadiance, brunetonAtlas, brunetonIrradiance, brunetonTransmission } from "../bruneton.wgsl";
+import { BRUNETON_SPLIT, Bruneton, brunetonDecode, brunetonDensities, brunetonCircle, brunetonPhase, brunetonRadiance, brunetonAtlas, brunetonIrradiance, brunetonTransmission } from "../bruneton.wgsl";
 @group(0) @binding(0) var<uniform> air: Bruneton;
 @group(0) @binding(1) var molecular: texture_2d<f32>;
 @group(0) @binding(2) var aerosol: texture_2d<f32>;
@@ -19,7 +19,7 @@ import { Bruneton, brunetonDecode, brunetonDensities, brunetonCircle, brunetonPh
     let w=vec3f(cos(phi)*brunetonCircle(y),y,sin(phi)*brunetonCircle(y));
     let q=brunetonAtlas(air,ray.p,w,ray.sun);
     var incoming=brunetonRadiance(air,molecular,aerosol,multiple,samp,q,dot(w,ray.sun));
-    if(q.y<40.){
+    if(q.y<BRUNETON_SPLIT){
       let b=ray.p.y*y;
       let d=-b-sqrt(max(0.,b*b+(air.ray.w-ray.p.y)*(air.ray.w+ray.p.y)));
       let p=ray.p+w*d;
