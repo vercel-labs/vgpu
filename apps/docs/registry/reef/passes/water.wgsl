@@ -24,11 +24,11 @@ fn suspendedSand(p:vec2f) -> f32 {
     let channel = 1.-smoothstep(1.,6.,abs(p.x-15.+sin(p.z)));
     let bed = vec3f(0.47,0.65,0.54)*ripple*channel*view.light*reefPattern(p,view.time);
     col = reefMist(p,bed,view);
-    // Three horizontal slices soften the edge of the plume above the bed.
+    // Sample across the full depth to soften the edge of the plume above the bed.
     var density = 0.;
-    for (var layer=1; layer<=3; layer++) {
-      let q = p+d*(0.94*f32(layer)/d.y);
-      density += suspendedSand(q.xz)*(1.-smoothstep(1.5,5.,distance(q.xz,view.predator.xz)));
+    for (var layer=1; layer<=12; layer++) {
+      let q = p+d*(0.235*f32(layer)/d.y);
+      density += 0.25*suspendedSand(q.xz)*(1.-smoothstep(1.5,5.,distance(q.xz,view.predator.xz)));
     }
     let suspended = reefMist(p+d*(2.25/d.y),vec3f(3.6,1.52,0.36)*view.light,view);
     col = mix(col,suspended,0.93*(1.-exp(-1.4*density)));
