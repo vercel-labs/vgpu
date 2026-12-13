@@ -105,6 +105,7 @@ export function sdfSmoothUnion(a: number, b: number, k: number) {
 }
 export const sdfSmoothIntersection = (a: number, b: number, k: number) => -sdfSmoothUnion(-a, -b, k);
 export const sdfSmoothSubtract = (a: number, b: number, k: number) => -sdfSmoothUnion(-a, b, k);
+/** Fold p minus the centre; the centred, axis-symmetric shape must fit inside the cell. */
 export function sdfRepeat(p: V, period: V): V {
   check({ p, period });
   positive('period', Math.min(...period), false);

@@ -50,7 +50,7 @@ export const meta = {
       'Hart (6–8): signed nearest surface distance (negative inside); sphere and capsule offset a point and segment, torus offsets an XZ circle, cone uses the base and slanted segment in the radial section.',
       'Box: q=abs(p)-halfSize; length(max(q,0))+min(maxComponent(q),0). Round by shrinking then offsetting. Plane: n·p-offset.',
       'Min, max and max(a,-b) preserve unit slope but need not be exact. Smooth min subtracts max(k-|a-b|,0)^2/(4k); convex derivative weights, deviation ≤ k/4. Negate for max.',
-      'Mirror and continuous periodic folds preserve the bound. Twist about Y by rate*y: divide by 1+abs(rate)*radius over the whole cylinder (rotation plus shear).',
+      'Mirror preserves unit slope. For exact repetition fold relative to a centred, axis-symmetric shape strictly inside the cell so its copy is nearest. Twist about Y by rate*y: divide by 1+abs(rate)*radius over the whole cylinder (rotation plus shear).',
       'Normalize opposite sample differences or the sum of tetrahedral directions weighted by samples.',
     ],
   },

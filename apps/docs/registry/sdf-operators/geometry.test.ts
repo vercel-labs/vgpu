@@ -108,3 +108,29 @@ it('recovers a plane gradient with both sampling stencils', () => {
     expect(tetra[i]).toBeCloseTo(v, 10);
   });
 });
+
+it('folds around the shape centre, not around an arbitrary cell origin', () => {
+  const x = -0.45;
+  const offset = 0.4;
+  const folded = s.sdfRepeat([x, 0, 0], size);
+  // Translating after the fold selects the wrong copy: +0.55 instead of -0.15.
+  expect(s.sdfSphere([folded[0] - offset, 0, 0], 0.3)).toBeCloseTo(0.55, 12);
+  const nearest = Math.min(...[-1, 0, 1].map(i => Math.abs(x - (offset + i)) - 0.3));
+  expect(nearest).toBeCloseTo(-0.15, 12);
+  expect(s.sdfSphere(s.sdfRepeat([x - offset, 0, 0], size), 0.3)).toBeCloseTo(nearest, 12);
+});
+
+it('keeps the cone exterior below the disk and signs the sloping side', () => {
+  expect(s.sdfCone([0, -0.5, 0], 1, 2)).toBeCloseTo(0.5);
+  expect(s.sdfCone([-1.3, -0.4, 0], 1, 2)).toBeCloseTo(0.5);
+  expect(s.sdfCone([0, 0.2, 0], 1, 2)).toBeCloseTo(-0.2);
+  expect(s.sdfCone([1, 1, 0], 1, 2)).toBeCloseTo(1 / Math.sqrt(5));
+});
+
+it('distinguishes smooth intersection and ordered subtraction inside and outside the blend', () => {
+  // A 0.1 gap at k=0.2 adds 0.1²/(4 × 0.2) to the larger signed operand.
+  expect(s.sdfSmoothIntersection(0.1, 0.2, 0.2)).toBeCloseTo(0.2125, 12);
+  expect(s.sdfSmoothIntersection(-0.5, 0.1, 0.2)).toBe(0.1);
+  expect(s.sdfSmoothSubtract(-0.2, 0.1, 0.2)).toBeCloseTo(-0.0875, 12);
+  expect(s.sdfSmoothSubtract(-0.5, 0.1, 0.2)).toBe(-0.1);
+});

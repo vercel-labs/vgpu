@@ -71,6 +71,8 @@ export fn sdfSmoothUnion(a: f32, b: f32, k: f32) -> f32 {
 export fn sdfSmoothIntersection(a: f32, b: f32, k: f32) -> f32 { return -sdfSmoothUnion(-a, -b, k); }
 export fn sdfSmoothSubtract(a: f32, b: f32, k: f32) -> f32 { return -sdfSmoothUnion(-a, b, k); }
 
+// Fold relative to the centre BEFORE evaluating an axis-symmetric shape contained in the cell.
+// An offset applied after this fold can select the wrong copy and invert the sign.
 export fn sdfRepeat(p: vec3f, period: vec3f) -> vec3f {
   let local = p - floor(p / period) * period;
   return select(local, local - period, local >= 0.5 * period);
