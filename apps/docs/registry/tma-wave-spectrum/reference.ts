@@ -5,6 +5,7 @@ export type TmaParams = {
   direction: number;
   swell: number;
   patchSize: number;
+  seed: number;
 };
 
 export function tmaParams(options: Partial<TmaParams> = {}): TmaParams {
@@ -13,7 +14,10 @@ export function tmaParams(options: Partial<TmaParams> = {}): TmaParams {
     if (!Number.isFinite(value) || value < min || value > max) throw new RangeError(`${name} must be in [${min}, ${max}]`);
     return value;
   }
+  const seed = read('seed', 7919, 0, 0xffffffff);
+  if (!Number.isInteger(seed)) throw new RangeError('seed must be an unsigned integer');
   return {
+    seed,
     windSpeed: read('windSpeed', 10, 1, 50),
     fetch: read('fetch', 100000, 1000, 2000000),
     depth: read('depth', 50, 0.5, 5000),
@@ -27,7 +31,7 @@ const g = 9.81;
 const peak = (p: TmaParams) => 22 * Math.cbrt(g ** 2 / (p.windSpeed * p.fetch));
 
 // Normalise by integrating the lobe (eq. 43), independently of the shader's gamma ratio.
-export function directionalSpreading(omega: number, theta: number, params: TmaParams) {
+export function tmaDirectionalSpreading(omega: number, theta: number, params: TmaParams) {
   if (omega <= 0) return 0;
   const wp = peak(params);
   const ratio = omega / wp;
@@ -57,5 +61,5 @@ export function tmaSpectrum(k: readonly [number, number], params: TmaParams) {
   const x = w * Math.sqrt(params.depth / g);
   const phi = x <= 1 ? x ** 2 / 2 : 1 - Math.max(0, 2 - x) ** 2 / 2;
   const group = w / (2 * magnitude) * (1 + 2 * kh / Math.sinh(2 * kh));
-  return j * phi * directionalSpreading(w, Math.atan2(k[1], k[0]), params) * group / magnitude;
+  return j * phi * tmaDirectionalSpreading(w, Math.atan2(k[1], k[0]), params) * group / magnitude;
 }

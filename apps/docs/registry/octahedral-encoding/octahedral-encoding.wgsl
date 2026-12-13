@@ -1,4 +1,4 @@
-fn octFold(p: vec2f) -> vec2f {
+export fn octFold(p: vec2f) -> vec2f {
   let signs = select(vec2f(-1), vec2f(1), p >= vec2f(0));
   return signs * (1.0 - abs(p.yx));
 }

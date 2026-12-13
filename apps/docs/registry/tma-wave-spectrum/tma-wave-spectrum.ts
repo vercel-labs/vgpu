@@ -3,7 +3,7 @@ import { createFftOcean, type FftOcean } from '../fft-ocean/fft-ocean';
 import initialShader from './passes/initial.wgsl';
 import { tmaParams, type TmaParams } from './reference';
 
-export { tmaParams, tmaSpectrum, directionalSpreading, type TmaParams } from './reference';
+export { tmaParams, tmaSpectrum, tmaDirectionalSpreading, type TmaParams } from './reference';
 
 export async function createTmaWaveSpectrum(gpu: Gpu, options: Partial<TmaParams> = {}) {
   let params = tmaParams(options);
