@@ -9,9 +9,20 @@ it('refines the first crossing and follows the light from the hit', async ctx =>
     return ctx.skip(String(error));
   });
   try {
-    const output = target(gpu, { size: [128, 128], format: 'rgba32float' });
+    const output = target(gpu, { size: [128, 131], format: 'rgba32float' });
     effect(gpu, shader).draw({ target: output });
     const pixels = await output.color.readFloats({ mipLevel: 0, region: 'all' });
+    for (const col of [0, 64]) {
+      const z = col ? 0.3125 : 0.02;
+      const slope = 0.1 * Math.sqrt(1 - z * z) / Math.max(z, 0.05);
+      for (const [row, depth] of [0.63, 1, 0].entries()) {
+        const j = ((128 + row) * 128 + col) * 4;
+        expect(pixels[j]).toBeCloseTo(-depth * slope, 5);
+        expect(pixels[j + 1]).toBeCloseTo(depth, 5);
+        expect(pixels[j + 2]).toBe(col ? 14 : 16); // 13.5 rounds up
+        expect(pixels[j + 3]).toBeCloseTo(0.6 * slope, 5);
+      }
+    }
     let max = 0;
     let shadow = 0;
     for (let i = 0; i < 128 ** 2; i++) {
