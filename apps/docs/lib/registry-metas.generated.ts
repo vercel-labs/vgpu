@@ -24,6 +24,7 @@ import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
+import { meta as radianceCascades2dMeta } from '../registry/radiance-cascades-2d/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
@@ -56,6 +57,7 @@ export const registryPrimitiveMetas = {
   'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
   'pyramid-bloom': pyramidBloomMeta,
+  'radiance-cascades-2d': radianceCascades2dMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'sh-irradiance': shIrradianceMeta,
