@@ -12,3 +12,9 @@ it('reconstructs the centre and leaves planes and sky open', () => {
   for (const [key, v] of Object.entries({ strength: -1, bias: NaN, radius: 0, edge: Infinity, fovY: Math.PI }))
     expect(() => scalableAmbientUniform([3, 3], { [key]: v })).toThrow(key);
 });
+
+it('accepts a pixel focal length and requires a single projection convention', () => {
+  expect(scalableAmbientUniform([64, 32], { focal: 80 }).focal).toBe(80);
+  expect(() => scalableAmbientUniform([64, 32], { focal: 80, fovY: 1 })).toThrow('focal');
+  expect(() => scalableAmbientUniform([64, 32], { contrast: 0 })).toThrow('contrast');
+});
