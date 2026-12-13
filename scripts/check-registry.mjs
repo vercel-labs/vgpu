@@ -98,6 +98,12 @@ function commonReadmeProblems(lines, required) {
 export function checkReadme(itemDir) {
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
+  // Registry examples can use the gallery format. Keep the older Use format for
+  // existing items, but validate the complete example contract when Run is present.
+  const meta = join(itemDir, "meta.ts");
+  if (readmeHeadings(lines).includes("## Run") && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
+    return checkExampleReadme(itemDir);
+  }
   const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
 }
@@ -605,15 +611,13 @@ async function main(argv) {
       continue;
     }
     report(item, checkSharedWgsl(itemDir));
-    // Registry examples have live pages but are not in the gallery pull API.
-    const meta = join(itemDir, "meta.ts");
-    const isExample = existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example";
-    report(item, isExample && item !== "realistic-ocean"
-      ? checkExampleReadme(itemDir, { gallery: false })
-      : checkReadme(itemDir));
+    // Registry examples with a live page follow the gallery README contract.
+    // Older, headless examples document their factory like a primitive.
+    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
+    const liveExample = entry?.kind === "example" && existsSync(join(itemDir, "page.tsx"));
+    report(item, liveExample ? checkExampleReadme(itemDir) : checkReadme(itemDir));
     report(item, checkMeta(itemDir));
     report(item, checkThumbnail(itemDir));
-    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
     if (entry) {
       report(item, checkItemImports(entry, catalogue));
       report(item, checkDependencies(entry, catalogue));

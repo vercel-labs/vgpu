@@ -554,3 +554,9 @@ test("registry examples need a live page but not a gallery pull command", () => 
   writeFileSync(join(dir, "README.md"), readme.replace(`/examples/${slug}`, ""));
   expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(false);
 });
+
+test("registry examples with Run use the full example README contract, not the primitive headings", () => {
+  const dir = join(item({ "x/meta.ts": meta("x", "example"), "x/README.md": "# x\n\nScene.\n\n## Run\n" }), "x");
+  expect(checkReadme(dir).detail).toContain("## How it works");
+  expect(checkReadme(join(process.cwd(), "apps/docs/registry/courtyard")).ok).toBe(true);
+});
