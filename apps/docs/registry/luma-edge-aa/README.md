@@ -1,7 +1,8 @@
 # luma-edge-aa
 
-Smooth stair steps in display-encoded colour with one full-screen pass. This follows the [2009 white paper by Timothy Lottes](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf).
+Smooth stair steps in display-encoded colour with one full-screen pass. This follows Timothy Lottes’s 2009 white paper on approximate anti-aliasing (source in `meta.ts`).
 
+The preview shows the input on the left and filtered output on the right.
 ## Use
 ```wgsl
 import { lumaEdgeAa } from "./luma-edge-aa.wgsl";
