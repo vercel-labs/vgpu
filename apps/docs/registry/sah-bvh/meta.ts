@@ -10,10 +10,10 @@ export const meta = {
   uses: ['ray-primitive-intersections'],
   files: {
     wgsl: 'sah-bvh.wgsl',
-    passes: ['types.wgsl', 'access.wgsl'],
+    passes: ['types.wgsl', 'access.wgsl', 'steps.wgsl'],
     typescript: 'sah-bvh.ts',
     page: ['page.tsx', 'demo/picture.ts', 'demo/heat.wgsl', 'demo/scene-view.ts'],
-    tests: ['reference.ts', 'gpu.test.ts', 'probe.wgsl', 'sah-bvh.test.ts'],
+    tests: ['reference.ts', 'gpu.test.ts', 'probe.wgsl', 'step-probe.wgsl', 'step-cost.test.ts', 'sah-bvh.test.ts'],
   },
   sources: [
     {

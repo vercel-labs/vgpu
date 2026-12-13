@@ -1,6 +1,6 @@
 # sah-bvh
 
-Groups triangles into nested boxes so a ray can skip the ones it cannot hit.
+Skip groups of triangles with the adapter below or [drive the steps from your own buffers](./step-trial.md).
 We bin all three axes, not just the widest centroid axis of [Wald (2007)](https://www.sci.utah.edu/~wald/Publications/2007/ParallelBVHBuild/fastbuild.pdf).
 
 ## Use
