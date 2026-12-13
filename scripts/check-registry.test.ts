@@ -198,6 +198,16 @@ function exampleReadme(overrides: { intro?: string; controls?: string | null; ho
 const example = (readme: string | undefined, metaSource = exampleMeta) =>
   join(item({ "wave/meta.ts": metaSource, ...(readme === undefined ? {} : { "wave/README.md": readme }) }), "wave");
 
+test("a registry example can document its local preview without claiming gallery pull support", () => {
+  const run = "pnpm --filter docs dev\nOpen /preview/wave";
+  const body = exampleReadme({ run });
+  const registry = example(body, meta("wave", "example"));
+  expect(checkReadme(registry).ok).toBe(true);
+  expect(checkExampleReadme(registry).ok).toBe(false);
+  expect(checkReadme(example(body, meta("wave", "primitive"))).ok).toBe(false);
+  expect(checkReadme(example(exampleReadme({ run, how: "- only one step" }), meta("wave", "example"))).ok).toBe(false);
+});
+
 test("an example README of the documented shape passes, with or without its optional sections", () => {
   expect(checkExampleReadme(example(exampleReadme())).detail).toBe("README.md");
   expect(checkExampleReadme(example(exampleReadme()))).toEqual({ ok: true, detail: "README.md" });
