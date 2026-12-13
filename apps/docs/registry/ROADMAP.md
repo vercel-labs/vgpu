@@ -26,16 +26,16 @@ primitive is implemented here.
 
 ## Summary
 
-88 candidates, beside the 7 primitives already on `canary`.
+99 candidates, beside the 7 primitives already on `canary`.
 
 | Verdict | Count | Where |
 | --- | --- | --- |
-| `clear` | 63 | in the waves |
+| `clear` | 73 | in the waves |
 | `clear with attribution` | 5 | in the waves |
 | `avoid` | 9 | [own table](#not-to-be-proposed-again-without-new-evidence) |
-| `unsure` | 11 | [own table](#not-to-be-proposed-again-without-new-evidence) |
+| `unsure` | 12 | [own table](#not-to-be-proposed-again-without-new-evidence) |
 
-51 of the 68 cleared candidates have a source that was opened during this screening. The other 17
+61 of the 78 cleared candidates have a source that was opened during this screening. The other 17
 are marked **(source not opened)**: their patent and licence screening is done, but the link to the
 paper could not be opened here (a download over the size limit, a host that did not resolve, a page
 that rendered empty or refused the request). They are placed in waves 5 and 6, and the brief of each
@@ -45,7 +45,9 @@ The cleared candidates form six waves. Wave 1 is the foundations (hashing, noise
 terms, ray intersections); wave 2 is lighting, materials and the sky; wave 3 is ray tracing,
 distance fields and 2D light with text. The vegetation family (grass) was screened later the same
 day; its first two primitives are [proposed apart from the waves](#vegetation-what-to-build-first),
-since they need only `pcg-hash` and `improved-perlin-noise` from wave 1.
+since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The stylised-rendering family
+(cel shading, outlines, painterly filters) was screened on 2026-12-13; its first four primitives are
+[proposed apart as well](#stylised-rendering-what-to-build-first).
 
 ## How the screening was done
 
@@ -63,8 +65,8 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1.
   the primitive is written from the description.
 - **Names.** Product names and marks of other companies are not used as an item's name; the slug is
   named after the technique.
-- **Budget.** About 200 web requests out of the 300 allowed, and about 45 more for the vegetation
-  family.
+- **Budget.** About 200 web requests out of the 300 allowed, about 45 more for the vegetation
+  family, and about 60 for the stylised-rendering family.
 
 ## The candidates
 
@@ -247,6 +249,31 @@ Cloth and the position-based solvers are not cleared ([table](#not-to-be-propose
 
 `jump-flood` and `radiance-cascades-2d` (global illumination) are also 2D primitives.
 
+### Stylised rendering
+
+Screened on 2026-12-13 for a stylised character renderer (cel shading, outlines, painterly
+filters). The rows describe behaviour; none reproduces the look of a particular work.
+
+| Slug | Gives | Source | Exports | Uses | Size | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| `banded-diffuse-ramp` | Diffuse light in a few flat bands with hard or slightly softened edges, from thresholds or a one-dimensional ramp, per pixel; a per-vertex or per-material offset moves the threshold so chosen areas fall into shadow sooner. | Lake, Marshall, Harris, Blackstein, [Stylized Rendering Techniques for Scalable Real-Time 3D Animation](http://www.markmark.net/npar/npar2000_lake_et_al.pdf), NPAR 2000; the threshold offset as described in Motomura, [art style talk](https://gdcvault.com/play/1022031), GDC 2015 (abstract read; the notes PDF's host refused the connection) | WGSL `bandedDiffuse(nDotL, bands, softness) -> f32`, `bandedDiffuseOffset(nDotL, offset)`, `bandedDiffuseRamp(coordinate, rampRow)` for a user's ramp row, struct `BandedDiffuseBands` (up to four thresholds and levels) | none | S | clear |
+| `warm-cool-tone-shading` | Shading that turns from a cool to a warm colour with the angle to the light instead of only darkening, so form reads in shadow and black lines stay visible. | Gooch, Gooch, Shirley, Cohen, [A Non-Photorealistic Lighting Model For Automatic Technical Illustration](https://users.cs.northwestern.edu/~ago820/SIG98/gooch98.pdf), SIGGRAPH 1998 | WGSL `warmCoolTone(nDotL, baseColor, params) -> vec3f`, struct `WarmCoolToneParams` (b, y, alpha, beta) | none | S | clear |
+| `view-dependent-tone-ramp` | A two-dimensional tone ramp: the second coordinate comes from depth (detail fades with distance), from the angle to the eye (a rim of light on the silhouette, backlighting) or from a highlight term; and normals blended toward a simpler shape for broad, clean shadow shapes. | Barla, Thollot, Markosian, [X-Toon: An Extended Toon Shader](https://maverick.inria.fr/Publications/2006/BTM06a/x-toon.pdf), NPAR 2006 | WGSL `toneRampDetailDepth(z, near, far, r)`, `toneRampDetailOrientation(nDotV, r)`, `toneRampDetailHighlight(rDotV, s)`, `toneRampAbstractNormal(normal, abstractNormal, shapeDetail)` | `banded-diffuse-ramp` (the ramp row it extends) | S | clear |
+| `depth-normal-edge-lines` | Lines on silhouettes, creases and borders, found in screen space from jumps in depth and normals, with width and thresholds per line type; needs no change to the mesh. | Nienhaus, Döllner, [Blueprint Rendering and "Sketchy Drawings"](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-15-blueprint-rendering-and-sketchy), GPU Gems 2, 2005 (the authors' own description, read); original publications: Saito, Takahashi, Comprehensible Rendering of 3-D Shapes, SIGGRAPH 1990, and Decaudin, Cartoon-Looking Rendering of 3D-Scenes, INRIA report 2919, 1996, and Nienhaus, Döllner, Edge-Enhancement, WSCG 2003 (none of the three opened) | WGSL `edgeLinesDepth(depths, threshold)`, `edgeLinesNormal(normals, threshold)`, `edgeLinesCombine`; passes: one full-screen pass over the depth and normal targets; TS `createDepthNormalEdgeLines(gpu, { width })` | `octahedral-encoding` (optional, for the normal target) | M | clear |
+| `suggestive-contours` | Lines where a surface almost turns away from the eye (folds, the side of a nose), drawn from the mesh, beside the true contours. | DeCarlo, Finkelstein, Rusinkiewicz, Santella, [Suggestive Contours for Conveying Shape](https://gfx.cs.princeton.edu/pubs/DeCarlo_2003_SCF/DeCarlo2003.pdf), SIGGRAPH 2003, and the [project page](https://gfx.cs.princeton.edu/proj/sugcon/) | TS `meshCurvature(positions, indices)` (principal directions and curvatures, and the derivative of curvature, on the CPU); WGSL `suggestiveContourValue(normal, view, curvature) -> f32` per vertex, `suggestiveContourTest` (the derivative test) | none | M | clear |
+| `stylised-highlight-shapes` | Specular highlights as flat shapes an artist moves, turns, stretches, splits and squares on the surface, animated by their parameters. | Anjyo, Hiramitsu, [Stylized Highlights for Cartoon Rendering and Animation](http://ivizlab.sfu.ca/arya/Papers/IEEE/C%20G%20&%20A/2003/July/Stylized%20Highlights%20for%20Cartoon%20Rendering.pdf), IEEE CG&A 23(4), 2003 | WGSL `highlightHalfVector(h, tangentFrame, params) -> vec3f` (translation, rotation, directional scale, split, square), `highlightMask(nDotH, size, softness) -> f32`, struct `HighlightShapeParams` | none | S | clear |
+| `strand-anisotropic-highlights` | Highlights along strands (hair, fur, brushed or grooved surfaces): two lobes shifted toward the tip and the root by moving the tangent along the normal, with a shift texture to break them up. | Kajiya, Kay, [Rendering Fur with Three Dimensional Textures](https://www.cs.drexel.edu/~deb39/Classes/Papers/p271-kajiya.pdf), SIGGRAPH 1989; Scheuermann, [Practical Real-Time Hair Rendering and Shading](https://history.siggraph.org/wp-content/uploads/2022/12/2004-Talks-Scheuermann_Practical-Real-Time-Hair-Rendering-and-Shading.pdf), SIGGRAPH 2004 sketch | WGSL `strandShiftTangent(tangent, normal, shift)`, `strandSpecular(tangent, halfVector, exponent) -> f32`, `strandDiffuse(tangent, toLight)` | none | S | clear |
+| `anisotropic-kuwahara` | A painterly filter over a rendered image or a photograph: flat patches of colour that follow its edges and directions, keeping edges sharp. | Kyprianidis, Kang, Döllner, [Image and Video Abstraction by Anisotropic Kuwahara Filtering](https://www.kyprianidis.com/p/pg2009/), Pacific Graphics 2009 | passes: structure tensor, smoothing, orientation and anisotropy, filter; WGSL `structureTensor`, `structureTensorOrientation`, `kuwaharaSectorWeight`; TS `createAnisotropicKuwahara(gpu, { radius, sectors })` | none | M | clear |
+| `flow-xdog-lines` | Ink lines and two-tone drawings from an image: a difference of Gaussians across the edges, smoothed along the edge flow, with a soft threshold. | Winnemöller, Kyprianidis, Olsen, [XDoG: An eXtended difference-of-Gaussians compendium including advanced image stylization](https://users.cs.northwestern.edu/~sco590/winnemoeller-cag2012.pdf), Computers & Graphics 36(6), 2012; original flow-based form: Kang, Lee, Chui, Coherent Line Drawing, NPAR 2007 (the author host's certificate did not match, not opened) | passes: gradient DoG, flow smoothing, threshold; WGSL `xdogSharpen(g1, g2, p)`, `xdogThreshold(value, epsilon, phi)`; TS `createFlowXdogLines(gpu, { sigma, k, p })` | `anisotropic-kuwahara` (its structure tensor and orientation) | M | clear |
+| `tonal-art-map-hatching` | Pencil or ink hatching whose density follows the light, stable as the object moves and at every distance, from a set of nested stroke textures. | Praun, Hoppe, Webb, Finkelstein, [Real-Time Hatching](https://hhoppe.com/hatching.pdf), SIGGRAPH 2001 | TS `buildTonalArtMap({ tones, levels, strokes })` (nested strokes per tone and mip level); WGSL `tonalArtMapWeights(tone) -> array<f32, 6>`, `tonalArtMapBlend` | `pcg-hash` (stroke placement) | M | clear |
+
+Not cleared: outlines by an inverted, enlarged hull (`inverted-hull-outline`,
+[table](#not-to-be-proposed-again-without-new-evidence)). Not proposed: apparent ridges (Judd,
+Durand, Adelson, SIGGRAPH 2007), whose view-dependent curvature over the mesh every frame has no clear
+real-time form; a separate rim-light item (the rim is the orientation coordinate of
+`view-dependent-tone-ramp`); and hard-edged shadows, which are a threshold applied to the term of
+`pcss-shadows` before banding, not an item.
+
 ## The screening, candidate by candidate
 
 Columns: **Patents** (what was searched, what was found); **Copied material** (what an
@@ -329,6 +356,17 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `thickness-translucency` | None found on local-thickness translucency (Barré-Brisebois, Bouchard, Electronic Arts, inverted-normal ambient occlusion as thickness). Barré-Brisebois's later patents (US10970913, US11620786) claim texture-space ray tracing of translucent objects, a different method. | None; the thickness is baked by the user or computed by the item. | none | clear |
 | `concentric-shells` | [US6940508B2](https://patents.google.com/patent/US6940508B2/en) (Microsoft; Lengyel, concentric shells claimed), expired 2021-09-12, and its continuation [US7233337B2](https://patents.google.com/patent/US7233337B2/en), expired 2021-06-21. Intel's WO2016045016A1 (shell maps sampled from bent strands for avatars) was found and its status not checked: implement the paper's shells only. | None. | none | clear (the 2001 shells only) |
 | `crossed-quad-grass` | Not searched separately (2002 effect, 2004 publication). | None; the chapter's listings are © Nvidia with all rights reserved, so the item is written from the description. | none | clear |
+| `banded-diffuse-ramp` | 2026-12-13. The paper's own method is patented and expired: Intel (Lake, Rosenzweig, Harris, Plumb, Marshall), [US7098925B1](https://patents.google.com/patent/US7098925B1/en), "Shading of images using texture" (texel chosen from N·L per vertex), priority 2000-03-10, expired (fees) 2018-08-29, and its divisional US6975328B2 (term counted from the same 2000 filing); Intel (Lake, Marshall, Blackstein), [US7190374B2](https://patents.google.com/patent/US7190374B2/en), splitting polygons along shading boundaries, expired (fees) 2019-03-13; Intel, [US6593924B1](https://patents.google.com/patent/US6593924B1/en), expired 2019-10-04. Earlier threshold cel shading: Softimage, later Autodesk (Arias), [US5966134A](https://patents.google.com/patent/US5966134A/en), expired 2016-06-28. Two lights and thresholds into three colours: Nintendo (Takizawa, Iwawaki), [US7446767B2](https://patents.google.com/patent/US20040116181A1/en), expired 2025-09-07. Active in China only: miHoYo, [CN107749077B](https://patents.google.com/patent/CN107749077B/en), priority 2017-11-08, active to 2037-11-08 (anticipated), no family outside China: a texture map that records offsets of both the diffuse and the highlight intensity, the shifted values then thresholded into light, dark and highlight regions. | None. | none | clear (in China, no texture map that offsets diffuse and highlight together; see CN107749077B) |
+| `warm-cool-tone-shading` | 2026-12-13: none found (Gooch, Shirley, Cohen, University of Utah, cool-to-warm, tone-based shading). Published 1998: a United States filing would have expired by 2019. | None. | none | clear |
+| `view-dependent-tone-ramp` | 2026-12-13: none found (Barla, Thollot, Markosian, INRIA, two-dimensional toon texture, tone detail from depth or orientation); the only hit was Intel's expired US6975328B2 above. | None. | none | clear |
+| `depth-normal-edge-lines` | 2026-12-13: Nintendo (Yasumoto), [US6747642B1](https://patents.google.com/patent/US6747642B1/en), cartoon outlines from depth differences between neighbouring pixels, priority 1999-01-29, expired 2019-12-21. Thomson's [EP2034436A1](https://patents.google.com/patent/EP2034436A1/en) (edges guided by a feature map) was deemed withdrawn in 2009. Mitsubishi Electric Research Laboratories' US7206449B2 finds depth edges in photographs from a multi-flash camera, a different input. None found on screen-space depth and normal edges from Chinese game companies (searched in Chinese). | None. | none | clear |
+| `suggestive-contours` | 2026-12-13: none found (DeCarlo, Finkelstein, Rusinkiewicz, Santella, Rutgers, Princeton; apparent ridges, Judd, Durand, Adelson, MIT). Published 2003: a United States filing would have been due by 2004. | None; the authors' viewer `rtsc` is GPL ([project page](https://gfx.cs.princeton.edu/proj/sugcon/)), so nothing is copied from it and the curvature estimate is written from the papers. | none | clear |
+| `stylised-highlight-shapes` | 2026-12-13: none found (Anjyo, Hiramitsu, OLM Digital, highlight vector field; Anjyo's United States patents are from 1991 to 1995 and on other subjects). CN101477705A only cites the paper. A Japanese filing was not searched. | None; shader ports on code-sharing sites state no licence and are not used. | none | clear |
+| `strand-anisotropic-highlights` | 2026-12-13: none found from ATI or AMD on the shifted tangent (Scheuermann). Microsoft's [US6940508B2](https://patents.google.com/patent/US6940508B2/en) shades hair from (T·L, T·H), expired 2021-09-12; Disney's US8674988B2 and US20130215139A1 claim offline, Marschner-based lobes; CN106815883B (a single highlight offset in a game hair shader, China) was found and its status not checked. Kajiya and Kay is from 1989. | None. | none | clear |
+| `anisotropic-kuwahara` | 2026-12-13: none found in the United States or Europe (Kyprianidis, Kang, Döllner, Hasso-Plattner-Institut, anisotropic or generalised Kuwahara). The Institute of Software's [CN102800063B](https://patents.google.com/patent/CN102800063B/en) (flow field from a structure tensor, then flow-based bilateral or Kuwahara filtering) lapsed for unpaid fees on 2025-07-04. | None. The authors' code (`gpuakf`, `polyakf`) is GPL-3.0 ([repository](https://github.com/jkyprian/gpuakf)): nothing is copied from it, the item is written from the paper. | none | clear |
+| `flow-xdog-lines` | 2026-12-13: Adobe patents with Winnemöller as inventor use the extended DoG only as one step of drawing assistance ([US9495581B2](https://patents.google.com/patent/US20150221070A1/en), US9305382B2) and do not claim the filter. Thomson's EP2034436A1 (DoG along edge tangent flow) was deemed withdrawn in 2009; CN102800063B (above) has lapsed. CN111583286A and CN104820963A apply the flow-based DoG to medical images and woodcuts and claim those uses. | None; the authors state no licence for code, and nothing is copied. | none | clear |
+| `tonal-art-map-hatching` | 2026-12-13: none found (Praun, Hoppe, Webb, Finkelstein, Microsoft, tonal art maps, lapped textures); the Microsoft texture patents that cite the paper (US7161601B2, US7477794B2, US7400330B2) have lapsed. Published 2001: a United States filing would have expired by 2022. | None. | none | clear |
+| `inverted-hull-outline` | 2026-12-13. Expired: Square, later Square Enix (Hasegawa, Imai), [US6988059B1](https://patents.google.com/patent/US6988059B1/en), a copy of the model with its faces reversed, enclosing the model, drawn in one colour, priority 1999-09-14, expired 2022-11-03; Namco (Nagase), [US6890261B2](https://patents.google.com/patent/US20030100366A1/en), outline width varying with the face shape near the outline, expired 2021-09-09. Active: Tencent (Zeng), [US9916676B2](https://patents.google.com/patent/US9916676B2/en), priority 2014-06-10, active to 2035-06-10 (anticipated), fees paid in 2025. Claim 1 combines (a) enlarging the model along each vertex normal by a stroke adjusting manner (dependent claim 2: thickness from the camera distance, or fixed), culling the outward faces and colouring it, with (b) a per-vertex N·L converted to a texture coordinate into a gradient map that covers the model. A hull alone does not have (b), but a stylised renderer built of a hull and a ramp has both. Tencent's [WO2019085838A1](https://patents.google.com/patent/WO2019085838A1/en) (priority 2017-11-03: a stroke strategy from vertex normals, a width coefficient changed with camera distance) has a Chinese priority application; its national phases were not found. | None. | none | unsure |
 
 ## Not to be proposed again without new evidence
 
@@ -356,6 +394,7 @@ expires or a person with legal training clears it.
 | `variance-clipping-taa` | unsure | Nvidia's US20180343436A1 / US10116916 claims variance clipping in temporal AA; its status was not checked. `temporal-reprojection-aa` uses the min/max clamp instead. |
 | `conservative-morphological-aa` | unsure | Intel's US20150093026A1 and US20190236758A1; status not checked. |
 | `ripple-image-grass-interaction` | avoid | [US10839587B2](https://patents.google.com/patent/US10839587B2/en), Tencent, priority 2016-04-06, active, anticipated expiry 2037-04-06: an interaction area, a water-wave animation image generated for it, objects such as grass moved to the position of a ripple in that image. The claims were read only as summarised on the page. |
+| `inverted-hull-outline` | unsure | Tencent's [US9916676B2](https://patents.google.com/patent/US9916676B2/en), active to 2035-06-10, claims a hull enlarged along the vertex normals together with a per-vertex N·L ramp texture. The hull alone lacks the ramp step, but the renderer it would serve has both; whether a per-pixel ramp is outside the claim, and the claim's validity against Raskar and Cohen (I3D 1999), need a person with legal training. Use `depth-normal-edge-lines` meanwhile. Earliest description found: Raskar, Cohen, [Image Precision Silhouette Edges](https://web.media.mit.edu/~raskar/UNC/NPR/sil-i3d99.pdf), I3D 1999 (back faces enlarged so the outline has constant width); what makes it hold up (normals smoothed across hard edges and stored in a vertex attribute, width painted per vertex) is described in the 2015 talk cited for `banded-diffuse-ramp`. |
 | `prague-sky-model` | unsure | Code Apache-2.0, but the 2.2 GB dataset was first shared without a licence; a later re-upload marked Apache-2.0 could not be tied to the authors. |
 
 ## What a primitive must ship
@@ -576,6 +615,31 @@ Example:
   rolls through the field that the blades bend around. Panels show the raw blade curves, the culling
   counts per test and the translucency term alone. No model.
 
+### Stylised rendering: what to build first
+
+Four primitives, in this order, for a stylised character renderer such as the octopus of
+[#619](https://github.com/vercel-labs/vgpu/pull/619). None depends on a wave; the third extends the
+first.
+
+| Order | Slug | Source | Verdict | New or glue |
+| --- | --- | --- | --- | --- |
+| 1 | `banded-diffuse-ramp` | Lake et al. 2000 | clear | New (S). Hard shadows are glue: the term of `pcss-shadows` thresholded and multiplied into N·L before banding. |
+| 2 | `depth-normal-edge-lines` | Saito, Takahashi 1990; Nienhaus, Döllner | clear | New (M): one full-screen pass over depth and normals; silhouettes and the creases of the suckers and folds, with no change to the mesh. |
+| 3 | `view-dependent-tone-ramp` | Barla, Thollot, Markosian 2006 | clear | New (S): the rim of light on the silhouette and detail fading with depth, as a second ramp coordinate. Light through thin skin is glue: `thickness-translucency` banded by the same thresholds. |
+| 4 | `stylised-highlight-shapes` | Anjyo, Hiramitsu 2003 | clear | New (S): wet highlights as flat shapes, replacing the specular lobe; `schlickFresnel` of `ggx-microfacet-brdf` can scale them toward grazing angles. |
+
+Why these: the bands and the lines carry the style on their own; the tone ramp and the highlight
+shapes give the wet, rounded body. The outlines are the screen-space kind because the inverted hull
+is `unsure`. `warm-cool-tone-shading` is an alternative to the bands' shadow colour;
+`anisotropic-kuwahara` and `flow-xdog-lines` (image filters) and `tonal-art-map-hatching` serve
+painterly and drawn styles rather than this one.
+
+Example:
+
+- **Stylised octopus**: `undertow` with its GGX skin shading replaced by the four items, a
+  panel switching between the bands alone, the line pass alone, the ramp's second coordinate and
+  the highlight masks. No new model.
+
 ## Adding ten primitives at once without conflicts
 
 Today a new primitive edits three shared files besides its own folder:
@@ -627,6 +691,13 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
   `bezier-blade-grass` stays outside them rests on the abstract. The talk behind `tiled-blade-lod` was
   not watched, and the Boulanger, Pattanaik, Bouatouch density scheme (IEEE CG&A 2009) could not be
   opened (the archive blocked automated requests).
+- Stylised rendering: `inverted-hull-outline` waits on a reading of US9916676B2 (above).
+  CN107749077B is active in China only; `banded-diffuse-ramp` stays outside it by not offsetting
+  diffuse and highlight together from a texture map, and whether that is enough was not established.
+  Japanese filings (where the cel-shading patents of the early 2000s were first filed) were not
+  searched, nor the national phases of WO2019085838A1. Not opened: Saito and Takahashi 1990,
+  Decaudin 1996, Nienhaus and Döllner 2003 (their own later chapter was read instead), Kang, Lee
+  and Chui 2007, and the notes of the 2015 talk (only its abstract).
 - Rows added later on 2026-12-12 (`reprojected-cloud-layer`, `adaptive-cloud-layer`,
   `cie-xyz-analytic-fit`, `rational-film-curve-fit`) are follow-ups, not candidates, and are not counted in the
   [summary](#summary). Open in them: whether the pending claim CN118037920A is limited to one
