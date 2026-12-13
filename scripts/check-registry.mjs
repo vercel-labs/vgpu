@@ -144,7 +144,7 @@ function sectionBody(lines, heading) {
  * others. `## Run` names the pull command and the live page, `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
-export function checkExampleReadme(exampleDir) {
+export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
   const lines = readmeLines(exampleDir);
   if (lines === undefined) return fail("README.md is missing");
   const slug = basename(exampleDir);
@@ -176,7 +176,7 @@ export function checkExampleReadme(exampleDir) {
 
   const run = sectionBody(lines, "## Run").join("\n");
   if (headings.includes("## Run")) {
-    if (!run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
+    if (gallery && !run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
   const bullets = sectionBody(lines, "## How it works").filter((line) => /^[-*] /.test(line)).length;
