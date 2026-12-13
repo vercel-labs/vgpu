@@ -19,6 +19,7 @@ import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-f
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
+import { meta as goldenHourValleyMeta } from '../registry/golden-hour-valley/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
@@ -40,6 +41,7 @@ import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
+import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
@@ -83,4 +85,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, realisticOceanMeta, stillLifeMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, goldenHourValleyMeta, realisticOceanMeta, stillLifeMeta, studioTurntableMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
