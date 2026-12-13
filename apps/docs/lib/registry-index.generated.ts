@@ -46,7 +46,9 @@ export const registryExampleSlugs = [
   'a-dancer',
   'after-rain',
   'courtyard',
+  'curl-smoke',
   'realistic-ocean',
+  'still-life',
 ] as const;
 
 export type PrimitiveSlug = (typeof registryPrimitiveSlugs)[number];
