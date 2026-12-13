@@ -10,6 +10,7 @@ import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
+import { meta as edgeAdaptiveUpscaleMeta } from '../registry/edge-adaptive-upscale/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
@@ -46,6 +47,7 @@ export const registryPrimitiveMetas = {
   'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
+  'edge-adaptive-upscale': edgeAdaptiveUpscaleMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
