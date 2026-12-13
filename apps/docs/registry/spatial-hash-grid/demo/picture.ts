@@ -8,7 +8,7 @@ export async function createGridPicture(gpu: Gpu) {
   const grid = await createSpatialHashGrid(gpu, { count, dimensions: [160,90,1] });
   const positions = storage(gpu, count*16, 'read-write');
   const data = new Float32Array(4*count);
-  const view = effect(gpu, shader, { set: { counts: grid.counts } });
+  const view = effect(gpu, shader, { set: { counts: grid.counts, offsets: grid.offsets, indices: grid.indices, positions } });
   return {
     encode(frame: Frame, output: Target, time: number) {
       // Interleaved currents; thickness changes as each ribbon turns edge-on.
