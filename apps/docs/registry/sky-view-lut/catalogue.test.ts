@@ -8,6 +8,7 @@ describe('sky-view-lut in the catalogue', () => {
       { kind: 'example', slug: 'after-rain' },
       { kind: 'example', slug: 'courtyard' },
       { kind: 'example', slug: 'distance-field-garden' },
+      { kind: 'example', slug: 'eroded-island' },
       { kind: 'example', slug: 'golden-hour-valley' },
       { kind: 'example', slug: 'night-street' },
       { kind: 'example', slug: 'realistic-ocean' },
