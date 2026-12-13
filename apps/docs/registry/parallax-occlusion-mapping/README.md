@@ -19,7 +19,16 @@ while (!lightRay.done) {
 let visibility = parallaxSelfShadow(lightRay);
 ```
 
+With a texture, take derivatives before the loop:
+```wgsl
+let dx = dpdx(uv);
+let dy = dpdy(uv);
+// Inside the loop, replace heightAt(...) with:
+let h = textureSampleGrad(map, samp, uv + ray.offset, dx, dy).r;
+```
 ## Keep in mind
+- Shadows use this item’s inverse-distance weighting, not the chapter’s seven fixed taps.
+- For the test sinusoid start at 32 intervals: at z = 0.36 all errors stay below 0.02 depth, but at z = 0.06 errors above 0.05 occur in 55% of rays at 8, 6.2% at 32 and 1.5% at 64.
 - Supply unit directions from the surface in tangent space, with +Z out; height 1 is the top and 0 the valley.
 - Use explicit gradients or a fixed texture level in the loops and handle UVs outside your map.
 - This does not move silhouettes or write depth; grazing rays are limited below z = 0.05 and narrow peaks can be missed.
