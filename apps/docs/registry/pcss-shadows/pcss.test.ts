@@ -14,3 +14,9 @@ it('rejects invalid fields without mutating the input', () => {
     expect(() => pcssUniform(input)).toThrow(key);
   }
 });
+
+it('keeps a 12.003 m receiver lit when its half-float map rounded down to 12', () => {
+  const options = pcssUniform();
+  expect(pcssShadowCpu(() => 12, [0.5, 0.5], 12.003, options)).toBe(1);
+  expect(pcssShadowCpu(() => 11.98, [0.5, 0.5], 12.003, options)).toBe(0);
+});
