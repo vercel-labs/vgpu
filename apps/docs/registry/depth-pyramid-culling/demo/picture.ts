@@ -6,14 +6,14 @@ import wall from './wall.wgsl';
 
 export async function createPicture(gpu: Gpu, _output: Surface | Target) {
   const size = [512, 288] as const;
-  const maxCount = 128 * 72;
+  const maxCount = 24 * 27;
   const pass = await createDepthPyramid(gpu, { size, maxCount });
   const boxes = storage(gpu, maxCount * 32, 'read-write');
   const data = new Float32Array(maxCount * 8);
   for (let i = 0; i < maxCount; i++) {
-    const x = 4 * (i % 128),
-      y = 4 * Math.floor(i / 128);
-    data.set([x, y, x + 3, y + 3, 0.75], i * 8);
+    const x = 20 * (i % 24) + 16,
+      y = 10 * Math.floor(i / 24) + 8;
+    data.set([x, y, x + 7, y + 7, 0.75], i * 8);
   }
   boxes.write(data);
   const depth = target(gpu, { size, format: 'r32float' });

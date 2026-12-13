@@ -1,3 +1,4 @@
+import coord from './coord.wgsl';
 import { expect, it } from 'vitest';
 import { init, target, frame, effect } from 'vgpu/node';
 import probe from './probe.wgsl';
@@ -22,6 +23,10 @@ it('matches the CPU choice and visibility blend for every split count', async (c
       for (const [k, v] of [index, next, weight, 0.25 + 0.5 * weight].entries())
         error = Math.max(error, Math.abs(v - values[4 * i + k]!));
     }
+    const coords = effect(gpu, coord);
+    frame(gpu, (f) => f.pass(out, coords));
+    const mapped = await out.color.readFloats({ mipLevel: 0, region: 'all' });
+    expect([...mapped.slice(0, 8)]).toEqual([0.75, 0.125, 0.5, 1, 1.25, 0.125, 0.5, 0]);
     console.info({ error });
     expect(error).toBeLessThan(2e-6);
   } finally {

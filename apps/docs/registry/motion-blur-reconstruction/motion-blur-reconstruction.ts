@@ -4,7 +4,7 @@ import maximum from './passes/maximum.wgsl';
 import gather from './passes/gather.wgsl';
 export { motionBlurReconstructionCpu } from './reference';
 type Size = readonly [number, number];
-function allocate(gpu: Gpu, size: Size) {
+function allocate(gpu: Gpu, size: Size, depthExtent: number) {
   motionBlurCheckSize(size);
   const [w, h] = size;
   if (Math.max(w, h) > gpu.device.limits.maxTextureDimension2D) throw new RangeError('size exceeds device limits');
@@ -32,7 +32,7 @@ function allocate(gpu: Gpu, size: Size) {
     passes.push(first);
     const second = effect(gpu, maximum, { set: { neighbourhood: 1, velocities: tile } });
     passes.push(second);
-    const final = effect(gpu, gather, { set: { neighbours } });
+    const final = effect(gpu, gather, { set: { neighbours, depthExtent } });
     passes.push(final);
     function check(input: Texture, name: string, format: RegExp) {
       if (
@@ -65,8 +65,12 @@ function allocate(gpu: Gpu, size: Size) {
     throw e;
   }
 }
-export function createMotionBlurReconstruction(gpu: Gpu, { size }: { size: Size }) {
-  let state = allocate(gpu, size),
+export function createMotionBlurReconstruction(
+  gpu: Gpu,
+  { size, depthExtent = 0.05 }: { size: Size; depthExtent?: number }
+) {
+  if (!Number.isFinite(depthExtent) || depthExtent <= 0) throw new RangeError('depthExtent');
+  let state = allocate(gpu, size, depthExtent),
     last: Frame | undefined,
     disposed = false;
   function live() {
@@ -88,7 +92,7 @@ export function createMotionBlurReconstruction(gpu: Gpu, { size }: { size: Size 
       motionBlurCheckSize(next);
       if (next.every((v, i) => v === state.output.size[i])) return;
       const old = state;
-      state = allocate(gpu, next);
+      state = allocate(gpu, next, depthExtent);
       old.dispose();
     },
     dispose() {

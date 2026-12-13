@@ -19,7 +19,7 @@ export function parallelSplitShadowSplits(
   count: number
 ) {
   const { position, near, far, aspect, fovY } = camera;
-  const { resolution = 1024, casterPadding = 0 } = light;
+  const { resolution = 1024, casterPadding = far } = light;
   if (!Number.isInteger(count) || count < 1 || count > 4) throw new RangeError('count');
   if (position?.length !== 3 || !position.every(Number.isFinite)) throw new RangeError('position');
   if (!Number.isFinite(near) || near <= 0) throw new RangeError('near');

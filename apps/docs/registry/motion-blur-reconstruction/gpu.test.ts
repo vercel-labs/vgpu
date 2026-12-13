@@ -1,3 +1,4 @@
+import weight from './weight.wgsl';
 import { it, expect } from 'vitest';
 import { init, target, effect, frame } from 'vgpu/node';
 import { motionBlurReconstructionCpu, createMotionBlurReconstruction } from './motion-blur-reconstruction';
@@ -9,6 +10,12 @@ it('carries the near object into adjacent tiles but protects static foreground',
     return ctx.skip(String(e));
   });
   try {
+    const probe = target(gpu, { size: [1, 1], format: 'rgba32float' });
+    const check = effect(gpu, weight);
+    frame(gpu, (f) => f.pass(probe, check));
+    const weights = await probe.color.readFloats({ mipLevel: 0, region: 'all' });
+    // Half cone × (1 - 2cm / 5cm) = .3; at 8cm no contribution.
+    [0.3, 0, 0.4, 0.5].forEach((w, i) => expect(weights[i]).toBeCloseTo(w, 5));
     const size = [81, 35] as const;
     const input = target(gpu, {
       size,
@@ -16,11 +23,12 @@ it('carries the near object into adjacent tiles but protects static foreground',
     });
     const draw = effect(gpu, fixture);
     const blur = createMotionBlurReconstruction(gpu, { size });
+    expect(() => createMotionBlurReconstruction(gpu, { size, depthExtent: 0 })).toThrow('depthExtent');
     const old = blur.output;
     expect(() => blur.resize([0, 35])).toThrow('size');
     expect(blur.output).toBe(old);
     const run = () => frame(gpu, (f) => blur.encode(f, input.colors[0]!, input.colors[1]!, input.colors[2]!));
-    for (const mode of [0, 1, 2, 3]) {
+    for (const mode of [0, 1, 2, 3, 4, 5]) {
       draw.set({ mode });
       frame(gpu, (f) => f.pass(input, draw));
       run();
