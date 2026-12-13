@@ -70,6 +70,14 @@ export async function createDepthPyramid(gpu: Gpu, { size, maxCount }: { size: S
     cleanup.push(() => release(state.pyramid));
     let previous: Frame | undefined;
     return {
+      get pyramid() {
+        live();
+        return state.pyramid;
+      },
+      get levels() {
+        live();
+        return state.levels.length + 1;
+      },
       visible,
       flags,
       total: scan.total,
