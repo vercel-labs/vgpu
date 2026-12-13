@@ -14,6 +14,7 @@ import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
 import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
+import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
@@ -24,9 +25,11 @@ import { meta as goldenHourValleyMeta } from '../registry/golden-hour-valley/met
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
+import { meta as loopBlinnCurvesMeta } from '../registry/loop-blinn-curves/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mapping/meta';
+import { meta as msdfTextMeta } from '../registry/msdf-text/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
@@ -48,6 +51,7 @@ import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
+import { meta as undertowMeta } from '../registry/undertow/meta';
 import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
 /** The `meta` of each registry primitive. */
@@ -59,6 +63,7 @@ export const registryPrimitiveMetas = {
   'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
+  'dual-quaternion-skinning': dualQuaternionSkinningMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
@@ -68,9 +73,11 @@ export const registryPrimitiveMetas = {
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
+  'loop-blinn-curves': loopBlinnCurvesMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
   'microfacet-water': microfacetWaterMeta,
   'moment-shadow-mapping': momentShadowMappingMeta,
+  'msdf-text': msdfTextMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
@@ -92,4 +99,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, goldenHourValleyMeta, realisticOceanMeta, stillLifeMeta, studioTurntableMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, goldenHourValleyMeta, realisticOceanMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
