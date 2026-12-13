@@ -28,7 +28,7 @@ wet.resize(field.size); // a different size forgets history
 wet.dispose(); // after submission
 ```
 ## Keep in mind
-- Encode once per submitted frame, after writing a matching floating-point height target. Reset after discarding a frame or changing coordinate systems.
+- Encode once per submitted frame, after writing a matching r16float, rg16float or rgba16float height target. Reset after discarding a frame or changing coordinate systems.
 - The red and green channels are heights, not opacities. Choose a positive edge width for coverage in the same units.
 - Use a fixed coordinate grid: the marks do not flow sideways or model absorption.
 - One pass reads two texels and writes one; two half-float targets cost 16 bytes per cell.

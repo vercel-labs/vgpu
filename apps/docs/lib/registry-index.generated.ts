@@ -42,6 +42,7 @@ export const registryPrimitiveSlugs = [
   'thickness-translucency',
   'thin-film-iridescence',
   'tma-wave-spectrum',
+  'wetting-history',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -98,4 +99,5 @@ export const primitivePageLoaders = {
   'thickness-translucency': () => import('../registry/thickness-translucency/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
   'tma-wave-spectrum': () => import('../registry/tma-wave-spectrum/page'),
+  'wetting-history': () => import('../registry/wetting-history/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
