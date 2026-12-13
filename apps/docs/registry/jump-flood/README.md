@@ -25,7 +25,9 @@ flood.dispose(); // after submitting the last frame
 ## Keep in mind
 - Use a separate single-sample colour target; red at or above 0.5 counts as inside.
 - Red is distance to the nearest inside pixel and green is signed distance, negative inside.
-- Distances are between pixel centres; a missing class is one image diagonal away.
+- Green jumps from −1 to +1 between adjacent inside and outside centres, never zero; use `g - 0.5 * sign(g)` for the half-pixel edge convention.
+- A missing class is one image diagonal away; half-float distances step by 1 pixel from 1024 and 2 from 2048.
+- For a custom seed pass, call `jumpFloodSeed(p, inside)` with an integer pixel centre and your own mask test.
 - The result can overestimate distance, so do not assume a ray step is safe.
 - Allow 24 bytes per pixel for three half-float targets.
 
