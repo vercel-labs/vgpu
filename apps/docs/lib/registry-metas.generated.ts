@@ -7,6 +7,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
+import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
@@ -70,4 +71,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [distanceFieldGardenMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];

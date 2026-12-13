@@ -67,6 +67,13 @@ test("a WGSL file without exports, or outside the item root, may declare resourc
   expect(checkSharedWgsl(dir).ok).toBe(true);
 });
 
+test("registry scenes may use the example README shape, primitives still require Use", () => {
+  const readme = "# x\n\n## Run\n## How it works\n## Uses\n## Keep in mind\n## Check\n";
+  const folderFor = (kind: string) => item({ "README.md": readme, "meta.ts": `export const meta = { kind: '${kind}' };` });
+  expect(checkReadme(folderFor("example")).ok).toBe(true);
+  expect(checkReadme(folderFor("primitive")).ok).toBe(false);
+});
+
 test("README must exist, stay within 40 lines and have the required headings", () => {
   const body = "# x\n\n## Use\n\n## Keep in mind\n\n## Check\n";
   expect(checkReadme(item({ "README.md": body })).ok).toBe(true);

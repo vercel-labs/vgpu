@@ -38,6 +38,7 @@ export const registryPrimitiveSlugs = [
 
 /** The registry examples, by folder name. */
 export const registryExampleSlugs = [
+  'distance-field-garden',
   'realistic-ocean',
 ] as const;
 
