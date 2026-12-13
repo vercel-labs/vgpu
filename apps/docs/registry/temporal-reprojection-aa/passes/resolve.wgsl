@@ -1,6 +1,6 @@
-import { temporalYCoCg, temporalClampYCoCg } from "../temporal-reprojection-aa.wgsl";
+import { temporalReprojectionAaYCoCg, temporalReprojectionAaClampYCoCg } from "../temporal-reprojection-aa.wgsl";
 
-struct TemporalParams { weight: f32, progressive: u32 }
+struct TemporalParams { weight: f32 }
 @group(0) @binding(0) var current: texture_2d<f32>;
 @group(0) @binding(1) var motion: texture_2d<f32>;
 @group(0) @binding(2) var history: texture_2d<f32>;
@@ -17,18 +17,18 @@ struct TemporalParams { weight: f32, progressive: u32 }
     return now;
   }
   var colour = textureSampleLevel(history, linearClamp, prev / vec2f(size), 0.0).rgb;
-  if (params.progressive == 0u) {
-    var lo = temporalYCoCg(now.rgb);
+  {
+    var lo = temporalReprojectionAaYCoCg(now.rgb);
     var hi = lo;
     for (var y = -1; y <= 1; y++) {
       for (var x = -1; x <= 1; x++) {
         let q = clamp(p + vec2i(x,y), vec2i(0), vec2i(size) - 1);
-        let sample = temporalYCoCg(textureLoad(current, q, 0).rgb);
+        let sample = temporalReprojectionAaYCoCg(textureLoad(current, q, 0).rgb);
         lo = min(lo, sample);
         hi = max(hi, sample);
       }
     }
-    colour = temporalClampYCoCg(colour, lo, hi);
+    colour = temporalReprojectionAaClampYCoCg(colour, lo, hi);
   }
   return vec4f(saturate(mix(now.rgb, colour, params.weight)), now.a);
 }
