@@ -14,7 +14,8 @@
  * committed pictures (`pnpm --filter docs registry:thumbs` renders them).
  *
  * It also checks the catalogue of both item folders, `apps/docs/examples/` and `apps/docs/registry/`
- * (`apps/docs/lib/catalogue.ts`): the registry folders are listed in `lib/registry-slugs.ts`, every
+ * (`apps/docs/lib/catalogue.ts`): the generated index of the registry folders is fresh
+ * (`pnpm registry:index --check`, see `apps/docs/scripts/generate-registry-index.mjs`), every
  * slug in `uses` names a primitive, `uses` has no cycle, and imports between item folders follow
  * `uses` (see `checkItemImports`).
  */
@@ -23,6 +24,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+
+import { registryIndexStatus } from "../apps/docs/scripts/generate-registry-index.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docsRoot = join(repoRoot, "apps/docs");
@@ -323,25 +326,21 @@ export async function loadItems(root = docsRoot) {
 
 const label = (item) => `${item.folder} (${item.kind})`;
 
-/** Check 6: each registry folder is listed in `lib/registry-slugs.ts` under its kind, and nothing else is. */
-export function checkRegistryList(items, lists) {
-  const problems = [];
-  const registry = items.filter((item) => item.folder.startsWith("registry/"));
-  for (const [kind, slugs] of Object.entries(lists)) {
-    for (const slug of slugs) {
-      const item = registry.find((candidate) => candidate.slug === slug);
-      if (!item) problems.push(`lib/registry-slugs.ts lists ${kind} '${slug}', which has no registry folder with a meta.ts`);
-      else if (item.kind !== kind) problems.push(`lib/registry-slugs.ts lists '${slug}' as ${kind}, but its meta.ts says ${item.kind}`);
-    }
+/**
+ * Check 6: the generated index (`lib/registry-index.generated.ts`, `lib/registry-metas.generated.ts`)
+ * matches a fresh run of `pnpm registry:index` over the registry folders under `root`.
+ */
+export function checkRegistryIndex(root = docsRoot) {
+  let status;
+  try {
+    status = registryIndexStatus(root);
+  } catch (error) {
+    return fail(error.message);
   }
-  for (const item of registry) {
-    if (!(lists[item.kind] ?? []).includes(item.slug)) {
-      problems.push(`${label(item)} is not listed in lib/registry-slugs.ts`);
-    }
-  }
-  return problems.length === 0
-    ? ok(`lib/registry-slugs.ts lists the ${registry.length} registry items`)
-    : fail(problems.join("; "));
+  const stale = status.filter((entry) => !entry.fresh).map((entry) => entry.path);
+  return stale.length === 0
+    ? ok(`${status.map((entry) => entry.path).join(" and ")} are fresh`)
+    : fail(`${stale.join(" and ")} ${stale.length === 1 ? "is" : "are"} stale: run pnpm registry:index`);
 }
 
 /** Check 7: every slug in an item's `uses` names a primitive. */
@@ -588,11 +587,7 @@ async function main(argv) {
     report("catalogue", fail(`a meta.ts could not be imported: ${error.message}`));
     return 1;
   }
-  const lists = await import(pathToFileURL(join(docsRoot, "lib/registry-slugs.ts")).href);
-  report("catalogue", checkRegistryList(catalogue, {
-    primitive: lists.registryPrimitiveSlugs,
-    example: lists.registryExampleSlugs,
-  }));
+  report("catalogue", checkRegistryIndex());
   report("catalogue", checkUses(catalogue));
   report("catalogue", checkUsesAcyclic(catalogue));
   if (!args.item) {

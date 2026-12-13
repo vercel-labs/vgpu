@@ -8,6 +8,7 @@
   },
   "scripts": {
     "registry:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-registry.mjs",
+    "registry:index": "node apps/docs/scripts/generate-registry-index.mjs",
     "migrations:check": "node scripts/migrations.mjs check",
     "migrations:sync": "node scripts/migrations.mjs sync",
     "migrations:review": "node scripts/migrations.mjs review",

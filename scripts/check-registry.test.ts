@@ -11,7 +11,7 @@ import {
   checkItemImports,
   checkMeta,
   checkReadme,
-  checkRegistryList,
+  checkRegistryIndex,
   checkSharedWgsl,
   checkThumbnail,
   checkUses,
@@ -20,6 +20,7 @@ import {
   isInstalled,
   loadItems,
 } from "./check-registry.mjs";
+import { registryIndexStatus } from "../apps/docs/scripts/generate-registry-index.mjs";
 
 const roots: string[] = [];
 
@@ -342,25 +343,44 @@ test("loadItems reads both folders; a gallery example's folder makes it an examp
   expect(items[1].dir).toBe(join(root, "registry/p"));
 });
 
-test("every registry folder is listed in lib/registry-slugs.ts under its kind, and nothing else is", () => {
-  const items = catalogue("/r", [
-    ["examples/g", "example", {}],
-    ["registry/p", "primitive", {}],
-    ["registry/e", "example", {}],
-  ]);
-  expect(checkRegistryList(items, { primitive: ["p"], example: ["e"] }).ok).toBe(true);
+test("the committed registry index matches a fresh run of pnpm registry:index", () => {
+  const result = checkRegistryIndex();
+  expect(result.detail).toContain("fresh");
+  expect(result.ok).toBe(true);
+});
 
-  const unlisted = checkRegistryList(items, { primitive: [], example: ["e"] });
-  expect(unlisted.ok).toBe(false);
-  expect(unlisted.detail).toContain("registry/p (primitive) is not listed");
+test("the registry index is stale when a folder is added, and the generator checks slugs and kinds", () => {
+  const meta = (slug: string, kind: string) => `export const meta = { slug: '${slug}', kind: '${kind}' };\n`;
+  const root = item({
+    "registry/b-prim/meta.ts": meta("b-prim", "primitive"),
+    "registry/b-prim/page.tsx": "export {};\n",
+    "registry/a-ex/meta.ts": meta("a-ex", "example"),
+    "registry/no-meta/readme.md": "",
+  });
+  const stale = checkRegistryIndex(root);
+  expect(stale.ok).toBe(false);
+  expect(stale.detail).toContain("lib/registry-index.generated.ts and lib/registry-metas.generated.ts are stale");
 
-  const wrongKind = checkRegistryList(items, { primitive: ["p", "e"], example: [] });
-  expect(wrongKind.ok).toBe(false);
-  expect(wrongKind.detail).toContain("lists 'e' as primitive, but its meta.ts says example");
+  const status = registryIndexStatus(root);
+  for (const entry of status) {
+    mkdirSync(dirname(entry.file), { recursive: true });
+    writeFileSync(entry.file, entry.content);
+  }
+  expect(checkRegistryIndex(root).ok).toBe(true);
+  const [index, metas] = status.map((entry) => entry.content);
+  expect(index).toContain("export const registryPrimitiveSlugs = [\n  'b-prim',\n] as const;");
+  expect(index).toContain("export const registryExampleSlugs = [\n  'a-ex',\n] as const;");
+  expect(index).toContain("'b-prim': () => import('../registry/b-prim/page'),");
+  expect(metas).toContain("import { meta as bPrimMeta } from '../registry/b-prim/meta';");
+  expect(metas).toContain("export const registryExampleMetas = [aExMeta]");
 
-  const missing = checkRegistryList(items, { primitive: ["p", "gone"], example: ["e"] });
-  expect(missing.ok).toBe(false);
-  expect(missing.detail).toContain("lists primitive 'gone', which has no registry folder");
+  mkdirSync(join(root, "registry/c"));
+  writeFileSync(join(root, "registry/c/meta.ts"), meta("c", "primitive"));
+  expect(checkRegistryIndex(root).detail).toContain("stale");
+  writeFileSync(join(root, "registry/c/meta.ts"), meta("not-c", "primitive"));
+  expect(checkRegistryIndex(root).detail).toContain("has slug 'not-c', which must equal its folder name");
+  writeFileSync(join(root, "registry/c/meta.ts"), meta("c", "material"));
+  expect(checkRegistryIndex(root).detail).toContain("has kind 'material'");
 });
 
 test("every slug in uses names a primitive", () => {
