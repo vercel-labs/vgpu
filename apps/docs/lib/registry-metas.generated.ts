@@ -45,6 +45,7 @@ import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
+import { meta as tmaWaveSpectrumMeta } from '../registry/tma-wave-spectrum/meta';
 import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
 /** The `meta` of each registry primitive. */
@@ -86,6 +87,7 @@ export const registryPrimitiveMetas = {
   'split-sum-ibl': splitSumIblMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
+  'tma-wave-spectrum': tmaWaveSpectrumMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
