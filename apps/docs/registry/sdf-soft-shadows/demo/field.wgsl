@@ -1,13 +1,13 @@
-import { SdfShadowOptions, sdfShadowStart, sdfShadowStep, sdfShadowVisibility } from "../sdf-soft-shadows.wgsl";
-import { sdfTorus, sdfCapsule } from "../../sdf-operators/sdf-operators.wgsl";
+import { SdfSoftShadowsOptions, sdfSoftShadowsStart, sdfSoftShadowsStep, sdfSoftShadowsVisibility } from "../sdf-soft-shadows.wgsl";
+import { sdfOperatorsTorus, sdfOperatorsCapsule } from "../../sdf-operators/sdf-operators.wgsl";
 struct Image { size: vec2f, time: f32, pad: f32 }
 @group(0) @binding(0) var<uniform> image: Image;
 
 // A suspended mobile: height changes the softness while the wire stays sharp near the floor.
 fn mobile(p: vec3f) -> f32 {
-  let ring = sdfTorus(p-vec3f(0,0.9,0),0.71,0.077);
-  let inner = sdfTorus(p-vec3f(-0.11,0.43,0.1),0.36,0.052);
-  let rod = sdfCapsule(p,vec3f(-1.26,0.08,0.62),vec3f(1.1,1.5,-0.61),0.045);
+  let ring = sdfOperatorsTorus(p-vec3f(0,0.9,0),0.71,0.077);
+  let inner = sdfOperatorsTorus(p-vec3f(-0.11,0.43,0.1),0.36,0.052);
+  let rod = sdfOperatorsCapsule(p,vec3f(-1.26,0.08,0.62),vec3f(1.1,1.5,-0.61),0.045);
   let bead = length(p-vec3f(-0.5,0.53,0.25))-0.17;
   return min(min(ring,inner),min(rod,bead));
 }
@@ -18,11 +18,11 @@ fn mobile(p: vec3f) -> f32 {
   // Resolve the thin rod crossing both rings. Scaling distance and disc slope
   // together shortens the stride without changing signed angular clearance.
   let stride = 0.125;
-  let options = SdfShadowOptions(0.005, 2.4, 0.084 * stride, 0.002, 512u);
-  var s = sdfShadowStart(options);
+  let options = SdfSoftShadowsOptions(0.005, 2.4, 0.084 * stride, 0.002, 512u);
+  var s = sdfSoftShadowsStart(options);
   while (!s.done) {
-    s = sdfShadowStep(s, options, stride * mobile(start + s.t * sun));
+    s = sdfSoftShadowsStep(s, options, stride * mobile(start + s.t * sun));
   }
-  let v = sdfShadowVisibility(s);
+  let v = sdfSoftShadowsVisibility(s);
   return vec4f(mix(vec3f(0.018,0.023,0.058),vec3f(1,0.77,0.48),v),1);
 }
