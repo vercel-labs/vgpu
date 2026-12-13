@@ -1,3 +1,4 @@
+import { sampler, texture, type Gpu } from 'vgpu';
 import { pcgHash2dCpu } from '../pcg-hash/pcg-hash';
 
 // Integrate the normal density over each byte bin once. The forward table is
@@ -31,13 +32,14 @@ export function tilingPrepare(input: Uint8Array, width: number, height: number) 
   return { gaussian: Uint8Array.from(input, x => forward[x]!), inverse };
 }
 
-export function tilingSample(input: ReturnType<typeof tilingPrepare>, width: number, uv: readonly [number, number]): number {
+export function tilingSample(input: ReturnType<typeof tilingPrepare>, width: number, uv: readonly [number, number], scale = 2): number {
   const height = input.gaussian.length / width;
   if (!(width > 0 && height > 0 && Number.isInteger(width) && Number.isInteger(height))) throw new RangeError('invalid width');
   if (input.inverse.length !== 256) throw new RangeError('inverse must have 256 entries');
   if (!uv.every(x => Math.abs(x) <= 65536)) throw new RangeError('uv outside supported range');
-  const y = uv[1] * 4 / Math.sqrt(3);
-  const x = 2 * uv[0] - y / 2;
+  if (!(scale > 0 && scale <= 1024)) throw new RangeError('scale must be in (0,1024]');
+  const y = uv[1] * 2 * scale / Math.sqrt(3);
+  const x = scale * uv[0] - y / 2;
   const a = Math.floor(x);
   const b = Math.floor(y);
   const u = x - a;
@@ -60,6 +62,34 @@ export function tilingSample(input: ReturnType<typeof tilingPrepare>, width: num
   const w1 = high ? 1 - v : u;
   const w2 = high ? 1 - u : v;
   const sum = w0 * (high ? patch(a + 1, b + 1) : patch(a, b)) + w1 * patch(a + 1, b) + w2 * patch(a, b + 1);
-  const index = Math.round(127.5 + sum / Math.hypot(w0, w1, w2));
-  return input.inverse[Math.min(255, Math.max(0, index))]! / 255;
+  const index = Math.min(255, Math.max(0, 127.5 + sum / Math.hypot(w0, w1, w2)));
+  const low = Math.floor(index);
+  const weight = index - low;
+  return ((1 - weight) * input.inverse[low]! + weight * input.inverse[Math.ceil(index)]!) / 255;
+}
+
+/** The caller owns the two images. The repeating sampler is shared by the device. */
+export function createHistogramPreservingTiling(gpu: Gpu, bytes: Uint8Array, width: number, height: number) {
+  const prepared = tilingPrepare(bytes, width, height);
+  const owned: ReturnType<typeof texture>[] = [];
+  function dispose() {
+    for (const image of owned.splice(0)) image.destroy();
+  }
+  function upload(data: Uint8Array<ArrayBuffer>, w: number, h: number) {
+    const image = texture(gpu, { kind: '2d', size: [w, h], format: 'r8unorm', usage: ['texture_binding', 'copy_dst'] });
+    owned.push(image);
+    gpu.gpu.queue.writeTexture({ texture: image.gpu }, data, { bytesPerRow: w }, [w, h, 1]);
+    return image;
+  }
+  try {
+    return {
+      gaussian: upload(prepared.gaussian, width, height),
+      inverse: upload(prepared.inverse, 256, 1),
+      repeatLinear: sampler(gpu, { addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear' }),
+      dispose,
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
