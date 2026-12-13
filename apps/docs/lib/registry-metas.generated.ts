@@ -29,6 +29,7 @@ import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
+import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 
@@ -59,6 +60,7 @@ export const registryPrimitiveMetas = {
   'sh-irradiance': shIrradianceMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
+  'spatial-hash-grid': spatialHashGridMeta,
   'split-sum-ibl': splitSumIblMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;

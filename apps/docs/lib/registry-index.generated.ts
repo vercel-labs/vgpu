@@ -29,6 +29,7 @@ export const registryPrimitiveSlugs = [
   'sh-irradiance',
   'simplex-noise',
   'sky-view-lut',
+  'spatial-hash-grid',
   'split-sum-ibl',
   'thin-film-iridescence',
 ] as const;
@@ -69,6 +70,7 @@ export const primitivePageLoaders = {
   'sh-irradiance': () => import('../registry/sh-irradiance/page'),
   'simplex-noise': () => import('../registry/simplex-noise/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
+  'spatial-hash-grid': () => import('../registry/spatial-hash-grid/page'),
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;

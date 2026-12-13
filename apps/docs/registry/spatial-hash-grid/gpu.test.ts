@@ -1,0 +1,46 @@
+import { expect, it } from 'vitest';
+import { compute, frame, init, storage } from 'vgpu/node';
+import { spatialHashNeighbours } from './reference';
+import { createSpatialHashGrid } from './spatial-hash-grid';
+import probe from './tests/probe.wgsl';
+
+it('matches every neighbour exactly once across random and clustered rebuilds', async ctx => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const options = { dimensions: [11,7,5], count: 256, cellSize: 2 } as const;
+    await expect(createSpatialHashGrid(gpu, {...options, cellSize: 0})).rejects.toThrow('cellSize');
+    const grid = await createSpatialHashGrid(gpu, options);
+    const {counts, offsets, indices} = grid;
+    const positions = storage(gpu, 4096, 'read-write');
+    const hits = storage(gpu, 256*256*4, 'read-write');
+    const check = compute(gpu, probe, { set: {positions, offsets, counts, indices, hits} });
+    await check.compile();
+    let seed = 17;
+    for (const span of [24, 2]) {
+      const points = Float32Array.from({length:1024}, () => ((seed = seed*16807%2147483647)/2147483647)*span - 1);
+      points.set([3,4,2,0, -1,2,9,0, 5,4,2,0]);
+      positions.write(points);
+      hits.write(new Uint32Array(256*256));
+      frame(gpu, f => {
+        expect(() => grid.encode(f,counts)).toThrow('positions');
+        grid.encode(f,positions);
+        f.computePass({label:'query'}, pass => pass.dispatch(check,4));
+      });
+      const result = new Uint32Array(await hits.read());
+      const expected = new Uint32Array(result.length);
+      for (let i=0; i<256; i++) for (const j of spatialHashNeighbours(points,i,2)) expected[i*256+j]=1;
+      expect(result.findIndex((v,i) => v !== expected[i])).toBe(-1);
+      const starts = new Uint32Array(await offsets.read());
+      const sizes = new Uint32Array(await counts.read());
+      const ids = new Uint32Array(await indices.read());
+      for (const [key,id] of [[100,0],[319,1]] as const) {
+        expect(ids.slice(starts[key],starts[key]!+sizes[key]!)).toContain(id);
+      }
+    }
+    check.dispose();
+    grid.dispose(); grid.dispose();
+  } finally { gpu.dispose(); }
+});
