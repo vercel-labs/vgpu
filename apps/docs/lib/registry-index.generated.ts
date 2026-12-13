@@ -36,6 +36,7 @@ export const registryPrimitiveSlugs = [
 /** The registry examples, by folder name. */
 export const registryExampleSlugs = [
   'realistic-ocean',
+  'studio-turntable',
 ] as const;
 
 export type PrimitiveSlug = (typeof registryPrimitiveSlugs)[number];
