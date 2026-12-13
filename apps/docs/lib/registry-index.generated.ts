@@ -4,18 +4,29 @@ import type { ExampleComponentLoader } from './example-components';
 
 /** The registry primitives, by folder name. */
 export const registryPrimitiveSlugs = [
+  'blelloch-scan',
+  'charlie-sheen',
   'curl-noise',
   'fft-ocean',
   'gerstner-waves',
+  'ggx-microfacet-brdf',
+  'ggx-vndf-sampling',
   'improved-perlin-noise',
   'jacobian-foam',
+  'ltc-area-lights',
   'microfacet-water',
+  'multiscatter-energy-compensation',
+  'oklab-color',
   'owen-scrambled-sobol',
   'pcg-hash',
   'pyramid-bloom',
+  'ray-primitive-intersections',
   'raymarched-cloud-layer',
+  'sh-irradiance',
   'simplex-noise',
   'sky-view-lut',
+  'split-sum-ibl',
+  'thin-film-iridescence',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -29,16 +40,27 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 
 /** The `page.tsx` of each primitive. A primitive without one fails the `satisfies`. */
 export const primitivePageLoaders = {
+  'blelloch-scan': () => import('../registry/blelloch-scan/page'),
+  'charlie-sheen': () => import('../registry/charlie-sheen/page'),
   'curl-noise': () => import('../registry/curl-noise/page'),
   'fft-ocean': () => import('../registry/fft-ocean/page'),
   'gerstner-waves': () => import('../registry/gerstner-waves/page'),
+  'ggx-microfacet-brdf': () => import('../registry/ggx-microfacet-brdf/page'),
+  'ggx-vndf-sampling': () => import('../registry/ggx-vndf-sampling/page'),
   'improved-perlin-noise': () => import('../registry/improved-perlin-noise/page'),
   'jacobian-foam': () => import('../registry/jacobian-foam/page'),
+  'ltc-area-lights': () => import('../registry/ltc-area-lights/page'),
   'microfacet-water': () => import('../registry/microfacet-water/page'),
+  'multiscatter-energy-compensation': () => import('../registry/multiscatter-energy-compensation/page'),
+  'oklab-color': () => import('../registry/oklab-color/page'),
   'owen-scrambled-sobol': () => import('../registry/owen-scrambled-sobol/page'),
   'pcg-hash': () => import('../registry/pcg-hash/page'),
   'pyramid-bloom': () => import('../registry/pyramid-bloom/page'),
+  'ray-primitive-intersections': () => import('../registry/ray-primitive-intersections/page'),
   'raymarched-cloud-layer': () => import('../registry/raymarched-cloud-layer/page'),
+  'sh-irradiance': () => import('../registry/sh-irradiance/page'),
   'simplex-noise': () => import('../registry/simplex-noise/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
+  'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
+  'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
