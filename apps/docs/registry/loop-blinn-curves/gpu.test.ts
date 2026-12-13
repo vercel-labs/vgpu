@@ -75,6 +75,9 @@ it('fills each class against an 8×8 parametric scan conversion', async (ctx) =>
       const ref = reference([p], size);
       const mae = ref.reduce((s, v, i) => s + Math.abs(f[i * 4] - v), 0) / ref.length;
       console.log({ kind, mae });
+      if (kind === 'line' || kind === 'point') {
+        expect(f.some((x, i) => i % 4 === 0 && x !== 0)).toBe(false);
+      }
       expect.soft(mae, kind).toBeLessThan(0.006);
       fill.dispose();
     }

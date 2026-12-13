@@ -24,6 +24,9 @@ export function createStudyPicture(gpu: Gpu) {
   return {
     encode(frame: Frame, output: Target, time: number) {
       if (mask.size[0] !== output.size[0] || mask.size[1] !== output.size[1]) mask.resize(output.size);
+      // Keep the 16:9 design circular even when the page is portrait.
+      const ratio = (output.size[0] / output.size[1]) * 0.5625;
+      fill.shape.set({ viewport: { scale: [Math.min(1, 1 / ratio), Math.min(1, ratio)] } });
       frame.pass(mask, (pass) => pass.draw(fill.shape));
       ink.set({ study: { size: [...output.size], time, _pad: 0 }, mask });
       frame.pass(output, ink);

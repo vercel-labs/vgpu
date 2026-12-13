@@ -42,5 +42,5 @@ export const meta = {
     copied: [],
   },
   // M5 Max, 2026-12-13: 1280×720 study, median of 100 settled frames after 10 warmups.
-  frameMs: 0.546 as number | null,
+  frameMs: 0.645 as number | null,
 } as const satisfies PrimitiveItemMeta;
