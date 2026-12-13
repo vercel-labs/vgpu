@@ -8,9 +8,11 @@ const HTML_ROUTE_PATHS = new Set([
   "/about",
   "/agents.md",
   "/contact",
+  "/examples/courtyard",
   "/index.md",
   "/llms-full.txt",
   "/llms.txt",
+  "/preview/distance-field-garden",
   "/rss.xml",
   "/sitemap.md",
 ]);
