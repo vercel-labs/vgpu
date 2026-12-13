@@ -1,5 +1,5 @@
 export struct ClipmapGrid { camera: vec2f, size: u32, levels: u32 }
-export struct ClipmapPoint { xz: vec2f, level: u32, blend: f32 }
+export struct ClipmapPoint { xz: vec2f, relative: vec2f, level: u32, blend: f32 }
 
 export fn clipmapBlend(distance: f32, size: u32) -> f32 {
   let n = f32(size);
@@ -38,5 +38,7 @@ export fn clipmapVertex(grid: ClipmapGrid, index: u32) -> ClipmapPoint {
   let p = center + vec2f(cell) + corners[index%6u] - f32(n/2u);
   let d = abs(p-eye);
   let a = select(clipmapBlend(max(d.x,d.y),n),0.0,level+1u==grid.levels);
-  return ClipmapPoint(s * mix(p,2.0*floor(p*0.5),a),level,a);
+  // Subtract before morphing so a small shift is not rounded at world scale.
+  let shift = a * (2.0*floor(p*0.5)-p);
+  return ClipmapPoint(s*(p+shift),s*((p-eye)+shift),level,a);
 }

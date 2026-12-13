@@ -25,7 +25,7 @@ fn altitude(p: vec2f) -> f32 {
 fn vs_main(@builtin(vertex_index) i: u32) -> Vertex {
   let v = clipmapVertex(grid,i);
   let position = vec3f(v.xz.x,altitude(v.xz),v.xz.y);
-  let r = position - vec3f(grid.camera.x,37.0,grid.camera.y);
+  let r = vec3f(v.relative.x,position.y-37.0,v.relative.y);
   let z = -0.94*r.z - 0.34*r.y;
   let y = 0.94*r.y - 0.34*r.z;
   let clip = vec4f(r.x * 1.9 / view.aspect, y*1.9,z-0.5,z);
@@ -39,9 +39,9 @@ fn fs_main(v: Vertex) -> @location(0) vec4f {
   let sun = saturate(dot(n,normalize(vec3f(-0.85,0.42,-0.34))));
   let d = length(v.world.xz-grid.camera);
   let edge = smoothstep(vec3f(0),fwidth(v.bary)*0.76,v.bary);
-  let wire = (1.0-min(min(edge.x,edge.y),edge.z)) * exp(-d*0.009);
+  let wire = (1.0-min(min(edge.x,edge.y),edge.z)) * exp(-d*0.002);
   let palette = 0.52+0.45*cos(vec3f(3.0,1.45,0.9)+v.band*1.23);
   let faces = palette*(0.13+sun*0.8);
   let fog = 1.0-exp(-d*0.0023);
-  return vec4f(mix(faces + wire*0.35,vec3f(0.81,0.66,0.48),fog),1.0);
+  return vec4f(mix(mix(faces,vec3f(0.008,0.024,0.045),wire*0.88),vec3f(0.81,0.66,0.48),fog),1.0);
 }
