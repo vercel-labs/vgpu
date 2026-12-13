@@ -1,3 +1,5 @@
+export struct SpatialHashGridParams { dimensions: vec3u, cellSize: f32 }
+
 export fn spatialHashCell(p: vec3f, d: vec3u, h: f32) -> vec3i {
   return vec3i(clamp(floor(p / h), vec3f(0), vec3f(d - 1u)));
 }
