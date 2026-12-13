@@ -1,0 +1,74 @@
+import {draw, storage, target, type Frame, type Gpu, type StorageBuffer} from 'vgpu';
+import {createBoids} from '../boids/boids';
+import {fish, shark, reefGarden, sequence} from './geometry';
+import water from './passes/water.wgsl';
+import fauna from './passes/fauna.wgsl';
+import garden from './passes/garden.wgsl';
+import dust from './passes/dust.wgsl';
+
+const count=2304;
+export function reefSeed() {
+  const positions=new Float32Array(4*count), velocities=new Float32Array(4*count);
+  const rand=sequence(893);
+  // Rejection sample a curved, tapered shoal with a gap between bodies.
+  const bins = new Map<number,number[]>();
+  for (let i=0;i<count;) {
+    const x=19*(rand()-0.5), z=7*(rand()-0.5), y=4.5*(rand()-0.5);
+    if ((x/10)**2+(y/2.35)**2+(z/3.65)**2>1) continue;
+    const t=x*0.34+z*0.29;
+    const px=15+x, py=6+y+1.25*Math.sin(t)+0.27*z, pz=14+z+2.3*Math.cos(t);
+    const cell=Math.floor(px/0.35)+128*Math.floor(py/0.35)+16384*Math.floor(pz/0.35);
+    let clear=true;
+    for (let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) for(let c=-1;c<=1;c++) {
+      const others=bins.get(cell+a+128*b+16384*c);
+      if (others) for (const j of others) {
+        if (Math.hypot(positions[j]!-px,positions[j+1]!-py,positions[j+2]!-pz)<0.35) clear=false;
+      }
+    }
+    if (!clear) continue;
+    bins.set(cell,[...(bins.get(cell)??[]),4*i]);
+    positions.set([px,py,pz,0],4*i);
+    velocities.set([1.35+rand()*0.25,0.6*Math.cos(t),-1.12*Math.sin(t)],4*i);
+    i++;
+  }
+  return {positions,velocities};
+}
+export interface ReefCamera { yaw:number; distance:number; pitch:number; light:number }
+export const reefCamera:ReefCamera={yaw:0,distance:14,pitch:0.07,light:1};
+export async function createReef(gpu:Gpu,size:readonly [number,number]) {
+  const school=await createBoids(gpu,{...reefSeed(),radius:0.77,dimensions:[39,17,39],maxSpeed:2.15});
+  const scene=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float'});
+  const buffers:StorageBuffer[]=[];
+  function upload(data:Float32Array<ArrayBuffer>) {
+    const buffer=storage(gpu,data.byteLength,'read-write');
+    buffer.write(data); buffers.push(buffer); return buffer;
+  }
+  const rocks=reefGarden();
+  const sea=draw(gpu,{shader:water,vertices:3,depth:false});
+  const coral=draw(gpu,{shader:garden,vertices:rocks.length/8,set:{mesh:upload(rocks)},depth:{compare:'less'}});
+  const plankton=draw(gpu,{shader:dust,vertices:3,instances:2100,depth:{compare:'less'}});
+  const shoal=draw(gpu,{shader:fauna,vertices:fish.length/8,instances:count,set:{mesh:upload(fish)},depth:{compare:'less'}});
+  const hunter=draw(gpu,{shader:fauna,vertices:shark.length/8,set:{mesh:upload(shark)},depth:{compare:'less'}});
+  return {scene,
+    encode(frame:Frame,time:number,dt:number,camera=reefCamera) {
+      const {yaw,distance,pitch,light}=camera;
+      const eye=[15+distance*Math.sin(yaw),5.35+distance*Math.sin(pitch),14+distance*Math.cos(yaw)];
+      const predator:[number,number,number,number]=[15+6*Math.cos(0.21*time+1),4.05+0.42*Math.sin(time*0.7),14+4*Math.sin(0.21*time+1),1.65];
+      school.set({goal:[15+8*Math.sin(time*0.37+1.45),6.2+Math.sin(time*0.48),14+5*Math.cos(time*0.37+1.45)],obstacle:predator});
+      if (dt>0) school.encode(frame,Math.min(dt,0.04));
+      const view={eye,time,predator,size:[...scene.size],light,large:0};
+      sea.set({view});coral.set({view});plankton.set({view});
+      const agents={positions:school.positions,velocities:school.velocities};
+      shoal.set({...agents,view});hunter.set({...agents,view:{...view,large:1}});
+      frame.pass({target:scene,clearDepth:1},pass=>{
+        pass.draw(sea);pass.draw(coral);pass.draw(shoal);pass.draw(hunter);pass.draw(plankton);
+      });
+    },
+    dispose() {
+      for(const item of [sea,coral,shoal,hunter,plankton]) item.dispose();
+      school.dispose();
+      for (const b of buffers) (b as {destroy?:()=>void}).destroy?.();
+      (scene as {destroy?:()=>void}).destroy?.();
+    },
+  };
+}

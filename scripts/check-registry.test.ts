@@ -543,3 +543,10 @@ test("a registry item's dependencies are exactly the packages its installed file
   expect(unused.ok).toBe(false);
   expect(unused.detail).toContain("dependencies lists pngjs, which no installed file imports");
 });
+
+test('live registry examples run from source rather than the gallery pull API', () => {
+  const source = example(exampleReadme({ run: 'Run `pnpm --filter docs dev`, then open `/preview/wave`.' }));
+  expect(checkExampleReadme(source, true).ok).toBe(true);
+  expect(checkExampleReadme(source).ok).toBe(false);
+  expect(checkExampleReadme(example(exampleReadme()), true).ok).toBe(false);
+});

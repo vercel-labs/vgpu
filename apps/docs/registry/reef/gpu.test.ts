@@ -1,0 +1,20 @@
+import {expect,it} from 'vitest';
+import {frame,init} from 'vgpu/node';
+import {createReef} from './reef';
+
+it('renders finite, reproducible radiance and advances the scene',async ctx=>{
+  const gpu=await init({requiredLimits:{maxStorageBuffersInVertexStage:3}}).catch(error=>{if(process.env.VGPU_DOCKER_TEST) throw error;return ctx.skip(String(error));});
+  try {
+    const reef=await createReef(gpu,[192,108]);
+    async function render(t:number) {
+      frame(gpu,f=>reef.encode(f,t,t));
+      const pixels=await reef.scene.color.readFloats({mipLevel:0,region:'all'});
+      expect(pixels.every(Number.isFinite)).toBe(true);
+      return pixels;
+    }
+    const a=await render(0),b=await render(0),c=await render(1/30);
+    expect(a.every((x,i)=>x===b[i])).toBe(true);
+    expect(a.some((x,i)=>x!==c[i])).toBe(true);
+    reef.dispose();
+  } finally {gpu.dispose();}
+});

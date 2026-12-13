@@ -138,7 +138,7 @@ function sectionBody(lines, heading) {
  * others. `## Run` names the pull command and the live page, `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
-export function checkExampleReadme(exampleDir) {
+export function checkExampleReadme(exampleDir, registry = false) {
   const lines = readmeLines(exampleDir);
   if (lines === undefined) return fail("README.md is missing");
   const slug = basename(exampleDir);
@@ -169,7 +169,11 @@ export function checkExampleReadme(exampleDir) {
   }
 
   const run = sectionBody(lines, "## Run").join("\n");
-  if (headings.includes("## Run")) {
+  if (registry) {
+    // Registry previews run from source, not the gallery pull API.
+    if (!run.includes("pnpm --filter docs dev")) problems.push("## Run lacks the docs dev command");
+    if (!run.includes(`/preview/${slug}`)) problems.push(`## Run lacks the live page /preview/${slug}`);
+  } else if (headings.includes("## Run")) {
     if (!run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
@@ -605,7 +609,9 @@ async function main(argv) {
       continue;
     }
     report(item, checkSharedWgsl(itemDir));
-    report(item, checkReadme(itemDir));
+    const liveExample = catalogue.some(entry => entry.folder === `registry/${item}` && entry.kind === "example")
+      && existsSync(join(itemDir, "page.tsx"));
+    report(item, liveExample ? checkExampleReadme(itemDir, true) : checkReadme(itemDir));
     report(item, checkMeta(itemDir));
     report(item, checkThumbnail(itemDir));
     const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
