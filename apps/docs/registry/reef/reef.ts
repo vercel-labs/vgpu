@@ -37,7 +37,7 @@ export function reefSeed() {
 export interface ReefCamera { yaw:number; distance:number; pitch:number; light:number }
 export const reefCamera:ReefCamera={yaw:0,distance:14,pitch:0.07,light:1};
 export async function createReef(gpu:Gpu,size:readonly [number,number]) {
-  const school=await createBoids(gpu,{...reefSeed(),radius:0.77,dimensions:[39,17,39],maxSpeed:2.15});
+  const school=await createBoids(gpu,{...reefSeed(),radius:1.15,dimensions:[27,12,27],maxSpeed:1.8});
   const scene=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float'});
   const buffers:StorageBuffer[]=[];
   function upload(data:Float32Array<ArrayBuffer>) {
