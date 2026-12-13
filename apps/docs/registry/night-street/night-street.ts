@@ -51,6 +51,20 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
     set:{ integrated:fog.integrated, linearClamp:fog.sampler, reflected } });
   const reflection = createDraw(dummy);
   const main = createDraw(mirror);
+  // Resolve validation before recording the first frame: otherwise an invalid
+  // pipeline can silently invalidate every thumbnail submission.
+  try {
+    await Promise.all([reflection.compile(mirror), main.compile(scene)]);
+  } catch (error) {
+    const cause = (error as { cause?: { message?: string } })?.cause;
+    reflection.dispose();
+    main.dispose();
+    mesh.destroy();
+    fog.dispose();
+    sky.dispose();
+    for (const t of [...targets,dummy]) (t as Target & { destroy():void }).destroy();
+    throw new Error(`Night street pipeline: ${cause?.message ?? String(error)}`, { cause:error });
+  }
   const distance = effect(gpu,depthShader,{ set:{ src:scene } });
   const grade = effect(gpu,gradeShader,{ set:{ src:glow } });
   const display = effect(gpu,presentShader);

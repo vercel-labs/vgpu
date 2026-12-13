@@ -9,15 +9,17 @@ struct Lens { size: vec2f, jitter: vec2f, mirror: f32, time: f32 }
 @group(0) @binding(4) var reflected: texture_2d<f32>;
 struct Vertex {
   @builtin(position) pos: vec4f,
-  @location(0) world: vec3f,
-  @location(1) @interpolate(flat) material: u32,
+  @location(0) point: vec4f,
 }
 @vertex fn vs_main(@location(0) point: vec4f) -> Vertex {
   let rel = point.xyz * vec3f(1,lens.mirror,1) - grid.position;
   let z = dot(rel,grid.forward);
   let xy = vec2f(dot(rel,grid.right)/grid.aspect,dot(rel,grid.up))/grid.tanHalfFov;
   let jitter = lens.jitter * vec2f(-2,2) / lens.size;
-  return Vertex(vec4f(xy+jitter*z,z-0.055,z),point.xyz,u32(point.w));
+  // Material is constant per indexed triangle. Clip the asphalt in the mirror
+  // before rasterization rather than discarding inside the material switch.
+  let clip = vec4f(xy+jitter*z,z-0.055,z);
+  return Vertex(select(clip,vec4f(0,0,-1,1),lens.mirror < 0.0 && point.w == 0.0),point);
 }
 fn lamp(p: vec3f, normal: vec3f, view: vec3f, albedo: vec3f, alpha: f32, origin: vec3f, power: vec3f) -> vec3f {
   let ray = origin-p;
@@ -43,8 +45,8 @@ fn contact(p: vec2f) -> f32 {
   return visibility;
 }
 @fragment fn fs_main(input: Vertex) -> @location(0) vec4f {
-  let p = input.world;
-  let id = input.material;
+  let p = input.point.xyz;
+  let id = u32(round(input.point.w));
   let eye = grid.position * vec3f(1,lens.mirror,1);
   let v = normalize(eye-p);
   let face = normalize(cross(dpdy(p),dpdx(p)));
@@ -59,7 +61,6 @@ fn contact(p: vec2f) -> f32 {
   var roughness = 0.59;
   switch id {
     case 0u: {
-      if (lens.mirror < 0.0) { discard; }
       let grit = streetNoise(p.xz*118.0);
       let puddle = smoothstep(0.19,0.72,streetNoise(p.xz*vec2f(1.25,2.2)) + grit*0.21);
       let ripple = streetNoise(p.xz*vec2f(6.0,44.0)+vec2f(0,lens.time*0.35));
