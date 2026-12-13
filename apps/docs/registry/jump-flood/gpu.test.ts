@@ -23,6 +23,10 @@ it('compares both channels to exhaustive nearest centres', async context => {
       struct Params { n: u32 }
       @group(0) @binding(0) var<uniform> params: Params;
       @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
+        if (params.n == 20u) {
+          let ring = abs(length(p.xy - vec2f(15.5,9.5)) - 7.0) < 0.6;
+          return vec4f(select(0.0,1.0,ring));
+        }
         let i = u32(p.x) + 31u * u32(p.y);
         let hash = ((i + params.n) * 2654435761u) ^ (i * 7919u);
         let on = select(hash % 41u == 0u, i == 0u, params.n == 2u);
@@ -34,7 +38,7 @@ it('compares both channels to exhaustive nearest centres', async context => {
       expect(() => flood.resize([0,1])).toThrow(/size/);
       expect(flood.distance).toBe(output);
       let misses = 0, worst = 0, total = 0;
-      for (let n = 0; n < 20; n++) {
+      for (let n = 0; n <= 20; n++) {
         draw.set({params: {n}});
         frame(gpu, f => { f.pass(mask,draw); flood.encode(f,mask); });
         const read = {mipLevel: 0, region: 'all'} as const;
@@ -54,10 +58,17 @@ it('compares both channels to exhaustive nearest centres', async context => {
           total++;
         });
         if (n <= 2) expect(worst).toBe(0);
+        if (n === 19) {
+          console.log({extraPass, misses, total, worst});
+          expect(misses).toBe(extraPass ? 2 : 13);
+          expect(worst).toBeCloseTo(extraPass ? 0.877252 : 2, 4);
+          // Measure the ring separately from the original sparse fixtures.
+          misses = worst = total = 0;
+        }
       }
-      console.log({extraPass, misses,total,worst});
-      expect(misses).toBe(extraPass ? 2 : 13);
-      expect(worst).toBeCloseTo(extraPass ? 0.877252 : 2, 4);
+      console.log({ring:true, extraPass, misses, total, worst});
+      expect(misses / total).toBeLessThan(0.005);
+      expect(worst).toBeLessThan(0.5);
       flood.resize([2,3]);
       expect(flood.distance).not.toBe(output);
       flood.dispose(); flood.dispose();
