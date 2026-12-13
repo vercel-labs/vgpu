@@ -26,10 +26,10 @@ dof.resize(color.size); // after resizing all three targets
 dof.dispose(); // after the last frame has been submitted
 ```
 ## Keep in mind
-- Encode once per frame on three distinct rgba16float targets, before tone mapping.
-- Use opaque linear colour and positive camera-axis depth in metres in red, not device depth.
-- Four passes need about 12 bytes per pixel; lower maxRadius to gather fewer samples.
-- Near blur estimates hidden colour, so thin objects can lose detail.
-- Import `bokehGatherDofCoc` from the WGSL module for a signed radius (negative in front), or use the TypeScript helper with depth and options.
+- Encode once per frame before tone mapping with distinct rgba16float colour and output; depth can also be r16float.
+- Store positive axial metres in red; convert perspective depth with `bokehGatherDofLinearDepth(d,near,far)` (use 1−d for reversed depth). Half precision loses distant detail.
+- Five passes use about 12 bytes per pixel; at 720p on M5 Max the round lens took 0.45 ms sharp, 1.25 ms mixed and 3.01 ms fully far-blurred.
+- Near blur estimates hidden colour; the half-size gather groups four pixels, so small bokeh can shift by about a pixel.
+- Pass `bokehGatherDofScale(options)` as `scale` to WGSL `bokehGatherDofCoc(depth,focus,scale,limit)` for the signed radius (negative near).
 ## Check
 `pnpm exec vitest run apps/docs/registry/bokeh-gather-dof`
