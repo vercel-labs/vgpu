@@ -1,3 +1,16 @@
+// Four explicit loads keep this preview independent of float32 filtering support.
+export fn momentShadowSample(image: texture_2d<f32>, uv: vec2f, mip: i32) -> vec4f {
+  let level = clamp(mip, 0, i32(textureNumLevels(image)) - 1);
+  let size = vec2i(textureDimensions(image, level));
+  let pos = clamp(uv * vec2f(size) - 0.5, vec2f(0), vec2f(size - 1));
+  let lo = clamp(vec2i(floor(pos)), vec2i(0), size - 1);
+  let hi = min(lo + 1, size - 1);
+  let w = fract(pos);
+  let top = mix(textureLoad(image, lo, level), textureLoad(image, vec2i(hi.x, lo.y), level), w.x);
+  let bottom = mix(textureLoad(image, vec2i(lo.x, hi.y), level), textureLoad(image, hi, level), w.x);
+  return mix(top, bottom, w.y);
+}
+
 export fn momentShadowEncode(z: f32) -> vec4f {
   let x = saturate(z);
   let xx = x * x;
