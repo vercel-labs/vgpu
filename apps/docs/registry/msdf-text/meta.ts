@@ -5,12 +5,12 @@ export const meta = {
   kind: 'primitive',
   category: 'text',
   description:
-    'Compare a single distance on the left with three on the right. Lay out a line of type with advances and kerning.',
-  dependencies: [],
+    'Compare a single distance on the left with three on the right. Lay out a line of type with advances and optional kerning when the atlas supplies pairs.',
+  dependencies: ['vgpu'],
   files: {
     wgsl: 'msdf-text.wgsl',
     typescript: 'msdf-text.ts',
-    page: ['page.tsx', 'demo/picture.ts', 'demo/study-view.ts', 'demo/study.wgsl', 'demo-texture.ts'],
+    page: ['page.tsx', 'demo/picture.ts', 'demo/study-view.ts', 'demo/study.wgsl'],
     tests: ['gpu.test.ts', 'reference.ts', 'probe.wgsl'],
   },
   sources: [

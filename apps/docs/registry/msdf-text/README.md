@@ -5,13 +5,18 @@ It follows [Chlumský’s multi-channel distance fields](https://hdl.handle.net/
 
 ## Use
 ```wgsl
-import { msdfCoverage } from "./msdf-text.wgsl";
+import { msdfCoverage, msdfScreenPxRange } from "./msdf-text.wgsl";
 let s = textureSample(atlas, linearSampler, uv);
-let opacity = msdfCoverage(s.rgb, pixelsPerEm * 5.0 / 32.0);
+let span = msdfScreenPxRange(uv, vec2f(textureDimensions(atlas)), settings.distanceRange);
+let opacity = msdfCoverage(s.rgb, span);
 ```
 ```ts
 import data from './atlas.json';
-import { msdfLayout } from './msdf-text';
+import { msdfAtlasTexture } from './atlas-texture';
+import { msdfLayout, msdfMeasure } from './msdf-text';
+const { atlas, linearSampler } = msdfAtlasTexture(gpu, data);
+const settings = { distanceRange: data.atlas.distanceRange };
+const widths = msdfMeasure(data, 'A DANCER', 96);
 const quads = msdfLayout(data, 'A DANCER', 96);
 ```
 ## Options
@@ -19,10 +24,10 @@ const quads = msdfLayout(data, 'A DANCER', 96);
 | --- | --- | --- |
 | size | 16 | Screen pixels per em. |
 ## Keep in mind
-- `atlas.json` contains top-origin metrics and base64 `rgba` bytes for a linear, filtered texture, not sRGB.
+- `atlas.json` contains top-origin metrics and base64 `rgba` bytes for a linear, filtered texture, not sRGB; release it with `atlas.destroy()`.
 - RGB keeps the corners sharp; compare the single distance in alpha on the left of the preview.
-- Positions start at the first baseline and grow downwards; LF starts a line, not a shaping run.
-- The sample covers space through Z (32–90); missing characters throw.
+- Positions start at the first baseline and grow downwards; LF, CR and CRLF start a new line.
+- The sample covers space through Z (32–90); missing characters throw and this sample has no kerning pairs.
 - Geist SemiBold and its outline fixture are under the SIL Open Font License (`OFL.txt`).
 ## Check
 ```sh
