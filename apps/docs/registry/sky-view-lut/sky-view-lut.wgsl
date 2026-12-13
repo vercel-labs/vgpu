@@ -41,8 +41,7 @@ export struct SkyViewLutTransmittanceParams { viewHeight: f32, viewZenithCos: f3
 // Radiance of the sky seen along unit world `direction`, without the sun disc. Below the horizon
 // only the air between the observer and the ground: cover it, or clamp direction.y to 0 first.
 export fn skyViewLutLuminance(sky: SkyViewLut, skyView: texture_2d<f32>, samp: sampler, direction: vec3f) -> vec3f {
-  let origin = vec3f(0.0, sky.observerHeight, 0.0);
-  let hitsGround = skyViewLutRaySphere(origin, direction, sky.groundRadius) >= 0.0;
+  let hitsGround = skyViewLutRaySphereRadial(sky.observerHeight, direction.y, sky.groundRadius) >= 0.0;
   let lightViewCos = skyViewLutHorizontalCos(direction, sky.sunDirection);
   let uv = skyViewLutSkyViewUv(sky, sky.observerHeight, direction.y, lightViewCos, hitsGround);
   return textureSampleLevel(skyView, samp, uv, 0.0).rgb;
@@ -51,8 +50,7 @@ export fn skyViewLutLuminance(sky: SkyViewLut, skyView: texture_2d<f32>, samp: s
 // Radiance of the sun disc along `direction`: sunIlluminance * T / solidAngle inside the disc,
 // smoothed over the outer 10% of its radius, 0 outside and 0 below the horizon. Not clamped.
 export fn skyViewLutSunDisc(sky: SkyViewLut, transmittance: texture_2d<f32>, samp: sampler, direction: vec3f) -> vec3f {
-  let origin = vec3f(0.0, sky.observerHeight, 0.0);
-  if (skyViewLutRaySphere(origin, direction, sky.groundRadius) >= 0.0) { return vec3f(0.0); }
+  if (skyViewLutRaySphereRadial(sky.observerHeight, direction.y, sky.groundRadius) >= 0.0) { return vec3f(0.0); }
   let a = sky.sunAngularRadius;
   let edge = smoothstep(cos(a), cos(0.9 * a), dot(direction, sky.sunDirection));
   // 2 pi (1 - cos a), written as 4 pi sin^2(a / 2): 1 - cos a loses most of its f32 digits.
@@ -136,6 +134,26 @@ export fn skyViewLutHorizontalCos(a: vec3f, b: vec3f) -> f32 {
 export fn skyViewLutRaySphere(origin: vec3f, dir: vec3f, radius: f32) -> f32 {
   let r = length(origin);
   let b = dot(dir, origin);
+  let c = (r - radius) * (r + radius);
+  let delta = b * b - c;
+  if (delta < 0.0) { return -1.0; }
+  let root = sqrt(delta);
+  let q = -(b + select(-root, root, b >= 0.0));
+  if (q == 0.0) { return 0.0; }
+  let sol0 = q;
+  let sol1 = c / q;
+  if (sol0 < 0.0 && sol1 < 0.0) { return -1.0; }
+  if (sol0 < 0.0) { return max(0.0, sol1); }
+  if (sol1 < 0.0) { return max(0.0, sol0); }
+  return max(0.0, min(sol0, sol1));
+}
+
+// The same distance for a ray from a point at radius `r` km on the y axis (the observer), with
+// `cosZenith` = dir.y. `r` is passed instead of taken as length(origin): near the planet's radius,
+// length(vec3f(0, r, 0)) can come back one f32 step (0.49 m) off at about a quarter of heights, which
+// moves a ground hit seen from a few metres up by 15 to 35%.
+export fn skyViewLutRaySphereRadial(r: f32, cosZenith: f32, radius: f32) -> f32 {
+  let b = r * cosZenith;
   let c = (r - radius) * (r + radius);
   let delta = b * b - c;
   if (delta < 0.0) { return -1.0; }
@@ -276,8 +294,13 @@ export fn skyViewLutIntegrate(
   transmittance: texture_2d<f32>, multiScatter: texture_2d<f32>, samp: sampler,
 ) -> SkyViewLutIntegration {
   var result = SkyViewLutIntegration(vec3f(0.0), vec3f(1.0), vec3f(0.0));
-  let tBottom = skyViewLutRaySphere(origin, dir, sky.groundRadius);
-  let tTop = skyViewLutRaySphere(origin, dir, sky.atmosphereRadius);
+  // Every caller passes an origin on the y axis (the observer, or a table's sample height): its radius
+  // is then origin.y exactly, which length(origin) is not always (see skyViewLutRaySphereRadial).
+  let onAxis = origin.x == 0.0 && origin.z == 0.0;
+  let r = select(length(origin), abs(origin.y), onAxis);
+  let cosZenith = select(dot(dir, origin) / r, dir.y * sign(origin.y), onAxis);
+  let tBottom = skyViewLutRaySphereRadial(r, cosZenith, sky.groundRadius);
+  let tTop = skyViewLutRaySphereRadial(r, cosZenith, sky.atmosphereRadius);
   var tMax = 0.0;
   if (tBottom < 0.0) {
     if (tTop < 0.0) { return result; }
