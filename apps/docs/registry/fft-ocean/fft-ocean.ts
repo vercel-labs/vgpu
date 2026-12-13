@@ -163,7 +163,12 @@ const changeListeners = new WeakMap<object, Set<() => void>>();
 export async function createFftOcean(
   gpu: Gpu,
   options: FftOceanOptions & {
-    /** Borrowed 256² vec4f values: h0(k), conjugate(h0(-k)). Write before encode; bypasses Phillips. */
+    /**
+     * Borrowed same-device 256² vec4f buffer; populate before encode to bypass Phillips.
+     * Store xy = h0(k) in metres × 256² and zw = conjugate of the opposite cell’s xy.
+     * A 1 m cosine uses 32768 in one x and the mirror z. Zero row and column 0 (Nyquist).
+     * Only size is validated here; device mismatches surface at binding, imaginary output is discarded.
+     */
     initialSpectrum?: StorageBuffer;
   } = {},
 ): Promise<FftOcean> {
