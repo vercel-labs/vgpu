@@ -30,6 +30,31 @@ it('converts translations, quarter and half turns; rejects non-rigid matrices', 
   expect(() => convert([])).toThrow(/matrix/);
 });
 
+it('recovers arbitrary rigid rotations, including half turns about each principal axis', () => {
+  // Rodrigues' formula gives an independent matrix, including the cases where
+  // any one of x, y, z or w is the largest quaternion component.
+  for (const axis of [[1,0,0],[0,1,0],[0,0,1],[2,-3,4],[-7,2,1]]) {
+    const [x,y,z] = axis.map(a => a / Math.hypot(...axis));
+    for (const angle of [0, 0.42, -1.9, Math.PI-1e-7, Math.PI]) {
+      const c = Math.cos(angle), s = Math.sin(angle), d = 1-c;
+      const matrix = [
+        c+x*x*d, y*x*d+z*s, z*x*d-y*s, 0,
+        x*y*d-z*s, c+y*y*d, z*y*d+x*s, 0,
+        x*z*d+y*s, y*z*d-x*s, c+z*z*d, 0,
+        3, -2, 7, 1,
+      ];
+      const q = [...convert(matrix)];
+      for (let i=0;i<3;i++) {
+        const [point, normal] = reference([q], [1], [0,1,2].map(k=>Number(k===i)));
+        for (let k=0;k<3;k++) {
+          expect(normal[k]).toBeCloseTo(matrix[i*4+k],5);
+          expect(point[k]).toBeCloseTo(matrix[i*4+k]+matrix[12+k],5);
+        }
+      }
+    }
+  }
+});
+
 it('matches Hamilton products for antipodes, translations and normals; integrates ring areas', async (ctx) => {
   const gpu = await init().catch((e) => {
     if (process.env.VGPU_DOCKER_TEST) throw e;
