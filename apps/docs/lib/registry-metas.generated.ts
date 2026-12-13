@@ -30,6 +30,7 @@ import { meta as sdfOperatorsMeta } from '../registry/sdf-operators/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
+import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 
@@ -61,6 +62,7 @@ export const registryPrimitiveMetas = {
   'sh-irradiance': shIrradianceMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
+  'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
