@@ -19,33 +19,33 @@ it('matches the double field, blends, transforms and normals', async (context) =
     for (let i = 0; i < 256; i++) {
       const a = (i - 128) / 64,
         b = a / 2 + 0.25,
-        p: s.SdfPoint = [a, b, a * a - 0.5],
-        h: s.SdfPoint = [1, 0.75, 1.5];
+        p: s.SdfOperatorsPoint = [a, b, a * a - 0.5],
+        h: s.SdfOperatorsPoint = [1, 0.75, 1.5];
       const rows = [
         [
-          s.sdfSphere(p, 1),
-          s.sdfBox(p, h),
-          s.sdfRoundedBox(p, h, 0.25),
-          s.sdfCapsule(p, [-1, -0.75, -1.5], h, 0.5),
+          s.sdfOperatorsSphere(p, 1),
+          s.sdfOperatorsBox(p, h),
+          s.sdfOperatorsRoundedBox(p, h, 0.25),
+          s.sdfOperatorsCapsule(p, [-1, -0.75, -1.5], h, 0.5),
         ],
         [
-          s.sdfTorus(p, 1, 0.5),
-          s.sdfCone(p, 1, 2),
-          s.sdfPlane(p, [0, 1, 0], 0.25),
-          s.sdfCapsule(p, h, h, 0.25),
+          s.sdfOperatorsTorus(p, 1, 0.5),
+          s.sdfOperatorsCone(p, 1, 2),
+          s.sdfOperatorsPlane(p, [0, 1, 0], 0.25),
+          s.sdfOperatorsCapsule(p, h, h, 0.25),
         ],
-        [s.sdfUnion(a, b), s.sdfIntersection(a, b), s.sdfSubtract(a, b), s.sdfSmoothUnion(a, b, 0)],
+        [s.sdfOperatorsUnion(a, b), s.sdfOperatorsIntersection(a, b), s.sdfOperatorsSubtract(a, b), s.sdfOperatorsSmoothUnion(a, b, 0)],
         [
-          s.sdfSmoothUnion(a, b, 0.5),
-          s.sdfSmoothIntersection(a, b, 0.5),
-          s.sdfSmoothSubtract(a, b, 0.5),
-          s.sdfTwistBound(-2, 3),
+          s.sdfOperatorsSmoothUnion(a, b, 0.5),
+          s.sdfOperatorsSmoothIntersection(a, b, 0.5),
+          s.sdfOperatorsSmoothSubtract(a, b, 0.5),
+          s.sdfOperatorsTwistBound(-2, 3),
         ],
-        s.sdfTwist(p, -2),
-        s.sdfRepeat(p, h),
-        s.sdfMirror(p),
-        s.sdfNormal(p, h),
-        s.sdfNormalTetra([...p, 1]),
+        s.sdfOperatorsTwist(p, -2),
+        s.sdfOperatorsRepeat(p, h),
+        s.sdfOperatorsMirror(p),
+        s.sdfOperatorsNormal(p, h),
+        s.sdfOperatorsNormalTetra([...p, 1]),
       ];
       rows.forEach((row, j) =>
         row.forEach((v, k) => {
