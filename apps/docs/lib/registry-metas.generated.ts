@@ -26,6 +26,7 @@ import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mapping/meta';
+import { meta as motionBlurReconstructionMeta } from '../registry/motion-blur-reconstruction/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
@@ -69,6 +70,7 @@ export const registryPrimitiveMetas = {
   'ltc-area-lights': ltcAreaLightsMeta,
   'microfacet-water': microfacetWaterMeta,
   'moment-shadow-mapping': momentShadowMappingMeta,
+  'motion-blur-reconstruction': motionBlurReconstructionMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
