@@ -28,11 +28,14 @@ fn relief(p: vec2f) -> f32 { return tilingSample(gaussian, inverse, repeated, p)
   let l = normalize(vec3f(0.39,0.32,-0.86));
   let geo = normalize(cross(dpdy(p), dpdx(p)));
   var n = normalize(mix(v.n, geo, 0.38));
-  // A fixed oblique projection: changing the view or interpolated normal cannot swim the grain.
-  let axis = normalize(vec3f(1,0.14,0.26));
-  let b = normalize(cross(n, axis));
-  let t = cross(b,n);
-  let uv = vec2f(dot(p,axis),dot(p,vec3f(0.26,0.72,-1.0))) * 0.82;
+  // Choose the most nearly face-on of three fixed projections per triangle.
+  let face = abs(geo);
+  let side = max(face.x,face.z) > face.y;
+  let axis = select(vec3f(1,0,0),vec3f(0,0,1),side && face.x > face.z);
+  let crossAxis = select(vec3f(0,0,1),vec3f(0,1,0),side);
+  let t = normalize(axis - n * dot(axis,n));
+  let b = normalize(crossAxis - n * dot(crossAxis,n));
+  let uv = vec2f(dot(p,axis),dot(p,crossAxis)) * 1.22;
   let near = 1.0 - smoothstep(8.0, 30.0, dist);
   var h = 0.5;
   var shade = 1.0;
@@ -46,7 +49,7 @@ fn relief(p: vec2f) -> f32 { return tilingSample(gaussian, inverse, repeated, p)
     while (!shadow.done) { shadow = parallaxSelfShadowStep(shadow, relief(hit + shadow.offset)); }
     shade = parallaxSelfShadow(shadow);
     let e = vec2f(1.0 / 128.0, 0);
-    n = normalize(n + 0.93 * near * ((h - relief(hit + e)) * t + (h - relief(hit + e.yx)) * b));
+    n = normalize(n + 1.48 * near * ((h - relief(hit + e)) * t + (h - relief(hit + e.yx)) * b));
   }
   let band = simplexNoise2(vec2f(p.x * 0.3 + p.z, 2.4 * p.y + 0.5 * p.x), 11u);
   let wet = 1.0 - smoothstep(1.3, 4.1, p.y + 0.46 * band);
@@ -55,7 +58,7 @@ fn relief(p: vec2f) -> f32 { return tilingSample(gaussian, inverse, repeated, p)
   let spec = ggxSpecular(n, view, l, mix(0.42, 0.17, wet), vec3f(0.04));
   let reflected = reflect(-view,n);
   let film = pow(1.0 - saturate(dot(view,n)), 4.0) * smoothstep(-0.15,0.65,reflected.y);
-  let stone = albedo * (0.74 + 0.43 * band + 1.6 * (h - 0.5) * near) * ambient;
-  let color = v.ao * v.ao * (stone + vec3f(0.24,0.34,0.42) * wet * film + spec * shade * 0.55);
+  let stone = albedo * (0.84 + 0.49 * band + 2.0 * (h - 0.5) * near) * ambient;
+  let color = (0.17 + 0.83 * v.ao) * (stone + vec3f(0.24,0.34,0.42) * wet * film + spec * shade * 0.55);
   return vec4f(coastMist(color, dist), 1);
 }

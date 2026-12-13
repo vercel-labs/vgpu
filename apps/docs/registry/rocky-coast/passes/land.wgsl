@@ -35,12 +35,13 @@ fn heightAt(point: vec2f) -> f32 {
   let folds = abs(simplexNoise2(q * vec2f(0.46, 0.26), 37u));
   let cracks = abs(simplexNoise2(q * vec2f(1.3, 1.7), 17u));
   let grain = simplexNoise2(q * 4.5, 19u);
-  let joint = abs(fract(q.x * 0.74 + q.y * 0.31 + 0.13 * cracks) - 0.5);
-  let split = abs(fract(q.y * 1.1 + 0.14 * folds) - 0.5);
+  let shear = simplexNoise2(q * 0.34, 651u);
+  let joint = abs(fract(q.x * 0.74 + q.y * 0.31 + 0.13 * cracks + 0.42 * shear) - 0.5);
+  let split = abs(fract(q.y * 0.72 + 0.12 * folds + 0.36 * shear) - 0.5);
   let cut = min(joint, split);
-  let fault = q.y * 0.83 - q.x * 0.39 + 0.18 * folds;
+  let fault = q.y * 0.61 - q.x * 0.39 + 0.18 * folds - 0.35 * shear;
   let step = fract(fault);
-  let block = 0.6 * (step - smoothstep(0.86, 1.0, step) - 0.43) + 0.15 * joint - 0.32 * exp(-31.0 * cut);
+  let block = (0.43 + 0.25 * shear) * (step - smoothstep(0.86, 1.0, step) - 0.43) + 0.15 * joint - 0.22 * exp(-31.0 * cut);
   return max(-5.0, h + block + scale * (0.16 * folds - 0.15 * exp(-10.0 * folds) - 0.13) + 0.042 * cracks + 0.017 * grain);
 }
 

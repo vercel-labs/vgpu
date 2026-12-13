@@ -8,6 +8,7 @@ describe('sky-view-lut in the catalogue', () => {
       { kind: 'example', slug: 'after-rain' },
       { kind: 'example', slug: 'courtyard' },
       { kind: 'example', slug: 'realistic-ocean' },
+      { kind: 'example', slug: 'rocky-coast' },
       { kind: 'example', slug: 'wind-meadow' },
       { kind: 'primitive', slug: 'adaptive-cloud-layer' },
       { kind: 'primitive', slug: 'aerial-perspective-volume' },
