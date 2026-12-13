@@ -32,6 +32,7 @@ import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
+import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 
 /** The `meta` of each registry primitive. */
@@ -64,6 +65,7 @@ export const registryPrimitiveMetas = {
   'sky-view-lut': skyViewLutMeta,
   'spatial-hash-grid': spatialHashGridMeta,
   'split-sum-ibl': splitSumIblMeta,
+  'stable-fluids': stableFluidsMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 

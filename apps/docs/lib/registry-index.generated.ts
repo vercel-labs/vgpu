@@ -32,6 +32,7 @@ export const registryPrimitiveSlugs = [
   'sky-view-lut',
   'spatial-hash-grid',
   'split-sum-ibl',
+  'stable-fluids',
   'thin-film-iridescence',
 ] as const;
 
@@ -74,5 +75,6 @@ export const primitivePageLoaders = {
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
   'spatial-hash-grid': () => import('../registry/spatial-hash-grid/page'),
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
+  'stable-fluids': () => import('../registry/stable-fluids/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
