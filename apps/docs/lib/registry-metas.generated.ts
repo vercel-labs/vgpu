@@ -20,6 +20,7 @@ import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
+import { meta as lumaEdgeAaMeta } from '../registry/luma-edge-aa/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
@@ -54,6 +55,7 @@ export const registryPrimitiveMetas = {
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
+  'luma-edge-aa': lumaEdgeAaMeta,
   'microfacet-water': microfacetWaterMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
