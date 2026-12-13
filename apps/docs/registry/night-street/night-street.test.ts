@@ -25,11 +25,26 @@ it('draws the reflection, street, depth, lens, bloom, grade and selected output'
         }) as Frame['pass'];
         scene.encode(f,output,0,{ ...initial, mode });
       });
+      if (mode === 'None') {
+        expect(passes.indexOf(scene.lamps[0]!)).toBeLessThan(passes.indexOf(scene.images[0]!));
+        expect(passes).toContain(scene.lamps[1]);
+      } else expect(passes).not.toContain(scene.lamps[0]);
       const images = passes.filter(t => scene.images.includes(t));
       scene.images.forEach((t,i) => expect(images[i]).toBe(t));
       expect(passes.at(-1)).toBe(output);
       expect(passes.length - 1 - passes.indexOf(scene.images.at(-1)!)).toBe(count);
     }
+    const order: Target[] = [];
+    frame(gpu,f => {
+      const pass = f.pass.bind(f);
+      f.pass = ((input: Target | { target: Target }, body: Parameters<Frame['pass']>[1]) => {
+        order.push('target' in input && !('color' in input) ? input.target : input as Target);
+        pass(input as Target,body);
+      }) as Frame['pass'];
+      scene.encode(f,output,0,{ ...initial,half:true,mode:'Morphological' });
+    });
+    expect(order.slice(-5).map(t => t.size)).toEqual([[64,36],[64,36],[64,36],[128,72],[128,72]]);
+    expect(order.at(-1)).toBe(output);
     scene.dispose();
   } finally { gpu.dispose(); }
 });

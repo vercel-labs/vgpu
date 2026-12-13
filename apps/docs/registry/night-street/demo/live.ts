@@ -26,6 +26,7 @@ export function mountStreet(canvas: HTMLCanvasElement) {
     Object.assign(gui.domElement.style,{ position:'absolute',top:'12px',right:'12px' });
     gui.add(state,'mode',[...modes]).name('Anti-aliasing').listen();
     gui.add(state,'half').name('Half resolution');
+    gui.add(state,'shadows').name('Soft shadows');
     gui.add(state,'slide',-1.8,1.8,0.01).name('Sidestep');
     gui.add(state,'zoom',0.8,2.4,0.01).name('Zoom');
     gui.add(state,'yaw',-0.55,0.55,0.001).name('Yaw').listen();

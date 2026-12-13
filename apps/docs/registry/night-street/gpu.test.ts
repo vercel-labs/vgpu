@@ -26,6 +26,18 @@ it('renders finite repeatable images at both scales across mode switches', async
         expect(a.at(-1)!.some((x,i) => i%4 === 0 && x > 0.55)).toBe(true);
       }
     }
+    for (const lamp of scene.lamps) {
+      const values = await lamp.color.readFloats({ mipLevel:0,region:'all' });
+      expect(values.every(Number.isFinite)).toBe(true);
+      expect(values.some((z,i) => i%4 === 0 && z > 0.5 && z < 6)).toBe(true);
+    }
+    async function lit(shadows: boolean) {
+      frame(gpu,f => scene.encode(f,output,0,{ ...initial,mode:'None',shadows }));
+      return scene.images[1]!.color.readFloats({ mipLevel:0,region:'all' });
+    }
+    const off = await lit(false);
+    const on = await lit(true);
+    expect(on.some((v,i) => i%4 !== 3 && off[i]!-v > 0.005)).toBe(true);
     scene.dispose();
   } finally { gpu.dispose(); }
 });

@@ -1,4 +1,4 @@
-import { draw, effect, geometry, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import { draw, sampler, effect, geometry, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { createSkyViewLut } from '../sky-view-lut/sky-view-lut';
 import { createFroxelVolumetricFog, froxelVolumetricFogUniform } from '../froxel-volumetric-fog/froxel-volumetric-fog';
 import { createBokehGatherDof } from '../bokeh-gather-dof/bokeh-gather-dof';
@@ -8,13 +8,15 @@ import { createSubpixelMorphologicalAa } from '../subpixel-morphological-aa/subp
 import { createTemporalReprojectionAa, temporalReprojectionAaJitter } from '../temporal-reprojection-aa/temporal-reprojection-aa';
 import { createEdgeAdaptiveUpscale } from '../edge-adaptive-upscale/edge-adaptive-upscale';
 import { streetGeometry } from './geometry';
+import { pcssUniform } from '../pcss-shadows/pcss';
+import lampShader from './passes/lamp.wgsl';
 import street from './passes/street.wgsl';
 import depthShader from './passes/depth.wgsl';
 import gradeShader from './passes/grade.wgsl';
 import presentShader from './passes/display.wgsl';
 
 export const modes = ['None','Luma','Morphological','Temporal'] as const;
-export const initial = { mode: 'Temporal' as typeof modes[number], half:false, yaw:0.037, pitch:-0.005, slide:-0.84, zoom:1 };
+export const initial = { mode: 'Temporal' as typeof modes[number], half:false, shadows:true, yaw:0.037, pitch:-0.005, slide:-0.84, zoom:1 };
 type Size = readonly [number,number];
 function camera([w,h]: Size, state: typeof initial) {
   const aspect = w/h;
@@ -47,22 +49,29 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
   const images = [mirror,scene,depth,focus,glow,graded];
   const targets = [...images,motion,resolved];
   const dummy = target(gpu,{ size:[1,1],format:'rgba16float' });
+  const shadow = pcssUniform({ width:7.5,near:0.9,lightRadius:0.083,bias:0.014 });
+  const nearestDepth = sampler(gpu,{ minFilter:'nearest',magFilter:'nearest',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge' });
+  const lamps = [0,1].map(() => target(gpu,{ size:[512,512],format:'rgba16float',depth:true }));
+  const casters = lamps.map((_,index) => draw(gpu,{ geometry:mesh,shader:lampShader,
+    set:{ light:{ index,width:shadow.width,near:shadow.near } } }));
+  let baked = false;
   const createDraw = (reflected: Target) => draw(gpu,{ geometry:mesh, shader:street,
-    set:{ integrated:fog.integrated, linearClamp:fog.sampler, reflected } });
+    set:{ integrated:fog.integrated, linearClamp:fog.sampler, reflected, shadow, nearestDepth, warmMap:lamps[0]!,coolMap:lamps[1]! } });
   const reflection = createDraw(dummy);
   const main = createDraw(mirror);
   // Resolve validation before recording the first frame: otherwise an invalid
   // pipeline can silently invalidate every thumbnail submission.
   try {
-    await Promise.all([reflection.compile(mirror), main.compile(scene)]);
+    await Promise.all([reflection.compile(mirror), main.compile(scene), ...casters.map((pass,i) => pass.compile(lamps[i]!))]);
   } catch (error) {
     const cause = (error as { cause?: { message?: string } })?.cause;
+    for (const pass of casters) pass.dispose();
     reflection.dispose();
     main.dispose();
     mesh.destroy();
     fog.dispose();
     sky.dispose();
-    for (const t of [...targets,dummy]) (t as Target & { destroy():void }).destroy();
+    for (const t of [...targets,...lamps,dummy]) (t as Target & { destroy():void }).destroy();
     throw new Error(`Night street pipeline: ${cause?.message ?? String(error)}`, { cause:error });
   }
   const distance = effect(gpu,depthShader,{ set:{ src:scene } });
@@ -81,12 +90,12 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
     index = 0;
   };
   return {
-    images, reset,
+    images, lamps, reset,
     encode(f: Frame,output: Target | Surface,time: number,state = initial) {
       const [w,h] = output.size;
       const renderSize: Size = state.half ? [Math.ceil(w/2),Math.ceil(h/2)] : [w,h];
       if (Math.min(...renderSize) < 4) return;
-      const key = [w,h,state.half,state.mode,state.yaw,state.pitch,state.slide,state.zoom].join(':');
+      const key = [w,h,state.half,state.shadows,state.mode,state.yaw,state.pitch,state.slide,state.zoom].join(':');
       if (previous !== key) reset();
       previous = key;
       if (scene.size[0] !== renderSize[0] || scene.size[1] !== renderSize[1]) {
@@ -99,7 +108,12 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
       sky.encode(f);
       fog.encode(f);
       const grid = froxelVolumetricFogUniform(fog);
-      const optics = { size:renderSize, jitter, time };
+      // The lamp and caster transforms do not move when the viewer moves.
+      if (!baked) {
+        lamps.forEach((map,i) => f.pass({ target:map,clear:[12,0,0,1] },casters[i]!));
+        baked = true;
+      }
+      const optics = { size:renderSize, jitter, time, shadows:Number(state.shadows) };
       reflection.set({ grid,lens:{ ...optics,mirror:-1 } });
       main.set({ grid,lens:{ ...optics,mirror:1 } });
       const clear = [0.014,0.05,0.11,60] as const;
@@ -130,9 +144,9 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
       }
     },
     dispose() {
-      for (const pass of [upscale,temporal,morph,luma,bloom,lens,display,grade,distance,main,reflection,fog,sky]) pass.dispose();
+      for (const pass of [...casters,upscale,temporal,morph,luma,bloom,lens,display,grade,distance,main,reflection,fog,sky]) pass.dispose();
       mesh.destroy();
-      for (const t of [...targets,dummy]) (t as Target & { destroy():void }).destroy();
+      for (const t of [...targets,...lamps,dummy]) (t as Target & { destroy():void }).destroy();
     },
   };
 }

@@ -1,12 +1,17 @@
 import { ggxSpecular, ggxAlphaFromRoughness } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { FroxelVolumetricFogGrid, froxelVolumetricFogSample, froxelVolumetricFogApply } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
-import { streetNoise } from "../night-street.wgsl";
-struct Lens { size: vec2f, jitter: vec2f, mirror: f32, time: f32 }
+import { PcssOptions, pcssShadow, pcssBias } from "../../pcss-shadows/pcss.wgsl";
+import { streetLampOrigin, streetLampSpace, streetNoise } from "../night-street.wgsl";
+struct Lens { size: vec2f, jitter: vec2f, mirror: f32, time: f32, shadows: u32 }
 @group(0) @binding(0) var<uniform> grid: FroxelVolumetricFogGrid;
 @group(0) @binding(1) var<uniform> lens: Lens;
 @group(0) @binding(2) var integrated: texture_3d<f32>;
 @group(0) @binding(3) var linearClamp: sampler;
 @group(0) @binding(4) var reflected: texture_2d<f32>;
+@group(0) @binding(5) var warmMap: texture_2d<f32>;
+@group(0) @binding(6) var coolMap: texture_2d<f32>;
+@group(0) @binding(7) var nearestDepth: sampler;
+@group(0) @binding(8) var<uniform> shadow: PcssOptions;
 struct Vertex {
   @builtin(position) pos: vec4f,
   @location(0) point: vec4f,
@@ -27,22 +32,14 @@ fn lamp(p: vec3f, normal: vec3f, view: vec3f, albedo: vec3f, alpha: f32, origin:
   let spec = ggxSpecular(normal,view,light,alpha,vec3f(0.036));
   return (albedo*0.318+min(spec,vec3f(3.2))) * saturate(dot(normal,light)) * power / (1.0+dot(ray,ray));
 }
-// Elliptical contact footprints under the fixed props, not a shadow map.
-fn footprint(p: vec2f, centre: vec2f, extent: vec2f) -> f32 {
-  let q = (p-centre)/extent;
-  return exp(-dot(q,q));
-}
-fn contact(p: vec2f) -> f32 {
-  let edge = max(abs(p-vec2f(-2.52,-8.95))-vec2f(1.82,1.17),vec2f(0));
-  var visibility = 1.0-0.89*exp(-length(edge)*4.2);
-  for (var i = -1; i <= 1; i++) {
-    let stool = vec2f(-2.52+f32(i),-7);
-    visibility *= 1.0-0.89*footprint(p,stool,vec2f(0.39,0.54));
-    visibility *= 1.0-0.45*footprint(p,stool+vec2f(0,0.38),vec2f(0.32,0.36));
-  }
-  visibility *= 1.0-0.72*footprint(p,vec2f(1.58,-6.847),vec2f(0.45,0.19));
-  visibility *= 1.0-0.72*footprint(p,vec2f(2.74,-6.453),vec2f(0.45,0.19));
-  return visibility;
+fn visibility(map: texture_2d<f32>, point: vec3f, index: u32) -> f32 {
+  let q = streetLampSpace(point,index);
+  let uv = q.xy * vec2f(1,-1) / shadow.width + 0.5;
+  if (lens.shadows == 0u || q.z <= shadow.near || q.z >= 12.0) { return 1.0; }
+  var settings = shadow;
+  settings.bias = pcssBias(q.z,0.0,0.0,shadow.bias,10u);
+  let edge = max(abs(uv.x-0.5),abs(uv.y-0.5));
+  return mix(pcssShadow(map,nearestDepth,uv,q.z,settings),1.0,smoothstep(0.41,0.5,edge));
 }
 @fragment fn fs_main(input: Vertex) -> @location(0) vec4f {
   let p = input.point.xyz;
@@ -98,13 +95,15 @@ fn contact(p: vec2f) -> f32 {
   paint *= 0.64 + 0.52*dirt;
   let alpha = ggxAlphaFromRoughness(roughness);
   var rgb = paint*vec3f(0.035,0.078,0.14) + emission;
-  rgb += lamp(p,n,v,paint,alpha,vec3f(-2.5,2.49,-7.2),hot*25.0);
+  let receiver = p + n*0.012;
+  let warm = visibility(warmMap,receiver,0u);
+  let blue = visibility(coolMap,receiver,1u);
+  rgb += lamp(p,n,v,paint,alpha,streetLampOrigin(0u),hot*25.0)*warm;
   rgb += lamp(p,n,v,paint,alpha,vec3f(-2.52,3.82,-7.1),vec3f(6.0,0.37,0.14));
-  rgb += lamp(p,n,v,paint,alpha,vec3f(2.69,4.46,-5.2),cool*21.0);
+  rgb += lamp(p,n,v,paint,alpha,streetLampOrigin(1u),cool*21.0)*blue;
   rgb += lamp(p,n,v,paint,alpha,vec3f(-2.69,4.46,-10.2),hot*14.0);
   rgb += lamp(p,n,v,paint,alpha,vec3f(2.69,4.46,-15.2),cool*36.0);
   if (id == 0u) {
-    rgb *= contact(p.xz);
     rgb *= 0.57+0.64*streetNoise(p.xz*vec2f(83,260));
   }
   // Short-range practical lights from the hanging lanterns and street lamps.
