@@ -33,9 +33,10 @@ export function mountCity(canvas: HTMLCanvasElement) {
       return;
     }
     scene = city;
+    const measuring = new URLSearchParams(location.search).has('measure');
     const state = {
       ...initial,
-      play: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+      play: !measuring && !matchMedia('(prefers-reduced-motion: reduce)').matches,
       fast: false,
       drawn: '…',
     };
@@ -92,8 +93,7 @@ export function mountCity(canvas: HTMLCanvasElement) {
       },
       { signal }
     );
-    if (new URLSearchParams(location.search).has('measure')) {
-      state.play = false;
+    if (measuring) {
       for (const culling of [true, false]) {
         const times = [];
         for (let i = -10; i < 60; i++) {
