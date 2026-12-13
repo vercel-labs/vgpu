@@ -19,6 +19,7 @@ import { meta as distanceFieldGardenMeta } from '../registry/distance-field-gard
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
+import { meta as filteredStripeMaskMeta } from '../registry/filtered-stripe-mask/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
@@ -72,6 +73,7 @@ export const registryPrimitiveMetas = {
   'dual-quaternion-skinning': dualQuaternionSkinningMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
+  'filtered-stripe-mask': filteredStripeMaskMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
