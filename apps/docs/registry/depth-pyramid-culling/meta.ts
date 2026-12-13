@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'utility',
   description:
-    'Discard hidden screen rectangles and keep a packed list of surviving indices. Bright tiles survive; indigo tiles are hidden.',
+    'Discard hidden screen rectangles and keep a packed list of surviving indices. Crossed boxes behind the grey wall disappear from the right-hand draw; mint outlines survive.',
   dependencies: ['vgpu'],
   uses: ['blelloch-scan'],
   files: {
@@ -13,7 +13,7 @@ export const meta = {
     typescript: 'depth-pyramid-culling.ts',
     passes: ['passes/copy.wgsl', 'passes/reduce.wgsl', 'passes/cull.wgsl', 'passes/scatter.wgsl'],
     page: ['page.tsx', 'demo/picture.ts', 'demo/wall.wgsl', 'demo/screen.wgsl'],
-    tests: ['gpu.test.ts', 'fixture.wgsl'],
+    tests: ['gpu.test.ts', 'fixture.wgsl', 'projection.wgsl'],
   },
   sources: [
     {
