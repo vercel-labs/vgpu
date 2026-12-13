@@ -4,5 +4,6 @@ import { ClipmapGrid, clipmapVertex } from "./clipmap.wgsl";
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) id: vec3u) {
   let v = clipmapVertex(grid,id.x);
-  points[id.x] = vec4f(v.xz,f32(v.level),v.blend);
+  points[2u*id.x+1u] = vec4f(v.relative,0,0);
+  points[2u*id.x] = vec4f(v.xz,f32(v.level),v.blend);
 }

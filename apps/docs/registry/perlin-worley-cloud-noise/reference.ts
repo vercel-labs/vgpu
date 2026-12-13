@@ -23,30 +23,39 @@ function wrap(p: V): V {
   }
   return [p[0]-Math.floor(p[0]), p[1]-Math.floor(p[1]), p[2]-Math.floor(p[2])];
 }
-function billows(p: V, k: number) {
+function frequency(k: number) {
+  if (!Number.isInteger(k) || k<1 || k>1024) throw new RangeError('period must be an integer in [1,1024]');
+}
+export function perlinWorleyBandCpu(point: V, k: number) {
+  frequency(k);
+  const p = wrap(point);
   return clamp(1 - cellularNoise3TiledCpu([p[0]*k,p[1]*k,p[2]*k], [k,k,k]).f1);
 }
 export function perlinWorleyDetailCpu(point: V): V {
   const p = wrap(point);
-  return [billows(p,4), billows(p,8), billows(p,16)];
+  return [perlinWorleyBandCpu(p,4), perlinWorleyBandCpu(p,8), perlinWorleyBandCpu(p,16)];
 }
-export function perlinWorley3Cpu(point: V): readonly [number, number, number, number] {
+export function perlinWorleyGradientCpu(point: V, period: number) {
+  frequency(period);
   const p = wrap(point);
   // Sum the tensor product basis, with periodic gradient keys but unwrapped offsets.
   let value = 0;
   for (let i = 0; i < 8; i++) {
-    const c = p.map((x,j) => Math.floor(x*4) + ((i >> j) & 1));
-    const key = perlinLatticeHashCpu([c[0]!%4,c[1]!%4,c[2]!%4]);
+    const c = p.map((x,j) => Math.floor(x*period) + ((i >> j) & 1));
+    const key = perlinLatticeHashCpu([c[0]!%period,c[1]!%period,c[2]!%period]);
     const g = PERLIN_GRADIENTS[key & 15]!;
     let weight = 1, dot = 0;
     for (let j = 0; j < 3; j++) {
-      const delta = p[j]! * 4 - c[j]!;
+      const delta = p[j]! * period - c[j]!;
       const t = 1 - Math.abs(delta);
       weight *= 6*t**5 - 15*t**4 + 10*t**3;
       dot += g[j]! * delta;
     }
     value += weight * dot;
   }
-  const w: V = [billows(p,8), billows(p,16), billows(p,32)];
-  return [perlinWorleyDilateCpu(clamp(0.5 + value/2), w), ...w];
+  return clamp(0.5 + value/2);
+}
+export function perlinWorley3Cpu(p: V): readonly [number, number, number, number] {
+  const w: V = [perlinWorleyBandCpu(p,8), perlinWorleyBandCpu(p,16), perlinWorleyBandCpu(p,32)];
+  return [perlinWorleyDilateCpu(perlinWorleyGradientCpu(p,4), w), ...w];
 }

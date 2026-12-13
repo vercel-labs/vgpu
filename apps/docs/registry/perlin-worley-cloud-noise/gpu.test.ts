@@ -1,7 +1,7 @@
 import { compute, frame, init, storage } from 'vgpu/node';
 import { expect, it } from 'vitest';
 import { createCloudNoise } from './cloud';
-import { perlinWorley3Cpu, perlinWorleyDetailCpu, perlinWorleyErodeCpu } from './reference';
+import { perlinWorley3Cpu, perlinWorleyDetailCpu, perlinWorleyErodeCpu, perlinWorleyDilateCpu, perlinWorleyGradientCpu, perlinWorleyBandCpu } from './reference';
 import probe from './probe.wgsl';
 
 it('checks periodicity, erosion and the two packed volumes against the reference', async ctx => {
@@ -10,15 +10,30 @@ it('checks periodicity, erosion and the two packed volumes against the reference
     return ctx.skip(String(error));
   });
   const noise = await createCloudNoise(gpu);
-  const errors = storage(gpu, 64 * 16, 'read-write');
+  const errors = storage(gpu, 64 * 32, 'read-write');
   const check = compute(gpu, probe, { set: { errors } });
   try {
     check.dispatch(1);
     const values = new Float32Array(await errors.read());
-    values.forEach((v,i) => {
-      if (i % 4 === 3) expect(v).toBeCloseTo(perlinWorleyErodeCpu(0.5,[0.5,0.5,0.5]), 6);
-      else expect(v).toBe(0);
-    });
+    let seam = 0;
+    for (let i=0;i<64;i++) {
+      const w = [(i+1)/64, ((i*7+3)%64)/64, ((i*13+5)%64)/64] as const;
+      const d = (i*19%64)/64;
+      const expected = [perlinWorleyErodeCpu(d,w), perlinWorleyDilateCpu(d,w),
+        perlinWorleyGradientCpu(w,6), perlinWorleyBandCpu(w,12)];
+      expected.forEach((v,k) => expect(values[8*i+k]).toBeCloseTo(v,5));
+      for (let k=4;k<8;k++) seam = Math.max(seam,values[8*i+k]!);
+    }
+    console.log('proof: max seam delta',seam);
+    expect(seam).toBeLessThan(0.00007);
+    await expect(createCloudNoise(gpu,{detailSize:17})).rejects.toThrow(/detailSize/);
+    await expect(createCloudNoise(gpu,{baseSize:0})).rejects.toThrow(/baseSize/);
+    const small = await createCloudNoise(gpu,{baseSize:64,detailSize:16});
+    try {
+      frame(gpu,f => small.encode(f));
+      expect((await small.base.read({mipLevel:0,region:'all'})).byteLength).toBe(64**3*4);
+      expect((await small.detail.read({mipLevel:0,region:'all'})).byteLength).toBe(16**3*4);
+    } finally { small.dispose(); }
     frame(gpu, f => noise.encode(f));
     await gpu.settled();
     for (const n of [128,32]) {
