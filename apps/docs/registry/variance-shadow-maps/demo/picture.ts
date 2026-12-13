@@ -9,7 +9,7 @@ export async function createPicture(gpu: Gpu, _output: Surface | Target) {
   const map = createVarianceShadowMaps(gpu, { size });
   const depth = target(gpu, { size: [size, size], format: 'r32float' });
   const cast = effect(gpu, casters, { set: { side: size } });
-  const view = effect(gpu, screen, { set: { image: map.moments } });
+  const view = effect(gpu, screen, { set: { image: map.levels[2]!, hard: depth } });
   return {
     encode(f: Frame, output: Surface | Target, time: number) {
       f.pass(depth, cast);
