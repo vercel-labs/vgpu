@@ -127,7 +127,7 @@ The 7 primitives on `canary` are not repeated: `fft-ocean`, `gerstner-waves`, `j
 | `sah-bvh` | A bounding volume hierarchy built on the CPU with the binned surface area heuristic, and a WGSL traversal for closest and any hit. | Wald, [On fast Construction of SAH-based Bounding Volume Hierarchies](https://www.sci.utah.edu/~wald/Publications/2007/ParallelBVHBuild/fastbuild.pdf), IEEE RT 2007 | TS `buildSahBvh(positions, indices, { bins })` returning a flat node array; WGSL `sahBvhClosestHit`, `sahBvhAnyHit` | `ray-primitive-intersections` | L | clear |
 | `mis-path-tracer` | The core of a progressive path tracer: light and BSDF sampling combined by multiple importance sampling, Russian roulette, accumulation. | Veach, [Robust Monte Carlo Methods for Light Transport Simulation](https://graphics.stanford.edu/papers/veach_thesis/), Stanford, 1997 | WGSL `misPowerHeuristic`, `misPathTracerBounce`; passes: trace, accumulate; TS `createMisPathTracer` | `sah-bvh`, `ray-primitive-intersections`, `ggx-microfacet-brdf`, `ggx-vndf-sampling`, `owen-scrambled-sobol` | L | clear |
 | `sdf-operators` | Distance functions of primitives and their combinations (union, subtraction, smooth blends), and normals from a distance field. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), The Visual Computer, 1996 | WGSL `sdfSphere`, `sdfBox`, `sdfCapsule`, `sdfTorus`, `sdfUnion`, `sdfSmoothUnion`, `sdfSubtract`, `sdfNormal` | none | S | clear |
-| `sphere-tracing` | A robust ray march of a distance field with over-relaxation and hit refinement. Exists in examples `glass-sculpture`, `raymarched-fractal`, `clipping`. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), 1996 | WGSL `sphereTrace(...)` calling a scene function the caller defines (see [below](#what-a-primitive-must-ship)) | `sdf-operators` | S | clear |
+| `sphere-tracing` | A robust ray march of a distance field with over-relaxation and hit refinement. Exists in examples `glass-sculpture`, `raymarched-fractal`, `clipping`. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), 1996 | WGSL `sphereTraceStart`, `sphereTraceStep` around the caller's own distance field (step functions, see [below](#what-a-primitive-must-ship)) | `sdf-operators` | S | clear |
 | `sdf-soft-shadows` | Soft shadows with a penumbra from a single ray through a distance field. | Quilez, [Soft shadows in raymarched SDFs](https://iquilezles.org/articles/rmshadows/), 2010, with a later refinement credited there | WGSL `sdfSoftShadow(...)` | `sdf-operators` | S | clear |
 
 ### Ambient occlusion
@@ -365,10 +365,24 @@ Copy this section into every later brief.
 1. **WGSL with no bindings.** One or more modules that declare no `@group`, `@binding`,
    `var<uniform>` or entry point, exporting functions and structs a user can import one by one and
    edit. Every name carries the item's prefix. Passes that need resources live in `passes/`.
-2. **Functions the caller provides.** WGSL has no function pointers. An item that calls the user's
-   code (a distance field for `sphere-tracing`, triangle storage for `sah-bvh`) names the function it
-   calls and its exact signature (`fn sphereTracingScene(p: vec3f) -> f32`), and the README shows it.
-   Proposed as the convention for the registry; to be confirmed before wave 3.
+2. **Step functions for the user's code.** WGSL has no function pointers. An item that needs the
+   user's code inside its loop exports `<item>Start` and `<item>Step`, and the user's own loop calls
+   their code between steps. Decided by the maintainer on 2026-12-13. With `sphere-tracing`
+   ([#592](https://github.com/vercel-labs/vgpu/pull/592)) and the user's distance field `myScene`:
+
+   ```wgsl
+   let opt = SphereTraceOptions(0.0, 10.0, 0.0001, 0.0, 1.0, 128u);
+   var s = sphereTraceStart(opt);
+   while (!s.done) {
+     s = sphereTraceStep(s, opt, myScene(o + s.t * d));
+   }
+   if (s.hit) { let p = o + s.t * d; }
+   ```
+
+   Not the convention: a function with a fixed name the user must define (the linker drops or
+   renames functions defined in the entry shader today), and adapter modules that read the user's
+   globals by name (they hide a naming contract and couple items). Ray tracing is still open: see
+   [What is still open](#what-is-still-open).
 3. **TypeScript helpers.** `create<Name>(gpu, options)` for items with passes (rules 2–6 of the
    [registry README](./README.md)), builders for uniform structs, and a CPU twin of each pure function
    when a test or a user can use it.
@@ -479,7 +493,7 @@ Examples:
 | `mis-path-tracer` | Veach 1997 | clear | all, against the frozen `sahBvhClosestHit` |
 | `temporal-reprojection-aa` | Karis 2014 | clear | all |
 | `sdf-operators` | Hart 1996 | clear | all |
-| `sphere-tracing` | Hart 1996 | clear | all, against the frozen scene-function convention |
+| `sphere-tracing` | Hart 1996 | clear | all, with step functions (point 2 of [What a primitive must ship](#what-a-primitive-must-ship)) |
 | `sdf-soft-shadows` | Quilez 2010 | clear | all |
 | `jump-flood` | Rong, Tan 2006 | clear | all |
 | `radiance-cascades-2d` | Sannikov 2023 | clear | all, against the frozen distance-field output |
@@ -622,6 +636,7 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
   a registered mark. Patent searches for the two fits were web searches only.
 - Not searched: jurisdictions other than the United States beyond what turned up incidentally, and
   claims in full (claims were read only as summarised on the patent pages).
-- The WGSL convention for functions the caller provides (point 2 of
-  [What a primitive must ship](#what-a-primitive-must-ship)) is a decision for the maintainer before
-  wave 3.
+- The WGSL convention for the user's code is decided: step functions (point 2 of
+  [What a primitive must ship](#what-a-primitive-must-ship)). Still open is ray tracing (`sah-bvh`,
+  `mis-path-tracer`), where the user's code is storage to read, not a function to call; a trial of
+  `sah-bvh` in step form is under way and decides it.
