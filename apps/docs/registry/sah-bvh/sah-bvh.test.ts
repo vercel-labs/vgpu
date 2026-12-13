@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buildSahBvh } from './sah-bvh';
+import { buildSahBvh, packSahBvhTriangles } from './sah-bvh';
 const points = new Float32Array([3, 0, 0, 4, 1, 0, 4, 1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1]);
 const ids = new Uint32Array([0, 1, 2, 3, 4, 5]);
 it('splits two unit boxes at cost 5/3 and threads the root past both children', () => {
@@ -19,4 +19,15 @@ it('rejects bad input without reordering caller buffers', () => {
   expect(() => buildSahBvh(points, ids.slice(1))).toThrow(/indices/);
   expect(points).toEqual(before);
   expect(ids).toEqual(indices);
+});
+
+it('rejects a split whose saved triangle work does not pay for the box test', () => {
+  // Two overlapping unit boxes offset by 1/2: 1 + 12/8 = 2.5, above the leaf cost 2.
+  const overlapping = points.map((v, i) => (i < 9 && i % 3 === 0 ? v - 2.5 : v));
+  expect(buildSahBvh(overlapping, ids).nodes.length).toBe(8);
+});
+it('packs indexed triangles in input order, not leaf order, with vec3 padding', () => {
+  expect([...packSahBvhTriangles(points, new Uint32Array([4, 1, 4]))]).toEqual([1, 1, 0, 0, 4, 1, 0, 0, 1, 1, 0, 0]);
+  expect(() => packSahBvhTriangles(points, new Uint32Array([0, 1, 6]))).toThrow(/indices/);
+  expect(packSahBvhTriangles(points, new Uint32Array())).toHaveLength(0);
 });
