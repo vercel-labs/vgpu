@@ -3,10 +3,15 @@ import { describe, expect, test } from 'vitest';
 import { getCatalogueItem } from '../../lib/catalogue';
 
 describe('sky-view-lut in the catalogue', () => {
-  test('lists the garden, ocean and atmosphere consumers in catalogue order', () => {
+  test('lists every item that uses it, in catalogue order', () => {
     expect(getCatalogueItem('primitive', 'sky-view-lut')?.usedBy).toEqual([
+      { kind: 'example', slug: 'after-rain' },
+      { kind: 'example', slug: 'courtyard' },
       { kind: 'example', slug: 'distance-field-garden' },
+      { kind: 'example', slug: 'golden-hour-valley' },
       { kind: 'example', slug: 'realistic-ocean' },
+      { kind: 'example', slug: 'wind-meadow' },
+      { kind: 'primitive', slug: 'adaptive-cloud-layer' },
       { kind: 'primitive', slug: 'aerial-perspective-volume' },
       { kind: 'primitive', slug: 'froxel-volumetric-fog' },
       { kind: 'primitive', slug: 'raymarched-cloud-layer' },

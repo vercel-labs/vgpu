@@ -98,13 +98,13 @@ function commonReadmeProblems(lines, required) {
 export function checkReadme(itemDir) {
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
-  // Registry examples are not gallery API entries: use the example headings without
-  // requiring a pull command. Older examples still use the primitive headings.
-  const file = join(itemDir, "meta.ts");
-  const scene = readmeHeadings(lines).includes("## Run") && existsSync(file) &&
-    metaField(readFileSync(file, "utf8"), "kind") === "example";
-  const required = scene ? exampleReadmeSections.filter((s) => s.required).map((s) => s.heading) : requiredHeadings;
-  const problems = commonReadmeProblems(lines, required);
+  // Registry examples can use the gallery format. Keep the older Use format for
+  // existing items, but validate the complete example contract when Run is present.
+  const meta = join(itemDir, "meta.ts");
+  if (readmeHeadings(lines).includes("## Run") && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
+    return checkExampleReadme(itemDir);
+  }
+  const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
 }
 
@@ -144,7 +144,7 @@ function sectionBody(lines, heading) {
  * others. `## Run` names the pull command and the live page, `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
-export function checkExampleReadme(exampleDir) {
+export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
   const lines = readmeLines(exampleDir);
   if (lines === undefined) return fail("README.md is missing");
   const slug = basename(exampleDir);
@@ -176,7 +176,7 @@ export function checkExampleReadme(exampleDir) {
 
   const run = sectionBody(lines, "## Run").join("\n");
   if (headings.includes("## Run")) {
-    if (!run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
+    if (gallery && !run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
   const bullets = sectionBody(lines, "## How it works").filter((line) => /^[-*] /.test(line)).length;
@@ -611,10 +611,13 @@ async function main(argv) {
       continue;
     }
     report(item, checkSharedWgsl(itemDir));
-    report(item, checkReadme(itemDir));
+    // Registry examples with a live page follow the gallery README contract.
+    // Older, headless examples document their factory like a primitive.
+    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
+    const liveExample = entry?.kind === "example" && existsSync(join(itemDir, "page.tsx"));
+    report(item, liveExample ? checkExampleReadme(itemDir) : checkReadme(itemDir));
     report(item, checkMeta(itemDir));
     report(item, checkThumbnail(itemDir));
-    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
     if (entry) {
       report(item, checkItemImports(entry, catalogue));
       report(item, checkDependencies(entry, catalogue));

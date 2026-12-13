@@ -7,14 +7,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@vercel/geistdocs/components/card";
-import type { ExampleMeta } from "@/lib/example-meta";
+import type { ExampleItemMeta } from "@/lib/item-meta";
 
 // TGEIST-09: chrome for the `/examples` gallery is rehecho with geistdocs
 // primitives (`Card`, `Badge`) -- the data shown (title, description,
 // thumbnail, tags/capabilities) comes verbatim from `examples-metadata.ts`
 // (TGEIST-07), unmodified by this component.
 interface ExampleCardProps {
-  example: ExampleMeta;
+  example: Pick<ExampleItemMeta, "slug" | "title" | "description"> & { thumbnail?: string; tags: readonly string[] };
   /** Set for cards in the first visible row so they are not lazy-loaded. */
   eager?: boolean;
 }
