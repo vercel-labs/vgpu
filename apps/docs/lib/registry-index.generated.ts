@@ -6,6 +6,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const registryPrimitiveSlugs = [
   'adaptive-cloud-layer',
   'aerial-perspective-volume',
+  'bezier-blade-grass',
   'blelloch-scan',
   'bokeh-gather-dof',
   'charlie-sheen',
@@ -37,6 +38,7 @@ export const registryPrimitiveSlugs = [
   'simplex-noise',
   'sky-view-lut',
   'split-sum-ibl',
+  'thickness-translucency',
   'thin-film-iridescence',
 ] as const;
 
@@ -45,8 +47,11 @@ export const registryExampleSlugs = [
   'after-rain',
   'courtyard',
   'curl-smoke',
+  'golden-hour-valley',
   'realistic-ocean',
   'still-life',
+  'studio-turntable',
+  'wind-meadow',
 ] as const;
 
 export type PrimitiveSlug = (typeof registryPrimitiveSlugs)[number];
@@ -57,6 +62,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 export const primitivePageLoaders = {
   'adaptive-cloud-layer': () => import('../registry/adaptive-cloud-layer/page'),
   'aerial-perspective-volume': () => import('../registry/aerial-perspective-volume/page'),
+  'bezier-blade-grass': () => import('../registry/bezier-blade-grass/page'),
   'blelloch-scan': () => import('../registry/blelloch-scan/page'),
   'bokeh-gather-dof': () => import('../registry/bokeh-gather-dof/page'),
   'charlie-sheen': () => import('../registry/charlie-sheen/page'),
@@ -88,5 +94,6 @@ export const primitivePageLoaders = {
   'simplex-noise': () => import('../registry/simplex-noise/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
+  'thickness-translucency': () => import('../registry/thickness-translucency/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
