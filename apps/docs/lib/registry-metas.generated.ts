@@ -16,6 +16,7 @@ import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta'
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
+import { meta as jumpFloodMeta } from '../registry/jump-flood/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
@@ -47,6 +48,7 @@ export const registryPrimitiveMetas = {
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
+  'jump-flood': jumpFloodMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
   'microfacet-water': microfacetWaterMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
