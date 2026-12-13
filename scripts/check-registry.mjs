@@ -611,10 +611,13 @@ async function main(argv) {
       continue;
     }
     report(item, checkSharedWgsl(itemDir));
-    report(item, checkReadme(itemDir));
+    // Registry examples with a live page follow the gallery README contract.
+    // Older, headless examples document their factory like a primitive.
+    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
+    const liveExample = entry?.kind === "example" && existsSync(join(itemDir, "page.tsx"));
+    report(item, liveExample ? checkExampleReadme(itemDir) : checkReadme(itemDir));
     report(item, checkMeta(itemDir));
     report(item, checkThumbnail(itemDir));
-    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
     if (entry) {
       report(item, checkItemImports(entry, catalogue));
       report(item, checkDependencies(entry, catalogue));
