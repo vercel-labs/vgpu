@@ -15,6 +15,7 @@ import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
+import { meta as depthFootprintMeta } from '../registry/depth-footprint/meta';
 import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as edgeAdaptiveUpscaleMeta } from '../registry/edge-adaptive-upscale/meta';
@@ -84,6 +85,7 @@ export const registryPrimitiveMetas = {
   'cellular-noise': cellularNoiseMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
+  'depth-footprint': depthFootprintMeta,
   'dual-quaternion-skinning': dualQuaternionSkinningMeta,
   'edge-adaptive-upscale': edgeAdaptiveUpscaleMeta,
   'fft-ocean': fftOceanMeta,
