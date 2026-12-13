@@ -5,7 +5,7 @@ export interface MsdfBounds {
   bottom: number;
 }
 export interface MsdfAtlas {
-  atlas: { width: number; height: number };
+  atlas: { width: number; height: number; yOrigin?: string };
   metrics: { lineHeight: number };
   glyphs: readonly { unicode: number; advance: number; planeBounds?: MsdfBounds; atlasBounds?: MsdfBounds }[];
   kerning?: readonly { unicode1: number; unicode2: number; advance: number }[];
@@ -37,6 +37,15 @@ function bounds(b: MsdfBounds) {
 }
 /** Top-origin atlas; position the first baseline at (0,0), then advance down for LF. */
 export function msdfLayout(atlas: MsdfAtlas, text: string, size = 16): MsdfQuad[] {
+  return layout(atlas, text, size).out;
+}
+/** Advance widths in pixels, including trailing spaces and empty lines. */
+export function msdfMeasure(atlas: MsdfAtlas, text: string, size = 16): number[] {
+  return layout(atlas, text, size).widths;
+}
+function layout(atlas: MsdfAtlas, text: string, size: number) {
+  const widths: number[] = [];
+  check((atlas.atlas.yOrigin ?? 'top') === 'top', 'atlas.yOrigin: expected top');
   const { width, height } = atlas.atlas;
   check(positive(size), 'size');
   check(positive(width) && positive(height), 'atlas dimensions');
@@ -70,8 +79,9 @@ export function msdfLayout(atlas: MsdfAtlas, text: string, size = 16): MsdfQuad[
   let x = 0,
     y = 0,
     prev = -1;
-  for (const char of text) {
+  for (const char of text.replace(/\r\n?/g, '\n')) {
     if (char === '\n') {
+      widths.push(x);
       prev = -1;
       x = 0;
       y += size * atlas.metrics.lineHeight;
@@ -97,5 +107,6 @@ export function msdfLayout(atlas: MsdfAtlas, text: string, size = 16): MsdfQuad[
     prev = unicode;
     x += size * glyph.advance;
   }
-  return out;
+  widths.push(x);
+  return { out, widths };
 }

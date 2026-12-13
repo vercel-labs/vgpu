@@ -543,3 +543,9 @@ test("a registry item's dependencies are exactly the packages its installed file
   expect(unused.ok).toBe(false);
   expect(unused.detail).toContain("dependencies lists pngjs, which no installed file imports");
 });
+
+test("registry examples with Run use the full example README contract, not the primitive headings", () => {
+  const dir = join(item({ "x/meta.ts": meta("x", "example"), "x/README.md": "# x\n\nScene.\n\n## Run\n" }), "x");
+  expect(checkReadme(dir).detail).toContain("## How it works");
+  expect(checkReadme(join(process.cwd(), "apps/docs/registry/courtyard")).ok).toBe(true);
+});

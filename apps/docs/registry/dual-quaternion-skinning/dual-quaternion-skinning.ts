@@ -1,5 +1,11 @@
 /** Column-major joint × inverse bind, returned as two consecutive xyzw vectors. */
-export function dualQuaternionFromMatrix(matrix: ArrayLike<number>): Float32Array {
+export function dualQuaternionFromMatrix(
+  matrix: ArrayLike<number>,
+  out: Float32Array = new Float32Array(8),
+  offset = 0,
+): Float32Array {
+  if (!Number.isInteger(offset) || offset < 0 || offset + 8 > out.length)
+    throw new RangeError('out needs eight floats at offset');
   const invalid = () => {
     throw new RangeError('matrix must be a finite rigid 4×4 transform');
   };
@@ -36,14 +42,18 @@ export function dualQuaternionFromMatrix(matrix: ArrayLike<number>): Float32Arra
   const length = Math.hypot(...q);
   const [x, y, z, w] = q.map((v) => v / length);
   const [a, b, c] = m.slice(12);
-  return new Float32Array([
-    x,
-    y,
-    z,
-    w,
-    (a * w + b * z - c * y) / 2,
-    (b * w + c * x - a * z) / 2,
-    (c * w + a * y - b * x) / 2,
-    -(a * x + b * y + c * z) / 2,
-  ]);
+  out.set(
+    [
+      x,
+      y,
+      z,
+      w,
+      (a * w + b * z - c * y) / 2,
+      (b * w + c * x - a * z) / 2,
+      (c * w + a * y - b * x) / 2,
+      -(a * x + b * y + c * z) / 2,
+    ],
+    offset,
+  );
+  return out;
 }

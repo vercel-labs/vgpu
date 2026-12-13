@@ -22,7 +22,10 @@ function coefficients(p: Segment) {
   const h = cross(a, b),
     j = cross(a, c),
     k = cross(b, c);
-  return { a, b, c, h, j, k, disc: 3 * j * j - 4 * h * k };
+  // h is a determinant of two vectors (length²); the discriminant is length⁴.
+  const scale = Math.max(...p.map((v) => length(sub(v, p[0]))));
+  const atInfinity = Math.abs(h) <= eps * scale ** 2;
+  return { a, b, c, h, j, k, atInfinity, disc: 3 * j * j - 4 * h * k };
 }
 export function loopBlinnClassify(p: Segment) {
   if (p.length < 2 || p.length > 4 || p.some((v) => v.length !== 2 || !v.every(Number.isFinite)))
@@ -33,10 +36,9 @@ export function loopBlinnClassify(p: Segment) {
   if (!scale) return 'point';
   if (vectors.every((v) => Math.abs(cross(v, axis)) <= eps * scale * scale)) return 'line';
   if (p.length === 3) return 'quadratic';
-  const { a, h, j, k, disc } = coefficients(p);
+  const { a, h, j, k, disc, atInfinity } = coefficients(p);
   if (length(a) <= eps * scale) return 'quadratic';
-  if (Math.abs(h) <= eps * scale ** 2 || Math.abs(disc) <= eps * (3 * j * j + 4 * Math.abs(h * k)))
-    return 'cusp';
+  if (atInfinity || Math.abs(disc) <= eps * (3 * j * j + 4 * Math.abs(h * k))) return 'cusp';
   return disc > 0 ? 'serpentine' : 'loop';
 }
 // Products of linear factors in Bernstein form. Average over the three choices
@@ -50,9 +52,9 @@ function product(a: P, b: P, c: P) {
   ];
 }
 function factors(p: Segment, kind: string) {
-  const { b, c, h, j, k, disc } = coefficients(p);
+  const { b, c, h, j, k, disc, atInfinity } = coefficients(p);
   const one: P = [1, 1];
-  if (Math.abs(h) <= eps * Math.max(Math.abs(j), Math.abs(k))) {
+  if (atInfinity) {
     // Cusp at infinity: translate t to remove the quadratic term.
     const shift = cross(b, c) / (3 * j);
     const x: P = [shift, 1 + shift];
@@ -120,8 +122,13 @@ export function loopBlinnTriangulate(path: readonly Segment[]): LoopBlinnVertex[
         for (const half of split(p, cut ?? 0.5)) patch(half, depth + 1);
         return;
       }
-      const [k, l, m] = fields.map((row) => (row[0] + row[3]) / 2);
-      const mode = k ** 3 - l * m > 0 ? -3 : 3;
+      // Table 1: on a loop K=de, L=Kd, M=Ke. From the curve toward
+      // its chord, the derivative of F=K³−LM has sign −sign(K): up to
+      // positive factors it is −K(d²+de+e²). The analogous serpentine
+      // factor is d²−de+e². Splitting keeps this sign constant. Evaluate
+      // K on the *curve* at 1/2, not F on a possibly zero-length chord.
+      const [a, b, c, d] = fields[0];
+      const mode = a + 3 * b + 3 * c + d < 0 ? -3 : 3;
       for (const ids of [
         [0, 1, 2],
         [0, 2, 3],

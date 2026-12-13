@@ -33,22 +33,46 @@ it('converts translations, quarter and half turns; rejects non-rigid matrices', 
 it('recovers arbitrary rigid rotations, including half turns about each principal axis', () => {
   // Rodrigues' formula gives an independent matrix, including the cases where
   // any one of x, y, z or w is the largest quaternion component.
-  for (const axis of [[1,0,0],[0,1,0],[0,0,1],[2,-3,4],[-7,2,1]]) {
-    const [x,y,z] = axis.map(a => a / Math.hypot(...axis));
-    for (const angle of [0, 0.42, -1.9, Math.PI-1e-7, Math.PI]) {
-      const c = Math.cos(angle), s = Math.sin(angle), d = 1-c;
+  for (const axis of [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    [2, -3, 4],
+    [-7, 2, 1],
+  ]) {
+    const [x, y, z] = axis.map((a) => a / Math.hypot(...axis));
+    for (const angle of [0, 0.42, -1.9, Math.PI - 1e-7, Math.PI]) {
+      const c = Math.cos(angle),
+        s = Math.sin(angle),
+        d = 1 - c;
       const matrix = [
-        c+x*x*d, y*x*d+z*s, z*x*d-y*s, 0,
-        x*y*d-z*s, c+y*y*d, z*y*d+x*s, 0,
-        x*z*d+y*s, y*z*d-x*s, c+z*z*d, 0,
-        3, -2, 7, 1,
+        c + x * x * d,
+        y * x * d + z * s,
+        z * x * d - y * s,
+        0,
+        x * y * d - z * s,
+        c + y * y * d,
+        z * y * d + x * s,
+        0,
+        x * z * d + y * s,
+        y * z * d - x * s,
+        c + z * z * d,
+        0,
+        3,
+        -2,
+        7,
+        1,
       ];
       const q = [...convert(matrix)];
-      for (let i=0;i<3;i++) {
-        const [point, normal] = reference([q], [1], [0,1,2].map(k=>Number(k===i)));
-        for (let k=0;k<3;k++) {
-          expect(normal[k]).toBeCloseTo(matrix[i*4+k],5);
-          expect(point[k]).toBeCloseTo(matrix[i*4+k]+matrix[12+k],5);
+      for (let i = 0; i < 3; i++) {
+        const [point, normal] = reference(
+          [q],
+          [1],
+          [0, 1, 2].map((k) => Number(k === i)),
+        );
+        for (let k = 0; k < 3; k++) {
+          expect(normal[k]).toBeCloseTo(matrix[i * 4 + k], 5);
+          expect(point[k]).toBeCloseTo(matrix[i * 4 + k] + matrix[12 + k], 5);
         }
       }
     }
@@ -107,4 +131,16 @@ it('matches Hamilton products for antipodes, translations and normals; integrate
   } finally {
     gpu.dispose();
   }
+});
+
+it('writes only the requested joint and leaves the palette intact on errors', () => {
+  const out = new Float32Array(16).fill(2);
+  const matrix = joint(0.8, 1, 2, 3);
+  expect(convert(matrix, out, 8)).toBe(out);
+  expect(out.slice(8)).toEqual(convert(matrix));
+  expect(out.slice(0, 8).every((x) => x === 2)).toBe(true);
+  const before = out.slice();
+  expect(() => convert(matrix, out, 9)).toThrow(/offset/);
+  expect(() => convert([], out)).toThrow(/matrix/);
+  expect(out).toEqual(before);
 });

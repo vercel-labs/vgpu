@@ -9,13 +9,19 @@ import { loopBlinnCoverage } from "./loop-blinn-curves.wgsl";
 let opacity = loopBlinnCoverage(v.field.xyz, round(v.field.w));
 ```
 ```ts
-import { loopBlinnTriangulate } from './loop-blinn-curves';
-const vertices = loopBlinnTriangulate([[[0,0],[0.5,1],[1,0]]]);
+import { createLoopBlinnFill } from './fill';
+const fill = createLoopBlinnFill(gpu, [[[[0.5,0.2],[1,0.9],[0,0.9],[0.5,0.2]]]]);
+frame.pass(mask, pass => pass.draw(fill.shape)); // read mask.color's red channel
+// When finished: fill.dispose();
 ```
+## Options
+| Name | Default | What it changes |
+| --- | --- | --- |
+| units | 1 | Coordinate span mapped to the mask width and height, with (0,0) at top left. |
 ## Keep in mind
 - Give two, three or four points per segment and repeat the last point at the start of the next segment.
 - The path closes with a line; a line or a point alone paints nothing.
-- Interpolate `klm` and `mode` across each triangle, with culling disabled.
+- Paths in one draw use even-odd parity: overlapping shapes punch holes, not nonzero winding.
 - Draw coverage over zero with `src: 'one-minus-dst', dst: 'one-minus-src'` to toggle the fill on each crossing.
 - Use multisampling for straight edges; the derivatives smooth the curves only.
 ## Check
