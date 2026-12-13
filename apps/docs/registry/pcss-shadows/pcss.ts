@@ -69,6 +69,12 @@ export function pcfShadowCpu(depth: Depth, uv: UV, z: number, radiusUV: number, 
   return rotated(axis).filter(([x, y]) => depth(uv[0] + x * r, uv[1] + y * r) >= z).length / pcssDisc.length;
 }
 
+/** Half a representable step plus the receiver plane's depth change over the footprint. */
+export function pcssBiasCpu(receiver: number, slope: number, footprint: number, minimum: number, bits = 10) {
+  const exponent = Math.max(bits === 10 ? -14 : -126, Math.floor(Math.log2(Math.abs(receiver))));
+  return Math.max(minimum, 2 ** (exponent - bits - 1)) + Math.abs(slope) * Math.max(0, footprint);
+}
+
 export function pcssShadowCpu(
   depth: Depth,
   uv: UV,
@@ -77,7 +83,7 @@ export function pcssShadowCpu(
   axis: UV = [1, 0],
 ): number {
   if (outside(uv)) return 1;
-  const z = receiver - Math.max(0, options.bias);
+  const z = receiver - (options.bias > 0 ? pcssBiasCpu(receiver, 0, 0, options.bias) : 0);
   const search = pcssRadiusCpu(z, options.near, options);
   const blockers = rotated(axis)
     .slice(0, 16)
