@@ -11,3 +11,9 @@ export fn bokehGatherDofDistance(offset: vec2f, blades: f32) -> f32 {
   let sector = atan2(offset.y, offset.x) / (2.0 * halfAngle);
   return r * cos((sector - round(sector)) * 2.0 * halfAngle) / cos(halfAngle);
 }
+
+/** Perspective device depth in [0,1], finite positive clip planes in metres.
+ * For reversed depth, pass 1.0 - deviceDepth. */
+export fn bokehGatherDofLinearDepth(deviceDepth: f32, nearPlane: f32, farPlane: f32) -> f32 {
+  return 1.0 / mix(1.0 / nearPlane, 1.0 / farPlane, deviceDepth);
+}

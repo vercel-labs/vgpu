@@ -9,6 +9,7 @@ import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
+import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as edgeAdaptiveUpscaleMeta } from '../registry/edge-adaptive-upscale/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -23,15 +24,18 @@ import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as lumaEdgeAaMeta } from '../registry/luma-edge-aa/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mapping/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as nightStreetMeta } from '../registry/night-street/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
+import { meta as pcssShadowsMeta } from '../registry/pcss-shadows/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
+import { meta as scalableAmbientObscuranceMeta } from '../registry/scalable-ambient-obscurance/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
@@ -61,13 +65,16 @@ export const registryPrimitiveMetas = {
   'ltc-area-lights': ltcAreaLightsMeta,
   'luma-edge-aa': lumaEdgeAaMeta,
   'microfacet-water': microfacetWaterMeta,
+  'moment-shadow-mapping': momentShadowMappingMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
+  'pcss-shadows': pcssShadowsMeta,
   'pyramid-bloom': pyramidBloomMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
+  'scalable-ambient-obscurance': scalableAmbientObscuranceMeta,
   'sh-irradiance': shIrradianceMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
@@ -78,4 +85,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, nightStreetMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, nightStreetMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
