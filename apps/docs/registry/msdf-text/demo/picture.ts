@@ -1,4 +1,4 @@
-import { createAtlas } from '../demo-texture';
+import { msdfAtlasTexture } from '../atlas-texture';
 import data from '../atlas.json';
 import { msdfLayout } from '../msdf-text';
 import { effect, type Frame, type Gpu, type Target } from 'vgpu';
@@ -13,7 +13,7 @@ export interface StudyPicture {
 }
 
 export function createStudyPicture(gpu: Gpu): StudyPicture {
-  const resources = createAtlas(gpu);
+  const resources = msdfAtlasTexture(gpu, data);
   const q = msdfLayout(data, 'A', 1)[0];
   const view = effect(gpu, studyShader, { set: resources, label: 'msdf-text-study' });
   return {
