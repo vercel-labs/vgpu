@@ -15,6 +15,10 @@ it('renders finite, reproducible radiance and advances the scene',async ctx=>{
     const a=await render(0),b=await render(0),c=await render(1/30);
     expect(a.every((x,i)=>x===b[i])).toBe(true);
     expect(a.some((x,i)=>x!==c[i])).toBe(true);
+    // A single frame misses gradient underflow as the wake crosses the sand.
+    for (let i=0;i<16;i++) frame(gpu,f=>reef.encode(f,2+i/30,1/30));
+    const wake=await reef.scene.color.readFloats({mipLevel:0,region:'all'});
+    expect(wake.every(Number.isFinite)).toBe(true);
     reef.dispose();
   } finally {gpu.dispose();}
-});
+},90000);

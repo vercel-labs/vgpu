@@ -1,5 +1,6 @@
 import tracking from "./passes/track.wgsl";
 import {compute,draw, storage, target, type Frame, type Gpu, type StorageBuffer} from 'vgpu';
+import {createStableFluids} from '../stable-fluids/stable-fluids';
 import {createBoids} from '../boids/boids';
 import {fish, shark, reefGarden, sequence} from './geometry';
 import water from './passes/water.wgsl';
@@ -37,7 +38,9 @@ export function reefSeed() {
 export interface ReefCamera { yaw:number; distance:number; pitch:number; light:number }
 export const reefCamera:ReefCamera={yaw:0,distance:14,pitch:0.07,light:1};
 export async function createReef(gpu:Gpu,size:readonly [number,number]) {
-  const school=await createBoids(gpu,{...reefSeed(),radius:1.15,dimensions:[27,12,27],maxSpeed:1.8});
+  const school=await createBoids(gpu,{...reefSeed(),radius:1.15,size:[31.05,13.8,31.05],maxSpeed:1.8});
+  // Eight cells per metre in the 16 m patch centred on the channel.
+  const sand=await createStableFluids(gpu,{size:128,cycles:1,confinement:1.2});
   const scene=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float'});
   const buffers:StorageBuffer[]=[];
   function upload(data:Float32Array<ArrayBuffer>) {
@@ -59,11 +62,23 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
       const eye=[15+distance*Math.sin(yaw),5.35+distance*Math.sin(pitch),14+distance*Math.cos(yaw)];
       const predator:[number,number,number,number]=[15+6*Math.cos(0.21*time+1),4.05+0.42*Math.sin(time*0.7),14+4*Math.sin(0.21*time+1),1.65];
       school.set({goal:[15+8*Math.sin(time*0.37+1.45),6.2+Math.sin(time*0.48),14+5*Math.cos(time*0.37+1.45)],obstacle:predator});
-      if (dt>0) school.encode(frame,Math.min(dt,0.04));
+      if (dt>0) {
+        const delta=Math.min(dt,0.04);
+        school.encode(frame,delta);
+        // Only the shark's passes over bare sand disturb the bed. Alternate
+        // the lateral impulse as the tail moves, leaving two rolling eddies.
+        const phase=time*0.21+1;
+        const x=predator[0]+1.15*Math.sin(phase), z=predator[2]-0.78*Math.cos(phase);
+        if (Math.abs(x-15)<3.4) {
+          sand.splat({position:[8*(x-7),8*(z-6)], radius:3.8,
+            force:[18*delta*Math.sin(phase),54*delta*Math.sin(time*4)],dye:2.8*delta});
+        }
+        sand.encode(frame,delta);
+      }
       const cameraState={eye,time,predator,size:[...scene.size],light,large:0,focus:[15,5.35,14],pad:0};
       follow.set({points:school.positions,camera:cameraState});
       frame.computePass({label:'reef-camera'},pass=>pass.dispatch(follow,1));
-      sea.set({view});coral.set({view});plankton.set({view});
+      sea.set({view, sediment:sand.state});coral.set({view});plankton.set({view});
       const agents={positions:school.positions,velocities:school.velocities};
       shoal.set({...agents,view});hunter.set({...agents,view:predatorView});
       frame.pass({target:scene,clearDepth:1},pass=>{
@@ -73,6 +88,7 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
     dispose() {
       for(const item of [sea,coral,shoal,hunter,plankton]) item.dispose();
       follow.dispose();
+      sand.dispose();
       school.dispose();
       for (const b of buffers) (b as {destroy?:()=>void}).destroy?.();
       (scene as {destroy?:()=>void}).destroy?.();

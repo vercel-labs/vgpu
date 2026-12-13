@@ -10,16 +10,17 @@ pnpm --filter docs dev
 Open `/preview/reef` on the docs server.
 
 ## Controls
-Open Camera & light to orbit with yaw and pitch, change distance and light, or pause.
+Open Camera & light to orbit with yaw and pitch, change distance and light, or pause. The counter reports the last 60 frames’ median interval.
 
 ## How it works
 - A spatial grid lets 2,304 fish steer toward nearby fish and away from the shark.
 - Two small meshes supply the bodies; the vertex shader bends the tails with speed.
 - Light patterns move across the sand while the water absorbs red faster than blue.
+- A 128² fluid grid carries sand stirred by the shark over the channel.
 - Plankton drifts in a changing curl field.
 
 ## Uses
-- `boids` for motion and `curl-noise` for plankton.
+- `boids` for motion, `stable-fluids` for sand and `curl-noise` for plankton.
 
 ## Keep in mind
 - Steering is not hard collision detection; a smooth bank lifts the school over coral, not around individual branches.

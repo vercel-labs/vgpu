@@ -2,7 +2,7 @@ import type { ExampleItemMeta } from '../../lib/item-meta';
 export const meta = {
   slug: 'reef', title: 'Reef', kind: 'example', category: 'water',
   thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 4 } },
-  uses: ['boids','curl-noise'], dependencies: ['vgpu'],
+  uses: ['boids','curl-noise','stable-fluids'], dependencies: ['vgpu'],
   description: 'A school of 2,304 yellow-tailed fusiliers passes a grey shark over a coral garden. Turn the camera or swim closer.',
   files: {
     wgsl:'reef.wgsl',typescript:'reef.ts',passes:['passes/fauna.wgsl','passes/water.wgsl','passes/garden.wgsl','passes/dust.wgsl','passes/track.wgsl'],
