@@ -51,6 +51,7 @@ import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
+import { meta as stylisedHighlightShapesMeta } from '../registry/stylised-highlight-shapes/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 import { meta as undertowMeta } from '../registry/undertow/meta';
@@ -99,6 +100,7 @@ export const registryPrimitiveMetas = {
   'sky-view-lut': skyViewLutMeta,
   'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
+  'stylised-highlight-shapes': stylisedHighlightShapesMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
   'view-dependent-tone-ramp': viewDependentToneRampMeta,
