@@ -11,14 +11,20 @@ export const meta = {
     wgsl: 'parallel-split-shadow-maps.wgsl',
     typescript: 'parallel-split-shadow-maps.ts',
     page: ['page.tsx', 'demo/picture.ts', 'demo/screen.wgsl'],
-    tests: ['parallel-split-shadow-maps.test.ts', 'gpu.test.ts', 'probe.wgsl'],
+    tests: ['parallel-split-shadow-maps.test.ts', 'gpu.test.ts', 'probe.wgsl', 'coord.wgsl'],
   },
   sources: [
     {
       title: 'Parallel-Split Shadow Maps for Large-scale Virtual Environments',
       authors: ['Fan Zhang', 'Hanqiu Sun', 'Leilei Xu', 'Lee Kit Lun'],
       year: 2006,
-      url: 'https://www.researchgate.net/publication/220805307_Parallel-split_shadow_maps_for_large-scale_virtual_environments',
+      doi: '10.1145/1128923.1128975',
+    },
+    {
+      title: 'Parallel-Split Shadow Maps on Programmable GPUs, chapter 10',
+      authors: ['Fan Zhang', 'Hanqiu Sun', 'Oskari Nyman'],
+      year: 2007,
+      url: 'https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-10-parallel-split-shadow-maps-programmable-gpus',
     },
   ],
   derivation: {
