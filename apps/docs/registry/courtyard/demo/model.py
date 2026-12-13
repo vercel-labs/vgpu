@@ -185,28 +185,41 @@ for a in (0.26,3.43):
 finish('Cafe furniture')
 
 # Emit a single interleaved glTF buffer with the material slot in an application attribute.
-# Faces are double sided. Flat normals are recovered from screen derivatives in the shader.
+# Bend the leaf shading across the blade, leaving the silhouette unchanged.
+# The remaining surfaces keep hard normals from screen derivatives.
 vertices={}; indices=[]
 for obj in bpy.context.scene.objects:
     mesh=obj.data
     mesh.calc_loop_triangles()
+    leaf_normals = {}
+    for polygon in mesh.polygons:
+        if polygon.material_index not in (6, 7, 8):
+            continue
+        n = polygon.normal.copy()
+        if n.z < 0:
+            n.negate()
+        for index in polygon.vertices:
+            radial = (mesh.vertices[index].co - polygon.center).normalized()
+            curved = (n + radial * 0.48).normalized()
+            leaf_normals[index] = tuple(round(127 * v) for v in (curved.x, curved.z, -curved.y))
     for tri in mesh.loop_triangles:
         for index in tri.vertices:
             x,y,z=mesh.vertices[index].co
-            key=(x,z,-y,tri.material_index)
+            key=(x,z,-y,tri.material_index,*leaf_normals.get(index,(0,0,0)))
             indices.append(vertices.setdefault(key,len(vertices)))
 assert len(vertices)<65536 and all(math.isfinite(x) for v in vertices for x in v)
-stream=b''.join(struct.pack('<4f',*v) for v in vertices)
+stream=b''.join(struct.pack('<4f3bx',*v) for v in vertices)
 binary=stream+struct.pack('<%dH'%len(indices),*indices)
 asset={'asset':{'version':'2.0'},'scene':0,'scenes':[{'nodes':[0]}],'nodes':[{'mesh':0}],
-       'meshes':[{'primitives':[{'attributes':{'POSITION':0,'_SURFACE':1},'indices':2}]}],
+       'meshes':[{'primitives':[{'attributes':{'POSITION':0,'_SURFACE':1,'_BLADE':3},'indices':2}]}],
        'buffers':[{'byteLength':len(binary),'uri':'data:application/octet-stream;base64,'+base64.b64encode(binary).decode()}],
-       'bufferViews':[{'buffer':0,'byteLength':len(stream),'byteStride':16,'target':34962},
+       'bufferViews':[{'buffer':0,'byteLength':len(stream),'byteStride':20,'target':34962},
                       {'buffer':0,'byteOffset':len(stream),'byteLength':len(binary)-len(stream),'target':34963}],
        'accessors':[{'bufferView':0,'componentType':5126,'type':'VEC3','count':len(vertices),
                      'min':[min(col) for col in zip(*vertices)][:3],'max':[max(col) for col in zip(*vertices)][:3]},
                     {'bufferView':0,'byteOffset':12,'componentType':5126,'type':'SCALAR','count':len(vertices)},
-                    {'bufferView':1,'componentType':5123,'type':'SCALAR','count':len(indices)}],
+                    {'bufferView':1,'componentType':5123,'type':'SCALAR','count':len(indices)},
+                    {'bufferView':0,'byteOffset':16,'componentType':5120,'normalized':True,'type':'VEC4','count':len(vertices)}],
        'extras':{'palette':palette}}
 (out/'patio.gltf.json').write_text(json.dumps(asset,separators=(',',':'))+'\n')
 print('Geometry:',len(vertices),len(indices)//3,len(binary))

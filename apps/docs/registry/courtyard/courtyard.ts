@@ -11,7 +11,8 @@ import lighting from './passes/lighting.wgsl';
 export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
   const sky = await createSkyViewLut(gpu, { sunDirection: cameraFor(output.size, initial).sun });
   const size = 1024;
-  const map = target(gpu, { size: [size, size], format: 'rgba16float', depth: true, label: 'courtyard-light' });
+  const fine = target(gpu, { size: [2048, 2048], format: 'rgba16float', depth: true, label: 'courtyard-pcss' });
+  const coarse = target(gpu, { size: [size, size], format: 'rgba16float', depth: true, label: 'courtyard-light' });
   const scene = target(gpu, {
     size: output.size,
     colors: [{ format: 'r32float' }, { format: 'rgba16float' }],
@@ -22,7 +23,9 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
   const moments = createMomentShadowMap(gpu, { size });
   const { vertices, indices } = patioMesh();
   const mesh = geometry(gpu, {
-    buffers: [{ data: vertices, stride: 16, attributes: { point: 'float32x3', material: 'float32' } }],
+    buffers: [
+      { data: vertices, stride: 20, attributes: { point: 'float32x3', material: 'float32', blade: 'snorm8x4' } },
+    ],
     indices,
   });
   const cast = draw(gpu, { shader: shadow, geometry: mesh, cull: 'none' });
@@ -38,12 +41,13 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
       }
       sky.set({ sunDirection: camera.sun });
       sky.encode(frame);
+      const map = state.moments ? coarse : fine;
       cast.set({ camera });
       frame.pass({ target: map, clear: [1, 1, 1, 1] }, cast);
       if (state.moments) moments.encode(frame, map.color);
       project.set({ camera });
       frame.pass({ target: scene, clear: [0, 0, 0, 0] }, project);
-      ao.set({ fovY: 2 * Math.atan(camera.height / (2 * camera.focal)) });
+      ao.set({ focal: camera.focal });
       if (state.ao !== 'Off') ao.encode(frame, scene.color);
       light.set({
         camera,
@@ -68,7 +72,7 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
       moments.dispose();
       ao.dispose();
       sky.dispose();
-      for (const t of [scene, map]) {
+      for (const t of [scene, coarse, fine]) {
         (t as Target & { destroy(): void }).destroy();
       }
     },
