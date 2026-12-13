@@ -1,8 +1,8 @@
 import { frame, type Gpu, type Target } from 'vgpu';
-import { createDancer } from './a-dancer';
+import { createUndertow } from './undertow';
 
 export async function renderThumbnail(gpu: Gpu, output: Target, options: { time?: number } = {}) {
-  const scene = await createDancer(gpu, output.size);
+  const scene = await createUndertow(gpu, output.size);
   try {
     frame(gpu, (f) => scene.encode(f, output, options.time ?? 0));
     await gpu.settled();

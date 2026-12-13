@@ -1,8 +1,8 @@
 import { composeMatrix, multiplyMatrices } from 'vgpu/scene';
 import { dualQuaternionFromMatrix } from '../dual-quaternion-skinning/dual-quaternion-skinning';
-import asset from './turn.gltf.json';
+import asset from './reef.gltf.json';
 
-// This one clip has constant joint translations, unit scales, and 33 equally
+// This one clip has constant joint translations, unit scales, and 49 equally
 // spaced rotations. Read only its tightly packed accessors, not arbitrary glTF.
 const bytes = Uint8Array.from(atob(asset.buffers[0].uri.split(',')[1]), (x) => x.charCodeAt(0));
 function read(i: number) {
@@ -18,12 +18,12 @@ const tracks = skin.joints.map((node, index) => {
   const parent = skin.joints.findIndex((i) => asset.nodes[i].children?.includes(node));
   const channel = clip.channels.find((c) => c.target.node === node && c.target.path === 'rotation')!;
   const q = read(clip.samplers[channel.sampler].output);
-  if (q.length !== 132 || parent >= index) throw Error('Unexpected Turn rig');
+  if (q.length !== 196 || parent >= index) throw Error('Unexpected Undertow rig');
   return { q, position: asset.nodes[node].translation, parent };
 });
 export function pose(seconds: number) {
-  const frame = (((seconds % 4) + 4) % 4) * 8,
-    i = Math.min(31, Math.floor(frame)),
+  const frame = (((seconds % 6) + 6) % 6) * 8,
+    i = Math.min(47, Math.floor(frame)),
     t = frame - i;
   const worlds: Float32Array[] = [];
   const pairs = new Float32Array(8 * tracks.length);
@@ -56,7 +56,7 @@ export function geometry() {
   const vertices = new Float32Array((p.length / 3) * 16);
   for (let i = 0; i < p.length / 3; i++) {
     vertices.set(p.subarray(i * 3, i * 3 + 3), i * 16);
-    vertices[i * 16 + 3] = uv[i * 2] * 4;
+    vertices[i * 16 + 3] = uv[i * 2] * 8;
     vertices.set(n.subarray(i * 3, i * 3 + 3), i * 16 + 4);
     vertices.set(j.subarray(i * 4, i * 4 + 4), i * 16 + 8);
     vertices.set(w.subarray(i * 4, i * 4 + 4), i * 16 + 12);

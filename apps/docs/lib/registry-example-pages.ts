@@ -5,6 +5,7 @@ import type { RegistryExampleSlug } from './registry-slugs';
 export const registryExamplePageLoaders = {
   'curl-smoke': () => import('../registry/curl-smoke/page'),
   'still-life': () => import('../registry/still-life/page'),
+  undertow: () => import('../registry/undertow/page'),
 } satisfies Partial<Record<RegistryExampleSlug, ExampleComponentLoader>>;
 
 export type LiveSlug = keyof typeof registryExamplePageLoaders;
