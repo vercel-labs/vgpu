@@ -1,5 +1,5 @@
 import { ReefView, ReefVertex, reefClip, reefMist, reefPattern } from "../reef.wgsl";
-@group(0) @binding(0) var<uniform> view: ReefView;
+@group(0) @binding(0) var<storage,read> view: ReefView;
 @group(0) @binding(1) var<storage,read> mesh: array<ReefVertex>;
 struct Sprig { @builtin(position) clip:vec4f, @location(0) world:vec4f, @location(1) normal:vec4f }
 @vertex fn vs_main(@builtin(vertex_index) i:u32) -> Sprig {

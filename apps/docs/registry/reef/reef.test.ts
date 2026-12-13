@@ -18,9 +18,9 @@ it('builds the grid before steering, then draws the scene',async()=>{
       const compute=vi.spyOn(f,'computePass');
       const draw=vi.spyOn(f,'pass');
       reef.encode(f,0,1/60);
-      expect(compute.mock.calls.map(([o])=>(o as {label:string}).label)).toEqual(['grid-count','blelloch-scan','grid-scatter','boids-step']);
+      expect(compute.mock.calls.map(([o])=>(o as {label:string}).label)).toEqual(['grid-count','blelloch-scan','grid-scatter','boids-step','reef-camera']);
       expect(draw).toHaveBeenCalledOnce();
-      expect(draw.mock.invocationCallOrder[0]).toBeGreaterThan(compute.mock.invocationCallOrder[3]!);
+      expect(draw.mock.invocationCallOrder[0]).toBeGreaterThan(compute.mock.invocationCallOrder[4]!);
     });
     reef.dispose();
   } finally {gpu.dispose();}

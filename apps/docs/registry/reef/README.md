@@ -22,7 +22,7 @@ Open Camera & light to orbit with yaw and pitch, change distance and light, or p
 - `boids` for motion and `curl-noise` for plankton.
 
 ## Keep in mind
-- Steering is not hard collision detection; the coral is scenery, not a collision mesh.
+- Steering is not hard collision detection; a smooth bank lifts the school over coral, not around individual branches.
 - The two embedded glTF files come from `demo/model.py` run from the repository root.
 - Reduced motion starts paused.
 

@@ -1,7 +1,7 @@
-export struct ReefView { eye: vec3f, time: f32, predator: vec4f, size: vec2f, light: f32, large: u32 }
+export struct ReefView { eye: vec3f, time: f32, predator: vec4f, size: vec2f, light: f32, large: u32, focus: vec3f, pad: f32 }
 export struct ReefVertex { point: vec4f, normal: vec4f }
-export fn reefBasis(eye: vec3f) -> mat3x3f {
-  let forward = normalize(vec3f(15,5.35,14)-eye);
+export fn reefBasis(view: ReefView) -> mat3x3f {
+  let forward = normalize(view.focus-view.eye);
   let right = normalize(cross(forward,vec3f(0,1,0)));
   return mat3x3f(right,cross(right,forward),forward);
 }
@@ -9,7 +9,7 @@ export fn reefLens(view: ReefView) -> vec2f {
   return vec2f(view.size.x/view.size.y,1.)*0.455;
 }
 export fn reefClip(view: ReefView, p: vec3f) -> vec4f {
-  let q = transpose(reefBasis(view.eye))*(p-view.eye);
+  let q = transpose(reefBasis(view))*(p-view.eye);
   return vec4f(q.xy/reefLens(view),q.z-0.08,q.z);
 }
 export fn reefLight(d: vec3f, view: ReefView) -> vec3f {

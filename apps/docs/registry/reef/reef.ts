@@ -1,4 +1,5 @@
-import {draw, storage, target, type Frame, type Gpu, type StorageBuffer} from 'vgpu';
+import tracking from "./passes/track.wgsl";
+import {compute,draw, storage, target, type Frame, type Gpu, type StorageBuffer} from 'vgpu';
 import {createBoids} from '../boids/boids';
 import {fish, shark, reefGarden, sequence} from './geometry';
 import water from './passes/water.wgsl';
@@ -43,6 +44,9 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
     const buffer=storage(gpu,data.byteLength,'read-write');
     buffer.write(data); buffers.push(buffer); return buffer;
   }
+  const view = upload(new Float32Array(16)), predatorView = upload(new Float32Array(16));
+  const follow = compute(gpu,tracking,{set:{small:view,large:predatorView}});
+  await follow.compile();
   const rocks=reefGarden();
   const sea=draw(gpu,{shader:water,vertices:3,depth:false});
   const coral=draw(gpu,{shader:garden,vertices:rocks.length/8,set:{mesh:upload(rocks)},depth:{compare:'less'}});
@@ -56,16 +60,19 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
       const predator:[number,number,number,number]=[15+6*Math.cos(0.21*time+1),4.05+0.42*Math.sin(time*0.7),14+4*Math.sin(0.21*time+1),1.65];
       school.set({goal:[15+8*Math.sin(time*0.37+1.45),6.2+Math.sin(time*0.48),14+5*Math.cos(time*0.37+1.45)],obstacle:predator});
       if (dt>0) school.encode(frame,Math.min(dt,0.04));
-      const view={eye,time,predator,size:[...scene.size],light,large:0};
+      const cameraState={eye,time,predator,size:[...scene.size],light,large:0,focus:[15,5.35,14],pad:0};
+      follow.set({points:school.positions,camera:cameraState});
+      frame.computePass({label:'reef-camera'},pass=>pass.dispatch(follow,1));
       sea.set({view});coral.set({view});plankton.set({view});
       const agents={positions:school.positions,velocities:school.velocities};
-      shoal.set({...agents,view});hunter.set({...agents,view:{...view,large:1}});
+      shoal.set({...agents,view});hunter.set({...agents,view:predatorView});
       frame.pass({target:scene,clearDepth:1},pass=>{
         pass.draw(sea);pass.draw(coral);pass.draw(shoal);pass.draw(hunter);pass.draw(plankton);
       });
     },
     dispose() {
       for(const item of [sea,coral,shoal,hunter,plankton]) item.dispose();
+      follow.dispose();
       school.dispose();
       for (const b of buffers) (b as {destroy?:()=>void}).destroy?.();
       (scene as {destroy?:()=>void}).destroy?.();

@@ -3,7 +3,7 @@ import {frame,init} from 'vgpu/node';
 import {createReef} from './reef';
 
 it('renders finite, reproducible radiance and advances the scene',async ctx=>{
-  const gpu=await init({requiredLimits:{maxStorageBuffersInVertexStage:3}}).catch(error=>{if(process.env.VGPU_DOCKER_TEST) throw error;return ctx.skip(String(error));});
+  const gpu=await init({requiredLimits:{maxStorageBuffersInVertexStage:4}}).catch(error=>{if(process.env.VGPU_DOCKER_TEST) throw error;return ctx.skip(String(error));});
   try {
     const reef=await createReef(gpu,[192,108]);
     async function render(t:number) {

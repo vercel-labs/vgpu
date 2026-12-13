@@ -1,9 +1,18 @@
 import { ReefView, ReefVertex, reefClip, reefMist, reefPattern } from "../reef.wgsl";
-@group(0) @binding(0) var<uniform> view: ReefView;
+@group(0) @binding(0) var<storage,read> view: ReefView;
 @group(0) @binding(1) var<storage,read> positions: array<vec4f>;
 @group(0) @binding(2) var<storage,read> velocities: array<vec4f>;
 @group(0) @binding(3) var<storage,read> mesh: array<ReefVertex>;
 struct Fish { @builtin(position) clip: vec4f, @location(0) local: vec3f, @location(1) normal: vec3f, @location(2) world: vec3f, @location(3) tint:f32 }
+// Warp the swim volume around the banks, not the individual branches. Apply the
+// same transform to a look-ahead point so the nose follows the rising path.
+fn reefStream(p: vec3f) -> vec3f {
+  let bank = smoothstep(0.55,4.5,abs(p.x-15.0));
+  let floorHeight = (0.36+4.55*bank)*smoothstep(1.0,6.0,p.z)*(1.-smoothstep(22.,26.,p.z));
+  let gap = floorHeight-p.y;
+  let lift = 0.5*(gap+sqrt(gap*gap+0.72));
+  return p+vec3f(0,lift,0);
+}
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@builtin(instance_index) j:u32) -> Fish {
   var p = positions[j].xyz;
   var v = velocities[j].xyz;
@@ -14,6 +23,9 @@ struct Fish { @builtin(position) clip: vec4f, @location(0) local: vec3f, @locati
     p = view.predator.xyz;
     v = vec3f(-6.*sin(a),1.4*cos(view.time*0.7),4.*cos(a));
     scale = 3.55;
+  } else {
+    v = (reefStream(p+0.12*v)-reefStream(p))/0.12;
+    p = reefStream(p);
   }
   let dir = normalize(v+vec3f(0.0001,0,0));
   let side = normalize(cross(dir,vec3f(0,1,0))+vec3f(0,0,0.0001));
