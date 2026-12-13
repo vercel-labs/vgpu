@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
+import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
@@ -19,6 +20,7 @@ import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-f
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
+import { meta as goldenHourValleyMeta } from '../registry/golden-hour-valley/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
@@ -42,12 +44,16 @@ import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
+import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
+import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
+import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
   'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
+  'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
   'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
@@ -80,8 +86,9 @@ export const registryPrimitiveMetas = {
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'split-sum-ibl': splitSumIblMeta,
+  'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, realisticOceanMeta, stillLifeMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, goldenHourValleyMeta, realisticOceanMeta, stillLifeMeta, studioTurntableMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
