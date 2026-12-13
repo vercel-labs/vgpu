@@ -13,6 +13,7 @@ import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
+import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
@@ -39,9 +40,12 @@ import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as scalableAmbientObscuranceMeta } from '../registry/scalable-ambient-obscurance/meta';
+import { meta as sdfOperatorsMeta } from '../registry/sdf-operators/meta';
+import { meta as sdfSoftShadowsMeta } from '../registry/sdf-soft-shadows/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
+import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
@@ -83,13 +87,16 @@ export const registryPrimitiveMetas = {
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'scalable-ambient-obscurance': scalableAmbientObscuranceMeta,
+  'sdf-operators': sdfOperatorsMeta,
+  'sdf-soft-shadows': sdfSoftShadowsMeta,
   'sh-irradiance': shIrradianceMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
+  'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, goldenHourValleyMeta, realisticOceanMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, goldenHourValleyMeta, realisticOceanMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
