@@ -21,9 +21,13 @@ struct Air { size: vec2f, time: f32, density: f32, bloomScale: f32 }
   let spread = textureLoad(light,p,0).rgb;
   let attenuation = exp(-8.0*d-1.45*dot(q,q));
   let ambient = vec3f(0.002,0.002,0.005)*(1.2-0.6*min(1.0,length(q)));
-  let fog = spread*air.density*mist*attenuation;
   let halo = textureSampleLevel(glow,linear,uv,0.0).rgb*air.bloomScale;
-  let glass = halo*1.6+source.rgb*3.2+source.a*vec3f(3.0,1.25,0.65);
+  // A screen-space blur alone shines through the discs. Let the local
+  // incident light gate that blur, without dimming the glass itself.
+  let received = max(spread.r, max(spread.g, spread.b));
+  let transmission = smoothstep(0.0, 0.45, received);
+  let fog = spread*air.density*mist*attenuation*mix(0.12,1.0,transmission);
+  let glass = halo*1.6*transmission+source.rgb*3.2+source.a*vec3f(3.0,1.25,0.65);
   let normal = vec2f(dpdx(shade.g),dpdy(shade.g));
   let outside = clamp(uv+normal*14.0/air.size,vec2f(0.0),vec2f(1.0));
   let reflected = textureSampleLevel(light,linear,outside,0.0).rgb;
