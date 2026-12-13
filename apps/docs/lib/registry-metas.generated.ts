@@ -34,6 +34,7 @@ import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
+import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
 import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reprojection-aa/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 
@@ -68,6 +69,7 @@ export const registryPrimitiveMetas = {
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'split-sum-ibl': splitSumIblMeta,
+  'subpixel-morphological-aa': subpixelMorphologicalAaMeta,
   'temporal-reprojection-aa': temporalReprojectionAaMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;

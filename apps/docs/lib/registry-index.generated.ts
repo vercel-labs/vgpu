@@ -33,6 +33,7 @@ export const registryPrimitiveSlugs = [
   'simplex-noise',
   'sky-view-lut',
   'split-sum-ibl',
+  'subpixel-morphological-aa',
   'temporal-reprojection-aa',
   'thin-film-iridescence',
 ] as const;
@@ -78,6 +79,7 @@ export const primitivePageLoaders = {
   'simplex-noise': () => import('../registry/simplex-noise/page'),
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
+  'subpixel-morphological-aa': () => import('../registry/subpixel-morphological-aa/page'),
   'temporal-reprojection-aa': () => import('../registry/temporal-reprojection-aa/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
