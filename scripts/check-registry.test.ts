@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { afterEach, expect, test } from "vitest";
 
@@ -11,7 +11,7 @@ import {
   checkItemImports,
   checkMeta,
   checkReadme,
-  checkRegistryList,
+  checkRegistryIndex,
   checkSharedWgsl,
   checkThumbnail,
   checkUses,
@@ -20,6 +20,7 @@ import {
   isInstalled,
   loadItems,
 } from "./check-registry.mjs";
+import { registryIndexStatus } from "../apps/docs/scripts/generate-registry-index.mjs";
 
 const roots: string[] = [];
 
@@ -64,6 +65,13 @@ test("a WGSL file without exports, or outside the item root, may declare resourc
     "passes/pass.wgsl": "export fn f() {}\n@compute fn main() {}\n",
   });
   expect(checkSharedWgsl(dir).ok).toBe(true);
+});
+
+test("a primitive with the example headings still requires Use, and a bare example fails the full contract", () => {
+  const readme = "# x\n\n## Run\n## How it works\n## Uses\n## Keep in mind\n## Check\n";
+  const folderFor = (kind: string) => item({ "README.md": readme, "meta.ts": `export const meta = { kind: '${kind}' };` });
+  expect(checkReadme(folderFor("example")).ok).toBe(false);
+  expect(checkReadme(folderFor("primitive")).ok).toBe(false);
 });
 
 test("README must exist, stay within 40 lines and have the required headings", () => {
@@ -196,6 +204,17 @@ test("an example README of the documented shape passes, with or without its opti
   expect(checkExampleReadme(example(exampleReadme({ controls: null }))).ok).toBe(true);
   const uses = exampleReadme().replace("## Keep in mind", "## Uses\n\n- `gerstner-waves`\n\n## Keep in mind");
   expect(checkExampleReadme(example(uses)).ok).toBe(true);
+});
+
+test("a registry example README names its live page and does not offer the pull command, which does not serve it", () => {
+  const registry = { gallery: false };
+  const offered = checkExampleReadme(example(exampleReadme()), registry);
+  expect(offered.ok).toBe(false);
+  expect(offered.detail).toContain("does not serve registry examples yet");
+
+  const said = "Live page: `/examples/wave`.\n`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.";
+  expect(checkExampleReadme(example(exampleReadme({ run: said })), registry).ok).toBe(true);
+  expect(checkExampleReadme(example(exampleReadme({ run: "`npx vgpu examples pull` does not serve it yet." })), registry).detail).toContain("/examples/wave");
 });
 
 test("an example README must exist and stay within 40 lines", () => {
@@ -342,25 +361,44 @@ test("loadItems reads both folders; a gallery example's folder makes it an examp
   expect(items[1].dir).toBe(join(root, "registry/p"));
 });
 
-test("every registry folder is listed in lib/registry-slugs.ts under its kind, and nothing else is", () => {
-  const items = catalogue("/r", [
-    ["examples/g", "example", {}],
-    ["registry/p", "primitive", {}],
-    ["registry/e", "example", {}],
-  ]);
-  expect(checkRegistryList(items, { primitive: ["p"], example: ["e"] }).ok).toBe(true);
+test("the committed registry index matches a fresh run of pnpm registry:index", () => {
+  const result = checkRegistryIndex();
+  expect(result.detail).toContain("fresh");
+  expect(result.ok).toBe(true);
+});
 
-  const unlisted = checkRegistryList(items, { primitive: [], example: ["e"] });
-  expect(unlisted.ok).toBe(false);
-  expect(unlisted.detail).toContain("registry/p (primitive) is not listed");
+test("the registry index is stale when a folder is added, and the generator checks slugs and kinds", () => {
+  const meta = (slug: string, kind: string) => `export const meta = { slug: '${slug}', kind: '${kind}' };\n`;
+  const root = item({
+    "registry/b-prim/meta.ts": meta("b-prim", "primitive"),
+    "registry/b-prim/page.tsx": "export {};\n",
+    "registry/a-ex/meta.ts": meta("a-ex", "example"),
+    "registry/no-meta/readme.md": "",
+  });
+  const stale = checkRegistryIndex(root);
+  expect(stale.ok).toBe(false);
+  expect(stale.detail).toContain("lib/registry-index.generated.ts and lib/registry-metas.generated.ts are stale");
 
-  const wrongKind = checkRegistryList(items, { primitive: ["p", "e"], example: [] });
-  expect(wrongKind.ok).toBe(false);
-  expect(wrongKind.detail).toContain("lists 'e' as primitive, but its meta.ts says example");
+  const status = registryIndexStatus(root);
+  for (const entry of status) {
+    mkdirSync(dirname(entry.file), { recursive: true });
+    writeFileSync(entry.file, entry.content);
+  }
+  expect(checkRegistryIndex(root).ok).toBe(true);
+  const [index, metas] = status.map((entry) => entry.content);
+  expect(index).toContain("export const registryPrimitiveSlugs = [\n  'b-prim',\n] as const;");
+  expect(index).toContain("export const registryExampleSlugs = [\n  'a-ex',\n] as const;");
+  expect(index).toContain("'b-prim': () => import('../registry/b-prim/page'),");
+  expect(metas).toContain("import { meta as bPrimMeta } from '../registry/b-prim/meta';");
+  expect(metas).toContain("export const registryExampleMetas = [aExMeta]");
 
-  const missing = checkRegistryList(items, { primitive: ["p", "gone"], example: ["e"] });
-  expect(missing.ok).toBe(false);
-  expect(missing.detail).toContain("lists primitive 'gone', which has no registry folder");
+  mkdirSync(join(root, "registry/c"));
+  writeFileSync(join(root, "registry/c/meta.ts"), meta("c", "primitive"));
+  expect(checkRegistryIndex(root).detail).toContain("stale");
+  writeFileSync(join(root, "registry/c/meta.ts"), meta("not-c", "primitive"));
+  expect(checkRegistryIndex(root).detail).toContain("has slug 'not-c', which must equal its folder name");
+  writeFileSync(join(root, "registry/c/meta.ts"), meta("c", "material"));
+  expect(checkRegistryIndex(root).detail).toContain("has kind 'material'");
 });
 
 test("every slug in uses names a primitive", () => {
@@ -522,4 +560,21 @@ test("a registry item's dependencies are exactly the packages its installed file
   const unused = checkDependencies(extra.p, extra.items);
   expect(unused.ok).toBe(false);
   expect(unused.detail).toContain("dependencies lists pngjs, which no installed file imports");
+});
+
+test("registry examples need a live page but not a gallery pull command", () => {
+  const dir = item({});
+  const slug = basename(dir);
+  const readme = `# Field\n\nA field.\n## Run\n/examples/${slug}\n## How it works\n- a\n- b\n- c\n## Keep in mind\nSize.\n## Check\n\`\`\`sh\ntest\n\`\`\``;
+  writeFileSync(join(dir, "README.md"), readme);
+  expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(true);
+  expect(checkExampleReadme(dir).ok).toBe(false);
+  writeFileSync(join(dir, "README.md"), readme.replace(`/examples/${slug}`, ""));
+  expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(false);
+});
+
+test("registry examples with Run use the full example README contract, not the primitive headings", () => {
+  const dir = join(item({ "x/meta.ts": meta("x", "example"), "x/README.md": "# x\n\nScene.\n\n## Run\n" }), "x");
+  expect(checkReadme(dir).detail).toContain("## How it works");
+  expect(checkReadme(join(process.cwd(), "apps/docs/registry/courtyard")).ok).toBe(true);
 });

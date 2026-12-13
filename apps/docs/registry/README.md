@@ -45,7 +45,10 @@ optional. A gallery example's `meta.ts` has no `kind` (its folder gives it) and 
 `tests` are not. A file with no role is installed, except `meta.ts`, `render-thumbnail.ts`,
 `page.tsx`, `demo/**` and `*.test.ts`.
 
-A new registry folder must also be added to `apps/docs/lib/registry-slugs.ts`, under its kind.
+The slug lists, the page loaders and the `meta` imports are generated from the folders: after adding
+or removing one, run `pnpm registry:index` and commit `apps/docs/lib/registry-index.generated.ts` and
+`apps/docs/lib/registry-metas.generated.ts`. They are the only shared files a new item changes; when
+two branches that each add an item meet, resolve a conflict in them by running the generator again.
 
 ## Using another item
 
@@ -170,7 +173,7 @@ and committed: the page never runs a shader to show one, and a docs build render
 - the imports follow `uses`, and `dependencies` equals the packages the installed files import;
 - the tests pass.
 
-Every run also checks the catalogue: each registry folder is listed in `lib/registry-slugs.ts` under
-its kind and nothing else is, every slug in `uses` names a primitive, and `uses` has no cycle. A run
+Every run also checks the catalogue: the generated index matches a fresh `pnpm registry:index`
+(`--check`; a test of `scripts/check-registry.test.ts` checks it too, in `pnpm test:fast`), every slug in `uses` names a primitive, and `uses` has no cycle. A run
 over all items also checks that no gallery example imports another item from an installed file.
 `--demo <dir>` also runs each item's `demo/render.ts` into `<dir>`.

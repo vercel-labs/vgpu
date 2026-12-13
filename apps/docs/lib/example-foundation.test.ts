@@ -26,6 +26,7 @@ vi.mock('@/lib/example-actions', () => ({
 vi.mock('@/lib/example-readme', () => ({
   buildExampleSourceMarkdown: () => 'example source',
 }));
+vi.mock('@/lib/catalogue', async () => import('./catalogue'));
 vi.mock('@/lib/examples-registry', async () => import('./examples-registry'));
 vi.mock('@/lib/site', () => ({
   localizedSitePath: (pathname: string, lang: string) =>
@@ -129,6 +130,16 @@ test('example detail keeps its actions and renders a guide CTA only when declare
   expect(hasLink(three, '/preview/three-tsl', 'Open fullscreen')).toBe(false);
   expect(hasElementType(three, 'example-actions')).toBe(true);
   expect(hasElementType(gradient, 'example-actions')).toBe(true);
+});
+
+test('a live registry scene opens in the catalogue detail page without offering a gallery download', async () => {
+  const scene = await ExampleDetailPage({
+    params: Promise.resolve({ lang: 'en', slug: 'curl-smoke' }),
+  });
+  // The detail page shows the live preview (with its fullscreen link) beside the guide.
+  expect(hasElementType(scene, 'catalogue-detail')).toBe(true);
+  expect(isValidElement(scene) && (scene.props as { item?: { slug?: string } }).item?.slug).toBe('curl-smoke');
+  expect(hasElementType(scene, 'example-actions')).toBe(false);
 });
 
 test('example detail keeps the current language in its guide CTA', async () => {
