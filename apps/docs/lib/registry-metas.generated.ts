@@ -8,6 +8,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
+import { meta as blockCloudLayerMeta } from '../registry/block-cloud-layer/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as cityAtDuskMeta } from '../registry/city-at-dusk/meta';
@@ -23,6 +24,7 @@ import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/m
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
+import { meta as interiorMappingMeta } from '../registry/interior-mapping/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
@@ -43,6 +45,7 @@ import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
+import { meta as steppedGradientMeta } from '../registry/stepped-gradient/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
@@ -55,6 +58,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
+  'block-cloud-layer': blockCloudLayerMeta,
   'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
@@ -67,6 +71,7 @@ export const registryPrimitiveMetas = {
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
+  'interior-mapping': interiorMappingMeta,
   'jacobian-foam': jacobianFoamMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
   'microfacet-water': microfacetWaterMeta,
@@ -86,6 +91,7 @@ export const registryPrimitiveMetas = {
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'split-sum-ibl': splitSumIblMeta,
+  'stepped-gradient': steppedGradientMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
   'variance-shadow-maps': varianceShadowMapsMeta,
