@@ -1,3 +1,4 @@
+import { perlinNoise3Gradient } from "../../improved-perlin-noise/improved-perlin-noise.wgsl";
 import { IslandCamera } from "../island.wgsl";
 import { ClipmapGrid, clipmapVertex } from "../../geometry-clipmaps/clipmap.wgsl";
 import { cellularNoise2 } from "../../cellular-noise/cellular-noise.wgsl";
@@ -9,7 +10,7 @@ import { AerialPerspectiveVolume, aerialPerspectiveVolumeApply, aerialPerspectiv
 
 @group(0) @binding(0) var<uniform> camera: IslandCamera;
 @group(0) @binding(1) var<uniform> grid: ClipmapGrid;
-@group(0) @binding(2) var<storage,read> cells: array<vec4f>;
+@group(0) @binding(2) var cells: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> sky: SkyViewLut;
 @group(0) @binding(4) var skyView: texture_2d<f32>;
 @group(0) @binding(5) var transmittance: texture_2d<f32>;
@@ -25,11 +26,13 @@ import { AerialPerspectiveVolume, aerialPerspectiveVolumeApply, aerialPerspectiv
 @group(0) @binding(15) var foamSampler: sampler;
 @group(0) @binding(16) var<uniform> water: MicrofacetWater;
 
-fn bed(p: vec2f) -> vec2f {
-  let q = clamp(p*0.25+256.0,vec2f(0),vec2f(510.99));
-  let i = u32(q.y)*512u+u32(q.x);
-  let f = fract(q);
-  return 4.0*mix(mix(cells[i].xy,cells[i+1u].xy,f.x),mix(cells[i+512u].xy,cells[i+513u].xy,f.x),f.y);
+@group(0) @binding(17) var shade: texture_2d<f32>;
+
+fn bed(p: vec2f) -> vec4f {
+  let n = f32(textureDimensions(cells).x);
+  let spacing = 2048.0/n;
+  let uv = (p/spacing+0.5)/n+0.5;
+  return textureSampleLevel(cells,linear,uv,0.0)*vec4f(vec3f(spacing),1.0);
 }
 struct Vertex {
   @builtin(position) clip: vec4f,
@@ -76,33 +79,64 @@ fn fs_main(v: Vertex) -> @location(0) vec4f {
       step *= 1.48;
     }
   }
-  let direct = v.sunlight * visibility;
+  let projection = p - sky.sunDirection.xz * (v.world.y / sky.sunDirection.y);
+  let cloud = textureSampleLevel(shade,linear,projection/4000.0+0.5,0.0).r;
+  let direct = v.sunlight * visibility * mix(0.26,1.0,cloud);
   if (depth<0.0) {
-    let cell = cellularNoise2(p*0.39);
-    let rock = 0.55+0.65*saturate(cell.f2-cell.f1);
     let n = slopeNormal(p);
-    let basalt = vec3f(0.12,0.087,0.065)*rock;
-    let grove = cellularNoise2(p*0.036);
-    let canopy = smoothstep(0.1,0.9,grove.f1+0.18*cell.f1+0.22*sin(p.x*0.036+sin(p.y*0.079)));
-    let grass = mix(vec3f(0.018,0.059,0.023),vec3f(0.081,0.134,0.032),canopy)*(0.83+0.31*cell.f1);
-    let green = smoothstep(0.62,0.92,n.y)*smoothstep(1.0,5.5,h);
-    let sand = vec3f(0.83,0.64,0.38)*(0.82+0.27*cell.f1);
-    let shore = smoothstep(0.0,4.0,h)*smoothstep(0.65,0.98,n.y);
-    let soil = mix(mix(sand,basalt,saturate(2.0-2.0*n.y)),mix(basalt,grass,green),max(shore,smoothstep(2.0,4.5,h)));
-    let stream = smoothstep(0.55,1.5,ground.y);
-    let albedo = mix(soil,vec3f(0.014,0.108,0.107),stream);
-    color = albedo*(v.ambient+direct*saturate(dot(n,sky.sunDirection))/3.14159);
+    // Sample in 3D to keep cliff faces from stretching a horizontal map.
+    let fracture = perlinNoise3Gradient(v.world*vec3f(0.052,0.021,0.052),11u);
+    let crust = perlinNoise3Gradient(v.world*0.25,91u);
+    let seed = cellularNoise2(p*0.21+0.18*crust.xz);
+    let crown = saturate(1.0-1.45*seed.f1);
+    let fleck = f32(seed.id>>16u)/65536.0;
+    let grit = cellularNoise2(p*1.17);
+    let grain = mix(1.0,0.52+0.9*grit.f1,1.0-smoothstep(200.0,920.0,distance));
+    let carved = smoothstep(0.65,4.0,-ground.z);
+    let settled = smoothstep(0.25,2.8,ground.z);
+    let flow = smoothstep(0.3,3.0,ground.w);
+    let wet = smoothstep(0.07,0.65,ground.y);
+    let stream = smoothstep(0.22,1.55,ground.y+crust.w*0.38)*smoothstep(0.65,4.0,ground.w+ground.y);
+    let shore = (1.0-smoothstep(1.0,6.0,h+1.2*seed.f1))*smoothstep(0.75,0.97,n.y);
+    let woods = smoothstep(0.47,0.84,n.y+0.15*fracture.w+0.08*crust.w)*(1.0-smoothstep(181.0,362.0,h));
+    let green = woods*(1.0-carved)*(1.0-wet)*(1.0-0.86*flow);
+    let strata = 0.8+0.6*fracture.w+0.4*crust.w+0.13*(seed.f2-seed.f1);
+    // Fine, irregular crown normals: dark hollows separate neighbouring trees.
+    let foliage = perlinNoise3Gradient(v.world*0.63,201u);
+    let detail = 1.0-smoothstep(280.0,1150.0,distance);
+    let tree = 0.39*crust.xyz + 0.38*detail*foliage.xyz;
+    let rough = mix(0.32*fracture.xyz + 0.22*crust.xyz,tree,green*(1.0-settled));
+    let normal = normalize(n+(rough-n*dot(n,rough))*(1.0-0.95*shore));
+    let basalt = vec3f(0.093,0.077,0.058)*strata*(1.0-0.56*carved);
+    let leaf = mix(vec3f(0.012,0.043,0.018),vec3f(0.045,0.092,0.021),fleck);
+    let forest = leaf*(0.58+0.64*crown+0.42*detail*foliage.w+0.31*crust.w);
+    let sand = mix(vec3f(0.73,0.55,0.32),vec3f(0.41,0.25,0.115),settled);
+    let soil = mix(mix(basalt,forest,green),sand,max(shore,settled*0.85));
+    let albedo = soil*grain*(1.0-0.6*max(wet,flow));
+    let dryLight = albedo*(v.ambient+direct*saturate(dot(normal,sky.sunDirection))/3.14159);
+    let turbulence = smoothstep(0.05,0.6,1.0-n.y)*smoothstep(0.35,0.96,grit.f1);
+    let deep = mix(vec3f(0.01,0.047,0.042),vec3f(0.048,0.075,0.061),settled);
+    let river = mix(deep,vec3f(0.41),turbulence)*(v.ambient+0.23*direct)
+      + vec3f(0.008,0.017,0.022)*(0.35+grit.f1);
+    color = mix(dryLight,river,stream);
   } else {
-    let n = normalize(mix(vec3f(0,1,0),wave.normal,0.32*(1.0-smoothstep(300.0,2400.0,distance))));
+    let n = normalize(mix(vec3f(0,1,0),wave.normal,0.55*(1.0-smoothstep(300.0,2400.0,distance))));
     let reflectDir = microfacetWaterReflect(n,eye);
     let env = skyViewLutLuminance(sky,skyView,linear,reflectDir);
     let light = MicrofacetWaterLight(sky.sunDirection,direct,env,v.ambient);
     let lace = jacobianFoamSample(foamMap,foamSampler,ocean.patchSize,p);
-    let surf = (1.0-smoothstep(0.0,1.6,depth))*(0.62+0.36*sin(depth*11.0-camera.time*2.0)+lace);
+    // Breakers follow the local depth contour; Jacobian foam disrupts the crests.
+    let crest = wave.position.y*0.46+0.4*lace;
+    let phase = depth*4.8 + camera.time*1.7 + crest;
+    let breaking = smoothstep(0.18,0.9,sin(phase)+crest);
+    let fringe = 1.0-smoothstep(0.1,3.8+crest,depth);
+    let surf = fringe*(0.18+breaking*0.66+lace*1.8);
+    let silt = smoothstep(0.1,2.0,ground.z)*(1.0-smoothstep(0.1,7.0,depth));
     var local = water;
-    local.scatterColor = mix(vec3f(0.035,0.56,0.41),water.scatterColor,smoothstep(0.0,18.0,depth));
-    color = microfacetWaterColor(local,light,n,eye,wave.position.y,0.12*lace*exp(-distance*0.002)+surf);
+    local.scatterColor = mix(mix(vec3f(0.028,0.43,0.32),vec3f(0.32,0.32,0.13),silt),water.scatterColor,smoothstep(0.0,23.0,depth));
+    color = microfacetWaterColor(local,light,n,eye,wave.position.y,0.44*lace*exp(-distance*0.002)+surf);
   }
-  let haze = aerialPerspectiveVolumeSample(air,scatter,extinction,airSampler,v.clip.xy/camera.size,distance);
-  return vec4f(aerialPerspectiveVolumeApply(max(color,vec3f(0)),haze),1.0);
+  let haze = aerialPerspectiveVolumeSample(air,scatter,extinction,airSampler,v.clip.xy/camera.size,distance*3.6);
+  let opacity = 1.0-smoothstep(6000.0,12000.0,distance);
+  return vec4f(aerialPerspectiveVolumeApply(max(color,vec3f(0)),haze),opacity);
 }

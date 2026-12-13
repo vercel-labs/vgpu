@@ -29,11 +29,11 @@ export function mountIsland(canvas: HTMLCanvasElement) {
     panel = gui;
     Object.assign(gui.domElement.style,{position:'absolute',top:'12px',right:'12px'});
     gui.add(options,'fly').name('Fly');
-    gui.add(options,'range',690,1750,1).name('Orbit radius (m)').listen();
+    gui.add(options,'range',620,1750,1).name('Orbit radius (m)').listen();
     gui.add(options,'height',40,420,1).name('Altitude (m)');
     gui.add(options,'yaw',-Math.PI,Math.PI,0.01).name('Orbit').listen();
     gui.add(options,'pitch',-0.3,0.8,0.01).name('Look down').listen();
-    gui.add(options,'rain',0,0.18,0.005).name('Rain (m/s)');
+    gui.add(options,'rain',0,0.03,0.001).name('Rain (m/s)');
     gui.close();
     canvas.addEventListener('pointerdown',e => canvas.setPointerCapture(e.pointerId),{signal});
     canvas.addEventListener('pointermove',e => {

@@ -18,7 +18,8 @@ it('marches clouds before the landscape and composites to the resized output las
       }) as Frame['pass'];
       scene.encode(f,output,1/60);
     });
-    expect(list.indexOf(scene.clouds)).toBeGreaterThanOrEqual(0);
+    expect(list.indexOf(scene.shade)).toBeGreaterThanOrEqual(0);
+    expect(list.indexOf(scene.shade)).toBeLessThan(list.indexOf(scene.clouds));
     expect(list.indexOf(scene.clouds)).toBeLessThan(list.indexOf(scene.landscape));
     expect(list.at(-2)).toBe(scene.landscape);
     expect(list.at(-1)).toBe(output);

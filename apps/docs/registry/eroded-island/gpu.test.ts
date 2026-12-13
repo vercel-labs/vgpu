@@ -26,8 +26,24 @@ it('renders finite, repeatable HDR and changes the bed when rain continues', asy
     expect(after.every(Number.isFinite)).toBe(true);
     expect(after.some((v,i) => i%4===0 && Math.abs(v-before[i]!)>0.0001)).toBe(true);
     const start = islandField();
-    const visible = new Float32Array(await scene.visible.read());
-    expect(visible.every((v,i) => Number.isFinite(v) && (i%4!==0 || (v>=start[i]!-1.25001 && v<=start[i]!+0.65001)))).toBe(true);
+    const visible = await scene.visible.readFloats({mipLevel:0,region:'all'});
+    expect(start.every((v,i) => i%4===0 || v===0)).toBe(true);
+    expect(visible.every(Number.isFinite)).toBe(true);
+    let incised = 0, fans = 0, error = 0;
+    for (let i=0;i<start.length;i+=4) {
+      const change = before[i]!-start[i]!;
+      if (before[i]!>0 && change < -0.5) incised++;
+      if (Math.abs(before[i]!)<1 && change>0.1) fans++;
+      // Rendering may round to half precision but must not cap incision.
+      error = Math.max(error,Math.abs(visible[i]!-after[i]!));
+    }
+    console.log('incised land and deposited coastal cells',incised,fans);
+    expect(incised).toBeGreaterThan(100);
+    expect(fans).toBeGreaterThan(20);
+    expect(error).toBeLessThan(0.04);
+    const shade = await scene.shade.color.readFloats({mipLevel:0,region:'all'});
+    expect(shade.every(Number.isFinite)).toBe(true);
+    expect(shade.some(x=>x<0.7) && shade.some(x=>x>0.9)).toBe(true);
     scene.dispose();
   } finally { gpu.dispose(); }
 },120000);

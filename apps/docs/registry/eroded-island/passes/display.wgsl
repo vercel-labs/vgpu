@@ -11,7 +11,8 @@ import { raymarchedCloudLayerOver, raymarchedCloudLayerSample } from "../../raym
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let d = normalize(camera.forward + (2.0*uv.x-1.0)*camera.right + (1.0-2.0*uv.y)*camera.up);
   let cloud = raymarchedCloudLayerSample(clouds,linear,uv);
-  let behind = skyViewLutLuminance(sky,skyView,linear,d)+skyViewLutSunDisc(sky,transmittance,linear,d);
+  let skyDir = normalize(vec3f(d.x,max(d.y,0.0001),d.z));
+  let behind = skyViewLutLuminance(sky,skyView,linear,skyDir)+skyViewLutSunDisc(sky,transmittance,linear,d);
   let land = textureSampleLevel(landscape,linear,uv,0.0);
   let color = mix(raymarchedCloudLayerOver(cloud,behind),land.rgb,land.a);
   return vec4f(pow(1.0-exp(-max(color,vec3f(0))*vec3f(10.4,9.5,8.6)),vec3f(0.45455)),1.0);

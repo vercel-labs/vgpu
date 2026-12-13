@@ -17,19 +17,20 @@ Live page: `/preview/examples/eroded-island`.
 | Rain | Continue the simulation with water added across the island |
 
 ## How it works
-- `terrain.ts` builds a volcanic ridge and a drainage basin, then `island.ts` runs water through it.
-- `clouds.ts` feeds the two baked volumes into the cloud march.
-- `passes/ground.wgsl` draws nested grids, shading the exposed ground and the moving sea.
+- `terrain.ts` seeds only dry volcanic ridges and a shelf, not river paths or springs.
+- `island.ts` runs 640 uniform rain steps of 0.025 s; flow carves channels and deposits sediment.
+- `clouds.ts` uses the same volumes for the sky and the shadows cast on the terrain.
+- `passes/ground.wgsl` shades the simulated bed by slope, flow, water depth and net deposition.
 - `passes/display.wgsl` combines the landscape with the sky.
 
 ## Uses
-`geometry-clipmaps`, `virtual-pipe-erosion`, `cellular-noise`, `perlin-worley-cloud-noise`, `fft-ocean`, `microfacet-water`, `jacobian-foam`, `raymarched-cloud-layer`, `sky-view-lut`, `aerial-perspective-volume`.
+`improved-perlin-noise`, `geometry-clipmaps`, `virtual-pipe-erosion`, `cellular-noise`, `perlin-worley-cloud-noise`, `fft-ocean`, `microfacet-water`, `jacobian-foam`, `raymarched-cloud-layer`, `sky-view-lut`, `aerial-perspective-volume`.
 
 ## Keep in mind
-- The bedrock limits visible cuts to five metres; the simulation itself has no bedrock.
+- There is no bedrock clamp; the wet sheen and surf are shading, not a second water simulation.
 - Rain changes the terrain; reload to start again.
 - The first frame includes the cloud bake and erosion steps.
-- Distances are metres; the scene scales one simulation cell to four metres.
+- Distances are metres; the scene scales one simulation cell to 6.4 metres.
 
 ## Check
 ```sh
