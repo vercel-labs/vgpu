@@ -144,3 +144,17 @@ it('applies one periodic dye and force impulse and rejects invalid changes atomi
     fluid.dispose();
   } finally {gpu.dispose();}
 });
+
+it('keeps confinement finite in the far tail of a moving Gaussian impulse',async ctx=>{
+  const gpu=await init().catch(e=>{if(process.env.VGPU_DOCKER_TEST) throw e;return ctx.skip(String(e));});
+  try {
+    const fluid=await createStableFluids(gpu,{size:128,cycles:1,confinement:1.2});
+    for(let i=0;i<16;i++) {
+      fluid.splat({position:[90-i/3,96],radius:3.8,force:[0.6,1.2],dye:0.09});
+      frame(gpu,f=>fluid.encode(f,1/30));
+    }
+    const values=new Float32Array(await fluid.state.read());
+    expect(values.findIndex(v=>!Number.isFinite(v))).toBe(-1);
+    fluid.dispose();
+  } finally {gpu.dispose();}
+});
