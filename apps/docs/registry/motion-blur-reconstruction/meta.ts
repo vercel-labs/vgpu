@@ -12,7 +12,7 @@ export const meta = {
     typescript: 'motion-blur-reconstruction.ts',
     passes: ['passes/maximum.wgsl', 'passes/gather.wgsl'],
     page: ['page.tsx', 'demo/picture.ts', 'demo/lights.wgsl'],
-    tests: ['gpu.test.ts', 'fixture.wgsl'],
+    tests: ['gpu.test.ts', 'fixture.wgsl', 'weight.wgsl'],
   },
   sources: [
     {
@@ -25,7 +25,7 @@ export const meta = {
   derivation: {
     equations: [
       'Half displacement in pixels; longest velocity in a 16-pixel tile then a 3 by 3 neighbourhood.',
-      'F(a,b)=clamp(1+(a-b)/0.05,0,1) for positive forward metres. C(r)=max(0,1-d/r), H(r)=1-smoothstep(0.95r,1.05r,d).',
+      'F(a,b)=clamp(1+(a-b)/extent,0,1) for positive forward metres. C(r)=max(0,1-d/r), H(r)=1-smoothstep(0.95r,1.05r,d).',
       'Weight = F(x,y) C(ry) + F(y,x) C(rx) + 2 H(rx) H(ry), centre 1/rx.',
     ],
   },

@@ -10,6 +10,7 @@ import { motionBlurVelocity } from "../motion-blur-reconstruction.wgsl";
   for (var y=lo.y; y<hi.y; y++) {
     for (var x=lo.x; x<hi.x; x++) {
       let v = textureLoad(velocities,vec2i(x,y),0).xy;
+      // Speeds over the cap tie; strict comparison keeps the first in row order.
       let squared = min(256.0,dot(v,v));
       if (squared>longest) { best = v; longest = squared; }
     }
