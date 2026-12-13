@@ -36,7 +36,8 @@ fn enamel(v:Varying,n:vec3f,eye:vec3f,id:i32,lit:f32) -> vec3f {
   // Stable angular footprint for the moving rig; the resolve integrates four subpixels.
   let footprint = clamp(9./tide.size.y,.004,.03);
   let light = bandedDiffuse(key,bands,footprint);
-  let shadow = smoothstep(.48,.52,lit);
+  // Keep the middle of the shadow hard but cover several discrete visibility steps.
+  let shadow = smoothstep(.34,.66,lit);
   let tone = light*shadow;
   let rim = normalize(vec3f(.52,.74,-.9));
   let thin = thicknessTranslucency(n,rim,eye,select(.3,.95,v.rest.y<1.1),ThicknessTranslucencyParams(.29,3.,.92,.025));

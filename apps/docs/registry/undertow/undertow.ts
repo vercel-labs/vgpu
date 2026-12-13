@@ -94,6 +94,7 @@ export async function createUndertow(gpu: Gpu, size: Size) {
   });
   const nearest = sampler(gpu, { minFilter: 'nearest', magFilter: 'nearest' });
   const settings = pcssUniform({ near: 3, width: 8, lightRadius: 0.21, bias: 0.012 });
+  const celSettings = pcssUniform({ near: 3, width: 8, lightRadius: 0.085, bias: 0.012 });
   const cast = draw(gpu, { shader: shadow, geometry: mesh, cull: 'none' });
   const shade = draw(gpu, {
     shader: reef,
@@ -122,7 +123,12 @@ export async function createUndertow(gpu: Gpu, size: Size) {
       fog.encode(frame);
       cast.set({ tide, rig });
       frame.pass(map, (p) => p.draw(cast));
-      shade.set({ tide: { ...tide, size: [...scaled] }, rig, grid: froxelVolumetricFogUniform(fog) });
+      shade.set({
+        settings: state.cel ? celSettings : settings,
+        tide: { ...tide, size: [...scaled] },
+        rig,
+        grid: froxelVolumetricFogUniform(fog),
+      });
       // The second attachment carries positive camera depth. Empty water lies beyond the reef.
       scene.clearColor = state.cel ? [0, 0, 1, 30] : [0, 0, 0, 0];
       frame.pass(scene, (p) => p.draw(shade));
