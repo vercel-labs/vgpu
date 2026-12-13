@@ -11,6 +11,7 @@ import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
+import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
@@ -38,6 +39,7 @@ import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
+import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
 import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reprojection-aa/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
@@ -82,4 +84,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, courtyardMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, realisticOceanMeta, stillLifeMeta] as const satisfies readonly ExampleItemMeta[];
