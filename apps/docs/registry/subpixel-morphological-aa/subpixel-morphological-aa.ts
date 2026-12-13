@@ -7,7 +7,8 @@ import { subpixelMorphologicalArea, subpixelMorphologicalSearch } from './tables
 type Size = readonly [number,number];
 const formats = ['rgba8unorm','bgra8unorm','rgba16float'];
 
-export function createSubpixelMorphologicalAa(gpu: Gpu, options: { size: Size }) {
+/** Bind area and search directly to a custom weights pass. */
+export function createSubpixelMorphologicalTables(gpu: Gpu) {
   const release: (() => void)[] = [];
   function dispose() {
     while (release.length) release.pop()!();
@@ -18,6 +19,21 @@ export function createSubpixelMorphologicalAa(gpu: Gpu, options: { size: Size })
     const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
     gpu.gpu.queue.writeTexture({ texture: tex.gpu }, bytes, { bytesPerRow: bytes.length / size[1] }, [size[0],size[1],1]);
     return tex;
+  }
+  try {
+    const area = table([160,560],'rg8unorm',subpixelMorphologicalArea);
+    const search = table([64,16],'r8unorm',subpixelMorphologicalSearch);
+    return { area, search, dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
+export function createSubpixelMorphologicalAa(gpu: Gpu, options: { size: Size }) {
+  const release: (() => void)[] = [];
+  function dispose() {
+    while (release.length) release.pop()!();
   }
   function allocate(size: Size) {
     if (size?.length !== 2 || !size.every(v => Number.isInteger(v) && v > 0 && v <= gpu.device.limits.maxTextureDimension2D)) {
@@ -41,8 +57,8 @@ export function createSubpixelMorphologicalAa(gpu: Gpu, options: { size: Size })
   try {
     let pair = allocate(options.size);
     release.push(() => pair.destroy());
-    const area = table([160,560],'rg8unorm',subpixelMorphologicalArea);
-    const search = table([64,16],'r8unorm',subpixelMorphologicalSearch);
+    const { area, search, dispose: freeTables } = createSubpixelMorphologicalTables(gpu);
+    release.push(freeTables);
     const first = effect(gpu,detect);
     release.push(() => first.dispose());
     const second = effect(gpu,estimate,{ set:{ area, search } });
