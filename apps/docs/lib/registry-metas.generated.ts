@@ -22,6 +22,7 @@ import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noi
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as msdfTextMeta } from '../registry/msdf-text/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
@@ -56,6 +57,7 @@ export const registryPrimitiveMetas = {
   'jacobian-foam': jacobianFoamMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
   'microfacet-water': microfacetWaterMeta,
+  'msdf-text': msdfTextMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
