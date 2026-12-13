@@ -3,8 +3,10 @@ import { frame, init } from 'vgpu/node';
 import { createVirtualPipeErosion, virtualPipeStepCpu } from './erosion';
 
 it('matches scatter transport, conserves closed budgets and carves a slope', async ctx => {
-  const gpu = await init().catch(() => undefined);
-  if (!gpu) return ctx.skip('no adapter');
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
   const size = 32;
   const initial = new Float32Array(size*size*4);
   for (let i=0; i<size*size; i++) {
