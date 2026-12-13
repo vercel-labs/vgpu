@@ -8,6 +8,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
+import { meta as cellularNoiseMeta } from '../registry/cellular-noise/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -41,6 +42,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'blelloch-scan': blellochScanMeta,
   'bokeh-gather-dof': bokehGatherDofMeta,
+  'cellular-noise': cellularNoiseMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
   'fft-ocean': fftOceanMeta,
