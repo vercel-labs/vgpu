@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { afterEach, expect, test } from "vitest";
 
@@ -542,4 +542,21 @@ test("a registry item's dependencies are exactly the packages its installed file
   const unused = checkDependencies(extra.p, extra.items);
   expect(unused.ok).toBe(false);
   expect(unused.detail).toContain("dependencies lists pngjs, which no installed file imports");
+});
+
+test("registry examples need a live page but not a gallery pull command", () => {
+  const dir = item({});
+  const slug = basename(dir);
+  const readme = `# Field\n\nA field.\n## Run\n/examples/${slug}\n## How it works\n- a\n- b\n- c\n## Keep in mind\nSize.\n## Check\n\`\`\`sh\ntest\n\`\`\``;
+  writeFileSync(join(dir, "README.md"), readme);
+  expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(true);
+  expect(checkExampleReadme(dir).ok).toBe(false);
+  writeFileSync(join(dir, "README.md"), readme.replace(`/examples/${slug}`, ""));
+  expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(false);
+});
+
+test("registry examples with Run use the full example README contract, not the primitive headings", () => {
+  const dir = join(item({ "x/meta.ts": meta("x", "example"), "x/README.md": "# x\n\nScene.\n\n## Run\n" }), "x");
+  expect(checkReadme(dir).detail).toContain("## How it works");
+  expect(checkReadme(join(process.cwd(), "apps/docs/registry/courtyard")).ok).toBe(true);
 });
