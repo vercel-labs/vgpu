@@ -12,9 +12,9 @@ export const meta = {
     authors: ['Xing Mei','Philippe Decaudin','Bao-Gang Hu'], year: 2007, url: 'https://nlpr.ia.ac.cn/2007papers/gjhy/gh116.pdf' }],
   derivation: {
     equations: ['d1=d+dt(rain+source)', 'F=max(0,F+9.81 dt Δhead) scaled so dt sum(F) ≤ d1',
-      'd2=d1+dt sum(in-out)', 'C=0.5 sin(slope angle) speed', 'transfer=dt(C-s)',
+      'd2=d1+dt sum(in-out)', 'C=capacity sin(max(minTilt,atan(slope))) speed ramp', 'transfer=dt (C-s) times dissolve or deposit',
       'donated sediment=(s+transfer) dt F/d1', 'depth=d2(1-evaporation dt)'],
-    note: 'Closed walls, one metre cells. Conservative donor fluxes replace semi-Lagrangian sediment sampling.',
+    note: 'Closed walls, one metre cells, one-sided slopes at walls. Our optional addition to Mei eq. 10 multiplies capacity by min(1,d2/depthRamp), replacing speed with discharge divided by ramp depth in thin films. Conservative donor fluxes replace semi-Lagrangian sediment sampling.',
   },
   licence: 'MIT', provenance: 'Independent implementation of the paper with a conservative transport step.',
   screening: { verdict: 'clear', checked: '2026-12-13', patents: [{searched: 'Hydraulic erosion',

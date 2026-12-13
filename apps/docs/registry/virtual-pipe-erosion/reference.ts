@@ -1,7 +1,16 @@
+export interface VirtualPipeMaterial {
+  capacity?: number;
+  dissolve?: number;
+  deposit?: number;
+  minTilt?: number;
+  depthRamp?: number;
+}
+
 // Double precision reference. Scatter each donor's water and load instead
 // of gathering in parallel, so the budget can be checked independently.
 export function virtualPipeStepCpu(size: number, state: Float64Array, flux: Float64Array,
-  dt: number, rain = 0, evaporation = 0) {
+  dt: number, rain = 0, evaporation = 0, material: VirtualPipeMaterial = {}) {
+  const {capacity=0.5, dissolve=1, deposit=1, minTilt=0, depthRamp=0} = material;
   const water = state.slice();
   const result = state.slice();
   const pipes = new Float64Array(state.length);
@@ -31,9 +40,15 @@ export function virtualPipeStepCpu(size: number, state: Float64Array, flux: Floa
   }
   for (let i=0; i<state.length; i+=4) {
     const b = adjacent(i).map(j => state[j]!);
-    const slope = Math.hypot(b[1]!-b[0]!, b[3]!-b[2]!)/2;
-    const capacity = result[i+1]! > 0 ? 0.5*Math.sin(Math.atan(slope))*speed[i/4]! : 0;
-    const transfer = dt*(capacity-state[i+2]!);
+    const x = (i/4)%size, z = Math.floor(i/4/size);
+    const span = (j: number) => j===0 || j===size-1 ? 1 : 2;
+    const slope = Math.hypot((b[1]!-b[0]!)/span(x), (b[3]!-b[2]!)/span(z));
+    const tilt = Math.max(minTilt, Math.atan(slope));
+    const depth = result[i+1]!;
+    const ramp = depthRamp>0 ? Math.min(1,depth/depthRamp) : 1;
+    const limit = depth>0 ? capacity*Math.sin(tilt)*speed[i/4]!*ramp : 0;
+    const excess = limit-state[i+2]!;
+    const transfer = dt*(excess>0 ? dissolve : deposit)*excess;
     const sediment = state[i+2]! + transfer;
     result[i] = state[i]! - transfer;
     result[i+2]! += sediment;

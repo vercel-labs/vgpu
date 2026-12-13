@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { frame, init } from 'vgpu/node';
-import { createVirtualPipeErosion, virtualPipeStepCpu } from './erosion';
+import { createVirtualPipeErosion, virtualPipeInitial, virtualPipeStepCpu } from './erosion';
 
 it('matches scatter transport, conserves closed budgets and carves a slope', async ctx => {
   const gpu = await init().catch(error => {
@@ -36,6 +36,15 @@ it('matches scatter transport, conserves closed budgets and carves a slope', asy
       console.log('proof:',lanes,error);
       expect(error).toBeLessThan(1e-5);
     }
+    sim.reset();
+    const material = {capacity:0.31,dissolve:0.27,deposit:2.1,minTilt:0.12,depthRamp:0.6};
+    sim.set(material);
+    for (const name of Object.keys(material)) {
+      expect(() => sim.set({rain:0.9,[name]:-1})).toThrow(name);
+    }
+    step(1);
+    const tuned = virtualPipeStepCpu(size,Float64Array.from(initial),new Float64Array(initial.length),0.05,0,0,material);
+    expect(Math.max(...(await read()).map((x,i) => Math.abs(x-tuned.state[i]!)))).toBeLessThan(2e-6);
     sim.dispose();
     initial.fill(0);
     for (let i=0;i<size*size;i++) initial[i*4] = 4 - Math.floor(i/size)*0.1;
@@ -49,4 +58,31 @@ it('matches scatter transport, conserves closed budgets and carves a slope', asy
       expect(cut(16)).toBeGreaterThan(cut(8)+0.01);
     } finally { channel.dispose(); }
   } finally { sim.dispose(); gpu.dispose(); }
+});
+
+it('packs independent fields and suppresses thin-film erosion on a 10% grade', async ctx => {
+  const size=16;
+  const bed=Float32Array.from({length:size**2},(_,i) => 2-Math.floor(i/size)*0.1);
+  expect(() => virtualPipeInitial(size,{bed,source:[0]})).toThrow(/source/);
+  const initial=virtualPipeInitial(size,{bed});
+  expect([...initial.slice(0,4)]).toEqual([2,0,0,0]);
+  const gpu=await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const sim=await createVirtualPipeErosion(gpu,{size,initial});
+    const cut=async (depthRamp: number) => {
+      sim.reset();
+      sim.set({rain:0.01,depthRamp});
+      frame(gpu,f=>sim.encode(f,0.1));
+      const data=new Float32Array(await sim.state.read());
+      return Math.max(...bed.map((b,i)=>b-data[4*i]!));
+    };
+    const raw=await cut(0), limited=await cut(0.1);
+    console.log('proof: film', raw, limited);
+    expect(raw).toBeGreaterThan(0.01);
+    expect(limited).toBeLessThan(raw*0.025);
+    sim.dispose();
+  } finally { gpu.dispose(); }
 });
