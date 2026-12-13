@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
+import detect from './passes/edges.wgsl';
+import estimate from './passes/weights.wgsl';
+import blend from './passes/blend.wgsl';
 import { expect, it } from 'vitest';
 import { effect, frame, init, target, texture } from 'vgpu/node';
 import { prepareShader } from '@vgpu/wgsl/prepare';
 import { reference } from './reference';
-import { createSubpixelMorphologicalAa } from './subpixel-morphological-aa';
+import { createSubpixelMorphologicalAa, createSubpixelMorphologicalTables } from './subpixel-morphological-aa';
 
 import { createHash } from 'node:crypto';
 import { subpixelMorphologicalArea, subpixelMorphologicalSearch } from './tables';
@@ -27,6 +32,8 @@ const patterns = {
   corner: (x: number,y: number) => +(x > 8 && y > 7),
   rising: (x: number,y: number) => +(x + y >= 22),
   falling: (x: number,y: number) => +(x >= y),
+  crossAxis: (x: number,y: number) => x < 10 ? 1 : y < 7 && x === 11 ? 0.36 : 0,
+  tiedCorner: (x: number,y: number) => +(x >= 10 && x <= 14 && y >= 8 && (x < 14 || y === 8)),
   masked: (x: number,y: number) => x < 8 ? 1 : x === 8 && y > 7 ? 0.36 : 0,
   line: (x: number) => +(x === 13),
   isolated: (x: number,y: number) => +(x === 10 && y === 11),
@@ -74,3 +81,54 @@ for (const [name, sample] of Object.entries(patterns)) {
     }
   });
 }
+
+it('binds standalone tables and checks a 256×144 unfiltered street crop', async ctx => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    // Original rendered marquee, without AA. Use the published six-neighbour
+    // test directly here, independent of reference.ts and its span search.
+    const { data,width,height } = PNG.sync.read(readFileSync(new URL('./fixture.png',import.meta.url)));
+    const size = [width,height] as const;
+    const src = texture(gpu,{ kind:'2d', size, format:'rgba8unorm', usage:['copy_dst','texture_binding'] });
+    gpu.gpu.queue.writeTexture({ texture:src.gpu },Uint8Array.from(data),{ bytesPerRow:width*4 },{ width,height });
+    const edges = target(gpu,{ size, format:'rgba8unorm' });
+    const weights = target(gpu,{ size, format:'rgba8unorm' });
+    const output = target(gpu,{ size, format:'rgba16float' });
+    const tables = createSubpixelMorphologicalTables(gpu);
+    const first = effect(gpu,detect,{ set:{ src } });
+    const second = effect(gpu,estimate,{ set:{ edges, area:tables.area, search:tables.search } });
+    const third = effect(gpu,blend,{ set:{ src,weights } });
+    frame(gpu,f => {
+      f.pass(edges,first);
+      f.pass(weights,second);
+      f.pass(output,third);
+    });
+    const mask = await edges.color.read({ mipLevel:0,region:'all' });
+    const luma = (i: number) => (2126*data[4*i]! + 7152*data[4*i+1]! + 722*data[4*i+2]!)/2550000;
+    let wrong = 0;
+    for (let y = 2; y < height-1; y++) {
+      for (let x = 2; x < width-1; x++) {
+        const i = y*width+x;
+        const differences = [-1,-width,1,width].map(offset => Math.abs(luma(i)-luma(i+offset)));
+        const max = Math.max(...differences,Math.abs(luma(i-1)-luma(i-2)),Math.abs(luma(i-width)-luma(i-2*width)));
+        for (const axis of [0,1]) {
+          const delta = differences[1-axis]!;
+          const minimum = Math.max(max/2,0.1);
+          // Exclude only threshold ties where float32 rounding decides direction.
+          if (Math.abs(delta-minimum)>1e-6 && (delta>=minimum) !== Boolean(mask[4*i+axis])) wrong++;
+        }
+      }
+    }
+    expect(wrong).toBe(0);
+    const result = await output.color.readFloats({ mipLevel:0,region:'all' });
+    const expected = reference(width,height,data);
+    const rmse = Math.sqrt(expected.reduce((sum,v,i) => sum+(v-result[i]!)**2,0)/(3*width*height));
+    console.log('street RGB RMSE',rmse);
+    expect(rmse).toBeLessThan(0.001);
+    tables.dispose();
+    tables.dispose();
+  } finally { gpu.dispose(); }
+});

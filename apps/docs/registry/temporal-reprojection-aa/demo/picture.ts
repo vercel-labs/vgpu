@@ -1,5 +1,5 @@
 import { effect, target, type Frame, type Gpu, type Target, type Surface } from 'vgpu';
-import { createTemporalReprojectionAa, temporalJitter } from '../temporal-reprojection-aa';
+import { createTemporalReprojectionAa, temporalReprojectionAaJitter } from '../temporal-reprojection-aa';
 import filament from './filament.wgsl';
 import display from './display.wgsl';
 
@@ -23,12 +23,12 @@ export async function createView(gpu: Gpu, output: Target | Surface) {
         motion.resize(dest.size);
         index = 0;
       }
-      draw.set({ loom: { size: dest.size, jitter: temporalJitter(index % 32) } });
+      draw.set({ loom: { size: dest.size, jitter: temporalReprojectionAaJitter(index % 32) } });
       frame.pass(image, draw);
       frame.pass(motion, () => {});
       aa.set({ feedback: Math.min(index / (index + 1), 0.95) });
       resolve(frame);
-      show.set({ src: aa.texture });
+      show.set({ src: aa.texture, raw: image });
       frame.pass(dest, show);
       index++;
     },

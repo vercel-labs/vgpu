@@ -5,7 +5,7 @@ export const meta = {
   description: 'Resolve jittered frames with motion vectors and a neighbourhood colour bound, or average a stationary progressive render.',
   dependencies: ['vgpu'],
   files: {
-    wgsl: 'temporal-reprojection-aa.wgsl', typescript: 'temporal-reprojection-aa.ts', passes: ['passes/resolve.wgsl'],
+    wgsl: 'temporal-reprojection-aa.wgsl', typescript: 'temporal-reprojection-aa.ts', passes: ['passes/resolve.wgsl','passes/accumulate.wgsl'],
     demo: ['demo/render.ts', 'demo/picture.ts', 'demo/filament.wgsl', 'demo/display.wgsl'], page: ['page.tsx'],
     tests: ['gpu.test.ts', 'reference.ts'],
   },
@@ -16,7 +16,7 @@ export const meta = {
     'Sample pixel centre + Halton(index+1,2:3) - 0.5. Bilinear history at centre + unjittered displacement in pixels (+right,+down).',
     'Y=(R+2G+B)/4, Co=(R-B)/2, Cg=G-Y. Clamp transformed history to component extrema of the current 3x3 box.',
     'RGB=(Y-Cg+Co,Y+Cg,Y-Cg-Co). Mix current towards history by feedback; reject missing correspondence and out-of-bounds centres.',
-    'Stationary progressive mode: history weight n/(n+1) after n samples, no neighbourhood bound.',
+    'Stationary rgba32float mean += (sample-mean)/(n+1), no motion lookup or neighbourhood bound.',
   ] },
   screening: { verdict: 'clear', checked: '2026-12-12', copied: [], patents: [
     { searched: 'Karis, temporal supersampling, neighbourhood bounds', result: 'No matching claim found for basic min/max. Refinements in US10116916 and US11216916 excluded.' },

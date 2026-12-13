@@ -2,11 +2,14 @@
 
 Combine jittered frames while keeping moving edges sharp. This follows Brian Karis, [High-Quality Temporal Supersampling](https://advances.realtimerendering.com/s2014/epic/TemporalAA.pptx) (2014).
 
+The preview shows one jittered frame on the left and the resolve on the right.
 ## Use
 ```ts
-import { createTemporalReprojectionAa, temporalJitter } from './temporal-reprojection-aa';
+import { createTemporalReprojectionAa, temporalReprojectionAaJitter, temporalReprojectionAaJitterProjection } from './temporal-reprojection-aa';
 const aa = createTemporalReprojectionAa(gpu, { size: [1280, 720] });
-const [dx, dy] = temporalJitter(0); // offset the sample in pixels; advance once per frame
+const sample = temporalReprojectionAaJitter(frameIndex);
+const projection = temporalReprojectionAaJitterProjection(baseProjection, sample, current.size);
+// Render current with this column-major projection and motion without jitter.
 frame(gpu, f => {
   aa.encode(f, current, motion);
   show.set({ src: aa.texture });
@@ -25,10 +28,10 @@ aa.resize([640, 360]); // discards history when dimensions change
 aa.dispose(); // after submission
 ```
 ## Keep in mind
-- Supply two matching rgba16float targets: linear colour in [0,1] and motion in pixels, previous position minus current, right and down positive, without jitter.
+- Supply two matching rgba16float targets: tone-mapped linear colour in [0,1] and motion in pixels, previous position minus current, right and down positive, without jitter.
 - Put motion in red and green and set blue to 1 for valid history or 0 for a newly visible surface.
-- Call `aa.reset()` after cuts or cancelled frames; use zero motion and valid history throughout a progressive run.
-- Read `aa.texture` again after each encode: two targets alternate, about 14 MiB at 720p.
-- Thin details can disappear when every neighbour misses them; long averages lose precision in half floats.
+- Call `aa.reset()` after cuts or cancelled frames; progressive assumes a stationary scene and ignores motion and validity, so reset the whole mean on changes.
+- Read `aa.texture` again after each encode: two targets alternate, 14 MiB at 720p or 28 MiB for progressive rgba32float (read with textureLoad).
+- The basic 3×3 clamp has no reconstruction filter, luma weighting or anti-flicker; lines under one pixel can fade or vanish and flicker.
 ## Check
 `pnpm exec vitest run apps/docs/registry/temporal-reprojection-aa`

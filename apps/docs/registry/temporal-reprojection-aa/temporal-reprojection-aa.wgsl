@@ -1,5 +1,5 @@
 // Karis 2014: Halton(2,3), centred in the pixel. The index is zero based.
-export fn temporalJitter(index: u32) -> vec2f {
+export fn temporalReprojectionAaJitter(index: u32) -> vec2f {
   var n = index + 1u;
   var scale = 1.0 / 3.0;
   var y = 0.0;
@@ -11,16 +11,16 @@ export fn temporalJitter(index: u32) -> vec2f {
   return vec2f(f32(reverseBits(index + 1u)) / 4294967296.0, y) - 0.5;
 }
 
-export fn temporalYCoCg(rgb: vec3f) -> vec3f {
+export fn temporalReprojectionAaYCoCg(rgb: vec3f) -> vec3f {
   let y = dot(rgb, vec3f(0.25, 0.5, 0.25));
   return vec3f(y, (rgb.r - rgb.b) * 0.5, rgb.g - y);
 }
 
-export fn temporalRgb(ycc: vec3f) -> vec3f {
+export fn temporalReprojectionAaRgb(ycc: vec3f) -> vec3f {
   let base = ycc.x - ycc.z;
   return vec3f(base + ycc.y, ycc.x + ycc.z, base - ycc.y);
 }
 
-export fn temporalClampYCoCg(history: vec3f, lo: vec3f, hi: vec3f) -> vec3f {
-  return temporalRgb(clamp(temporalYCoCg(history), lo, hi));
+export fn temporalReprojectionAaClampYCoCg(history: vec3f, lo: vec3f, hi: vec3f) -> vec3f {
+  return temporalReprojectionAaRgb(clamp(temporalReprojectionAaYCoCg(history), lo, hi));
 }
