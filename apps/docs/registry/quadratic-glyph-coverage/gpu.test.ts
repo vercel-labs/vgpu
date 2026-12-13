@@ -17,6 +17,21 @@ it('rejects bad bands and non-finite control coordinates', () => {
   expect(() => glyphBuffers(square(1,1))).toThrow(/extent/);
 });
 
+it('keeps joins in both adjacent bands and expands candidates for offset rays', () => {
+  const shape = [...square(0,0.5), ...square(0.75,1)];
+  const ids = (pad: number, header = 0) => {
+    const { bands } = glyphBuffers(shape,2,pad);
+    const start = bands[header]!;
+    return Array.from(bands.slice(start, start + bands[header+1]!));
+  };
+  expect(ids(0)).toContain(2);
+  expect(ids(0,2)).toContain(2);
+  expect(ids(0)).not.toContain(4);
+  expect(ids(0.25)).toContain(4);
+  expect(() => ids(-1)).toThrow(/pad/);
+  expect(() => ids(NaN)).toThrow(/pad/);
+});
+
 it('matches monotone bisection on lines, holes, tangencies and a subpixel miss', async context => {
   const gpu = await init().catch(error => {
     if (process.env.VGPU_DOCKER_TEST) throw error;
@@ -46,6 +61,7 @@ it('matches monotone bisection on lines, holes, tangencies and a subpixel miss',
     expect(await compare(square(0.125,0.375),1,1,1)).toBe(0);
     expect(await compare(square(-0.25,0.25),1,16,1)).toBe(0.5);
     await compare([[0,-1,2,0,0,1],[0,1,-2,0,0,-1]],8,4,21);
+    await compare(square(0,1),8,2,21);
     await compare(outline,75,16,64,0.35);
   } finally { gpu.dispose(); }
 });

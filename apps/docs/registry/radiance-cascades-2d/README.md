@@ -24,12 +24,15 @@ rc.dispose(); // after the last submission
 
 ## Keep in mind
 - Supply linear nonnegative RGB in single-sample targets; red ≥ 0.5 in the wall mask blocks even a lamp.
-- Read linear RGB from `light` before tone mapping; this is first-hit light, not repeated bounces.
+- Lights are opaque: rays stop at the first light or wall, with no repeated bounces.
 - Each level doubles the spacing, interval length and number of directions, starting with eight directions.
 - Spacing 4 and 8 use a half-size distance field but check hits at full size.
-- Expect ringing near small lights, leaks behind thin walls and missed hits after 64 steps per interval.
+- Probes inside lights or walls are excluded; nearby halos, dark gaps without a valid probe and missed hits after 64 steps can remain.
+- At spacing 4, the thinnest tested width keeping both wall leaks below 0.001 was three spacings (12 px across x); this is not a guarantee.
+- For custom scenes, use `radianceCascades2dMarchStart(start)` and `radianceCascades2dMarchStep(state, stepPx, hit)` in your own loop.
+- Supply a safe step in pixels and `hit` as premultiplied RGB plus transmittance; stop at zero transmittance or the interval end.
 
 ## Check
 `pnpm exec vitest run apps/docs/registry/radiance-cascades-2d`
 
-[Error maps](demo/errors.png): tracer, cascades, absolute error (black to orange, 0–0.11); point above, slit below.
+[Error maps](demo/errors.png): tracer, cascades, absolute error (black to orange, 0–0.5); point and slit at pitch 1, repeated at default 4.

@@ -52,7 +52,7 @@ it('measures point/wall and area/slit error against an exhaustive grid tracer', 
       const mae = errors.reduce((a,b) => a+b)/errors.length;
       const max = Math.max(...errors);
       console.log({area,mae,max});
-      if (process.env.RC_MAP) console.log(JSON.stringify({area,scene,expected:[...expected],actual:[...actual.filter((_,i) => i%4===0)]}));
+      if (process.env.RC_MAP) console.log(JSON.stringify({spacing:1,area,scene,expected:[...expected],actual:[...actual.filter((_,i) => i%4===0)]}));
       expect(actual.every(Number.isFinite)).toBe(true);
       expect(actual[(12*40+6)*4]).toBe(1);
       expect(actual[(9*40+20)*4]).toBe(0);
@@ -83,6 +83,10 @@ it('measures point/wall and area/slit error against an exhaustive grid tracer', 
         const error = expected.map((v,i) => Math.abs(v-texels[4*i]!));
         const mean = error.reduce((a,b) => a+b)/error.length;
         console.log({area,spacing,mean,peak:Math.max(...error)});
+        if (spacing === 4 && process.env.RC_MAP) {
+          const actual = Array.from(texels.filter((_,i) => i%4 === 0));
+          console.log(JSON.stringify({spacing,area,scene,expected:[...expected],actual}));
+        }
         expect(mean).toBeLessThan(area ? 0.12 : 0.04);
         coarse.dispose();
       }

@@ -1,3 +1,9 @@
+// xy is foreground; zw is background. The caller chooses the mask test.
+export fn jumpFloodSeed(p: vec2f, inside: bool) -> vec4f {
+  let missing = vec2f(-1.0);
+  return select(vec4f(missing,p), vec4f(p,missing), inside);
+}
+
 // (-1,-1) represents a missing class. Keep the first candidate on ties.
 export fn jumpFloodNearest(p: vec2f, a: vec2f, b: vec2f) -> vec2f {
   if (b.x < 0.0) { return a; }

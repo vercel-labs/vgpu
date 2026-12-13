@@ -2,7 +2,8 @@
 export type GlyphCurve = readonly [number, number, number, number, number, number];
 
 /** Headers (absolute word offset, length) precede the curve index lists. */
-export function glyphBuffers(curves: readonly GlyphCurve[], count = 16) {
+export function glyphBuffers(curves: readonly GlyphCurve[], count = 16, pad = 0) {
+  if (!Number.isFinite(pad) || pad < 0) throw new RangeError('pad must be finite and nonnegative');
   if (!Number.isInteger(count) || count < 1 || count > 16) throw new RangeError('count must be 1–16');
   if (!curves.length) throw new RangeError('curves cannot be empty');
   const bounds: [number,number,number,number] = [Infinity,Infinity,-Infinity,-Infinity];
@@ -31,7 +32,7 @@ export function glyphBuffers(curves: readonly GlyphCurve[], count = 16) {
     for (let i = 0; i < curves.length; i++) {
       const j = i*6+axis;
       const a = data[j]!, b = data[j+2]!, c = data[j+4]!;
-      if (Math.max(a,b,c) >= lo && Math.min(a,b,c) <= lo+width) words.push(i);
+      if (Math.max(a,b,c) >= lo-pad && Math.min(a,b,c) <= lo+width+pad) words.push(i);
     }
     words[band*2] = start;
     words[band*2+1] = words.length-start;
