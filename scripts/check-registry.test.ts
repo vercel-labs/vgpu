@@ -543,3 +543,10 @@ test("a registry item's dependencies are exactly the packages its installed file
   expect(unused.ok).toBe(false);
   expect(unused.detail).toContain("dependencies lists pngjs, which no installed file imports");
 });
+
+test("registry examples with Run use the example shape and their preview route", () => {
+  const readme = exampleReadme({ run: "Open `/preview/wave`." });
+  expect(checkReadme(example(readme, meta("wave", "example"))).ok).toBe(true);
+  expect(checkReadme(example(readme.replace("## How it works", "## Other"), meta("wave", "example"))).ok).toBe(false);
+  expect(checkReadme(example(readme, meta("wave", "primitive"))).ok).toBe(false);
+});
