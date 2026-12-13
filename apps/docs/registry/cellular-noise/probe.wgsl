@@ -1,11 +1,13 @@
 import { CellularNoise, cellularNoise2, cellularNoise3, cellularNoise2Tiled, cellularNoise3Tiled } from "./cellular-noise.wgsl";
 @group(0) @binding(0) var<storage, read_write> results: array<vec4u>;
+@group(0) @binding(1) var<storage, read> inputs: array<vec4f>;
 fn pack(c: CellularNoise) -> vec4u { return vec4u(bitcast<u32>(c.f1), bitcast<u32>(c.f2), c.id, 0u); }
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   let j = i * 6u;
-  let p = (vec3f(f32(i%257u), f32(i*41u%313u), f32(i*73u%349u)) - vec3f(128,156,174)) / 16.0;
+  if (i >= arrayLength(&inputs)) { return; }
+  let p = inputs[i].xyz;
   let t = vec3i(5,3,7);
   let q = p + vec3f(5,-3,7);
   results[j] = pack(cellularNoise2(p.xy));
