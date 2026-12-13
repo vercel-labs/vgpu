@@ -6,6 +6,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const registryPrimitiveSlugs = [
   'adaptive-cloud-layer',
   'aerial-perspective-volume',
+  'banded-diffuse-ramp',
   'bezier-blade-grass',
   'blelloch-scan',
   'bokeh-gather-dof',
@@ -68,6 +69,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 export const primitivePageLoaders = {
   'adaptive-cloud-layer': () => import('../registry/adaptive-cloud-layer/page'),
   'aerial-perspective-volume': () => import('../registry/aerial-perspective-volume/page'),
+  'banded-diffuse-ramp': () => import('../registry/banded-diffuse-ramp/page'),
   'bezier-blade-grass': () => import('../registry/bezier-blade-grass/page'),
   'blelloch-scan': () => import('../registry/blelloch-scan/page'),
   'bokeh-gather-dof': () => import('../registry/bokeh-gather-dof/page'),

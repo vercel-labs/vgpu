@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
+import { meta as bandedDiffuseRampMeta } from '../registry/banded-diffuse-ramp/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
@@ -58,6 +59,7 @@ import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 export const registryPrimitiveMetas = {
   'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
+  'banded-diffuse-ramp': bandedDiffuseRampMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
   'bokeh-gather-dof': bokehGatherDofMeta,
