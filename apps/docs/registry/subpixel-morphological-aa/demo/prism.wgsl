@@ -13,7 +13,7 @@ struct Prism { size: vec2f, angle: f32 }
     let dye = mix(vec3f(0.023,0.83,0.85),vec3f(1.0,0.145,0.48),smoothstep(0.15,0.8,t));
     if (abs(d) < 0.015) {
       colour = dye * (0.65 + 0.3 * cos(d*170.0));
-      if (abs(d+0.008) < 0.0013) { colour = vec3f(0.95,0.88,1); }
+      if (abs(d+0.008) < 0.0022) { colour = vec3f(0.95,0.88,1); }
     } else {
       colour += 0.072*dye*exp(-26.0*abs(d));
     }

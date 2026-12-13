@@ -15,6 +15,8 @@ const copyShader = prepareShader(`
     return textureLoad(src,vec2i(p.xy),0);
   }`);
 const patterns = {
+  fading: (x: number,y: number) => y < 12 ? 0 : [255,201,143,92,47,0][Math.max(0,Math.min(5,x-23))]! / 255,
+  long: (x: number,y: number) => +(y >= 7+x/20),
   horizontal: (_x: number,y: number) => +(y >= 12),
   vertical: (x: number) => +(x >= 12),
   diagonal: (x: number,y: number) => +(x >= y * 0.6 + 3),
@@ -30,7 +32,7 @@ for (const [name, sample] of Object.entries(patterns)) {
       return ctx.skip(String(error));
     });
     try {
-      const size = [32,24] as const;
+      const size = [64,24] as const;
       const [width,height] = size;
       const data = new Uint8Array(width * height * 4);
       for (let i = 0; i < width * height; i++) {

@@ -17,7 +17,8 @@ export function reference(w: number, h: number, data: Uint8Array) {
     const west = Math.abs(m-left);
     const north = Math.abs(m-top);
     const peak = Math.max(0.2,west,north,Math.abs(m-l(x+1,y)),Math.abs(m-l(x,y+1)));
-    return [+(north*2 > Math.max(peak,Math.abs(top-l(x,y-2)))), +(west*2 > Math.max(peak,Math.abs(left-l(x-2,y))))];
+    const cutoff = Math.max(peak, Math.abs(top-l(x,y-2)), Math.abs(left-l(x-2,y))) / 2;
+    return [+(north >= cutoff), +(west >= cutoff)];
   });
   function area(u: number,v: number,c: number) {
     let result = 0;
@@ -61,8 +62,12 @@ export function reference(w: number, h: number, data: Uint8Array) {
     }
     const a = side(-1);
     const b = side(1);
-    const near = a.d < b.d ? a : b;
-    return [0,1].map(c => Math.round(area(a.tile,b.tile,c)*(near.corner[c] ? 0.25 : 1))/255);
+    const nearest = [a,b].filter(end => end.d === Math.min(a.d,b.d));
+    return [0,1].map(c => {
+      const hits = nearest.reduce((sum,end) => sum + end.corner[c]!,0);
+      const factor = 1 - 0.75 * hits / nearest.length;
+      return Math.round(area(a.tile,b.tile,c)*factor)/255;
+    });
   }
   const weights = map((x,y) => [...pair(x,y,0),...pair(x,y,1)]);
   return map((x,y) => {
