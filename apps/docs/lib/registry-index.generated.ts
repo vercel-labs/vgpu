@@ -50,6 +50,7 @@ export const registryExampleSlugs = [
   'courtyard',
   'curl-smoke',
   'realistic-ocean',
+  'rocky-coast',
   'still-life',
   'wind-meadow',
 ] as const;

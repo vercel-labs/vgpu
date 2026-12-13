@@ -37,6 +37,7 @@ import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
+import { meta as rockyCoastMeta } from '../registry/rocky-coast/meta';
 import { meta as scalableAmbientObscuranceMeta } from '../registry/scalable-ambient-obscurance/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
@@ -91,4 +92,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, realisticOceanMeta, stillLifeMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, realisticOceanMeta, rockyCoastMeta, stillLifeMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];

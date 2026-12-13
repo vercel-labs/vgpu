@@ -1,0 +1,39 @@
+# Rocky coast
+
+Waves wash around a basalt headland under low clouds.
+Change the depth and wind to see how a shelf affects the swell, then look down at the relief in the wet stone.
+
+## Run
+```sh
+npx vgpu examples pull rocky-coast --out ./rocky-coast
+```
+Live page: `/examples/rocky-coast`.
+
+## Controls
+| Control or gesture | What it changes |
+| --- | --- |
+| Drag or arrow keys | Look around from the ledge. |
+| Scroll | Raise or lower the camera. |
+| Depth (m), Wind (m/s) | Change the wave spectrum and clear the foam history. |
+| Motion | Run or pause time. |
+| Reset view | Restore camera, wind and depth. |
+
+## How it works
+- `passes/land.wgsl` builds the cliffs once and stores their height, compressed normal and cavity shading.
+- `rocky-coast.ts` advances the wave field and carries foam forward where waves compress.
+- `passes/sky.wgsl` combines the atmosphere and clouds after the sky tables and cloud view are ready.
+- `passes/rock.wgsl` traces small grooves in tiled stone; `passes/sea.wgsl` displaces a second grid and breaks up foam near the shore.
+- `passes/grade.wgsl` maps the lighting to the display.
+
+## Uses
+- `simplex-noise`, `octahedral-encoding`, `parallax-occlusion-mapping`, `histogram-preserving-tiling`, `ggx-microfacet-brdf`
+- `tma-wave-spectrum`, `fft-ocean`, `jacobian-foam`, `microfacet-water`, `sky-view-lut`, `raymarched-cloud-layer`
+
+## Keep in mind
+- The sea repeats after 160 metres; one depth applies across the patch. Shore foam suggests impact, not fluid collision.
+- The grids cover a limited viewing angle. Clouds render at half resolution and the canvas uses one device pixel per CSS pixel.
+
+## Check
+```sh
+pnpm exec vitest run apps/docs/registry/rocky-coast
+```
