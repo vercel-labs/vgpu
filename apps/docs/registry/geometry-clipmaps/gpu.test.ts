@@ -4,8 +4,10 @@ import { clipmapVertexCpu, createGeometryClipmaps } from './clipmap';
 import probe from './probe.wgsl';
 
 it('matches every vertex and pairs every interior edge, including negative snaps', async ctx => {
-  const gpu = await init().catch(() => undefined);
-  if (!gpu) return ctx.skip('no adapter');
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
   const mesh = createGeometryClipmaps(gpu, { levels: 3, size: 32 });
   const points = storage(gpu, mesh.vertices*16,'read-write');
   const kernel = compute(gpu, probe, { set: { points } });
@@ -32,6 +34,13 @@ it('matches every vertex and pairs every interior edge, including negative snaps
       expect(error).toBeLessThan(1e-5);
       // Only the outermost perimeter has no matching opposite edge.
       expect(open.size).toBe(4*grid.size);
+      const [cx,cz] = grid.camera.map(v => 8*Math.floor(v/8));
+      for (const [edge,balance] of open) {
+        const [a,b] = edge.split(':').map(k => k.split(',').map(Number));
+        const vertical = a![0]===b![0] && Math.abs(a![0]!-cx!)===64;
+        const horizontal = a![1]===b![1] && Math.abs(a![1]!-cz!)===64;
+        expect((vertical || horizontal) && Math.abs(balance)===1).toBe(true);
+      }
     }
   } finally { kernel.dispose(); mesh.dispose(); gpu.dispose(); }
 });
