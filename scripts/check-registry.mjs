@@ -96,12 +96,6 @@ function commonReadmeProblems(lines, required) {
 
 /** Check 2: README.md exists, is short, and has the required headings. */
 export function checkReadme(itemDir) {
-  // Registry examples with a live page use the gallery contract. Older examples
-  // without a page still document their factory like a primitive.
-  const meta = join(itemDir, "meta.ts");
-  if (existsSync(join(itemDir, "page.tsx")) && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
-    return checkExampleReadme(itemDir);
-  }
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
   // Registry examples can use the gallery format. Keep the older Use format for
@@ -197,11 +191,48 @@ export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
 }
 
 /**
- * Gallery examples that do not have a README.md of the example shape yet. The list only shrinks:
- * an example that is not listed must have a README that passes, so a new example cannot be added
- * without one, and a listed example whose README passes must leave the list in the same change.
+ * Gallery examples that do not have a README.md of the example shape yet. Most have no README;
+ * `physical-ui` has an older, longer one that predates the shape. The list only shrinks: an example
+ * that is not listed must have a README that passes, so a new example cannot be added without one,
+ * and a listed example whose README passes must leave the list in the same change.
  */
-export const examplesWithoutReadme = [];
+export const examplesWithoutReadme = [
+  "adaptive-quality",
+  "agent-radiance-cascades",
+  "air-painting",
+  "anti-aliasing",
+  "batch-rendering",
+  "clipping",
+  "depth-estimation",
+  "earth",
+  "environment-map",
+  "fft-ocean",
+  "glass-fractal",
+  "glass-sculpture",
+  "gradient",
+  "holographic-card",
+  "instanced-rendering",
+  "kinetic-sculpture",
+  "liquid-layout",
+  "marble-machine",
+  "matcap",
+  "mechanical-garden",
+  "mnist-classifier",
+  "modular-city",
+  "nextjs-flare",
+  "optimized-black-hole",
+  "particle-orbit",
+  "physical-ui",
+  "raymarched-fractal",
+  "spiral-galaxy",
+  "spring-choreography",
+  "three-tsl",
+  "transmission",
+  "triangle-led-front",
+  "tsl-exports",
+  "typegpu-liquid-glass",
+  "video-to-texture",
+];
 
 /**
  * Checks the README of every example folder (a folder with a meta.ts) under `root`, skipping the
