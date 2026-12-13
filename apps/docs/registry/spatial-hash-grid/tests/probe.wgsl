@@ -15,7 +15,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
     for (var k = 0u; k < counts[key]; k++) {
       let j = indices[offsets[key]+k];
       let delta = positions[j].xyz - p;
-      if (j != id.x && dot(delta,delta) <= 4.0) { hits[id.x*256u+j]++; }
+      if (j != id.x && dot(delta,delta) <= 4.0) { hits[id.x*arrayLength(&positions)+j]++; }
     }
   }
 }

@@ -1,12 +1,6 @@
 import { spatialHashCell, spatialHashGridStart, spatialHashGridStep } from "../../spatial-hash-grid/spatial-hash-grid.wgsl";
-import { boidsSeparation, boidsCohesion, boidsAlignment, boidsSteer, boidsAvoid, boidsGoal } from "../boids.wgsl";
-struct School {
-  dimensions: vec3u, radius: f32,
-  goal: vec3f, dt: f32,
-  obstacle: vec4f,
-  maxSpeed: f32, pad0: f32, pad1: f32, pad2: f32,
-}
-@group(0) @binding(0) var<uniform> school: School;
+import { BoidsParams, boidsSeparation, boidsCohesion, boidsAlignment, boidsSteer, boidsAvoid, boidsGoal } from "../boids.wgsl";
+@group(0) @binding(0) var<uniform> school: BoidsParams;
 @group(0) @binding(1) var<storage,read> positions: array<vec4f>;
 @group(0) @binding(2) var<storage,read> velocities: array<vec4f>;
 @group(0) @binding(3) var<storage,read> counts: array<u32>;
@@ -37,7 +31,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) gr
       let q = positions[j].xyz;
       let delta = q - p;
       if (i == j || dot(delta,delta) > r*r) { continue; }
-      separation += boidsSeparation(delta,r);
+      separation += boidsSeparation(delta,r,i,j);
       centre += q;
       flow += velocities[j].xyz;
       n += 1.0;
@@ -49,11 +43,11 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) gr
     alignment = boidsAlignment(flow/n,v);
     cohesion = boidsCohesion(centre/n,p);
   }
-  let a = boidsSteer(separation,alignment,cohesion,boidsGoal(p,school.goal),boidsAvoid(p,school.obstacle,r));
+  let a = boidsSteer(separation,alignment,cohesion,boidsGoal(p,school.goal),boidsAvoid(p,school.obstacle,r),school);
   let u = v + school.dt*a;
   let velocity = u * (school.maxSpeed / max(length(u),school.maxSpeed));
   let x = p + school.dt*velocity;
-  let hi = vec3f(d)*r;
+  let hi = school.size;
   nextP[i] = vec4f(clamp(x,vec3f(0),hi),0);
   nextV[i] = vec4f(select(velocity,-velocity,(x < vec3f(0)) | (x > hi)),0);
 }
