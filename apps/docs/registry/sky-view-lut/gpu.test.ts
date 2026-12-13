@@ -823,3 +823,32 @@ describe('sky-view-lut tables and functions on the GPU', () => {
     }
   });
 });
+
+describe('the ground seen from the observer', () => {
+  // Near the planet's radius, length(vec3f(0, observerHeight, 0)) can be one f32 step (0.49 m) off at
+  // some heights. The ground hits of skyViewLutSunDisc and skyViewLutLuminance must use the observer's
+  // own height: at each f32 height from 1 to 20 m, with the sun on the horizon's dip, a direction 4%
+  // under the dip meets the ground (no disc) and one 4% over it does not (the disc is there).
+  mathTest('the sun disc is cut at the true horizon at every f32 height from 1 to 20 m', async (g) => {
+    const sky = await createSkyViewLut(g, { sunDirection: [1, 0, 0], altitude: 2 });
+    const horizonProber = createProber(g);
+    try {
+      const wrong: string[] = [];
+      for (let step = 0; step < 40; step++) {
+        const observerHeight = Math.fround(6360.001 + step * 0.00048828125);
+        const altitude = (observerHeight - 6360) * 1000;
+        const dip = Math.sqrt(2 * (observerHeight - 6360) / 6360);
+        const at = (elevation: number): Vec3 => f32([Math.cos(elevation), Math.sin(elevation), 0]);
+        sky.set({ altitude, sunDirection: at(-dip) });
+        await encodeSky(g, sky);
+        const [under, over] = await horizonProber.run(sky, MODE_SUN_DISC, [at(-1.04 * dip), at(-0.96 * dip)]);
+        if (under![0] !== 0 || !(over![0] > 0)) wrong.push(`${altitude.toFixed(3)} m: under ${under![0]}, over ${over![0]}`);
+      }
+      expect(wrong, wrong.join('; ')).toEqual([]);
+    } finally {
+      horizonProber.dispose();
+      sky.dispose();
+    }
+  });
+});
+
