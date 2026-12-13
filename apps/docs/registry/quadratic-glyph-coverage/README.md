@@ -27,8 +27,8 @@ const { curves, bands, bounds, count } = glyphBuffers(outline);
 | --- | --- | --- |
 | `outline` | required | Closed contours in em, y up; each curve is `[x0,y0,cx,cy,x1,y1]`. |
 | `count` | 16 | Bands per axis, from 1 to 16. |
-
 | `pad` | 0 | Extra em on either side of each band for offset rays. |
+
 ## Keep in mind
 - Reverse holes; put an on-curve midpoint between adjacent off-curve points and a midpoint control on lines.
 - A straight edge can jump from 0.25 to 0.75; for smoother type use three samples per axis (§6), padding bands by half a pixel in em.
