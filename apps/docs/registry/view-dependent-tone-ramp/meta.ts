@@ -1,0 +1,19 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
+export const meta = {
+  slug: 'view-dependent-tone-ramp', title: 'View-dependent tone ramp', kind: 'primitive', category: 'shading',
+  description: 'Choose a tone with light on one axis and depth, orientation or reflection on the other.',
+  dependencies: [], uses: ['banded-diffuse-ramp'],
+  files: {
+    wgsl: 'view-dependent-tone-ramp.wgsl', typescript: 'view-dependent-tone-ramp.ts',
+    page: ['page.tsx', 'demo/picture.ts', 'demo/study.wgsl'], tests: ['gpu.test.ts', 'probe.wgsl'],
+  },
+  sources: [{ title: 'X-Toon: An Extended Toon Shader', authors: ['Pascal Barla','Joëlle Thollot','Lee Markosian'],
+    year: 2006, url: 'https://maverick.inria.fr/Publications/2006/BTM06a/x-toon.pdf' }],
+  derivation: { equations: ['D = 1 − log(z/near)/log(far/near)', 'D = |N·V|^r or |R·V|^s',
+    'normal = normalize(mix(simple, detailed, D))', 'tone = mix(low[cell], high[cell], D)'] },
+  licence: 'MIT', provenance: 'Original four-column, two-row implementation of the detail maps in sections 3 and 4.',
+  screening: { verdict: 'clear', checked: '2026-12-13', copied: [], patents: [
+    { searched: 'Two-dimensional lighting and detail texture', result: 'None found; related US6975328B2 expired.' },
+  ] }, frameMs: null,
+} as const satisfies PrimitiveItemMeta;
