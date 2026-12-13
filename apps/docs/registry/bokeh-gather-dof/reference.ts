@@ -5,27 +5,25 @@ export function radius(z: number, s: number, f: number, n: number, w: number, pi
   return Math.min(limit, Math.max(-limit, diameter * pixels / (2 * w)));
 }
 
-// Independent forward scatter: each source pixel deposits a fraction of its energy
-// on the half-grid receivers. For this reference the impulse is away from edges.
-export function scatter(x: number, y: number, r: number, blades: number) {
-  const area = blades ? blades * Math.sin(2 * Math.PI / blades) / 2 : Math.PI;
-  function deposit(i: number, j: number) {
-    const dx = 2 * (i - Math.floor(x / 2));
-    const dy = 2 * (j - Math.floor(y / 2));
-    let d = Math.hypot(dx, dy);
-    if (blades) {
-      d = 0;
-      for (let k = 0; k < blades; k++) {
-        const a = 2 * Math.PI * k / blades;
-        d = Math.max(d, (dx * Math.cos(a) + dy * Math.sin(a)) / Math.cos(Math.PI / blades));
-      }
+// Independent aperture rasterizer: test subpixel points against a circle or
+// the polygon half-planes. No packed texels, radius ramp or reconstruction.
+export function footprint(radius: number, blades: number) {
+  const normals = Array.from({ length: blades }, (_, k) => {
+    const angle = 2 * Math.PI * k / blades;
+    return { x: Math.cos(angle), y: Math.sin(angle) };
+  });
+  const apothem = radius * Math.cos(Math.PI / Math.max(3, blades));
+  const extent = Math.ceil(radius);
+  const pixels: { x: number; y: number; mass: number }[] = [];
+  let total = 0;
+  for (let y = -extent; y <= extent; y++) for (let x = -extent; x <= extent; x++) {
+    let mass = 0;
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) {
+      const u = x + (i+0.5)/12 - 0.5, v = y + (j+0.5)/12 - 0.5;
+      if (blades ? normals.every(n => n.x*u + n.y*v <= apothem) : u*u + v*v <= radius*radius) mass++;
     }
-    return Math.min(1, Math.max(0, (r + 1 - d) / 2)) / Math.max(4, area * r * r);
+    if (mass) pixels.push({ x,y,mass });
+    total += mass;
   }
-  return (u: number, v: number) => {
-    const a = (u - 0.5) / 2, b = (v - 0.5) / 2;
-    const i = Math.floor(a), j = Math.floor(b);
-    const row = (k: number) => deposit(i, k) * (i + 1 - a) + deposit(i + 1, k) * (a - i);
-    return row(j) * (j + 1 - b) + row(j + 1) * (b - j);
-  };
+  return pixels.map(p => ({ ...p, mass: p.mass / total }));
 }
