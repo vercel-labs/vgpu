@@ -2,6 +2,7 @@ import { exampleComponentLoaders, type ExampleComponentLoader } from './example-
 import type { ExampleMetaDefinition } from './example-meta';
 import { examplesMetadata } from './examples-metadata';
 import type { ExampleItemMeta, ItemCategory, PrimitiveItemMeta } from './item-meta';
+import { isLiveSlug, registryExamplePageLoaders } from './registry-example-pages';
 import { primitivePageLoaders } from './primitive-pages';
 import { registryExampleMetas, registryPrimitiveMetas } from './registry-metas.generated';
 import type { PrimitiveSlug } from './registry-slugs';
@@ -80,7 +81,7 @@ const registryExampleItems = registryExamples.map(
     category: meta.category,
     folder: `registry/${meta.slug}`,
     preview: { card: `/registry/${meta.slug}.card.png`, hero: `/registry/${meta.slug}.hero.png` },
-    loadPage: undefined,
+    loadPage: isLiveSlug(meta.slug) ? registryExamplePageLoaders[meta.slug] : undefined,
     uses: meta.uses ?? [],
     meta,
   }),
