@@ -1,5 +1,5 @@
 import { DualQuaternion, dualQuaternionBlend, dualQuaternionTransform, dualQuaternionNormal } from "../dual-quaternion-skinning/dual-quaternion-skinning.wgsl";
-export struct Tide { size:vec2f, time:f32, linear:f32 }
+export struct Tide { size:vec2f, time:f32, linear:f32, cel:f32 }
 export struct Rig { joints:array<DualQuaternion,42> }
 export struct SurfacePoint { p:vec3f, n:vec3f }
 export fn reefSkin(tide:Tide, rig:Rig, position:vec4f, normal:vec4f, ids:vec4f, weights:vec4f) -> SurfacePoint {

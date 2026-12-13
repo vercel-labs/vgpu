@@ -1,6 +1,17 @@
+import { edgeLinesCoverage, edgeLinesCombine } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
 import { Tide } from "../undertow.wgsl";
 @group(0) @binding(0) var<uniform> tide:Tide;
 @group(0) @binding(1) var scene:texture_2d<f32>;
+@group(0) @binding(2) var guide:texture_2d<f32>;
+
+fn printed(p:vec2i,water:vec3f,width:f32)->vec3f {
+  let z = textureLoad(guide,p,0).w;
+  if (z>=29.) {return water;}
+  let alpha = edgeLinesCoverage(guide,p,width);
+  let c = textureLoad(scene,p,0).rgb;
+  let ink = edgeLinesCombine(c,alpha*(1.-.8*smoothstep(9.,15.,z)));
+  return mix(ink,water,smoothstep(10.,16.,z));
+}
 @fragment fn fs_main(@builtin(position) pixel:vec4f)->@location(0) vec4f {
   let uv=pixel.xy/tide.size;
   let t=tide.time*1.04719755;
@@ -9,6 +20,18 @@ import { Tide } from "../undertow.wgsl";
   let light=exp(-uv.y*4.2)*(.53+.36*ray+.09*cos(111.*a));
   let deep=vec3f(.085,.362,.451);
   let base=vec2i(pixel.xy);
+  if (tide.cel>.5) {
+    let water = mix(vec3f(.027,.19,.34),vec3f(.18,.81,.79),exp(-uv.y*4.5));
+    let glow = smoothstep(.48,.56,ray)+.36*smoothstep(.8,.89,ray);
+    let shaft = water+vec3f(.12,.18,.13)*glow*exp(-uv.y*5.);
+    if (textureDimensions(scene).x>u32(tide.size.x)) {
+      let p = base*2;
+      let c = printed(p,shaft,3.)+printed(p+vec2i(1,0),shaft,3.)+
+              printed(p+vec2i(0,1),shaft,3.)+printed(p+vec2i(1,1),shaft,3.);
+      return vec4f(c*.25,1);
+    }
+    return vec4f(printed(base,shaft,1.5),1);
+  }
   var body=textureLoad(scene,base,0);
   if(textureDimensions(scene).x>u32(tide.size.x)){
     let p=base*2;
