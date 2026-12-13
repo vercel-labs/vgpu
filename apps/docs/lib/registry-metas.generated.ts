@@ -11,6 +11,7 @@ import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as cellularNoiseMeta } from '../registry/cellular-noise/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
+import { meta as erodedIslandMeta } from '../registry/eroded-island/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
@@ -77,4 +78,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, erodedIslandMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
