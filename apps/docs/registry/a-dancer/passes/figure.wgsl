@@ -1,4 +1,4 @@
-import { Stage, stageOrigin, stageScale } from "../a-dancer.wgsl";
+import { Stage, stageLight, stageOrigin, stageScale } from "../a-dancer.wgsl";
 import { DualQuaternion, dualQuaternionBlend, dualQuaternionTransform, dualQuaternionNormal } from "../../dual-quaternion-skinning/dual-quaternion-skinning.wgsl";
 import { ggxSpecular } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { charlieSheenDistribution } from "../../charlie-sheen/charlie-sheen.wgsl";
@@ -27,16 +27,18 @@ fn orbit(v:vec3f)->vec3f {
     p = dualQuaternionTransform(q,v.p.xyz);
     n = dualQuaternionNormal(q,v.n.xyz);
   }
-  let height = p.y;
-  if(stage.shadow>.5){p=vec3f(p.x+.72*p.y,0.,p.z-.6*p.y);}
   p = orbit(p);
+  if(stage.shadow>.5){
+    let light = stageLight(p);
+    return Varying(vec4f((light.xy-.5)*vec2f(2,-2),light.z/8.,1.),vec3f(0),0.,light.z);
+  }
   let screen = vec2f(p.x,p.y-.145*p.z);
   let pixels = (screen-vec2f(0.,1.2))*stage.zoom+vec2f(0.,1.2);
   let uv = stageOrigin(stage.size)+pixels*vec2f(1.,-1.)*stageScale(stage.size)/stage.size;
-  return Varying(vec4f(uv*vec2f(2,-2)+vec2f(-1,1),.5-.18*p.z,1.),orbit(n),v.p.w,height);
+  return Varying(vec4f(uv*vec2f(2,-2)+vec2f(-1,1),.5-.18*p.z,1.),orbit(n),v.p.w,p.y);
 }
 @fragment fn fs_main(v:Varying)->@location(0) vec4f {
-  if(stage.shadow>.5){return vec4f(1.,v.height,0.,1.);}
+  if(stage.shadow>.5){return vec4f(v.height,0.,0.,1.);}
   let eye = normalize(vec3f(0,.145,1));
   let normal = normalize(v.n);
   let n = select(-normal,normal,dot(normal,eye)>0.);
@@ -53,6 +55,16 @@ fn orbit(v:vec3f)->vec3f {
   let edge = saturate(dot(n,rim));
   let shine = ggxSpecular(n,eye,key,select(.28,.48,fabric),f0)*nl;
   let silk = charlieSheenDistribution(saturate(dot(n,normalize(rim+eye))),.42);
-  let color = base*(.062+1.24*nl+.32*edge)+shine+vec3f(1.,.44,.18)*(edge*edge*.84+select(0.,silk*edge*.65,fabric));
+  var color = base*(.062+1.24*nl+.32*edge)+shine+vec3f(1.,.44,.18)*(edge*edge*.84+select(0.,silk*edge*.65,fabric));
+  if(id==0){
+    // Warm stage bounce and a narrow edge from the rear light pick out
+    // the form without painting features onto the untextured mesh.
+    let bounce = saturate(.42-.58*n.y);
+    let grazing = pow(1.-saturate(dot(n,eye)),3.);
+    let wrap = saturate((dot(n,key)+.26)/1.26);
+    color = vec3f(.235,.058,.028)*(.05+wrap*wrap*1.28)
+      + vec3f(.094,.019,.006)*bounce + shine*.65
+      + vec3f(1.,.43,.14)*(edge*edge*.85+grazing*(.09+.33*edge));
+  }
   return vec4f(color/(1.+color*.65),1.);
 }

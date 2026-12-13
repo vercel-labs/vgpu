@@ -20,10 +20,16 @@ it('repeats a finite pose after motion, linear blending and a portrait resize', 
     const first = await capture(0),
       other = await capture(0, true),
       moving = await capture(1);
+    // Light-space metres, not a projected binary mask. The clear value is
+    // farther than any receiver; a changing pose must move blockers.
+    expect(first[0].some((v, i) => i % 4 === 0 && v > 2.2 && v < 6)).toBe(true);
+    expect(first[0][0]).toBe(8);
+    expect(first[0].some((v, i) => i % 4 === 0 && Math.abs(v - moving[0][i]) > 0.1)).toBe(true);
     for (const sample of [other, moving])
       expect(sample[1].some((v, i) => Math.abs(v - first[1][i]) > 0.1)).toBe(true);
     output.resize([90, 160]);
     await capture(0.3);
+    expect(scene.images[0].size).toEqual([768, 768]);
     output.resize([320, 180]);
     const repeat = await capture(0);
     first.forEach((data, j) => expect(data.every((v, i) => v === repeat[j][i])).toBe(true));

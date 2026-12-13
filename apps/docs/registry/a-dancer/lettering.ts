@@ -1,7 +1,8 @@
 import { loopBlinnTriangulate } from '../loop-blinn-curves/loop-blinn-curves';
 import { msdfLayout } from '../msdf-text/msdf-text';
 import atlas from '../msdf-text/atlas.json';
-import { geometry, draw, texture, sampler, type Gpu } from 'vgpu';
+import { msdfAtlasTexture } from '../msdf-text/atlas-texture';
+import { geometry, draw, type Gpu } from 'vgpu';
 import shader from './passes/lettering.wgsl';
 
 function layout(w: number, h: number) {
@@ -67,19 +68,7 @@ function layout(w: number, h: number) {
   return new Float32Array(stream);
 }
 export function lettering(gpu: Gpu, size: readonly [number, number]) {
-  const { width, height } = atlas.atlas;
-  const image = texture(gpu, {
-    kind: '2d',
-    size: [width, height],
-    usage: ['copy_dst', 'texture_binding'],
-    format: 'rgba8unorm',
-  });
-  gpu.gpu.queue.writeTexture(
-    { texture: image.gpu },
-    Uint8Array.from(atob(atlas.rgba), (v) => v.charCodeAt(0)),
-    { bytesPerRow: width * 4 },
-    [width, height, 1],
-  );
+  const resources = msdfAtlasTexture(gpu, atlas);
   const mesh = geometry(gpu, {
     buffers: [{ data: layout(...size), attributes: { xy: 'float32x2', field: 'float32x4' } }],
   });
@@ -88,7 +77,7 @@ export function lettering(gpu: Gpu, size: readonly [number, number]) {
     shader,
     blend: 'alpha',
     cull: 'none',
-    set: { atlas: image, linearSampler: sampler(gpu, { magFilter: 'linear', minFilter: 'linear' }) },
+    set: resources,
   });
   return {
     type,
@@ -98,7 +87,7 @@ export function lettering(gpu: Gpu, size: readonly [number, number]) {
     dispose() {
       type.dispose();
       mesh.destroy();
-      image.destroy();
+      resources.atlas.destroy();
     },
   };
 }

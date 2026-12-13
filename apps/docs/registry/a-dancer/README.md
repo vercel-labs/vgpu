@@ -17,14 +17,14 @@ Open `/preview/examples/a-dancer` in the docs app with WebGPU enabled.
 
 ## How it works
 - `pose.ts` samples the eight joints in `turn.gltf.json` and combines them with the inverse bind matrices.
-- The same pose draws a floor shadow and the figure.
+- The same pose renders the light-space depth map and the figure.
 - A final draw adds the atlas type and two curved strokes.
 
 ## Uses
-`dual-quaternion-skinning`, `msdf-text`, `loop-blinn-curves`, `charlie-sheen`, `ggx-microfacet-brdf`.
+`dual-quaternion-skinning`, `msdf-text`, `loop-blinn-curves`, `pcss-shadows`, `charlie-sheen`, `ggx-microfacet-brdf`.
 
 ## Keep in mind
-- The floor shadow is a planar projection, not a shadow map or a self-shadow.
+- The floor uses a 768×768 shadow map; contact stays sharp and the lifted leg casts a softer shadow.
 - The camera is orthographic; zoom in to compare the two modes at the same time.
 - Reduced motion starts paused. Append `?measure` for the settled frame times in the canvas `data-measure` attribute.
 

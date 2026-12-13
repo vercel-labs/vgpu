@@ -37,10 +37,9 @@ export function pose(seconds: number) {
     const local = composeMatrix({ position, quaternion }, new Float32Array(16));
     const world = parent < 0 ? local : multiplyMatrices(worlds[parent], local, new Float32Array(16));
     worlds.push(world);
-    pairs.set(
-      dualQuaternionFromMatrix(
-        multiplyMatrices(world, bind.subarray(j * 16, j * 16 + 16), new Float32Array(16)),
-      ),
+    dualQuaternionFromMatrix(
+      multiplyMatrices(world, bind.subarray(j * 16, j * 16 + 16), new Float32Array(16)),
+      pairs,
       j * 8,
     );
   });

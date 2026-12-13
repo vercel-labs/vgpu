@@ -13,6 +13,7 @@ export const meta = {
     'loop-blinn-curves',
     'ggx-microfacet-brdf',
     'charlie-sheen',
+    'pcss-shadows',
   ],
   files: {
     wgsl: 'a-dancer.wgsl',
@@ -25,6 +26,9 @@ export const meta = {
   provenance:
     'Original mesh, rig and four-second clip. The embedded glTF uses the first UV coordinate to select one of four finishes.',
   derivation: {
-    equations: ['joint = world × inverse bind', 'projected floor shadow = (x + 0.72y, 0, z − 0.6y)'],
+    equations: [
+      'joint = world × inverse bind',
+      'key axial depth = 4 − dot(p − (0,1,0), key); PCSS radius grows with blocker separation',
+    ],
   },
 } as const satisfies ExampleItemMeta;
