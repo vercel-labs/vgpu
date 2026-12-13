@@ -5,6 +5,15 @@ which order, and with which examples. Each candidate has been screened for comme
 on the technique, licences of anything an implementation would copy, and names it must not use. No
 primitive is implemented here.
 
+The registry holds at most 150 primitives, counting the 7 on `canary` (the maintainer raised the
+cap from 100 on 2026-12-13). A primitive follows a paper where one exists. Where an example needs
+something no candidate here gives, it builds an original primitive, with no paper: designed for
+many projects, and shipping everything a paper-based primitive ships (see
+[Primitives an example needs](./README.md#primitives-an-example-needs) in the registry README).
+The screening holds for both: an original primitive is nothing from the
+[avoided table](#not-to-be-proposed-again-without-new-evidence) in any form, copies no code
+without its licence and notice, and stops on a method recognised as patented.
+
 > **This is an engineering screening, not legal advice.** It records what was searched, what was
 > found and where, on 2026-12-12. Patent status comes from the Google Patents legal-status field,
 > which Google itself calls "an assumption, not a legal conclusion". Searches covered mainly United
@@ -432,6 +441,8 @@ Copy this section into every later brief.
    the item's raw output (the noise itself, the table itself, the shadow term alone), not only a
    finished scene.
 7. **`meta.ts`** with `sources`, `derivation`, `licence`, `provenance`, and the screening below.
+   An original primitive has `sources: []`; its `derivation` and `provenance` say it is original
+   and how it works.
 8. **Notices.** When copied material needs one, its notice goes in a header comment of every
    installed file that contains it, so it travels with an install.
 
