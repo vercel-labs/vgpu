@@ -3,12 +3,22 @@ import { createSpatialHashGrid } from '../spatial-hash-grid/spatial-hash-grid';
 import step from './passes/step.wgsl';
 
 type Triple = readonly [number,number,number];
+export interface BoidsWeights {
+  readonly separation: number;
+  readonly alignment: number;
+  readonly cohesion: number;
+  readonly goal: number;
+  readonly avoid: number;
+}
+const defaults: BoidsWeights = { separation: 8, alignment: 2, cohesion: 1, goal: 0.6, avoid: 12 };
+
 export interface BoidsControls {
+  readonly weights?: Partial<BoidsWeights>;
   readonly goal?: Triple;
   readonly obstacle?: readonly [number,number,number,number];
 }
 export interface BoidsOptions extends BoidsControls {
-  readonly dimensions: Triple;
+  readonly size: Triple;
   readonly radius?: number;
   readonly maxSpeed?: number;
   readonly positions: Float32Array;
@@ -24,10 +34,17 @@ export interface Boids {
 }
 
 function finite(x: number) { return Number.isFinite(x) && Number.isFinite(Math.fround(x)); }
-function controls({goal,obstacle}: BoidsControls, centre: number[]) {
+function controls({goal,obstacle,weights}: BoidsControls, centre: number[], previous = defaults) {
+  if (weights !== undefined && (!weights || typeof weights !== 'object' || Array.isArray(weights)))
+    throw new RangeError('weights must be an object');
+  const next = { ...previous, ...weights };
+  for (const [name,value] of Object.entries(next)) {
+    if (!Object.hasOwn(defaults,name) || !finite(value) || value < 0)
+      throw new RangeError(`weights.${name} must be a nonnegative finite rule weight`);
+  }
   if (goal !== undefined && (!Array.isArray(goal) || goal.length !== 3 || ![...goal].every(finite))) throw new RangeError('goal must be finite xyz');
   if (obstacle !== undefined && (!Array.isArray(obstacle) || obstacle.length !== 4 || ![...obstacle].every(finite) || obstacle[3]<0)) throw new RangeError('obstacle must be finite xyz and nonnegative radius');
-  return { goal: [...(goal ?? centre)], obstacle: [...(obstacle ?? [0,0,0,0])] };
+  return { weights: next, goal: [...(goal ?? centre)], obstacle: [...(obstacle ?? [0,0,0,0])] };
 }
 export async function createBoids(gpu: Gpu, options: BoidsOptions): Promise<Boids> {
   const { positions, velocities, radius = 1, maxSpeed = 3 } = options;
@@ -35,11 +52,13 @@ export async function createBoids(gpu: Gpu, options: BoidsOptions): Promise<Boid
   if (!(velocities instanceof Float32Array) || velocities.length !== positions.length || !velocities.every(Number.isFinite)) throw new RangeError('velocities must match positions');
   if (!finite(radius) || radius < 2**-126) throw new RangeError('radius must be positive');
   if (!finite(maxSpeed) || maxSpeed < 2**-126) throw new RangeError('maxSpeed must be positive');
-  if (!Array.isArray(options.dimensions)) throw new RangeError('dimensions must be an array');
-  const dimensions = [...options.dimensions] as [number,number,number];
+  if (!Array.isArray(options.size) || options.size.length !== 3 || [...options.size].some(x => !finite(x) || Math.fround(x) <= 0))
+    throw new RangeError('size must be three positive world extents');
+  const size = [...options.size];
+  const dimensions = size.map(x => Math.ceil(x / radius)) as [number,number,number];
   const count = positions.length/4;
-  const centre = dimensions.map(x => x*radius/2);
-  let params = controls(options,centre);
+  const centre = size.map(x => x/2);
+  const params = controls(options,centre);
   const p0 = positions.slice(), v0 = velocities.slice();
   const grid = await createSpatialHashGrid(gpu,{count,dimensions,cellSize:radius});
   const buffers: StorageBuffer[] = [];
@@ -69,7 +88,8 @@ export async function createBoids(gpu: Gpu, options: BoidsOptions): Promise<Boid
       get positions() { return p; }, get velocities() { return v; },
       set(changes) {
         active();
-        const validated = controls(changes,centre);
+        const validated = controls(changes,centre,params.weights);
+        params.weights = validated.weights;
         if (changes.goal !== undefined) params.goal = validated.goal;
         if (changes.obstacle !== undefined) params.obstacle = validated.obstacle;
       },
@@ -78,7 +98,9 @@ export async function createBoids(gpu: Gpu, options: BoidsOptions): Promise<Boid
         if (!finite(dt) || dt<=0 || dt>0.1) throw new RangeError('dt must be in (0,0.1]');
         grid.encode(frame,p);
         update.set({ positions:p, velocities:v, nextP, nextV,
-          school:{ ...params, dimensions, radius, dt, maxSpeed, pad0:0,pad1:0,pad2:0 } });
+          school: { dimensions, radius, dt, maxSpeed, size, goal: params.goal, obstacle: params.obstacle,
+            social: [params.weights.separation, params.weights.alignment, params.weights.cohesion],
+            seek: params.weights.goal, avoid: params.weights.avoid, pad0:0, pad1:0, pad2:0 } });
         frame.computePass({label:'boids-step'},pass => pass.dispatch(update,Math.ceil(count/(128*rows)),rows));
         [p,nextP] = [nextP,p];
         [v,nextV] = [nextV,v];

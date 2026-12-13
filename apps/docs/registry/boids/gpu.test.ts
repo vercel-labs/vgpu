@@ -9,7 +9,7 @@ it('checks hand-built steering cases against all pairs, including reset and reje
     return ctx.skip(String(error));
   });
   try {
-    const dimensions = [8,7,6] as const;
+    const size = [16,14,12] as const;
     const obstacle = [9,9,9,1] as const, goal = [2,2,2] as const;
     // A close pair (separation), a pair on the cutoff (alignment and cohesion),
     // a lone seeker, two obstacle distances and a fast wall crossing.
@@ -17,8 +17,8 @@ it('checks hand-built steering cases against all pairs, including reset and reje
       2,5,2,0, 9,9,9,0, 9,9,11,0, 15.9,1,1,0]);
     const velocities = new Float32Array(positions.length);
     velocities[10] = 1; velocities[28] = 5;
-    const flock = await createBoids(gpu,{dimensions,positions,velocities,goal,obstacle,radius:2});
-    const expected = boidsReference(positions,velocities,dimensions,2,3,0.1,goal,obstacle);
+    const flock = await createBoids(gpu,{size,positions,velocities,goal,obstacle,radius:2});
+    const expected = boidsReference(positions,velocities,size,2,3,0.1,goal,obstacle);
     expect(expected.velocities[0]).toBeCloseTo(-0.35);
     expect(expected.velocities[13]).toBeCloseTo(-0.2-0.06/Math.sqrt(2));
     expect(expected.velocities[10]).toBeCloseTo(0.8);
@@ -35,4 +35,34 @@ it('checks hand-built steering cases against all pairs, including reset and reje
     }
     flock.dispose();
   } finally { gpu.dispose(); }
+});
+
+it('checks separation reach, opposite coincident impulses, independent box and both walls', async ctx => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const positions = new Float32Array([2,2,2,0, 3.2,2,2,0, 0.02,6,6,0, 9.48,6,6,0, 6,8,2,0, 6,8,2,0]);
+    const velocities = new Float32Array(positions.length);
+    velocities[8] = -1;
+    velocities[12] = 1;
+    const flock = await createBoids(gpu, { size:[9.5,10,10], radius:2, positions, velocities,
+      weights:{goal:0, alignment:0, cohesion:0, avoid:0} });
+    expect(()=>flock.set({weights:{separation:1,avoid:NaN}})).toThrow('weights.avoid');
+    frame(gpu, f=>flock.encode(f,0.1));
+    const v = new Float32Array(await flock.velocities.read());
+    const p = new Float32Array(await flock.positions.read());
+    expect(v[0], 'pair at 0.6 radius').toBeCloseTo(0);
+    expect([v[8],v[12],p[8],p[12]]).toEqual([1,-1,0,9.5]);
+    expect(Math.hypot(...v.slice(16,19))).toBeCloseTo(0.8);
+    for(let i=16;i<19;i++) expect(v[i]! + v[i+4]!).toBeCloseTo(0);
+    flock.reset();
+    flock.set({weights:{separation:0,cohesion:2}});
+    frame(gpu, f=>flock.encode(f,0.1));
+    const changed = new Float32Array(await flock.velocities.read());
+    expect(changed[0]).toBeCloseTo(0.24);
+    expect(Math.hypot(...changed.slice(16,19))).toBe(0);
+    flock.dispose();
+  } finally {gpu.dispose();}
 });

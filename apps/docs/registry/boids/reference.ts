@@ -12,6 +12,7 @@ export function boidsReference(p: Float32Array, v: Float32Array, box: readonly n
       const distance = Math.hypot(...delta);
       if (distance > r) continue;
       n++;
+      if (!distance) separation[((Math.min(i,j)*31+Math.max(i,j))/4)%3]! += i<j ? 1 : -1;
       for (const k of axes) {
         if (distance && distance < r/2) separation[k]! -= delta[k]! * (1/distance - 2/r);
         social[k]! += 2*(v[j+k]! - v[i+k]!) + delta[k]!;
@@ -29,8 +30,8 @@ export function boidsReference(p: Float32Array, v: Float32Array, box: readonly n
     for (const k of axes) {
       const u = next[k]! / Math.max(1,Math.hypot(...next)/speed);
       const x = p[i+k]! + dt*u;
-      positions[i+k] = Math.min(box[k]!*r,Math.max(0,x));
-      velocities[i+k] = x < 0 || x > box[k]!*r ? -u : u;
+      positions[i+k] = Math.min(box[k]!,Math.max(0,x));
+      velocities[i+k] = x < 0 || x > box[k]! ? -u : u;
     }
   }
   return {positions, velocities};
