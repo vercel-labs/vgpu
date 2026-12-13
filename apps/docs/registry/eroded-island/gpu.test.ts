@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { frame, init, target } from 'vgpu/node';
+import { islandField } from './terrain';
 import { createIsland, initial } from './island';
 
 it('renders finite, repeatable HDR and changes the bed when rain continues', async ctx => {
@@ -24,6 +25,9 @@ it('renders finite, repeatable HDR and changes the bed when rain continues', asy
     const after = new Float32Array(await scene.state.read());
     expect(after.every(Number.isFinite)).toBe(true);
     expect(after.some((v,i) => i%4===0 && Math.abs(v-before[i]!)>0.0001)).toBe(true);
+    const start = islandField();
+    const visible = new Float32Array(await scene.visible.read());
+    expect(visible.every((v,i) => Number.isFinite(v) && (i%4!==0 || (v>=start[i]!-1.25001 && v<=start[i]!+0.65001)))).toBe(true);
     scene.dispose();
   } finally { gpu.dispose(); }
 },120000);

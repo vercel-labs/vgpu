@@ -26,6 +26,7 @@ Live page: `/preview/examples/eroded-island`.
 `geometry-clipmaps`, `virtual-pipe-erosion`, `cellular-noise`, `perlin-worley-cloud-noise`, `fft-ocean`, `microfacet-water`, `jacobian-foam`, `raymarched-cloud-layer`, `sky-view-lut`, `aerial-perspective-volume`.
 
 ## Keep in mind
+- The bedrock limits visible cuts to five metres; the simulation itself has no bedrock.
 - Rain changes the terrain; reload to start again.
 - The first frame includes the cloud bake and erosion steps.
 - Distances are metres; the scene scales one simulation cell to four metres.

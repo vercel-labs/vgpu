@@ -6,6 +6,7 @@ describe('sky-view-lut in the catalogue', () => {
   test('lists every item that uses it, in catalogue order', () => {
     expect(getCatalogueItem('primitive', 'sky-view-lut')?.usedBy).toEqual([
       { kind: 'example', slug: 'after-rain' },
+      { kind: 'example', slug: 'eroded-island' },
       { kind: 'example', slug: 'realistic-ocean' },
       { kind: 'primitive', slug: 'adaptive-cloud-layer' },
       { kind: 'primitive', slug: 'aerial-perspective-volume' },
