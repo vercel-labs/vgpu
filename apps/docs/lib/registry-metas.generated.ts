@@ -14,6 +14,7 @@ import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
+import { meta as geometryClipmapsMeta } from '../registry/geometry-clipmaps/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
@@ -49,6 +50,7 @@ export const registryPrimitiveMetas = {
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
+  'geometry-clipmaps': geometryClipmapsMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
   'ggx-vndf-sampling': ggxVndfSamplingMeta,

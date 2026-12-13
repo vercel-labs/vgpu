@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest';
+import { compute, init, storage } from 'vgpu/node';
+import { clipmapVertexCpu, createGeometryClipmaps } from './clipmap';
+import probe from './probe.wgsl';
+
+it('matches every vertex and pairs every interior edge, including negative snaps', async ctx => {
+  const gpu = await init().catch(() => undefined);
+  if (!gpu) return ctx.skip('no adapter');
+  const mesh = createGeometryClipmaps(gpu, { levels: 3, size: 32 });
+  const points = storage(gpu, mesh.vertices*16,'read-write');
+  const kernel = compute(gpu, probe, { set: { points } });
+  try {
+    expect(() => mesh.uniform([NaN,0])).toThrow(/camera/);
+    for (const x of [-2.125,-2,-0.125,0,1.875,2,3.875,4]) {
+      const grid = mesh.uniform([x, 3.5-x]);
+      kernel.set({grid});
+      kernel.dispatch(mesh.vertices/64);
+      const data = new Float32Array(await points.read());
+      const open = new Map<string, number>();
+      let error = 0;
+      for (let i=0; i<mesh.vertices; i++) {
+        const p = clipmapVertexCpu(grid,i);
+        [...p.xz,p.level,p.blend].forEach((v,j) => { error = Math.max(error, Math.abs(v-data[i*4+j]!)); });
+        const key = (k: number) => `${data[k*4]},${data[k*4+1]}`;
+        const a = key(i), b = key(i%3 === 2 ? i-2 : i+1);
+        if (a === b) continue;
+        const edge = a < b ? `${a}:${b}` : `${b}:${a}`;
+        const balance = (open.get(edge) ?? 0) + (a < b ? 1 : -1);
+        if (balance === 0) open.delete(edge);
+        else open.set(edge,balance);
+      }
+      expect(error).toBeLessThan(1e-5);
+      // Only the outermost perimeter has no matching opposite edge.
+      expect(open.size).toBe(4*grid.size);
+    }
+  } finally { kernel.dispose(); mesh.dispose(); gpu.dispose(); }
+});
