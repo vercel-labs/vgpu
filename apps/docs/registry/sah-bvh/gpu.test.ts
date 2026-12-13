@@ -4,6 +4,7 @@ import { rayCreate, type Vec3 } from '../ray-primitive-intersections/ray-primiti
 import { buildSahBvh, packSahBvhTriangles } from './sah-bvh';
 import { exhaustive } from './reference';
 import shader from './probe.wgsl';
+import steps from './step-probe.wgsl';
 
 it('closest and any agree with exhaustive rays, including flat, empty and degenerate scenes', async (context) => {
   const gpu = await init().catch((error) => {
@@ -49,19 +50,43 @@ it('closest and any agree with exhaustive rays, including flat, empty and degene
       const p = new Float32Array(coordinates);
       const indices = Uint32Array.from({ length: p.length / 3 }, (_, i) => i);
       const tree = buildSahBvh(p, indices);
+      const nodes = upload(tree.nodes);
+      const order = upload(tree.order.length ? tree.order : new Uint32Array(1));
+      const inputs = upload(new Float32Array(batch.flatMap((r) => [...r.origin, r.tMin, ...r.direction, r.tMax])));
       const triangles = indices.length ? packSahBvhTriangles(p, indices) : new Float32Array(12);
       const results = storage(gpu, batch.length * 32, 'read-write');
       const kernel = compute(gpu, shader, {
         set: {
-          nodes: upload(tree.nodes),
-          order: upload(tree.order.length ? tree.order : new Uint32Array(1)),
+          nodes,
+          order,
           triangles: upload(triangles),
-          rays: upload(new Float32Array(batch.flatMap((r) => [...r.origin, r.tMin, ...r.direction, r.tMax]))),
+          rays: inputs,
           results,
         },
       });
       kernel.dispatch(Math.ceil(batch.length / 64));
-      const actual = new Float32Array(await results.read());
+      const baseline = new Float32Array(await results.read());
+      // Reverse vertex storage while preserving triangle order. A loop that mistakes
+      // an index for a position or a leaf slot for an original ID must fail.
+      const xyz = new Float32Array(Math.max(3, p.length));
+      indices.forEach((i) => xyz.set(p.subarray(3 * i, 3 * i + 3), p.length - 3 * i - 3));
+      const reversed = indices.map((i) => indices.length - 1 - i);
+      const output = storage(gpu, batch.length * 32, 'read-write');
+      const stepped = compute(gpu, steps, {
+        set: {
+          tree: nodes,
+          ids: order,
+          xyz: upload(xyz),
+          indices: upload(reversed.length ? reversed : new Uint32Array(3)),
+          rays: inputs,
+          results: output,
+        },
+      });
+      stepped.dispatch(Math.ceil(batch.length / 64));
+      const actual = new Float32Array(await output.read());
+      // Includes closest and first IDs, both node counts, and all hit coordinates.
+      expect(actual).toEqual(baseline);
+      stepped.dispose();
       batch.forEach((ray, i) => {
         const expected = exhaustive(ray, p, indices);
         expect(actual[8 * i + 3]).toBe(expected.id + 1);
