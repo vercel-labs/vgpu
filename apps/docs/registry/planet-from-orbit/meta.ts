@@ -16,6 +16,7 @@ export const meta = {
     'pcg-hash',
   ],
   files: {
+    wgsl: 'orbit.wgsl',
     typescript: 'orbit.ts',
     passes: ['passes/orbit.wgsl'],
     page: ['page.tsx', 'demo/live.ts'],

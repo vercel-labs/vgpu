@@ -1,6 +1,6 @@
 import { Bruneton, brunetonSky, brunetonAerial, brunetonIrradiance } from "../../bruneton-precomputed-scattering/bruneton.wgsl";
 import { ggxSpecular } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
-import { simplexNoise3 } from "../../simplex-noise/simplex-noise.wgsl";
+import { orbitTerrain, orbitCloudDeck } from "../orbit.wgsl";
 import { oklabMix, oklabSrgbFromLinear } from "../../oklab-color/oklab-color.wgsl";
 import { filmicToneCurvesReinhard } from "../../filmic-tone-curves/filmic-tone-curves.wgsl";
 import { pcgHash2d, pcgHashToUnit } from "../../pcg-hash/pcg-hash.wgsl";
@@ -28,41 +28,16 @@ fn stars(v: vec3f) -> vec3f {
   let d=length(fract(grid)-offset);
   return vec3f(.00007,.00013,.00032)+vec3f(.08,.10,.13)*brightness*exp(-105.*d*d);
 }
-fn terrain(p: vec3f) -> f32 {
-  var f=0.;
-  var gain=1.;
-  var q=p;
-  for(var i=0;i<8;i++){
-    f+=gain*simplexNoise3(q,21u);
-    gain*=.55;
-    q=q*2.07+vec3f(1.7,3.1,7.9);
-  }
-  return f;
-}
-fn cloudDeck(p: vec3f) -> f32 {
-  var q=p/420.;
-  q.z+=.27*simplexNoise3(q*.72,9u);
-  q.x+=.31*simplexNoise3(q*.63,15u);
-  q.z*=1.6;
-  var coverage=.42*simplexNoise3(q*.4,8u);
-  var gain=.62;
-  for(var j=0;j<8;j++){
-    coverage+=gain*simplexNoise3(q,4u);
-    gain*=.69;
-    q=q*2.03+vec3f(1.2,3.1,5.7);
-  }
-  return smoothstep(.015,.59,coverage)*(.84+.16*simplexNoise3(p/8.,6u));
-}
 fn ground(p: vec3f, v: vec3f, sun: vec3f) -> vec3f {
   let n=normalize(p);
   let e=brunetonIrradiance(air,transmittance,irradiance,samp,p,n,sun);
   let q=orbitPoint(p);
-  let h=terrain(q/960.);
+  let h=orbitTerrain(q/960.);
   let land=smoothstep(.09,.105,h);
   let soil=oklabMix(vec3f(.028,.054,.022),vec3f(.32,.20,.099),smoothstep(.15,.75,h));
   let ocean=mix(vec3f(.003,.018,.044),vec3f(.01,.11,.13),smoothstep(.042,.102,h));
   let glint=ggxSpecular(n,-v,sun,.085,vec3f(.021));
-  let shadow=cloudDeck(q+orbitPoint(sun)*6./max(.08,dot(n,sun)));
+  let shadow=orbitCloudDeck(q+orbitPoint(sun)*6./max(.08,dot(n,sun)));
   let light=e.sun*(1.-.83*shadow);
   return mix(ocean,soil,land)*(light+e.sky+.001)/3.14159+(1.-land)*glint*light;
 }
@@ -89,8 +64,8 @@ fn scene(eye: vec3f,v: vec3f,sun: vec3f) -> vec3f {
     let p=eye+deck*v;
     let n=normalize(p);
     let q=orbitPoint(p);
-    let opacity=cloudDeck(q);
-    let shade=cloudDeck(q+orbitPoint(sun)*4.);
+    let opacity=orbitCloudDeck(q);
+    let shade=orbitCloudDeck(q+orbitPoint(sun)*4.);
     let e=brunetonIrradiance(air,transmittance,irradiance,samp,p,n,sun);
     let fog=brunetonAerial(air,molecular,aerosol,multiple,transmittance,samp,eye,p,sun);
     // A low sun still illuminates the sides of broken clouds. Face a fraction
