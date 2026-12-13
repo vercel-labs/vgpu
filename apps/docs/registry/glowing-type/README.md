@@ -3,7 +3,8 @@
 A sign spelling “haze” shines through drifting fog. Drag the dark discs to see how the letters cast overlapping soft shadows.
 
 ## Run
-Run `pnpm --filter docs dev` in the repository, then open `/preview/glowing-type` in a WebGPU browser.
+Open `/examples/glowing-type` or `/preview/glowing-type` in the docs app.
+The gallery command `npx vgpu examples pull glowing-type --out ./glowing-type` does not yet serve registry examples.
 
 ## Controls
 - Drag either disc to move it or drag the background to pan.
