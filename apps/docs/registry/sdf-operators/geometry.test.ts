@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 import * as s from './sdf-operators';
-type V = s.SdfPoint;
+type V = s.SdfOperatorsPoint;
 const size: V = [1, 1, 1];
 const fields = [
-  (p: V) => s.sdfSphere(p, 1),
-  (p: V) => s.sdfBox(p, size),
-  (p: V) => s.sdfRoundedBox(p, size, 0.25),
-  (p: V) => s.sdfCapsule(p, [0, -1, 0], [0, 1, 0], 0.5),
-  (p: V) => s.sdfTorus(p, 1, 0.5),
-  (p: V) => s.sdfCone(p, 1, 2),
-  (p: V) => s.sdfPlane(p, [0, 1, 0], 0),
+  (p: V) => s.sdfOperatorsSphere(p, 1),
+  (p: V) => s.sdfOperatorsBox(p, size),
+  (p: V) => s.sdfOperatorsRoundedBox(p, size, 0.25),
+  (p: V) => s.sdfOperatorsCapsule(p, [0, -1, 0], [0, 1, 0], 0.5),
+  (p: V) => s.sdfOperatorsTorus(p, 1, 0.5),
+  (p: V) => s.sdfOperatorsCone(p, 1, 2),
+  (p: V) => s.sdfOperatorsPlane(p, [0, 1, 0], 0),
 ];
 it('matches brute force on independent boundary meshes in a symmetry octant', () => {
   // Cube faces offset by a spherical patch at corners and quarter cylinders along edges.
@@ -59,15 +59,15 @@ it('preserves unit slope on both sides of folds, seams and blends', () => {
       b = p[1];
     return [
       ...fields.map((f) => f(p)),
-      s.sdfUnion(a, b),
-      s.sdfIntersection(a, b),
-      s.sdfSubtract(a, b),
-      s.sdfSmoothUnion(a, b, 0.4),
-      s.sdfSmoothIntersection(a, b, 0.4),
-      s.sdfSmoothSubtract(a, b, 0.4),
-      s.sdfMirror(p)[0],
-      s.sdfSphere(s.sdfRepeat(p, size), 0.25),
-      s.sdfTwist(p, -2)[2] / s.sdfTwistBound(-2, 3),
+      s.sdfOperatorsUnion(a, b),
+      s.sdfOperatorsIntersection(a, b),
+      s.sdfOperatorsSubtract(a, b),
+      s.sdfOperatorsSmoothUnion(a, b, 0.4),
+      s.sdfOperatorsSmoothIntersection(a, b, 0.4),
+      s.sdfOperatorsSmoothSubtract(a, b, 0.4),
+      s.sdfOperatorsMirror(p)[0],
+      s.sdfOperatorsSphere(s.sdfOperatorsRepeat(p, size), 0.25),
+      s.sdfOperatorsTwist(p, -2)[2] / s.sdfOperatorsTwistBound(-2, 3),
     ];
   };
   let max = 0;
@@ -81,26 +81,26 @@ it('preserves unit slope on both sides of folds, seams and blends', () => {
     });
   }
   expect(max).toBeLessThanOrEqual(1 + 1e-10);
-  expect(s.sdfSmoothUnion(0, 0, 0.4)).toBeCloseTo(-0.1);
-  expect(s.sdfTwistBound(-2, 3)).toBe(7);
-  expect(s.sdfIntersection(3, 4)).toBe(4); // true distance to the negative quadrant is 5
+  expect(s.sdfOperatorsSmoothUnion(0, 0, 0.4)).toBeCloseTo(-0.1);
+  expect(s.sdfOperatorsTwistBound(-2, 3)).toBe(7);
+  expect(s.sdfOperatorsIntersection(3, 4)).toBe(4); // true distance to the negative quadrant is 5
 });
 it('rejects invalid parameters without changing arguments', () => {
-  expect(() => s.sdfRoundedBox(size, size, 2)).toThrow('r');
-  expect(() => s.sdfRepeat(size, [0, 1, 1])).toThrow('period');
-  expect(() => s.sdfPlane(size, size, 0)).toThrow('n');
-  expect(() => s.sdfTwist(size, NaN)).toThrow('rate');
+  expect(() => s.sdfOperatorsRoundedBox(size, size, 2)).toThrow('r');
+  expect(() => s.sdfOperatorsRepeat(size, [0, 1, 1])).toThrow('period');
+  expect(() => s.sdfOperatorsPlane(size, size, 0)).toThrow('n');
+  expect(() => s.sdfOperatorsTwist(size, NaN)).toThrow('rate');
   expect(size).toEqual([1, 1, 1]);
 });
 
 it('recovers a plane gradient with both sampling stencils', () => {
   const n: V = [0, 0.6, 0.8];
-  const distance = (x: number, y: number, z: number) => s.sdfPlane([x, y, z], n, 1);
-  const central = s.sdfNormal(
+  const distance = (x: number, y: number, z: number) => s.sdfOperatorsPlane([x, y, z], n, 1);
+  const central = s.sdfOperatorsNormal(
     [distance(1, 0, 0), distance(0, 1, 0), distance(0, 0, 1)],
     [distance(-1, 0, 0), distance(0, -1, 0), distance(0, 0, -1)],
   );
-  const tetra = s.sdfNormalTetra([
+  const tetra = s.sdfOperatorsNormalTetra([
     distance(1, 1, 1), distance(1, -1, -1), distance(-1, 1, -1), distance(-1, -1, 1),
   ]);
   n.forEach((v, i) => {
@@ -112,25 +112,25 @@ it('recovers a plane gradient with both sampling stencils', () => {
 it('folds around the shape centre, not around an arbitrary cell origin', () => {
   const x = -0.45;
   const offset = 0.4;
-  const folded = s.sdfRepeat([x, 0, 0], size);
+  const folded = s.sdfOperatorsRepeat([x, 0, 0], size);
   // Translating after the fold selects the wrong copy: +0.55 instead of -0.15.
-  expect(s.sdfSphere([folded[0] - offset, 0, 0], 0.3)).toBeCloseTo(0.55, 12);
+  expect(s.sdfOperatorsSphere([folded[0] - offset, 0, 0], 0.3)).toBeCloseTo(0.55, 12);
   const nearest = Math.min(...[-1, 0, 1].map(i => Math.abs(x - (offset + i)) - 0.3));
   expect(nearest).toBeCloseTo(-0.15, 12);
-  expect(s.sdfSphere(s.sdfRepeat([x - offset, 0, 0], size), 0.3)).toBeCloseTo(nearest, 12);
+  expect(s.sdfOperatorsSphere(s.sdfOperatorsRepeat([x - offset, 0, 0], size), 0.3)).toBeCloseTo(nearest, 12);
 });
 
 it('keeps the cone exterior below the disk and signs the sloping side', () => {
-  expect(s.sdfCone([0, -0.5, 0], 1, 2)).toBeCloseTo(0.5);
-  expect(s.sdfCone([-1.3, -0.4, 0], 1, 2)).toBeCloseTo(0.5);
-  expect(s.sdfCone([0, 0.2, 0], 1, 2)).toBeCloseTo(-0.2);
-  expect(s.sdfCone([1, 1, 0], 1, 2)).toBeCloseTo(1 / Math.sqrt(5));
+  expect(s.sdfOperatorsCone([0, -0.5, 0], 1, 2)).toBeCloseTo(0.5);
+  expect(s.sdfOperatorsCone([-1.3, -0.4, 0], 1, 2)).toBeCloseTo(0.5);
+  expect(s.sdfOperatorsCone([0, 0.2, 0], 1, 2)).toBeCloseTo(-0.2);
+  expect(s.sdfOperatorsCone([1, 1, 0], 1, 2)).toBeCloseTo(1 / Math.sqrt(5));
 });
 
 it('distinguishes smooth intersection and ordered subtraction inside and outside the blend', () => {
   // A 0.1 gap at k=0.2 adds 0.1²/(4 × 0.2) to the larger signed operand.
-  expect(s.sdfSmoothIntersection(0.1, 0.2, 0.2)).toBeCloseTo(0.2125, 12);
-  expect(s.sdfSmoothIntersection(-0.5, 0.1, 0.2)).toBe(0.1);
-  expect(s.sdfSmoothSubtract(-0.2, 0.1, 0.2)).toBeCloseTo(-0.0875, 12);
-  expect(s.sdfSmoothSubtract(-0.5, 0.1, 0.2)).toBe(-0.1);
+  expect(s.sdfOperatorsSmoothIntersection(0.1, 0.2, 0.2)).toBeCloseTo(0.2125, 12);
+  expect(s.sdfOperatorsSmoothIntersection(-0.5, 0.1, 0.2)).toBe(0.1);
+  expect(s.sdfOperatorsSmoothSubtract(-0.2, 0.1, 0.2)).toBeCloseTo(-0.0875, 12);
+  expect(s.sdfOperatorsSmoothSubtract(-0.5, 0.1, 0.2)).toBe(-0.1);
 });

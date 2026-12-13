@@ -7,28 +7,28 @@ Keep the [MIT](https://iquilezles.org/articles/) notice in both installed files 
 
 ## Use
 ```wgsl
-import { sdfSphere, sdfRepeat } from "./sdf-operators.wgsl";
+import { sdfOperatorsSphere, sdfOperatorsRepeat } from "./sdf-operators.wgsl";
 fn field(p: vec3f) -> f32 {
-  let local = sdfRepeat(p - vec3f(0.4,0,0), vec3f(1));
-  return sdfSphere(local, 0.3);
+  let local = sdfOperatorsRepeat(p - vec3f(0.4,0,0), vec3f(1));
+  return sdfOperatorsSphere(local, 0.3);
 }
 ```
 A bound never exceeds the true distance magnitude to its own zero set. The table assumes exact input fields; all listed distance bounds are 1-Lipschitz.
 
 | Function | Result | Condition |
 | --- | --- | --- |
-| `sdfSphere`, `sdfCapsule` | Exact | Nonnegative radius; coincident endpoints give a sphere. |
-| `sdfBox`, `sdfRoundedBox` | Exact | Positive outside half sizes; rounding from zero to the smallest half size. |
-| `sdfTorus` | Exact | XZ ring; major ≥ minor ≥ 0. |
-| `sdfCone` | Exact | Positive radius and height, base at y=0, apex above. |
-| `sdfPlane` | Exact | Unit normal. |
-| `sdfUnion` | Exact outside, bound inside | Minimum of two fields. |
-| `sdfIntersection`, `sdfSubtract` | Bound | Maximum, negating the second field for subtraction. |
-| `sdfSmoothUnion`, `sdfSmoothIntersection`, `sdfSmoothSubtract` | Bound | Field differs from hard operation by ≤ k/4; no blend for gaps ≥ k. |
-| `sdfRepeat` | Coordinate fold; exact copies only if nearest | Centre the shape, reflect symmetrically in each repeated axis and fit strictly within each positive half-period. |
-| `sdfMirror` | Coordinate fold; bound after composition | Exact for disjoint reflected copies of a shape contained in the positive octant. |
-| `sdfTwist`, `sdfTwistBound` | Coordinate warp and conservative divisor | Divide by 1 + abs(rate) × R over the entire radius-R cylinder about Y. |
-| `sdfNormal`, `sdfNormalTetra` | Direction estimates, not distances | Opposite xyz samples or +++, +--, -+-, --+; zero gradient gives zero. |
+| `sdfOperatorsSphere`, `sdfOperatorsCapsule` | Exact | Nonnegative radius; coincident endpoints give a sphere. |
+| `sdfOperatorsBox`, `sdfOperatorsRoundedBox` | Exact | Positive outside half sizes; rounding from zero to the smallest half size. |
+| `sdfOperatorsTorus` | Exact | XZ ring; major ≥ minor ≥ 0. |
+| `sdfOperatorsCone` | Exact | Positive radius and height, base at y=0, apex above. |
+| `sdfOperatorsPlane` | Exact | Unit normal. |
+| `sdfOperatorsUnion` | Exact outside, bound inside | Minimum of two fields. |
+| `sdfOperatorsIntersection`, `sdfOperatorsSubtract` | Bound | Maximum, negating the second field for subtraction. |
+| `sdfOperatorsSmoothUnion`, `sdfOperatorsSmoothIntersection`, `sdfOperatorsSmoothSubtract` | Bound | Field differs from hard operation by ≤ k/4; no blend for gaps ≥ k. |
+| `sdfOperatorsRepeat` | Coordinate fold; exact copies only if nearest | Centre the shape, reflect symmetrically in each repeated axis and fit strictly within each positive half-period. |
+| `sdfOperatorsMirror` | Coordinate fold; bound after composition | Exact for disjoint reflected copies of a shape contained in the positive octant. |
+| `sdfOperatorsTwist`, `sdfOperatorsTwistBound` | Coordinate warp and conservative divisor | Divide by 1 + abs(rate) × R over the entire radius-R cylinder about Y. |
+| `sdfOperatorsNormal`, `sdfOperatorsNormalTetra` | Direction estimates, not distances | Opposite xyz samples or +++, +--, -+-, --+; zero gradient gives zero. |
 
 ## Keep in mind
 - Translate before repeating: folding first can miss an adjacent copy and even flip the sign.
