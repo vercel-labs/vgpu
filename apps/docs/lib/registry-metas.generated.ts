@@ -14,6 +14,7 @@ import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
+import { meta as depthNormalEdgeLinesMeta } from '../registry/depth-normal-edge-lines/meta';
 import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
@@ -65,6 +66,7 @@ export const registryPrimitiveMetas = {
   'bokeh-gather-dof': bokehGatherDofMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
+  'depth-normal-edge-lines': depthNormalEdgeLinesMeta,
   'dual-quaternion-skinning': dualQuaternionSkinningMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
