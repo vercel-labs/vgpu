@@ -5,10 +5,10 @@ This uses [Peters and Klein (2015)](https://momentsingraphics.de/I3D2015.html), 
 
 ## Use
 ```wgsl
-import { momentShadow } from "./moments.wgsl";
+import { momentShadow, momentShadowSample } from "./moments.wgsl";
 @group(0) @binding(0) var image: texture_2d<f32>;
-// In a fragment: texel coordinates at mip level 0, normalized receiver depth.
-let visibility = momentShadow(textureLoad(image, vec2i(p.xy), 0), 0.75);
+// Project into top-left light UV, not screen coordinates.
+let visibility = momentShadow(momentShadowSample(image, uv, 1), receiver - 0.0009);
 ```
 ```ts
 import { createMomentShadowMap } from './moment-shadow-map';
@@ -31,7 +31,8 @@ map.dispose(); // after the last submission
 - Supply a square colour texture with nearest light depth in red from zero to one; clear to one.
 - The preview compares filtered depth on the left with filtered moments on the right.
 - Three or more overlapping depths can leak light; use a finer mip near thin objects.
-- Use a small receiver offset for sloping surfaces, not enough to lift the shadow.
+- Start at 0.0009 in normalized depth; reduce it if shadows detach.
+- Choose floor(log2(footprint in texels)), level 0 for contacts. The helper clamps UV and mip and blends four loads.
 - At 512 the two blur passes and nine reductions (plus nine copies in compatibility mode) need about 9.33 MiB; load the full-float texture without a filtering sampler.
 ## Check
 `pnpm exec vitest run apps/docs/registry/moment-shadow-mapping`

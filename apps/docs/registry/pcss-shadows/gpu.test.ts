@@ -34,6 +34,10 @@ it('matches mixed blockers, contact, biases and borders on the device', async (c
         ]);
       }
     }
+    probe.set({ settings: pcssUniform() });
+    frame(gpu, (f) => f.pass(output, probe));
+    const far = await output.color.readFloats({ mipLevel: 0, region: 'all' });
+    expect(Array.from(far.slice(0, 4))).toEqual([1, 0, 0.50390625, 0.5]);
   } finally {
     gpu.dispose();
   }
