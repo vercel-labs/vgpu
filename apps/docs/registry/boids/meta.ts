@@ -12,5 +12,6 @@ export const meta = {
   derivation: {equations:['a = 8 separation + 2 (mean velocity − velocity) + (centroid − position) + 0.6 seek + 12 avoid', 'v = limit(v + dt a); p = p + dt v']},
   licence:'MIT', provenance:'Original local rules derived from the behavioural model; weights and spherical repulsion are design choices.',
   screening: {verdict:'clear', checked:'2026-12-12', patents:[{searched:'1987 flocking model',result:'Not searched separately in the roadmap.'}], copied:[]},
+  thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

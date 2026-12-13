@@ -30,7 +30,7 @@ export interface PageRenderer {
 }
 
 /** Runs `createView` in `canvas` until `dispose()`. `name` labels the errors the preview host shows. */
-export function createPageRenderer(canvas: HTMLCanvasElement, name: string, createView: CreatePageView): PageRenderer {
+export function createPageRenderer(canvas: HTMLCanvasElement, name: string, createView: CreatePageView, requiredLimits?: Record<string, number>): PageRenderer {
   let disposed = false;
   let failed = false;
   let gpu: Gpu | undefined;
@@ -53,7 +53,7 @@ export function createPageRenderer(canvas: HTMLCanvasElement, name: string, crea
   };
 
   const initialize = async () => {
-    const nextGpu = await init();
+    const nextGpu = await (requiredLimits ? init({ requiredLimits }) : init());
     gpu = nextGpu;
     if (disposed) {
       nextGpu.dispose();
