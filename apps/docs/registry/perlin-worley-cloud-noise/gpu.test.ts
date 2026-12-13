@@ -5,8 +5,10 @@ import { perlinWorley3Cpu, perlinWorleyDetailCpu, perlinWorleyErodeCpu } from '.
 import probe from './probe.wgsl';
 
 it('checks periodicity, erosion and the two packed volumes against the reference', async ctx => {
-  const gpu = await init().catch(() => undefined);
-  if (!gpu) return ctx.skip('no adapter');
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
   const noise = await createCloudNoise(gpu);
   const errors = storage(gpu, 64 * 16, 'read-write');
   const check = compute(gpu, probe, { set: { errors } });

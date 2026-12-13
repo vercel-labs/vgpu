@@ -2,6 +2,14 @@ import { expect, it } from 'vitest';
 import { compute, init, storage } from 'vgpu/node';
 import { cellularNoise2Cpu, cellularNoise3Cpu, cellularNoise2TiledCpu, cellularNoise3TiledCpu } from './cellular-noise';
 import probe from './probe.wgsl';
+import { pcgHash2dCpu } from '../pcg-hash/pcg-hash';
+
+it('counts repeated copies as separate feature points even for a unit tile', () => {
+  const [a,b] = pcgHash2dCpu([0,0]);
+  const x = (a >>> 16)/65536, y = (b >>> 16)/65536;
+  expect(cellularNoise2TiledCpu([x,y],[1,1])).toEqual({ f1: 0, f2: 1, id: a });
+  expect(cellularNoise2TiledCpu([x+0.25,y],[1,1])).toEqual({ f1: 0.25, f2: 0.75, id: a });
+});
 
 it('rejects invalid fields', () => {
   expect(() => cellularNoise2Cpu([NaN, 0])).toThrow(/p must/);
@@ -9,8 +17,10 @@ it('rejects invalid fields', () => {
 });
 
 it('matches exhaustive distances, ids and exact three-axis repeats', async ctx => {
-  const gpu = await init().catch(() => undefined);
-  if (!gpu) return ctx.skip('no adapter');
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
   const count = 1024;
   const out = storage(gpu, count * 6 * 16, 'read-write');
   const kernel = compute(gpu, probe, { set: { results: out } });
