@@ -1,4 +1,5 @@
 import { effect, sampler, target, type Frame, type Gpu, type Target } from 'vgpu';
+import accumulate from './passes/accumulate.wgsl';
 import shader from './passes/resolve.wgsl';
 
 type Size = readonly [number, number];
@@ -11,8 +12,8 @@ export interface TemporalReprojectionAa {
   dispose(): void;
 }
 
-export function temporalJitter(index: number): [number, number] {
-  if (!Number.isInteger(index) || index < 0 || index >= 0xffffffff) throw RangeError('temporalJitter: index');
+export function temporalReprojectionAaJitter(index: number): [number, number] {
+  if (!Number.isInteger(index) || index < 0 || index >= 0xffffffff) throw RangeError('temporalReprojectionAaJitter: index');
   function radicalInverse(base: number) {
     let value = -0.5;
     let place = 1 / base;
@@ -23,6 +24,22 @@ export function temporalJitter(index: number): [number, number] {
     return value;
   }
   return [radicalInverse(2), radicalInverse(3)];
+}
+
+/** Return a fresh column-major projection. Move geometry opposite the sample in screen pixels. */
+export function temporalReprojectionAaJitterProjection(
+  matrix: ArrayLike<number>, jitter: readonly [number,number], size: Size,
+): Float32Array {
+  if (matrix?.length !== 16 || !Array.from(matrix).every(Number.isFinite)) throw RangeError('Invalid matrix');
+  if (jitter?.length !== 2 || !jitter.every(Number.isFinite)) throw RangeError('Invalid jitter');
+  if (size?.length !== 2 || !size.every(n => Number.isInteger(n) && n > 0)) throw RangeError('Invalid size');
+  const out = Float32Array.from(matrix);
+  // Subtract the NDC sample offset times clip W, including for orthographic projections.
+  for (let i = 0; i < 16; i += 4) {
+    out[i] = matrix[i]! - 2*jitter[0]*matrix[i+3]!/size[0];
+    out[i+1] = matrix[i+1]! + 2*jitter[1]*matrix[i+3]!/size[1];
+  }
+  return out;
 }
 
 function checked(value: number) {
@@ -46,8 +63,8 @@ export function createTemporalReprojectionAa(
       for (const t of buffers) (t as Target & { destroy(): void }).destroy();
     };
     try {
-      for (let i = 0; i < 2; i++) buffers.push(target(gpu, { size, format: 'rgba16float' }));
-      const pass = effect(gpu, shader, { set: { linearClamp } });
+      for (let i = 0; i < 2; i++) buffers.push(target(gpu, { size, format: progressive ? 'rgba32float' : 'rgba16float' }));
+      const pass = progressive ? effect(gpu, accumulate) : effect(gpu, shader, { set: { linearClamp } });
       return { buffers, pass, dispose() {
         pass.dispose();
         release();
@@ -77,9 +94,10 @@ export function createTemporalReprojectionAa(
           throw Error(`${name}: expected independent rgba16float target of matching size`);
         }
       }
-      const weight = count === 0 ? 0 : progressive ? count / (count + 1) : feedback;
+      const weight = count === 0 ? 0 : feedback;
       const history = state.buffers[count % 2]!;
-      state.pass.set({ current, motion, history, params: { weight, progressive: Number(progressive) } });
+      if (progressive) state.pass.set({ current, history, params: { reciprocalCount: 1/(count+1) } });
+      else state.pass.set({ current, motion, history, params: { weight } });
       frame.pass(state.buffers[1 - count % 2]!, state.pass);
       last = frame;
       count++;
