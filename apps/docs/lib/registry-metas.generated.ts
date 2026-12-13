@@ -27,6 +27,7 @@ import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as sdfOperatorsMeta } from '../registry/sdf-operators/meta';
+import { meta as sdfSoftShadowsMeta } from '../registry/sdf-soft-shadows/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
@@ -59,6 +60,7 @@ export const registryPrimitiveMetas = {
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'sdf-operators': sdfOperatorsMeta,
+  'sdf-soft-shadows': sdfSoftShadowsMeta,
   'sh-irradiance': shIrradianceMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
