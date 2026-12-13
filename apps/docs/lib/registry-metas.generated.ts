@@ -24,6 +24,7 @@ import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as lumaEdgeAaMeta } from '../registry/luma-edge-aa/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
+import { meta as nightStreetMeta } from '../registry/night-street/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
@@ -77,4 +78,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, nightStreetMeta, realisticOceanMeta] as const satisfies readonly ExampleItemMeta[];
