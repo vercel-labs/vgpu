@@ -64,7 +64,7 @@ describe("unmatched Markdown responses", () => {
     "/examples/triangle-led-front/download",
     "/examples/triangle-led-front/v0.json",
     "/examples/courtyard",
-    "/preview/distance-field-garden",
+    "/preview/examples/distance-field-garden",
     "/docs/get-started",
     "/llms.txt",
     "/cn/llms-full.txt",

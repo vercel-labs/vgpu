@@ -2,17 +2,19 @@
 /**
  * Writes the registry's index from its folders, so that adding an item adds only its folder.
  *
- *   pnpm registry:index           rewrite the two generated files
+ *   pnpm registry:index           rewrite the generated files
  *   pnpm registry:index --check   exit 1 when a committed file differs from a fresh run
  *
  * It reads every `apps/docs/registry/<slug>/meta.ts` (its `slug` and `kind`, as written, without
  * importing it) and writes, sorted by slug:
  *
- *  - `lib/registry-index.generated.ts`: the slug lists by kind and the page loaders of every item,
+ *  - `lib/registry-index.generated.ts`: the slug lists by kind and the primitives' page loaders,
  *    written as literal `() => import(...)` lines so the bundler still sees static imports. It holds
  *    no metadata: the preview's client component imports it through `primitive-pages.ts`.
  *  - `lib/registry-metas.generated.ts`: the `meta` import of every item, by kind, for `catalogue.ts`
  *    (server code).
+ *  - `lib/registry-example-pages.generated.ts`: the registry examples' page loaders, in a file of their
+ *    own so the preview host that imports them does not also import the primitives' loaders.
  *
  * `registry-slugs.ts`, `primitive-pages.ts`, `registry-example-pages.ts` and `catalogue.ts` re-export or read these. The freshness
  * check runs in `pnpm registry:check` and in a test of `scripts/check-registry.test.ts`, which
@@ -27,6 +29,7 @@ const docsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const generatedIndexFiles = {
   index: "lib/registry-index.generated.ts",
   metas: "lib/registry-metas.generated.ts",
+  examplePages: "lib/registry-example-pages.generated.ts",
 };
 
 const kinds = ["primitive", "example"];
@@ -98,6 +101,20 @@ export function renderRegistryIndex(items) {
       .map((item) => `  ${quote(item.slug)}: () => import('../registry/${item.slug}/page'),`),
     "} satisfies Record<PrimitiveSlug, ExampleComponentLoader>;",
     "",
+  ].join("\n");
+}
+
+/**
+ * The source of `lib/registry-example-pages.generated.ts`. A file of its own: the preview host imports
+ * it, and a module that also held the primitives' loaders would pull them into the host's chunk.
+ */
+export function renderRegistryExamplePages(items) {
+  const examples = items.filter((item) => item.kind === "example");
+  return [
+    ...header,
+    "import type { ExampleComponentLoader } from './example-components';",
+    "import type { RegistryExampleSlug } from './registry-index.generated';",
+    "",
     "/** The `page.tsx` of each registry example, its live page. An example without one fails the `satisfies`. */",
     "export const registryExamplePageLoaders = {",
     ...examples
@@ -133,7 +150,7 @@ export function renderRegistryMetas(items) {
 /** Each generated file with its fresh content and whether the committed one matches it. */
 export function registryIndexStatus(root = docsRoot) {
   const items = readRegistryItems(root);
-  const fresh = { index: renderRegistryIndex(items), metas: renderRegistryMetas(items) };
+  const fresh = { index: renderRegistryIndex(items), metas: renderRegistryMetas(items), examplePages: renderRegistryExamplePages(items) };
   return Object.entries(generatedIndexFiles).map(([key, path]) => {
     const file = join(root, path);
     const committed = existsSync(file) ? readFileSync(file, "utf8") : undefined;

@@ -100,16 +100,3 @@ export const primitivePageLoaders = {
   'thickness-translucency': () => import('../registry/thickness-translucency/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
-
-/** The `page.tsx` of each registry example, its live page. An example without one fails the `satisfies`. */
-export const registryExamplePageLoaders = {
-  'after-rain': () => import('../registry/after-rain/page'),
-  'courtyard': () => import('../registry/courtyard/page'),
-  'curl-smoke': () => import('../registry/curl-smoke/page'),
-  'distance-field-garden': () => import('../registry/distance-field-garden/page'),
-  'golden-hour-valley': () => import('../registry/golden-hour-valley/page'),
-  'realistic-ocean': () => import('../registry/realistic-ocean/page'),
-  'still-life': () => import('../registry/still-life/page'),
-  'studio-turntable': () => import('../registry/studio-turntable/page'),
-  'wind-meadow': () => import('../registry/wind-meadow/page'),
-} satisfies Record<RegistryExampleSlug, ExampleComponentLoader>;

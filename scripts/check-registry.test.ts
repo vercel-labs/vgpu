@@ -373,11 +373,14 @@ test("the registry index is stale when a folder is added, and the generator chec
     "registry/b-prim/meta.ts": meta("b-prim", "primitive"),
     "registry/b-prim/page.tsx": "export {};\n",
     "registry/a-ex/meta.ts": meta("a-ex", "example"),
+    "registry/a-ex/page.tsx": "export {};\n",
     "registry/no-meta/readme.md": "",
   });
   const stale = checkRegistryIndex(root);
   expect(stale.ok).toBe(false);
-  expect(stale.detail).toContain("lib/registry-index.generated.ts and lib/registry-metas.generated.ts are stale");
+  expect(stale.detail).toContain(
+    "lib/registry-index.generated.ts and lib/registry-metas.generated.ts and lib/registry-example-pages.generated.ts are stale",
+  );
 
   const status = registryIndexStatus(root);
   for (const entry of status) {
@@ -385,12 +388,14 @@ test("the registry index is stale when a folder is added, and the generator chec
     writeFileSync(entry.file, entry.content);
   }
   expect(checkRegistryIndex(root).ok).toBe(true);
-  const [index, metas] = status.map((entry) => entry.content);
+  const [index, metas, examplePages] = status.map((entry) => entry.content);
   expect(index).toContain("export const registryPrimitiveSlugs = [\n  'b-prim',\n] as const;");
   expect(index).toContain("export const registryExampleSlugs = [\n  'a-ex',\n] as const;");
   expect(index).toContain("'b-prim': () => import('../registry/b-prim/page'),");
   expect(metas).toContain("import { meta as bPrimMeta } from '../registry/b-prim/meta';");
   expect(metas).toContain("export const registryExampleMetas = [aExMeta]");
+  expect(examplePages).toContain("'a-ex': () => import('../registry/a-ex/page'),");
+  expect(index).not.toContain("'a-ex': () => import");
 
   mkdirSync(join(root, "registry/c"));
   writeFileSync(join(root, "registry/c/meta.ts"), meta("c", "primitive"));

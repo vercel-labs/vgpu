@@ -100,7 +100,13 @@ export async function CatalogueDetail({
           <ExamplePreview
             slug={item.slug}
             title={item.title}
-            src={primitive ? `/preview/primitives/${item.slug}` : `/preview/${item.slug}`}
+            src={
+              primitive
+                ? `/preview/primitives/${item.slug}`
+                : item.folder.startsWith("registry/")
+                  ? `/preview/examples/${item.slug}`
+                  : `/preview/${item.slug}`
+            }
           />
           <Cards compact items={related} title={primitive ? "Used by" : "Primitives on this example"} />
         </aside>

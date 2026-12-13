@@ -39,7 +39,7 @@ describe('every registry example on disk opens in the gallery and on its page', 
     }
 
     // What the gallery and the examples sidebar list (`registryExamplesWithPages`), and the static
-    // params of `/examples/<slug>` and `/preview/<slug>` (`registryExamplePageNames`).
+    // params of `/examples/<slug>` and `/preview/examples/<slug>` (`registryExamplePageNames`).
     expect(item!.folder).toBe(`registry/${slug}`);
 
     // The primitives it uses resolve to primitives with a page, for the detail page's carousel.
