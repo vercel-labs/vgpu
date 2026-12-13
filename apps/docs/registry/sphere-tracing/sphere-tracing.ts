@@ -1,6 +1,6 @@
-import { sdfNormalTetra, type SdfPoint } from '../sdf-operators/sdf-operators';
-type Field = (p: SdfPoint) => number;
-export interface SphereTraceOptions {
+import { sdfOperatorsNormalTetra, type SdfOperatorsPoint } from '../sdf-operators/sdf-operators';
+type Field = (p: SdfOperatorsPoint) => number;
+export interface SphereTracingOptions {
   near: number;
   far: number;
   epsilon: number;
@@ -8,7 +8,7 @@ export interface SphereTraceOptions {
   relaxation: number;
   maxSteps: number;
 }
-export interface SphereTraceHit {
+export interface SphereTracingHit {
   t: number;
   steps: number;
   hit: boolean;
@@ -16,17 +16,17 @@ export interface SphereTraceHit {
 function requireValue(name: string, valid: boolean) {
   if (!valid) throw new RangeError(name);
 }
-function sample(field: Field, p: SdfPoint) {
+function sample(field: Field, p: SdfOperatorsPoint) {
   const d = field(p);
   requireValue('sceneDistance', Number.isFinite(d));
   return d;
 }
-export function sphereTrace(
-  origin: SdfPoint,
-  direction: SdfPoint,
-  options: SphereTraceOptions,
+export function sphereTracingCpu(
+  origin: SdfOperatorsPoint,
+  direction: SdfOperatorsPoint,
+  options: SphereTracingOptions,
   field: Field
-): SphereTraceHit {
+): SphereTracingHit {
   const { near, far, epsilon, cone, relaxation, maxSteps } = options;
   requireValue('origin', origin.every(Number.isFinite));
   requireValue('direction', Math.abs(Math.hypot(...direction) - 1) < 1e-6);
@@ -71,10 +71,10 @@ export function sphereTrace(
   }
   return { t: far, steps, hit: false };
 }
-export function sphereTraceNormal(p: SdfPoint, epsilon: number, field: Field): SdfPoint {
+export function sphereTracingNormalCpu(p: SdfOperatorsPoint, epsilon: number, field: Field): SdfOperatorsPoint {
   requireValue('p', p.every(Number.isFinite));
   requireValue('epsilon', Number.isFinite(epsilon) && epsilon > 0);
   const at = (x: number, y: number, z: number) =>
     sample(field, [p[0] + epsilon * x, p[1] + epsilon * y, p[2] + epsilon * z]);
-  return sdfNormalTetra([at(1, 1, 1), at(1, -1, -1), at(-1, 1, -1), at(-1, -1, 1)]);
+  return sdfOperatorsNormalTetra([at(1, 1, 1), at(1, -1, -1), at(-1, 1, -1), at(-1, -1, 1)]);
 }

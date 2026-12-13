@@ -35,7 +35,7 @@ export const meta = {
     ],
   },
   licence: 'MIT',
-  provenance: 'Independent implementation from the geometric conditions with an editable scene adapter.',
+  provenance: 'Independent implementation from the geometric conditions with distance samples supplied by the caller.',
   screening: {
     verdict: 'clear',
     checked: '2026-12-12',

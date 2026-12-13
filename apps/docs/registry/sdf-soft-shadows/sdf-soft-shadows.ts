@@ -1,28 +1,28 @@
-import type { SdfPoint } from '../sdf-operators/sdf-operators';
-export interface SdfShadowOptions {
+import type { SdfOperatorsPoint } from '../sdf-operators/sdf-operators';
+export interface SdfSoftShadowsOptions {
   near: number;
   far: number;
   width: number;
   minStep: number;
   maxSteps: number;
 }
-type Field = (p: SdfPoint) => number;
+type Field = (p: SdfOperatorsPoint) => number;
 function valid(key: string, condition: boolean) {
   if (!condition) throw new RangeError(key);
 }
 function positive(key: string, x: number) {
   valid(key, Number.isFinite(x) && x > 0);
 }
-function along(p: SdfPoint, n: SdfPoint, t: number, field: Field) {
+function along(p: SdfOperatorsPoint, n: SdfOperatorsPoint, t: number, field: Field) {
   const h = field([p[0] + t * n[0], p[1] + t * n[1], p[2] + t * n[2]]);
   valid('distance', Number.isFinite(h));
   return h;
 }
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
-export function sdfSoftShadow(
-  origin: SdfPoint,
-  direction: SdfPoint,
-  options: SdfShadowOptions,
+export function sdfSoftShadowsCpu(
+  origin: SdfOperatorsPoint,
+  direction: SdfOperatorsPoint,
+  options: SdfSoftShadowsOptions,
   field: Field
 ) {
   const { near, far, width, minStep, maxSteps } = options;
@@ -44,17 +44,17 @@ export function sdfSoftShadow(
   const u = clamp(0.5 + (0.5 * slope) / width);
   return u * u * (3 - 2 * u);
 }
-export function sdfOcclusionSample(distance: number, height: number) {
+export function sdfSoftShadowsOcclusionSample(distance: number, height: number) {
   valid('distance', Number.isFinite(distance));
   positive('height', height);
   return clamp(distance / height);
 }
-export function sdfAmbientOcclusion(p: SdfPoint, normal: SdfPoint, radius: number, field: Field) {
+export function sdfSoftShadowsAmbientOcclusionCpu(p: SdfOperatorsPoint, normal: SdfOperatorsPoint, radius: number, field: Field) {
   valid('p', p.every(Number.isFinite));
   valid('normal', Math.abs(Math.hypot(...normal) - 1) < 1e-6);
   positive('radius', radius);
   return [0.25, 0.5, 0.75, 1].reduce(
-    (sum, f) => sum + sdfOcclusionSample(along(p, normal, f * radius, field), f * radius) / 4,
+    (sum, f) => sum + sdfSoftShadowsOcclusionSample(along(p, normal, f * radius, field), f * radius) / 4,
     0
   );
 }
