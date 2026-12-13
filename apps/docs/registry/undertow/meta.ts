@@ -8,6 +8,7 @@ export const meta = {
     'A vermilion octopus curls over a turquoise reef. Switch between ink and soft light or compare two ways to bend the arms.',
   dependencies: ['vgpu'],
   uses: [
+    'filtered-stripe-mask',
     'banded-diffuse-ramp',
     'depth-normal-edge-lines',
     'view-dependent-tone-ramp',

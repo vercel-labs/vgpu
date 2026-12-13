@@ -20,11 +20,11 @@ The gallery download API does not yet offer `npx vgpu examples pull undertow --o
 - `pose.ts` samples 42 joints from the embedded glTF and combines each with its inverse bind matrix.
 - `undertow.wgsl` skins both light and camera views with the selected blend.
 - `passes/reef.wgsl` shades wet skin, thin arms, rock, sand and sea ribbons under moving light.
-- In cel mode, the reef shader bands light and transmission, shapes the glints and writes normals and depth for the ink pass.
+- In cel mode, the reef shader bands light and transmission, shapes the glints and writes normals and depth for the ink pass. Filtered stripes draw the shafts.
 - In soft mode, a fog volume scatters sunlight through the water; `passes/water.wgsl` adds shafts and suspended particles.
 
 ## Uses
-`banded-diffuse-ramp`, `depth-normal-edge-lines`, `view-dependent-tone-ramp`, `stylised-highlight-shapes`, `dual-quaternion-skinning`, `ggx-microfacet-brdf`, `thickness-translucency`, `pcss-shadows`, `improved-perlin-noise`, `sky-view-lut`, `froxel-volumetric-fog`.
+`filtered-stripe-mask`, `banded-diffuse-ramp`, `depth-normal-edge-lines`, `view-dependent-tone-ramp`, `stylised-highlight-shapes`, `dual-quaternion-skinning`, `ggx-microfacet-brdf`, `thickness-translucency`, `pcss-shadows`, `improved-perlin-noise`, `sky-view-lut`, `froxel-volumetric-fog`.
 
 ## Keep in mind
 - Tab to the canvas to use the keys. Reduced motion starts paused.
