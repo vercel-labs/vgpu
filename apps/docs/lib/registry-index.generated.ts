@@ -36,6 +36,7 @@ export const registryPrimitiveSlugs = [
   'sky-view-lut',
   'split-sum-ibl',
   'thin-film-iridescence',
+  'virtual-pipe-erosion',
 ] as const;
 
 /** The registry examples, by folder name. */
@@ -82,4 +83,5 @@ export const primitivePageLoaders = {
   'sky-view-lut': () => import('../registry/sky-view-lut/page'),
   'split-sum-ibl': () => import('../registry/split-sum-ibl/page'),
   'thin-film-iridescence': () => import('../registry/thin-film-iridescence/page'),
+  'virtual-pipe-erosion': () => import('../registry/virtual-pipe-erosion/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;

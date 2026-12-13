@@ -37,6 +37,7 @@ import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
+import { meta as virtualPipeErosionMeta } from '../registry/virtual-pipe-erosion/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
@@ -72,6 +73,7 @@ export const registryPrimitiveMetas = {
   'sky-view-lut': skyViewLutMeta,
   'split-sum-ibl': splitSumIblMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
+  'virtual-pipe-erosion': virtualPipeErosionMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
