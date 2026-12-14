@@ -36,6 +36,10 @@ export const nav = [
     label: "Examples",
     href: "/examples",
   },
+  {
+    label: "Primitives",
+    href: "/primitives",
+  },
 ];
 
 export const suggestions = [

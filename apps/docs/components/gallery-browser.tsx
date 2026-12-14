@@ -2,22 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CatalogueCard } from "@/components/catalogue-card";
-import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
 import type { GalleryItem } from "@/lib/gallery-items";
 import { cn } from "@/lib/utils";
 
-// The gallery's search and filters: a text search over title, description, category and tags, and
-// filters by kind and by category. It filters the static list it is given; the pictures are the
-// committed previews and no shader runs. The state is kept in the address (`?q=`, `?kind=`,
-// `?category=`) so a filtered gallery can be shared.
-
-type KindFilter = "all" | "example" | "primitive";
-
-const KINDS: readonly { value: KindFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "example", label: "Examples" },
-  { value: "primitive", label: "Primitives" },
-];
+// A gallery's search and filters: a text search over title, description, category and tags, and a
+// filter by category. `/examples` and `/primitives` each pass their own list of one kind; it filters
+// that static list, the pictures are the committed previews and no shader runs. The state is kept in
+// the address (`?q=`, `?category=`) so a filtered gallery can be shared.
 
 // The first row is above the fold at every breakpoint, so it loads eagerly.
 const FIRST_ROW_CARDS = 3;
@@ -50,7 +41,6 @@ function FilterButton({ active, children, onClick }: { active: boolean; children
 
 export function GalleryBrowser({ items }: { items: readonly GalleryItem[] }) {
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<KindFilter>("all");
   const [category, setCategory] = useState<string | null>(null);
   // Set once the address has been read, so the first write cannot erase it before then.
   const [loaded, setLoaded] = useState(false);
@@ -65,8 +55,6 @@ export function GalleryBrowser({ items }: { items: readonly GalleryItem[] }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setQuery(params.get("q") ?? "");
-    const kindParam = params.get("kind");
-    if (kindParam === "example" || kindParam === "primitive") setKind(kindParam);
     setCategory(params.get("category"));
     setLoaded(true);
   }, []);
@@ -75,19 +63,17 @@ export function GalleryBrowser({ items }: { items: readonly GalleryItem[] }) {
     const params = new URLSearchParams(window.location.search);
     const assign = (name: string, value: string | null) => (value ? params.set(name, value) : params.delete(name));
     assign("q", query.trim() || null);
-    assign("kind", kind === "all" ? null : kind);
     assign("category", category);
     const search = params.toString();
     const next = `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(window.history.state, "", next);
     }
-  }, [loaded, query, kind, category]);
+  }, [loaded, query, category]);
 
   const terms = words(query);
   const shown = items.filter(
     (item) =>
-      (kind === "all" || item.kind === kind) &&
       (category === null || item.category === category) &&
       terms.every((term) => haystacks.get(item)?.includes(term)),
   );
@@ -103,16 +89,7 @@ export function GalleryBrowser({ items }: { items: readonly GalleryItem[] }) {
           type="search"
           value={query}
         />
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kind">
-          {KINDS.map((option) => (
-            <FilterButton active={kind === option.value} key={option.value} onClick={() => setKind(option.value)}>
-              {option.value === "all" ? null : (
-                <CatalogueKindIcon className={kind === option.value ? "text-current" : undefined} decorative kind={option.value} />
-              )}
-              {option.label}
-            </FilterButton>
-          ))}
-          <span aria-hidden className="mx-1 h-5 w-px bg-gray-alpha-400" />
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Category">
           <FilterButton active={category === null} onClick={() => setCategory(null)}>
             Any category
           </FilterButton>

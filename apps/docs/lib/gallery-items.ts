@@ -1,18 +1,22 @@
 import 'server-only';
 
 import type { CatalogueCardItem } from '@/components/catalogue-card';
-import { catalogueItemsOf, getCatalogueItem, type CatalogueItem } from './catalogue';
+import { catalogueItemsOf, getCatalogueItem, type CatalogueItem, type ExampleCatalogueItem } from './catalogue';
 import { catalogueItemHref } from './catalogue-pages';
 import { examplesNewestFirst } from './examples-metadata';
-import { registryExamplesWithPages } from './examples-page-tree';
 
 /**
- * What the gallery (`/examples`) lists, from the catalogue: the registry examples with a page, the
- * gallery examples newest first, then the primitives. Plain data for the client list, which filters it
- * without running any shader: every picture is a committed preview.
+ * What the galleries list, from the catalogue: `/examples` shows the registry examples with a page,
+ * then the gallery examples newest first; `/primitives` shows the registry primitives. Plain data for
+ * the client list, which filters it without running any shader: every picture is a committed preview.
  */
 export interface GalleryItem extends CatalogueCardItem {
   readonly tags: readonly string[];
+}
+
+/** The examples of `apps/docs/registry/` that have a live page, listed first in the examples gallery. */
+function registryExamplesWithPages(): ExampleCatalogueItem[] {
+  return catalogueItemsOf('example').filter((item) => item.folder.startsWith('registry/') && item.loadPage);
 }
 
 function galleryItemOf(item: CatalogueItem): GalleryItem {
@@ -30,7 +34,11 @@ function galleryItemOf(item: CatalogueItem): GalleryItem {
   };
 }
 
-export function galleryItems(): GalleryItem[] {
+export function exampleGalleryItems(): GalleryItem[] {
   const galleryExamples = examplesNewestFirst.flatMap((meta) => getCatalogueItem('example', meta.slug) ?? []);
-  return [...registryExamplesWithPages(), ...galleryExamples, ...catalogueItemsOf('primitive')].map(galleryItemOf);
+  return [...registryExamplesWithPages(), ...galleryExamples].map(galleryItemOf);
+}
+
+export function primitiveGalleryItems(): GalleryItem[] {
+  return catalogueItemsOf('primitive').map(galleryItemOf);
 }
