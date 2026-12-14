@@ -5,7 +5,7 @@ import { createBokehGatherDof } from '../bokeh-gather-dof/bokeh-gather-dof';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
 import { createLumaEdgeAa } from '../luma-edge-aa/luma-edge-aa';
 import { createSubpixelMorphologicalAa } from '../subpixel-morphological-aa/subpixel-morphological-aa';
-import { createTemporalReprojectionAa, temporalReprojectionAaJitter } from '../temporal-reprojection-aa/temporal-reprojection-aa';
+import { temporalReprojectionAaJitter } from '../temporal-reprojection-aa/temporal-reprojection-aa';
 import { createEdgeAdaptiveUpscale } from '../edge-adaptive-upscale/edge-adaptive-upscale';
 import { streetGeometry } from './geometry';
 import { pcssUniform } from '../pcss-shadows/pcss';
@@ -44,10 +44,10 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
   const focus = make();
   const glow = make();
   const graded = make();
-  const motion = make();
+  const samples = [graded, ...Array.from({ length:7 }, () => make())];
   const resolved = make();
   const images = [mirror,scene,depth,focus,glow,graded];
-  const targets = [...images,motion,resolved];
+  const targets = [...images,...samples.slice(1),resolved];
   const dummy = target(gpu,{ size:[1,1],format:'rgba16float' });
   const shadow = pcssUniform({ width:7.5,near:0.9,lightRadius:0.083,bias:0.014 });
   const nearestDepth = sampler(gpu,{ minFilter:'nearest',magFilter:'nearest',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge' });
@@ -76,19 +76,18 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
   }
   const distance = effect(gpu,depthShader,{ set:{ src:scene } });
   const grade = effect(gpu,gradeShader,{ set:{ src:glow } });
-  const display = effect(gpu,presentShader);
+  const display = effect(gpu,presentShader,{ set:{
+    src:graded, s1:samples[1]!, s2:samples[2]!, s3:samples[3]!, s4:samples[4]!,
+    s5:samples[5]!, s6:samples[6]!, s7:samples[7]!,
+  } });
   const lens = createBokehGatherDof(gpu,{ size,focusDistance:7.8,focalLength:53,aperture:1.12,maxRadius:7 });
   const bloom = createPyramidBloom(gpu,{ size,intensity:0.14,levels:5 });
   const luma = createLumaEdgeAa(gpu);
   const morph = createSubpixelMorphologicalAa(gpu,{ size });
-  const temporal = createTemporalReprojectionAa(gpu,{ size });
   const upscale = createEdgeAdaptiveUpscale(gpu,{ size });
   let index = 0;
   let previous = '';
-  const reset = () => {
-    temporal.reset();
-    index = 0;
-  };
+  const reset = () => { index = 0; previous = ''; };
   return {
     images, lamps, reset,
     encode(f: Frame,output: Target | Surface,time: number,state = initial) {
@@ -96,14 +95,19 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
       const renderSize: Size = state.half ? [Math.ceil(w/2),Math.ceil(h/2)] : [w,h];
       if (Math.min(...renderSize) < 4) return;
       const key = [w,h,state.half,state.shadows,state.mode,state.yaw,state.pitch,state.slide,state.zoom].join(':');
-      if (previous !== key) reset();
+      const moving = previous !== '' && previous !== key;
+      if (moving) reset();
       previous = key;
       if (scene.size[0] !== renderSize[0] || scene.size[1] !== renderSize[1]) {
         for (const t of targets) t.resize(renderSize);
-        for (const pass of [lens,bloom,morph,temporal]) pass.resize(renderSize);
+        for (const pass of [lens,bloom,morph]) pass.resize(renderSize);
       }
-      const taa = state.mode === 'Temporal';
-      const jitter = taa ? temporalReprojectionAaJitter(index % 32) : [0,0];
+      // A changing view has no matching samples. Use spatial AA rather than
+      // displaying a single jittered frame while the camera is moving.
+      const spatial = state.mode === 'Temporal' && moving;
+      const taa = state.mode === 'Temporal' && !spatial;
+      const slot = index % samples.length;
+      const jitter = taa ? temporalReprojectionAaJitter(slot) : [0,0];
       fog.set({ camera:camera(renderSize,state) });
       sky.encode(f);
       fog.encode(f);
@@ -123,19 +127,15 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
       lens.encode(f,scene,depth,focus);
       bloom.encode(f,focus,glow);
       grade.set({ grade:{ linear:Number(taa) } });
-      f.pass(graded,grade);
+      f.pass(taa ? samples[slot]! : graded,grade);
       const dest = state.half ? resolved : output;
-      if (state.mode === 'Luma') luma.encode(f,graded,dest);
+      if (spatial || state.mode === 'Luma') luma.encode(f,graded,dest);
       else if (state.mode === 'Morphological') morph.encode(f,graded,dest);
       else {
-        if (taa) {
-          // Static street. Camera changes invalidate the entire history.
-          f.pass({ target:motion,clear:[0,0,1,1] },() => {});
-          temporal.set({ feedback:Math.min(index/(index+1),0.92) });
-          temporal.encode(f,graded,motion);
-          index++;
-        }
-        display.set({ src:taa ? temporal.texture : graded,display:{ linear:Number(taa) } });
+        // Each phase replaces only itself. A still pixel has constant weight
+        // across the cycle, but animated reflections keep updating every frame.
+        if (taa) index++;
+        display.set({ display:{ count:Math.min(index,samples.length) } });
         f.pass(dest,display);
       }
       if (state.half) {
@@ -144,7 +144,7 @@ export async function createNightStreet(gpu: Gpu,size: Size) {
       }
     },
     dispose() {
-      for (const pass of [...casters,upscale,temporal,morph,luma,bloom,lens,display,grade,distance,main,reflection,fog,sky]) pass.dispose();
+      for (const pass of [...casters,upscale,morph,luma,bloom,lens,display,grade,distance,main,reflection,fog,sky]) pass.dispose();
       mesh.destroy();
       for (const t of [...targets,...lamps,dummy]) (t as Target & { destroy():void }).destroy();
     },

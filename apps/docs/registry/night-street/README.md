@@ -29,7 +29,7 @@ Live page: `/preview/examples/night-street`.
 `pcss-shadows`, `ggx-microfacet-brdf`, `sky-view-lut`, `froxel-volumetric-fog`, `bokeh-gather-dof`, `pyramid-bloom`, `luma-edge-aa`, `subpixel-morphological-aa`, `temporal-reprojection-aa`, `edge-adaptive-upscale`.
 
 ## Keep in mind
-- Stop moving to let Temporal settle; camera changes discard history.
+- Temporal uses Luma while the view changes. At rest it averages eight jittered linear samples, replacing one per frame so the road keeps moving. This costs seven extra colour targets (about 49 MiB at 720p) beyond the graded image.
 - The two main lamps use local parallel shadow projections, not omnidirectional maps.
 - Choose an AA mode before half resolution; None deliberately shows what happens without prefiltering.
 
