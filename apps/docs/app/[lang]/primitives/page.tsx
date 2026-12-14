@@ -1,7 +1,7 @@
-import { CatalogueCard } from "@/components/catalogue-card";
+import { GalleryBrowser } from "@/components/gallery-browser";
 import { translations } from "@/geistdocs";
-import { catalogueItemsOf } from "@/lib/catalogue";
-import { catalogueItemHref } from "@/lib/catalogue-pages";
+// The same gallery as `/examples`, over the registry primitives in catalogue order.
+import { primitiveGalleryItems } from "@/lib/gallery-items";
 import { siteUrl } from "@/lib/site";
 
 const title = "Primitives";
@@ -17,8 +17,6 @@ export const metadata = {
 
 export const generateStaticParams = () => Object.keys(translations).map((lang) => ({ lang }));
 
-const FIRST_ROW_CARDS = 3;
-
 const PrimitivesPage = () => (
   <main className="mx-auto max-w-[1200px] px-4 pb-32 sm:px-6">
     <header className="pt-12 pb-8 sm:pt-16 sm:pb-10">
@@ -28,23 +26,7 @@ const PrimitivesPage = () => (
       <p className="mt-3 max-w-2xl text-copy-16 text-gray-900">{description}</p>
     </header>
 
-    <div className="grid gap-5 min-[700px]:grid-cols-2 xl:grid-cols-3">
-      {catalogueItemsOf("primitive").map((item, index) => (
-        <CatalogueCard
-          eager={index < FIRST_ROW_CARDS}
-          item={{
-            kind: item.kind,
-            slug: item.slug,
-            title: item.title,
-            description: item.description,
-            category: item.category,
-            preview: item.preview.card,
-            href: catalogueItemHref(item),
-          }}
-          key={item.slug}
-        />
-      ))}
-    </div>
+    <GalleryBrowser items={primitiveGalleryItems()} />
   </main>
 );
 

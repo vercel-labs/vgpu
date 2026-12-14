@@ -1,9 +1,10 @@
 import { GalleryBrowser } from "@/components/gallery-browser";
 import { translations } from "@/geistdocs";
-// The list comes from the catalogue (`lib/catalogue.ts`): the registry examples with a page, the
-// gallery examples newest first (`examplesNewestFirst`), then the registry primitives. The search and
-// filters run on the client over this static data; every picture is a committed preview.
-import { galleryItems } from "@/lib/gallery-items";
+// The list comes from the catalogue (`lib/catalogue.ts`): the registry examples with a page, then the
+// gallery examples newest first (`examplesNewestFirst`). The primitives have their own gallery at
+// `/primitives`. The search and filters run on the client over this static data; every picture is a
+// committed preview.
+import { exampleGalleryItems } from "@/lib/gallery-items";
 import { siteUrl } from "@/lib/site";
 
 const title = "Examples";
@@ -28,7 +29,7 @@ const ExamplesPage = () => (
       <p className="mt-3 max-w-2xl text-copy-16 text-gray-900">{description}</p>
     </header>
 
-    <GalleryBrowser items={galleryItems()} />
+    <GalleryBrowser items={exampleGalleryItems()} />
   </main>
 );
 
