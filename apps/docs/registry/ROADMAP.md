@@ -5,8 +5,9 @@ which order, and with which examples. Each candidate has been screened for comme
 on the technique, licences of anything an implementation would copy, and names it must not use. No
 primitive is implemented here.
 
-The registry holds at most 150 primitives, counting the 7 on `canary` (the maintainer raised the
-cap from 100 on 2026-12-13). A primitive follows a paper where one exists. Where an example needs
+The registry holds at most 150 primitives (the maintainer raised the cap from 100 on 2026-12-13).
+On 2026-12-14, 58 are on `canary` and this round's open branches add 18, which makes 76 and
+leaves room for 74 (see [Built so far](#built-so-far)). A primitive follows a paper where one exists. Where an example needs
 something no candidate here gives, it builds an original primitive, with no paper: designed for
 many projects, and shipping everything a paper-based primitive ships (see
 [Primitives an example needs](./README.md#primitives-an-example-needs) in the registry README).
@@ -35,7 +36,7 @@ without its licence and notice, and stops on a method recognised as patented.
 
 ## Summary
 
-99 candidates, beside the 7 primitives already on `canary`.
+99 candidates, beside the 7 primitives that predate this roadmap.
 
 | Verdict | Count | Where |
 | --- | --- | --- |
@@ -57,6 +58,24 @@ day; its first two primitives are [proposed apart from the waves](#vegetation-wh
 since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The stylised-rendering family
 (cel shading, outlines, painterly filters) was screened on 2026-12-13; its first four primitives are
 [proposed apart as well](#stylised-rendering-what-to-build-first).
+
+### Built so far
+
+On 2026-12-14. Primitives built for examples outside the 99 candidates (six
+[original primitives](#original-primitives) and `interior-mapping`, in
+[ray tracing](#ray-tracing-and-distance-fields)) are counted here, against the cap, but not in the
+verdict table above, like the follow-up rows.
+
+| | On `canary` | In this round's open branches | Total |
+| --- | --- | --- | --- |
+| Primitives that predate this roadmap | 7 | 0 | 7 |
+| Cleared candidates | 49 | 12 | 61 |
+| Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
+| Original primitives | 1 | 5 | 6 |
+| Later primitives from a paper (`interior-mapping`) | 0 | 1 | 1 |
+| **Built** | **58** | **18** | **76 of 150** |
+
+17 cleared candidates are still to build.
 
 ## How the screening was done
 
@@ -86,7 +105,7 @@ primitives); **Size** (S, M, L); **Verdict** (details in the [screening](#the-sc
 "Exists in example `<slug>`" means the technique already runs in a gallery example of
 `apps/docs/examples/` and can be extracted from it, as `sky-view-lut` was from `atmosphere`.
 
-The 7 primitives on `canary` are not repeated: `fft-ocean`, `gerstner-waves`, `jacobian-foam`,
+The 7 primitives that predate this roadmap are not repeated: `fft-ocean`, `gerstner-waves`, `jacobian-foam`,
 `microfacet-water`, `pyramid-bloom`, `raymarched-cloud-layer`, `sky-view-lut`.
 
 ### Utilities: hashing, sampling, colour, encodings, scans
@@ -140,6 +159,7 @@ The 7 primitives on `canary` are not repeated: `fft-ocean`, `gerstner-waves`, `j
 | `sdf-operators` | Distance functions of primitives and their combinations (union, subtraction, smooth blends), and normals from a distance field. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), The Visual Computer, 1996 | WGSL `sdfSphere`, `sdfBox`, `sdfCapsule`, `sdfTorus`, `sdfUnion`, `sdfSmoothUnion`, `sdfSubtract`, `sdfNormal` | none | S | clear |
 | `sphere-tracing` | A robust ray march of a distance field with over-relaxation and hit refinement. Exists in examples `glass-sculpture`, `raymarched-fractal`, `clipping`. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), 1996 | WGSL `sphereTraceStart`, `sphereTraceStep` around the caller's own distance field (step functions, see [below](#what-a-primitive-must-ship)) | `sdf-operators` | S | clear |
 | `sdf-soft-shadows` | Soft shadows with a penumbra from a single ray through a distance field. | Quilez, [Soft shadows in raymarched SDFs](https://iquilezles.org/articles/rmshadows/), 2010, with a later refinement credited there | WGSL `sdfSoftShadow(...)` | `sdf-operators` | S | clear |
+| `interior-mapping` | A room behind a flat opening with no geometry: a sightline traced through one box-shaped cell gives the wall, floor or ceiling it reaches and coordinates on it, and a nearer plane parallel to the opening carries a foreground layer. Built for an example, screened 2026-12-14 ([#642](https://github.com/vercel-labs/vgpu/pull/642)). | van Dongen, [Interior Mapping](https://www.proun-game.com/Oogst3D/CODING/InteriorMapping/InteriorMapping.pdf), 2008 | WGSL `interiorMappingSlope`, `interiorMappingHit`, `interiorMappingLayer`, `interiorMappingSample`, structs `InteriorMappingHit`, `InteriorMappingLayer`; TS CPU twins | none | S | clear |
 
 ### Ambient occlusion
 
@@ -283,6 +303,22 @@ real-time form; a separate rim-light item (the rim is the orientation coordinate
 `view-dependent-tone-ramp`); and hard-edged shadows, which are a threshold applied to the term of
 `pcss-shadows` before banding, not an item.
 
+### Original primitives
+
+Built on 2026-12-13 and 2026-12-14 for gallery examples that needed something no candidate gives
+(see the cap paragraph at the top). They follow no paper: each `meta.ts` has `sources: []`, says how
+the item works in `derivation` and `provenance`, and records its screening, from which the verdicts
+below are taken.
+
+| Slug | Gives | Source | Exports | Uses | Size | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| `depth-footprint` | Four depth comparisons over one texel filtered together: compared first, then the bilinear coverage of the samples in front of a reference depth and the weighted sum of their depths, for soft edges and the mean depth of what passes. | original, no paper ([#648](https://github.com/vercel-labs/vgpu/pull/648), on `canary`) | WGSL `depthFootprint`, `depthFootprintGather`; TS CPU twin `depthFootprint` | none | S | clear |
+| `filtered-stripe-mask` | A repeating stripe (light shafts, hatching, bands) averaged exactly over a pixel's footprint, including footprints wider than one repeat, so it fades to its duty cycle instead of aliasing. | original, no paper ([#639](https://github.com/vercel-labs/vgpu/pull/639)) | WGSL `stripeMaskPoint`, `stripeMaskCoverage`, `stripeMaskFootprint`, `stripeMaskFiltered`; TS CPU twins | none | S | clear |
+| `shoreline-mask` | Wet banks, water coverage and moving breaker bands from signed water depth, filtered by the pixel footprint, without a simulation. | original, no paper ([#640](https://github.com/vercel-labs/vgpu/pull/640)) | WGSL `shorelineMask`, `shorelinePhase`, `shorelineCrest`, structs `ShorelineOptions`, `ShorelineMask`; TS `shorelineUniform`, CPU twins | none | S | clear |
+| `wetting-history` | A surface that stays wet after the liquid falls away: on a height grid, a receding film and a slower stain, each the highest past water height lowered at its own rate. | original, no paper ([#641](https://github.com/vercel-labs/vgpu/pull/641)) | WGSL `wettingHistoryStep`, `wettingHistoryCoverage`, `wettingHistoryPack`, `wettingHistoryUnpack`; passes: advance (one full-screen pass); TS `createWettingHistory` | none | M | clear |
+| `stepped-gradient` | Colour ramps quantised to exact levels, and rectangular light bands with a sharp central plateau, with filtered variants for clean band edges. | original, no paper ([#644](https://github.com/vercel-labs/vgpu/pull/644)) | WGSL `steppedGradient`, `steppedGradientRamp`, `steppedGradientBox`, `steppedGradientFiltered`, `steppedGradientBoxFiltered`; TS CPU twins | none | S | clear |
+| `block-cloud-layer` | Drifting banks of opaque, flat-shaded clouds built from stacked boxes: the closest face is traced and lit by a palette from the sun direction. | original, no paper ([#646](https://github.com/vercel-labs/vgpu/pull/646)) | WGSL `blockCloudLayerStart`, `blockCloudLayerStep`, `blockCloudLayerSample`, `blockCloudLayerLight`, structs `BlockCloudLayerBox`, `BlockCloudLayerState`; TS `blockCloudLayerCluster`, `blockCloudLayerPack`, CPU twins | `ray-primitive-intersections` | S | clear |
+
 ## The screening, candidate by candidate
 
 Columns: **Patents** (what was searched, what was found); **Copied material** (what an
@@ -376,6 +412,13 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `flow-xdog-lines` | 2026-12-13: Adobe patents with Winnemöller as inventor use the extended DoG only as one step of drawing assistance ([US9495581B2](https://patents.google.com/patent/US20150221070A1/en), US9305382B2) and do not claim the filter. Thomson's EP2034436A1 (DoG along edge tangent flow) was deemed withdrawn in 2009; CN102800063B (above) has lapsed. CN111583286A and CN104820963A apply the flow-based DoG to medical images and woodcuts and claim those uses. | None; the authors state no licence for code, and nothing is copied. | none | clear |
 | `tonal-art-map-hatching` | 2026-12-13: none found (Praun, Hoppe, Webb, Finkelstein, Microsoft, tonal art maps, lapped textures); the Microsoft texture patents that cite the paper (US7161601B2, US7477794B2, US7400330B2) have lapsed. Published 2001: a United States filing would have expired by 2022. | None. | none | clear |
 | `inverted-hull-outline` | 2026-12-13. Expired: Square, later Square Enix (Hasegawa, Imai), [US6988059B1](https://patents.google.com/patent/US6988059B1/en), a copy of the model with its faces reversed, enclosing the model, drawn in one colour, priority 1999-09-14, expired 2022-11-03; Namco (Nagase), [US6890261B2](https://patents.google.com/patent/US20030100366A1/en), outline width varying with the face shape near the outline, expired 2021-09-09. Active: Tencent (Zeng), [US9916676B2](https://patents.google.com/patent/US9916676B2/en), priority 2014-06-10, active to 2035-06-10 (anticipated), fees paid in 2025. Claim 1 combines (a) enlarging the model along each vertex normal by a stroke adjusting manner (dependent claim 2: thickness from the camera distance, or fixed), culling the outward faces and colouring it, with (b) a per-vertex N·L converted to a texture coordinate into a gradient map that covers the model. A hull alone does not have (b), but a stylised renderer built of a hull and a ramp has both. Tencent's [WO2019085838A1](https://patents.google.com/patent/WO2019085838A1/en) (priority 2017-11-03: a stroke strategy from vertex normals, a width coefficient changed with camera distance) has a Chinese priority application; its national phases were not found. | None. | none | unsure |
+| `interior-mapping` | 2026-12-14. Bosch, [US10380790B2](https://patents.google.com/patent/US10380790B2/en) / [EP3238179B1](https://patents.google.com/patent/EP3238179B1/en), "Procedural window lighting effects", priority 2014-12-22, active to about 2035-12-22: claims a facade texture with a cutout layer, room and floor boundaries found from the window areas, and a window-lighting layer merged through the cutout. The item takes one opening from the caller and does none of these; the patent cites van Dongen 2008 as prior art. Sony, [US12293452B2](https://patents.google.com/patent/US12293452B2/en), "Room shaders for animated movies", priority 2018-12-05, active to about 2039-12-05: claims rooms copied and rescaled, rooms joined behind windows, and a parallax offset for reflections. The item traces one ray and an optional parallel plane. | None; no textures or code copied. | none | clear |
+| `depth-footprint` | 2026-12-13: none found (bilinear depth comparisons, the conditional first moment of a texture gather). It has no precision lookup, adaptive bias, history or variance estimate. | None. | none | clear |
+| `filtered-stripe-mask` | 2026-12-13: none found on the box average of a periodic stripe with a variable duty; EP2854108B1 concerns fragment visibility and compositing. Antialiased procedural solid textures: [US6788304B1](https://patents.google.com/patent/US6788304B1/en) expired; no colour table is used. | None. | none | clear |
+| `shoreline-mask` | 2026-12-13: none found (shoreline foam, depth masks, animated breakers); US8947430B1 reconstructs particle surfaces, not scalar masks. | None. | none | clear |
+| `wetting-history` | 2026-12-13: none found (wet surface maps, receding waterline, decaying height textures); US9240063B1 (fluid painting) and US8947430B1 (particle depth smoothing) are not used. | None. | none | clear |
+| `stepped-gradient` | 2026-12-13: none found on the scalar operation (uniform quantisation of shading ramps, posterisation, rectangular light gradients); the image reconstruction of US7639872B1 is not used. | None. | none | clear |
+| `block-cloud-layer` | 2026-12-13: none found for opaque slabs (box and voxel clouds, drifting sky layers); the textured multiple-scattering model of CN104143205A is not used. | None; the slab intersection comes from `ray-primitive-intersections`. | none | clear |
 
 ## Not to be proposed again without new evidence
 
@@ -716,6 +759,10 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
   fit's repository binds the authors, who hold the paper's copyright (the coefficients are copied
   unchanged either way, as CC BY-ND allows); and whether the name of the Academy's colour system is
   a registered mark. Patent searches for the two fits were web searches only.
+- Primitives built for examples (the [original primitives](#original-primitives) and
+  `interior-mapping`): each screening is the one or two searches recorded in its `meta.ts`, not
+  repeated for this roadmap. For `interior-mapping`, claim 1 of Bosch's EP A1 was read; the granted EP B1 and
+  the United States claims may differ and should be read once.
 - Not searched: jurisdictions other than the United States beyond what turned up incidentally, and
   claims in full (claims were read only as summarised on the patent pages).
 - The WGSL convention for the user's code is decided: step functions (point 2 of
