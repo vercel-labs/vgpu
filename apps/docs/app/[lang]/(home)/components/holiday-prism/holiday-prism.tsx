@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  deviceMotionNeedsPermission,
+  listenToDeviceMotion,
+  requestDeviceMotion,
+  supportsDeviceMotion,
+} from "./device-motion";
 import type { PrismBackdrop } from "./prism-stage";
 import type {
   SnowGlobe,
@@ -169,6 +175,42 @@ function HolidayCanvas() {
       },
       { signal, passive: true }
     );
+
+    // On phones, tilting moves the camera and shaking stirs the snow. iOS
+    // only allows asking from a tap, so a tap on the prism asks once.
+    if (supportsDeviceMotion()) {
+      const motionTarget = {
+        setPointer: (x: number, y: number) => globe?.setPointer(x, y),
+        shake: (x: number, z: number, strength: number) =>
+          globe?.shake(x, z, strength),
+      };
+      if (!deviceMotionNeedsPermission()) {
+        listenToDeviceMotion(motionTarget, signal);
+      } else {
+        const asking = new AbortController();
+        signal.addEventListener("abort", () => asking.abort());
+        window.addEventListener(
+          "click",
+          (event) => {
+            const area = (slotElement ?? canvas).getBoundingClientRect();
+            const inside =
+              event.clientX >= area.left &&
+              event.clientX <= area.right &&
+              event.clientY >= area.top &&
+              event.clientY <= area.bottom;
+            if (!inside) return;
+            // Asked once: iOS remembers the answer for the session.
+            asking.abort();
+            void requestDeviceMotion().then((granted) => {
+              if (granted && !signal.aborted) {
+                listenToDeviceMotion(motionTarget, signal);
+              }
+            });
+          },
+          { signal: asking.signal }
+        );
+      }
+    }
 
     void import("./scene/snow-globe-scene")
       .then(({ createSnowGlobe }) =>
