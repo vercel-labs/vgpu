@@ -7,10 +7,11 @@ This original mask takes heights you supply; no wave simulation is required.
 ```wgsl
 import { ShorelineOptions, shorelineMask, shorelinePhase } from "./shoreline.wgsl";
 @group(0) @binding(1) var<uniform> options: ShorelineOptions;
-// Inside a fragment shader, before any divergent branch:
+// Before branching: heights in metres, time in seconds, offset in cycles, colours as linear vec3f.
 let depth = waterHeight - bedHeight;
 let phase = shorelinePhase(options,time,offset);
-let m = shorelineMask(options,depth,fwidth(depth),phase);
+let span = length(vec2f(dpdx(depth),dpdy(depth))) + options.spacing*fwidth(offset);
+let m = shorelineMask(options,depth,span,phase);
 let bank = mix(drySand,wetSand,m.wet);
 let color = mix(mix(bank,water,m.water),vec3f(1.0),m.foam);
 ```
@@ -29,8 +30,9 @@ shore.set({options: shorelineUniform()});
 ## Keep in mind
 - Use lengths from 0.001 to 10000 and speed from −100 to 100.
 - Supply seconds and a local offset in cycles; wrap long times before converting to f32.
+- On a 1:20 slope, 0.4 vertical m/s moves a crest 8 m/s along the beach.
 - Supply zero footprint outside the fragment stage for a sharp boundary.
-- Wetness is instantaneous, not a record of earlier waves.
+- Wetness is instantaneous; the ramps and crest fades approximate filtering, not exact pixel averages.
 
 ## Check
 ```sh

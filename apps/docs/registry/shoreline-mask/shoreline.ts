@@ -42,8 +42,8 @@ export function shorelinePhaseCpu(options: ShorelineOptions, time: number, offse
 export function shorelineCrestCpu(cycles: number, span: number) {
   // cos^4 as a Fourier sum. The constant survives arbitrary phase averaging.
   const a = 2*Math.PI*checked('cycles',cycles);
-  const detail = (4*Math.cos(a)+Math.cos(2*a))/8;
-  return 3/8 + detail*(1-ramp(checked('span',span,0)));
+  checked('span',span,0);
+  return 3/8 + Math.cos(a)*ramp(1-2*span)/2 + Math.cos(2*a)*ramp(1-4*span)/8;
 }
 
 export function shorelineMaskCpu(options: ShorelineOptions, depth: number, footprint: number, phase: number): ShorelineMask {
@@ -52,7 +52,7 @@ export function shorelineMaskCpu(options: ShorelineOptions, depth: number, footp
   checked('footprint',footprint,0);
   checked('phase',phase);
   const water = footprint === 0 ? Number(depth >= 0) : ramp((depth+footprint/2)/footprint);
-  const wet = ramp((wetHeight+depth)/wetHeight);
+  const wet = ramp((wetHeight+depth+footprint/2)/(wetHeight+footprint));
   const envelope = ramp((surfDepth-depth)/surfDepth);
   return {water, wet, foam: water*envelope*shorelineCrestCpu(phase+depth/spacing,footprint/spacing)};
 }
