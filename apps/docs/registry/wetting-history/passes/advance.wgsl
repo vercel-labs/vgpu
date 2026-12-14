@@ -13,6 +13,8 @@ struct Settings { rates: vec2f, seconds: f32, channel: u32, reset: u32 }
     marks = wettingHistoryStep(history.rg + history.ba, height, settings.rates, settings.seconds);
   }
   // Preserve increments below one half-float ULP over many frames.
-  let coarse = unpack2x16float(pack2x16float(marks));
+  // Do not rely on a pack/unpack round trip surviving backend optimisation.
+  // Clear 13 mantissa bits explicitly so the attachment stores an exact high part.
+  let coarse = bitcast<vec2f>(bitcast<vec2u>(marks) & vec2u(0xffffe000u));
   return vec4f(coarse, marks - coarse);
 }
