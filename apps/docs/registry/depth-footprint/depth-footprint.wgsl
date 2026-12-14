@@ -14,6 +14,11 @@ export fn depthFootprint(samples: vec4f, phase: vec2f, reference: f32, feather: 
 
 // Level zero, red channel. Addressing follows the provided sampler.
 export fn depthFootprintGather(image: texture_2d<f32>, point: sampler, uv: vec2f, reference: f32, feather: f32) -> vec2f {
-  let phase = fract(uv * vec2f(textureDimensions(image)) - 0.5);
-  return depthFootprint(textureGather(0, image, point, uv), phase, reference, feather);
+  let size = vec2f(textureDimensions(image));
+  let t = uv * size - 0.5;
+  let base = floor(t);
+  // Gather halfway between centres. At the original UV the sampler can round
+  // into the next cell while the full-precision phase still belongs to this one.
+  let samples = textureGather(0, image, point, (base + 1.0) / size);
+  return depthFootprint(samples, t - base, reference, feather);
 }

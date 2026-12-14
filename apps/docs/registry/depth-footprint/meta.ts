@@ -5,14 +5,14 @@ export const meta = {
   title: 'Depth footprint',
   category: 'utility',
   kind: 'primitive',
-  description: 'Filter four depth tests together. Get coverage and the sum of covered depths without interpolating through a gap.',
+  description: 'Filter four depth tests together. Compare before filtering and return coverage and the weighted sum of passing depths.',
   dependencies: [],
   files: {
     wgsl: 'depth-footprint.wgsl',
     typescript: 'depth-footprint.ts',
     demo: ['demo/picture.ts', 'demo/layers.wgsl', 'demo/compare.wgsl'],
     page: ['page.tsx'],
-    tests: ['gpu.test.ts', 'probe.wgsl'],
+    tests: ['gpu.test.ts', 'probe.wgsl', 'centre.wgsl'],
   },
   sources: [],
   derivation: {
@@ -32,5 +32,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original code and diagram. The sample weights depend only on position inside a texel cell and the supplied depth threshold.',
-  frameMs: 0.451, // M5 Max, 2026-12-13, full 720p comparison demo, median encode to completion, 20 warmup + 120 samples.
+  frameMs: 0.565, // M5 Max, 2026-12-14, full 720p comparison demo, median encode to completion, 20 warmup + 120 samples.
 } as const satisfies PrimitiveItemMeta;
