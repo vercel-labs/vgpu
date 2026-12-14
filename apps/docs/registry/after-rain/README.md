@@ -3,10 +3,8 @@
 Watch the focus move from drops on a window to a sunset over the sea. The drops turn into bright circles as the clouds come into focus.
 
 ## Run
-```sh
-npx vgpu examples pull after-rain --out ./after-rain
-```
-Live page: `/preview/examples/after-rain`.
+Live page: `/examples/after-rain`.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
 
 ## Controls
 | Control or gesture | What it changes |

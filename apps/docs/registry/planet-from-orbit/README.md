@@ -3,7 +3,7 @@
 Clouds catch the last sunlight above an ocean as the camera moves into night. The blue rim and the sunset come from one set of tables that works from the surface to space.
 
 ## Run
-Live page: `/examples/planet-from-orbit` or `/preview/planet-from-orbit` for the full canvas.
+Live page: `/examples/planet-from-orbit` or `/preview/examples/planet-from-orbit` for the full canvas.
 The gallery command `npx vgpu examples pull planet-from-orbit --out ./planet-from-orbit` is not available for registry items yet; use the live page from this checkout.
 
 ## Controls
