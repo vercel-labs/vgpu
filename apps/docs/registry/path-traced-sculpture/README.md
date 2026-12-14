@@ -4,7 +4,7 @@ A folded bronze loop stands on a stone plinth between a cool soft light and a wa
 Move around it to see reflections and shadows settle as the camera stops.
 
 ## Run
-Open `/examples/path-traced-sculpture` or `/preview/path-traced-sculpture` in the docs app.
+Open `/examples/path-traced-sculpture` or `/preview/examples/path-traced-sculpture` in the docs app.
 The gallery command `npx vgpu examples pull path-traced-sculpture --out ./path-traced-sculpture` does not yet serve registry examples.
 
 ## Controls

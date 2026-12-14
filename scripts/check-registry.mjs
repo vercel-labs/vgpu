@@ -102,7 +102,7 @@ export function checkReadme(itemDir) {
   // existing items, but validate the complete example contract when Run is present.
   const meta = join(itemDir, "meta.ts");
   if (readmeHeadings(lines).includes("## Run") && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
-    return checkExampleReadme(itemDir);
+    return checkExampleReadme(itemDir, { gallery: false });
   }
   const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
@@ -141,7 +141,8 @@ function sectionBody(lines, heading) {
 /**
  * The README of one gallery example (`apps/docs/examples/<slug>`): at most 40 lines, `# <meta.title>`
  * followed by a short description, then the sections of `exampleReadmeSections` in that order and no
- * others. `## Run` names the pull command and the live page, `## How it works` has three to six
+ * others. `## Run` names the pull command and the live page (a registry example, `gallery: false`,
+ * names the live page and must not offer the pull command, which does not serve it yet), `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
 export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
@@ -177,6 +178,10 @@ export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
   const run = sectionBody(lines, "## Run").join("\n");
   if (headings.includes("## Run")) {
     if (gallery && !run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
+    // The examples API serves the gallery examples only: a registry example cannot be pulled yet.
+    if (!gallery && run.split("\n").some((line) => line.trim().startsWith("npx vgpu examples pull"))) {
+      problems.push("## Run offers `npx vgpu examples pull`, which does not serve registry examples yet: say so instead");
+    }
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
   const bullets = sectionBody(lines, "## How it works").filter((line) => /^[-*] /.test(line)).length;
@@ -578,7 +583,7 @@ async function main(argv) {
     // Older, headless examples document their factory like a primitive.
     const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
     const liveExample = entry?.kind === "example" && existsSync(join(itemDir, "page.tsx"));
-    report(item, liveExample ? checkExampleReadme(itemDir) : checkReadme(itemDir));
+    report(item, liveExample ? checkExampleReadme(itemDir, { gallery: false }) : checkReadme(itemDir));
     report(item, checkMeta(itemDir));
     report(item, checkThumbnail(itemDir));
     if (entry) {

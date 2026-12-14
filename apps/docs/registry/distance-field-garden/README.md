@@ -4,7 +4,7 @@ A camera circles a garden with a pond, a stone lantern and a path through a gate
 The same distance field draws their surfaces, reflections and shadows without a mesh.
 
 ## Run
-Open `/examples/distance-field-garden` or `/preview/distance-field-garden` in the docs app.
+Open `/examples/distance-field-garden` or `/preview/examples/distance-field-garden` in the docs app.
 The gallery command `npx vgpu examples pull distance-field-garden --out ./distance-field-garden` does not yet serve registry examples.
 
 ## Controls
