@@ -1,8 +1,6 @@
-import { interiorMappingHit, interiorMappingLayer } from "../interior-mapping.wgsl";
+import { interiorMappingHit, interiorMappingLayer, interiorMappingSample } from "../interior-mapping.wgsl";
 @group(0) @binding(0) var<uniform> view: vec4f;
-@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
-  let screen = (p.xy-view.xy*0.5)*vec2f(1,-1)/view.y;
-  let grid = screen*3.0+0.5;
+fn shade(grid:vec2f,screen:vec2f)->vec3f {
   let uv = fract(grid);
   let slope = (screen-vec2f(cos(view.z*.6)*.38,.21))*.78;
   let h = interiorMappingHit(uv,slope,0.78);
@@ -14,5 +12,16 @@ import { interiorMappingHit, interiorMappingLayer } from "../interior-mapping.wg
   let d=distance(panel.uv,vec2f(.5));
   if (panel.visible && abs(d-.24)<.032){color=vec3f(1.0,.92,.7);}
   if (any(abs(uv-0.5)>vec2f(.47))) {color=vec3f(.055,.064,.115);}
-  return vec4f(color,1);
+  return color;
+}
+@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let screen = (p.xy-view.xy*0.5)*vec2f(1,-1)/view.y;
+  let grid=screen*3.0+.5;
+  let dx=dpdx(grid); let dy=dpdy(grid);
+  var sum=vec3f(0);
+  for(var i=0u;i<4u;i++){
+    let cell=interiorMappingSample(grid,dx,dy,i);
+    sum+=shade(cell,(cell-.5)/3.0);
+  }
+  return vec4f(sum*.25,1);
 }

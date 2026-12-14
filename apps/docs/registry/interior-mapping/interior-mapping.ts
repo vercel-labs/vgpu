@@ -41,3 +41,33 @@ export function interiorMappingLayerCpu(entry: Pair, slope: Pair, depth: number,
     visible: depth < wall.position[2],
   };
 }
+
+type Triple = readonly [number, number, number];
+/** The basis is orthonormal, normal outward. Ray points from eye into opening. */
+export function interiorMappingSlopeCpu(
+  ray: Triple,
+  tangent: Triple,
+  bitangent: Triple,
+  normal: Triple,
+  cellSize: Pair
+): Pair {
+  validate('cellSize', cellSize);
+  if (cellSize.some((v) => v <= 0)) throw new RangeError('cellSize');
+  for (const [name, v] of Object.entries({ ray, tangent, bitangent, normal }))
+    if (v?.length !== 3 || !v.every(Number.isFinite)) throw new RangeError(name);
+  const dot = (a: Triple) => a.reduce((r, v, i) => r + v * ray[i]!, 0);
+  const travel = -dot(normal);
+  if (travel <= 0) throw new RangeError('ray must enter opening');
+  return [dot(tangent) / travel / cellSize[0], dot(bitangent) / travel / cellSize[1]];
+}
+/** Rotate the first subpixel by quarter turns; keep the integer cell for material lookup. */
+export function interiorMappingSampleCpu(cell: Pair, dx: Pair, dy: Pair, tap: number): Pair {
+  validate('cell', cell);
+  validate('dx', dx);
+  validate('dy', dy);
+  if (!Number.isInteger(tap) || tap < 0 || tap > 3) throw new RangeError('tap');
+  let x = -0.375,
+    y = -0.125;
+  for (let i = 0; i < tap; i++) [x, y] = [-y, x];
+  return [cell[0] + x * dx[0] + y * dy[0], cell[1] + x * dx[1] + y * dy[1]];
+}
