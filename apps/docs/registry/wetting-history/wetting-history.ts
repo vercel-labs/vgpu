@@ -63,11 +63,11 @@ export async function createWettingHistory(gpu: Gpu, size: Size, options: Wettin
       live();
       if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0 || deltaSeconds > 60) throw new RangeError('deltaSeconds must be 0–60');
       if (source === pair.read || source === pair.write || source.size[0] !== pair.read.size[0] || source.size[1] !== pair.read.size[1]
-        || source.sampleCount !== 1 || !/^(r|rg|rgba)16float$/.test(source.format)) {
-        throw new RangeError('source must be a separate single-sample 16-bit float target of matching size');
+        || source.sampleCount !== 1 || !/^(r|rg|rgba)(16|32)float$/.test(source.format)) {
+        throw new RangeError('source must be a separate single-sample 16- or 32-bit float target of matching size');
       }
       const { channel, filmRate, stainRate } = values;
-      if (channel >= source.format.indexOf('16')) throw new RangeError('channel must exist in source');
+      if (channel >= source.format.search(/[0-9]/)) throw new RangeError('channel must exist in source');
       pass.set({ previous: pair.read, source, settings: { rates: [filmRate, stainRate], seconds: deltaSeconds, channel, reset: fresh ? 1 : 0 } });
       frame.pass(pair.write, pass);
       pair.swap();
