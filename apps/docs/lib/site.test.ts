@@ -4,8 +4,10 @@ import {
   homepageLinkHeader,
   SITE_IDENTITY_URLS,
   SITE_ORIGIN,
+  isCanarySiteEnv,
   localizedSitePath,
   localizedSiteUrl,
+  resolveSiteOrigin,
   siteUrl,
 } from "./site";
 
@@ -36,5 +38,25 @@ describe("canonical site URLs", () => {
       "https://github.com/vercel-labs/vgpu",
       "https://www.npmjs.com/package/vgpu",
     ]);
+  });
+});
+
+describe("canary site origin", () => {
+  it("uses canary.vgpu.sh only for canary-branch preview builds", () => {
+    const canary = { VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "canary" };
+    expect(isCanarySiteEnv(canary)).toBe(true);
+    expect(resolveSiteOrigin(canary)).toBe("https://canary.vgpu.sh");
+  });
+
+  it("keeps the apex origin for production, PR previews and local builds", () => {
+    for (const env of [
+      { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main" },
+      { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "canary" },
+      { VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "feature/x" },
+      {},
+    ]) {
+      expect(isCanarySiteEnv(env)).toBe(false);
+      expect(resolveSiteOrigin(env)).toBe("https://vgpu.sh");
+    }
   });
 });
