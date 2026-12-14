@@ -28,3 +28,10 @@ export function stripeMaskCoverageCpu(phase: number, duty = 0.5, width = 0) {
   if (first === last) return overlap(first) / width;
   return (overlap(first) + overlap(last) + (last - first - 1) * duty) / width;
 }
+
+/** Preserve the exact box for wide stripes and taper contrast up to Nyquist. */
+export function stripeMaskFilteredCpu(phase: number, duty = .5, width = 0) {
+  const coverage = stripeMaskCoverageCpu(phase, duty, width);
+  const t = Math.max(0, Math.min(1, (.5 - width) * 4));
+  return duty + (coverage - duty) * t * t * (3 - 2*t);
+}
