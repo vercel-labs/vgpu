@@ -1,14 +1,20 @@
-import type { ExampleComponentLoader } from './example-components';
-import type { RegistryExampleSlug } from './registry-slugs';
+import { registryExamplePageLoaders } from './registry-example-pages.generated';
 
-// Keep registry scenes out of the versioned gallery API. Not every item has a live page yet.
-export const registryExamplePageLoaders = {
-  'curl-smoke': () => import('../registry/curl-smoke/page'),
-  'still-life': () => import('../registry/still-life/page'),
-  undertow: () => import('../registry/undertow/page'),
-} satisfies Partial<Record<RegistryExampleSlug, ExampleComponentLoader>>;
+/**
+ * The live page of each registry example: a component following `ExampleComponentModule`, mounted at
+ * `/preview/examples/<slug>` and shown on `/examples/<slug>`. Kept apart from
+ * `exampleComponentLoaders`, whose keys are the gallery examples of the frozen examples API, and from
+ * `primitivePageLoaders`. This is the client half of `catalogue.ts` for these items. The map is
+ * generated from the registry folders (`pnpm registry:index`, see `registry-example-pages.generated.ts`): its
+ * keys are exactly the registry examples, so adding an example's folder adds its page, with no route
+ * file of its own.
+ */
+export { registryExamplePageLoaders };
 
-export type LiveSlug = keyof typeof registryExamplePageLoaders;
-export function isLiveSlug(slug: string): slug is LiveSlug {
+export type RegistryExamplePageName = keyof typeof registryExamplePageLoaders;
+
+export const registryExamplePageNames = Object.keys(registryExamplePageLoaders) as RegistryExamplePageName[];
+
+export function isRegistryExamplePageName(slug: string): slug is RegistryExamplePageName {
   return Object.hasOwn(registryExamplePageLoaders, slug);
 }

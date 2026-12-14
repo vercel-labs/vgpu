@@ -9,7 +9,13 @@ import Image from "next/image";
 // URL-based active-state highlighting. There is no grouping here because
 // the old `ExamplesSidebar` had none either (plain flat list). It lists the
 // newest example first, like the gallery page.
+import { catalogueItemsOf, type ExampleCatalogueItem } from "@/lib/catalogue";
 import { examplesNewestFirst } from "@/lib/examples-metadata";
+
+/** The examples of `apps/docs/registry/` that have a live page, listed first in the gallery and its sidebar. */
+export function registryExamplesWithPages(): ExampleCatalogueItem[] {
+  return catalogueItemsOf("example").filter((item) => item.folder.startsWith("registry/") && item.loadPage);
+}
 
 function ExampleSidebarThumb({ thumbnail }: { thumbnail?: string }) {
   if (thumbnail) {
@@ -39,11 +45,19 @@ function ExampleSidebarThumb({ thumbnail }: { thumbnail?: string }) {
 export function buildExamplesPageTree(): PageTree.Root {
   return {
     name: "Examples",
-    children: examplesNewestFirst.map((example) => ({
-      type: "page",
-      name: example.title,
-      url: `/examples/${example.slug}`,
-      icon: <ExampleSidebarThumb thumbnail={example.thumbnail} />,
-    })),
+    children: [
+      ...registryExamplesWithPages().map((item) => ({
+        type: "page" as const,
+        name: item.title,
+        url: `/examples/${item.slug}`,
+        icon: <ExampleSidebarThumb thumbnail={item.preview.card} />,
+      })),
+      ...examplesNewestFirst.map((example) => ({
+        type: "page" as const,
+        name: example.title,
+        url: `/examples/${example.slug}`,
+        icon: <ExampleSidebarThumb thumbnail={example.thumbnail} />,
+      })),
+    ],
   };
 }

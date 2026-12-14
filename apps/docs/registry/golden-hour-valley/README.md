@@ -3,10 +3,8 @@
 The camera glides between mountain spurs as the sun lights the mist through gaps in the hills. Switch skies to compare their colour and the light they cast into the shadows.
 
 ## Run
-```sh
-npx vgpu examples pull golden-hour-valley --out ./golden-hour-valley
-```
-Live page: `/examples/golden-hour-valley` once the gallery routes are integrated.
+Live page: `/examples/golden-hour-valley`.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
 
 ## Controls
 | Control or gesture | What it changes |

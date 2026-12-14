@@ -1,40 +1,37 @@
-# realistic-ocean
+# Realistic ocean
 
-Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of separate glints, turquoise light through backlit crests, lacy whitecaps, ray-marched cumulus over high thin clouds and a graded filmic picture. Built only from [fft-ocean](../fft-ocean), [jacobian-foam](../jacobian-foam), [microfacet-water](../microfacet-water), [sky-view-lut](../sky-view-lut), [raymarched-cloud-layer](../raymarched-cloud-layer) and [pyramid-bloom](../pyramid-bloom).
+Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a sun path of glints, light through backlit crests, whitecaps and ray-marched cumulus. It is built from [fft-ocean](../fft-ocean), [jacobian-foam](../jacobian-foam), [microfacet-water](../microfacet-water), [sky-view-lut](../sky-view-lut), [raymarched-cloud-layer](../raymarched-cloud-layer) and [pyramid-bloom](../pyramid-bloom), plus the glue they lack.
 
-## Use
-```ts
-import { createRealisticOcean } from "./realistic-ocean";
-const ocean = await createRealisticOcean(gpu, { size: surface.size, sunDirection: [0, 0.14, -1] }); // async: it compiles shaders
-let last = 0;
-frameLoop(gpu, (frame) => {
-  const { time } = clock(gpu);
-  const camera = { position: [0, 4, 0], target: [0.34, 3.93, -0.94] }; // metres, y up, sea at y = 0
-  ocean.encode(frame, { time, deltaSeconds: time - last, camera }, surface); // once per frame
-  last = time;
-});
-```
-## Options
-| Name | Default | What it changes |
-| --- | --- | --- |
-| `sunDirection` | required | From the eye towards the sun, y up. |
-| `exposure` | 3 | Brightness; it already follows the sun, so noon and dusk both read. |
-| `windSpeed`, `windDirection` | 12, 18 degrees | Size and heading of the waves (and of the foam streaks). |
-| `foamThreshold` | 0.96 | Higher gives more whitecaps (Jacobian of the swell). |
-| `bloomIntensity` | 0.025 | Glow around the sun and the glitter. |
-| `cloudCoverage` | 0.5 | How much of the sky is cumulus, 0 to 1 (raymarched-cloud-layer `coverage`). |
-All but `size` also go through `ocean.set({ ... })`; camera `fov` (vertical degrees) defaults to 40.
-## Resize and cleanup
-```ts
-ocean.resize([width, height]); // before the first encode at the new size
-ocean.dispose();
-```
+## Run
+Live page: `/examples/realistic-ocean`.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
+
+## Controls
+| Control or gesture | What it changes |
+| --- | --- |
+| Drag / scroll | Look around / rise or sink |
+| Sun elevation (°), Sun azimuth (°) | Where the sun is |
+| Wind (m/s) | Size of the waves; a new wind clears the foam |
+| Cloud coverage | How much of the sky is cumulus, 0 to 1 |
+| Exposure | Brightness |
+
+## How it works
+- fft-ocean simulates three wave fields (1000, 120 and 15 m), `realistic-ocean.ts`.
+- jacobian-foam marks whitecaps where the swell folds, faded over frames.
+- `passes/sky.wgsl` draws the sky-view-lut atmosphere, thin clouds and the cumulus of raymarched-cloud-layer.
+- `passes/water.wgsl` shades the water with microfacet-water, the crest glow and the foam lace.
+- pyramid-bloom blurs the bright parts, then `passes/tonemap.wgsl` grades the picture with an ACES fit.
+
+## Uses
+`fft-ocean`, `jacobian-foam`, `microfacet-water`, `sky-view-lut`, `raymarched-cloud-layer`, `pyramid-bloom`.
+
 ## Keep in mind
 - Foam builds up over frames: pass the real `deltaSeconds` and call `ocean.reset()` after a jump in time.
-- Keep the camera at least 2 m above the sea, and move it slowly: the water mesh follows it.
-- Whitecaps are lit with a wrapped sun term and the crest glow is the glue's (`realisticOceanGlow`); microfacet-water draws reflection, glitter and body with `crestStrength: 0`.
-- The small cascades fade slowly (from 4 to 32 texels per pixel) so the sun path keeps its glints far out; what they no longer draw widens the glitter (`fftOceanCascadesSlopeVariance`, recomputed when the wind changes). The sky is reflected by a second, early-faded normal so it does not alias into noise (`realisticOceanSurface`).
-- The cascades turn the 15 m field fast: keep `time` under about ten minutes.
-- The water reflects the thin clouds only: the cumulus are not in the reflection and cast no shadow, so the views keep them off the sun and its path. A frame takes about 4.9 ms at 1600 x 900 on an Apple M5 Max, 3.2 ms of it the cumulus march at half resolution (three water fields, 1.2 million vertices, about 50 texture samples per water pixel).
+- Keep the camera at least 2 m above the sea and move it slowly: the water mesh follows it.
+- Keep `time` under about ten minutes: the 15 m field turns fast.
+- The cumulus are not reflected and cast no shadow. A frame takes about 4.9 ms at 1600 x 900 (`frameMs` in `meta.ts`), 3.2 ms of it the cumulus.
+
 ## Check
-`pnpm registry:check realistic-ocean --demo <dir>`
+```sh
+pnpm exec vitest run apps/docs/registry/realistic-ocean
+```

@@ -1,0 +1,102 @@
+.readme {
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.readme h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.readme :is(p, ul, ol) {
+  margin: 0.75rem 0;
+}
+
+.readme a {
+  font-weight: inherit;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-gray-600);
+}
+
+.readme a:hover {
+  text-decoration-color: currentColor;
+}
+
+.readme :not(pre) > code {
+  border: 0;
+  padding: 0.1em 0.25em;
+}
+
+.readme table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.readme :is(table, thead, tbody, tr, th, td) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.readme :is(th, td) {
+  padding: 0.75rem 1rem 0.75rem 0;
+  vertical-align: top;
+  text-align: left;
+}
+
+.readme th {
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.readme td {
+  border-top: 1px solid var(--color-gray-200);
+}
+
+.code {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: var(--color-gray-100);
+  font-size: 0.8125rem;
+  line-height: 1.625;
+  scrollbar-width: thin;
+}
+
+.code pre {
+  width: max-content;
+  margin: 0;
+  padding: 1rem 0;
+  background: transparent !important;
+}
+
+/* Fade only the edges with more code to reveal. Without scroll timelines the
+   native scrollbar still works and the first and last characters stay visible. */
+@supports (animation-timeline: scroll(self inline)) {
+  .code {
+    animation: edges linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  @keyframes edges {
+    from {
+      mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+    }
+    1%,
+    99% {
+      mask-image: linear-gradient(to right, transparent, black 2rem, black calc(100% - 2rem), transparent);
+    }
+    to {
+      mask-image: linear-gradient(to right, transparent, black 2rem);
+    }
+  }
+}
