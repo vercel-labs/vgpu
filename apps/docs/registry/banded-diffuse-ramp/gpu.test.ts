@@ -14,23 +14,23 @@ it('integrates jumps and rejects invalid fields without modifying the palette', 
 it('keeps a single mixed pixel at each jump at both scales', async ctx => {
   const gpu = await init().catch(e => { if (process.env.VGPU_DOCKER_TEST) throw e; return ctx.skip(String(e)); });
   try {
-    const out = target(gpu, { size: [256, 4], format: 'rgba32float' });
+    const out = target(gpu, { size: [256, 8], format: 'rgba32float' });
     const probe = effect(gpu, shader);
     frame(gpu, f => f.pass(out, probe));
     const data = await out.color.readFloats({mipLevel: 0, region: 'all'});
     const b = bandedDiffuseUniform([.25,.5,.75],[.125,.375,.625,1]);
-    for (let y=0; y<4; y++) {
+    for (let y=0; y<8; y++) {
       const scale = y<2 ? 16 : 256;
-      const w = bandedDiffuseSoftnessCpu(1/scale,0);
+      const w = y>=6 ? 0 : bandedDiffuseSoftnessCpu(1/scale,y>=4 ? 1/scale : 0);
       let mixed = 0;
       for (let i=0; i<256; i++) {
-        const x = (i+.25)/scale;
+        const x = (i + (y>=6 ? 0 : y>=4 ? y-4+.25 : .25))/scale;
         const expected = [bandedDiffuseCpu(x,b,w),bandedDiffuseOffsetCpu(x,-.125),bandedDiffuseRampCpu(x,b.levels),w];
         const start = 4*(256*y+i);
         if (!b.levels.includes(data[start]!)) mixed++;
         expected.forEach((v,j) => expect(data[start+j]).toBeCloseTo(v,5));
       }
-      expect(mixed).toBe(3);
+      if (y < 4) expect(mixed).toBe(3);
     }
   } finally { gpu.dispose(); }
 });

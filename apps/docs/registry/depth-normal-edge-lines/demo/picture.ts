@@ -6,7 +6,7 @@ export async function createPicture(gpu: Gpu) {
   const study = effect(gpu, shader);
   const make = () => target(gpu,{size:[1,1],format:'rgba16float'});
   const geometry = make(), colour = make();
-  const ink = createDepthNormalEdgeLines(gpu,{width:3});
+  const ink = createDepthNormalEdgeLines(gpu,{width:3, creaseWidth:.52});
   return {
     encode(frame: Frame, output: Surface | Target, time: number) {
       for (const image of [geometry,colour]) {
