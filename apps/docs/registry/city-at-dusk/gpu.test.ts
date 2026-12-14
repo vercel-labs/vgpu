@@ -39,6 +39,23 @@ it('keeps every visible surface and repeats finite dusk frames', async (ctx) => 
       const reference = await render({ ...state, culling: false });
       expect(compact.filter((v, i) => Math.abs(v - reference[i]!) > 0.002).length).toBe(0);
     }
+    const sky = await render({ ...viewpoints.Sky, speed: 0 });
+    const later = await render({ ...viewpoints.Sky, speed: 0, time: 12 });
+    expect(sky.filter((v, i) => Math.abs(v - later[i]!) > 0.05).length).toBeGreaterThan(100);
+    // Only the hard solar core approaches white in the blue channel. A disc
+    // would fill just 79% of its bounding box; allow for tilted pixel edges.
+    const xs: number[] = [],
+      ys: number[] = [];
+    for (let i = 0; i < sky.length / 4; i++)
+      if (sky[i * 4 + 2]! > 0.9) {
+        xs.push(i % 320);
+        ys.push(Math.floor(i / 320));
+      }
+    expect(xs.length).toBeGreaterThan(80);
+    const width = Math.max(...xs) - Math.min(...xs) + 1;
+    const height = Math.max(...ys) - Math.min(...ys) + 1;
+    expect(Math.abs(width - height)).toBeLessThanOrEqual(1);
+    expect(xs.length / (width * height)).toBeGreaterThan(0.86);
     out.resize([117, 253]);
     await render({ speed: 180, distance: 340 });
     city.dispose();

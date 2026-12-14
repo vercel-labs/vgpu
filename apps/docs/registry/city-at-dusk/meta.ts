@@ -5,9 +5,12 @@ export const meta = {
   kind: 'example',
   category: 'lighting',
   description:
-    'Fly through a dense city as the last sunlight reaches the avenues. Switch to the lot map to see which buildings survived culling.',
+    'Fly down a flat-shaded avenue towards a square sun beneath drifting block clouds. Switch to the lot map to see which buildings survived culling.',
   dependencies: ['vgpu'],
   uses: [
+    'interior-mapping',
+    'stepped-gradient',
+    'block-cloud-layer',
     'depth-pyramid-culling',
     'variance-shadow-maps',
     'parallel-split-shadow-maps',

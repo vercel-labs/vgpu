@@ -8,7 +8,7 @@ it('keeps the shared indices, all lot transforms and camera axes finite', () => 
   const { commands, lots, indices, vertices, instances } = district();
   expect(commands.length).toBe(56 * 5);
   expect(lots.length).toBe(instances * 12);
-  expect(indices.length).toBe(44832 * 3);
+  expect(indices.length).toBe(44520 * 3);
   expect(indices.every((i) => i < vertices.length / 8)).toBe(true);
   for (const array of [lots, vertices]) expect(array.every(Number.isFinite)).toBe(true);
   for (let i = 0; i < vertices.length; i += 8) {

@@ -268,10 +268,14 @@ for i in range(2):
     prop(['Lamp','Twin-lamp'][i])
 
 for i in range(3):
-    roundel(16,0,0,0,.23,5.25,7)
-    for j,(x,y,z,r) in enumerate([(0,0,3,2.48),(-1.4,.21,4.03,1.91),(1.28,.67,3.6,1.77),(.18,-.35,5.52,1.84)]):
-        size=r*(1-.12*i)
-        roundel([14,13,14,15][j],x,y,z,size,2.8+i*.61,7,size*.73)
+    # Broad linden, asymmetric elm and upright poplar, in half-metre tiers.
+    box(16,0,0,0,.38,.38,5.25)
+    width=[4,3.5,2.5][i]
+    box(14,0,0,3,width,width,2)
+    box(13,-width*.46,-.25,3.5,1.5,2,2+i*.5)
+    box(13,width*.45,.5,4,1.5,2.5,2.5-i*.5)
+    box(13,0,-.25,5,width-.5,width-.5,1.5+i*.5)
+    box(15,.25-i*.25,0,6.5+i*.5,width-1.5,width-1,1+i*.5)
     prop(['Linden','Elm','Poplar'][i])
 
 for sign in [-1,1]:box(5,sign*2.9,.94,0,.13,.16,3.36)

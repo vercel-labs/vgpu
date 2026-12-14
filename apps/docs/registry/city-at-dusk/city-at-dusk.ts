@@ -1,3 +1,4 @@
+import { blockCloudLayerCluster as bank, blockCloudLayerPack } from '../block-cloud-layer/block-cloud-layer';
 import {
   compute,
   draw,
@@ -50,6 +51,28 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
   const resolution = 768;
   const model = district();
 
+  // Sky coordinates are relative to the viewer. Stagger the banks in depth
+  // and leave the avenue's vanishing point open to the setting sun.
+  const cloudData = blockCloudLayerPack([
+    ...bank([-310, 169, -880], [311, 66, 128], [1.7, 0, 0]),
+    ...bank([386, 207, -940], [317, 75, 167], [1.7, 0, 0]),
+    ...bank([-51, 311, -965], [250, 45, 113], [2.3, 0, 0]),
+    ...bank([-102, 151, -1430], [209, 42, 91], [1.1, 0, 0]),
+    ...bank([314, 151, -1680], [208, 35, 92], [1.1, 0, 0]),
+    ...bank([57, 367, -803], [134, 62, 96], [2.3, 0, 0]),
+    ...bank([-653, 249, -915], [375, 51, 124], [1.7, 0, 0]),
+    ...bank([657, 273, -881], [252, 78, 134], [1.7, 0, 0]),
+    ...bank([290, 184, 960], [398, 80, 149], [1.7, 0, 0]),
+    ...bank([-215, 235, 835], [266, 64, 155], [2.1, 0, 0]),
+  ]);
+  for (let i = 0; i < cloudData.length; i += 12) {
+    const x = cloudData[i]!,
+      z = cloudData[i + 2]!;
+    cloudData[i] = 0.96 * x - 0.28 * z;
+    cloudData[i + 2] = 0.28 * x + 0.96 * z;
+  }
+  const clouds = storage(gpu, cloudData.byteLength, 'read');
+  clouds.write(cloudData);
   const lots = storage(gpu, model.lots.byteLength, 'read');
   lots.write(model.lots);
   const pieces = model.commands.length / 5;
@@ -154,6 +177,7 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
         surfaces: surfaces.colors[1]!,
         coordinates: surfaces.colors[2]!,
         traffic: lots,
+        clouds,
         ao: ao.visibility,
         localMap: cascades[0]!.filter.moments,
         farMap: cascades[1]!.filter.moments,
@@ -162,7 +186,7 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
       f.pass(hdr, shade);
       motion.encode(f, hdr.color, surfaces.colors[2]!, surfaces.color);
       bloom.encode(f, motion.output, glow);
-      finish.set({ inspect: Number(state.inspect) });
+      finish.set({ source: motion.output, inspect: Number(state.inspect) });
       f.pass(out, finish);
     },
     dispose() {
@@ -177,6 +201,7 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
         args,
         boxes,
         slots,
+        clouds,
         lots,
         depth,
         surfaces,

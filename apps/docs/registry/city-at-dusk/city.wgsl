@@ -1,6 +1,6 @@
 export struct View {
   eye: vec3f, focal: f32, forward: vec3f, travel: f32,
-  right: vec3f, time: f32, up: vec3f, shutter: f32, size: vec2f,
+  right: vec3f, time: f32, up: vec3f, shutter: f32, size: vec2f, skyOnly: u32,
 }
 export struct Lot { origin: vec4f, scale: vec4f, movement: vec4f }
 export fn viewProjection(view: View) -> mat4x4f {

@@ -5,6 +5,7 @@ export const columns = 72,
 export const initial = {
   distance: 0,
   time: 0,
+  skyOnly: 0,
   offset: 0,
   speed: 9,
   yaw: -0.055,
@@ -15,11 +16,12 @@ export const initial = {
 };
 export const viewpoints = {
   Skyline: initial,
+  Sky: { ...initial, skyOnly: 1, pitch: 0.34, yaw: 0.025 },
   Avenue: { ...initial, height: 5, yaw: 0, pitch: 0.045, distance: 31, offset: -7.1 },
   Facade: { ...initial, height: 18, yaw: 1.38, pitch: 0.04, distance: 28, offset: 20 },
 };
 export type Flight = typeof initial;
-export const sun = [0.145, 0.115, -1] as const;
+export const sun = [0.102, 0.157, -1] as const;
 export function cameraFor(size: readonly [number, number], s: Flight) {
   const { yaw, pitch, height, distance, speed } = s;
   const forward: [number, number, number] = [
@@ -48,6 +50,7 @@ export function cameraFor(size: readonly [number, number], s: Flight) {
       focal: size[1] / (2 * Math.tan(verticalFov / 2)),
       travel: speed / 120,
       time: s.time,
+      skyOnly: s.skyOnly,
       shutter: speed > 0 ? 1 / 120 : 0,
     },
   };

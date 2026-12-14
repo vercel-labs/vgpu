@@ -1,6 +1,6 @@
 # City at dusk
 
-Fly along a copper and blue Art Deco boulevard in the last light of day. Drop to the pavement or stop beside a balcony to look into the rooms.
+Fly along a blocky, low-polygon, flat-shaded boulevard towards a square sun. Drop to the pavement or stop beside a balcony to look into the rooms.
 
 ## Run
 ```sh
@@ -9,7 +9,7 @@ npx vgpu examples pull city-at-dusk --out ./city-at-dusk
 Open `/examples/city-at-dusk` or `/preview/city-at-dusk` for the full canvas.
 
 ## Controls
-- Camera selects Skyline, Avenue or Facade and pauses the flight for inspection.
+- Camera selects Skyline, Avenue, Facade or Sky and pauses the flight for inspection.
 - Drag or use arrow keys to look around; scroll or use Altitude to rise and descend.
 - Fly pauses the camera, Fast pass accelerates it, and Reset view returns to the bridge.
 - Culling switches between retained lots and all 6,048 lots at the same detail thresholds.
@@ -20,9 +20,10 @@ Open `/examples/city-at-dusk` or `/preview/city-at-dusk` for the full canvas.
 - A 320×180 pass draws only nearby solid cores; the boxes grow and the cores shrink to cover four metres of camera travel.
 - A scan packs survivors into indirect draws by piece and projected size. Street props have their own distance limit.
 - Window rays meet the walls, furniture and ceiling lights behind the glass; each room has its own light and blinds.
-- Two equal-size maps soften the sun shadows. Sky, contacts and haze light the surfaces before motion blur, bloom and tone mapping.
+- Box clouds drift across stepped bands. Lamps cast stepped halos and tiled reflections. Smooth haze separates distant blocks without popping during flight.
 
 ## Uses
+- `interior-mapping`, `stepped-gradient`, `block-cloud-layer`
 - `depth-pyramid-culling`, `parallel-split-shadow-maps`, `variance-shadow-maps`
 - `sky-view-lut`, `aerial-perspective-volume`, `scalable-ambient-obscurance`
 - `motion-blur-reconstruction`, `pyramid-bloom`, `filmic-tone-curves`

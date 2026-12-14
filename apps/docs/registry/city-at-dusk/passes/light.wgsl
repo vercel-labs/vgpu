@@ -1,5 +1,8 @@
+import { interiorMappingHit, interiorMappingLayer } from "../../interior-mapping/interior-mapping.wgsl";
+import { steppedGradient, steppedGradientBox, steppedGradientRamp } from "../../stepped-gradient/stepped-gradient.wgsl";
+import { BlockCloudLayerBox, blockCloudLayerStart, blockCloudLayerStep, blockCloudLayerLight } from "../../block-cloud-layer/block-cloud-layer.wgsl";
 import { View, Lot, cityOrigin } from "../city.wgsl";
-import { SkyViewLut, skyViewLutLuminance, skyViewLutSunDisc } from "../../sky-view-lut/sky-view-lut.wgsl";
+import { SkyViewLut, skyViewLutLuminance, skyViewLutSunLight } from "../../sky-view-lut/sky-view-lut.wgsl";
 import { AerialPerspectiveVolume, aerialPerspectiveVolumeSample, aerialPerspectiveVolumeApply } from "../../aerial-perspective-volume/aerial-perspective-volume.wgsl";
 import { parallelSplitShadowSelect, parallelSplitShadowBlend, parallelSplitShadowCoord, parallelSplitShadowInside } from "../../parallel-split-shadow-maps/parallel-split-shadow-maps.wgsl";
 import { varianceShadow, varianceShadowSample } from "../../variance-shadow-maps/variance-shadow-maps.wgsl";
@@ -21,6 +24,7 @@ struct Shadows { local: mat4x4f, distant: mat4x4f, ends: vec4f }
 
 @group(0) @binding(14) var coordinates: texture_2d<f32>;
 @group(0) @binding(15) var<storage,read> traffic: array<Lot>;
+@group(0) @binding(16) var<storage,read> clouds: array<BlockCloudLayerBox>;
 fn visibility(map: texture_2d<f32>, coord: vec3f) -> f32 {
   if (!parallelSplitShadowInside(coord)) { return 1.0; }
   return varianceShadow(varianceShadowSample(map,coord.xy),coord.z-0.0008,0.0000002,0.38);
@@ -70,14 +74,18 @@ fn road(world:vec3f, sun:vec3f, depth:f32, occlusion:f32) -> vec3f {
   let markings=paint*vec3f(.59,.53,.43)+yellow*vec3f(.93,.44,.057);
   result+=markings*(sun*.46+vec3f(.27,.25,.28))*occlusion;
   // Pools under the actual twin-arm and footway lamps, clipped at junctions.
-  let a = abs(crossZ-46.0);
-  let outside = vec2f(x-14.1,min(abs(a-10.0),abs(a-30.0)));
-  let median = vec2f(x-3.0,min(a,abs(a-22.0)));
-  let light = exp(-dot(outside,outside)*.032)+exp(-dot(median,median)*.029);
+  let grid=vec2f(3,2);
+  let tile=floor(world.xz*grid);
+  let centre=(tile+.5)/grid;
+  let a=abs(fract((centre.y-117.0)/92.0)-.5)*92.0;
+  let outside=vec2f(abs(centre.x)-14.1,min(abs(a-10.0),abs(a-30.0)));
+  let median=vec2f(abs(centre.x)-3.0,min(a,abs(a-22.0)));
+  let light=steppedGradientBox(outside*vec2f(1,.58),vec2f(.3),5.5,7u)
+           +steppedGradientBox(median*vec2f(1,.58),vec2f(.3),5.5,7u);
   result+=(asphalt*3.8+markings*.75)*vec3f(2.7,1.16,.36)*light;
-  let roughness=hash(floor(world.xz*vec2f(3.0,15.0)));
-  let gleam=vec2f(abs(x-14.1),abs(x-2.95));
-  result+=vec3f(1,.49,.15)*(.3+.7*roughness)*dot(exp(-gleam*gleam*2.1),vec2f(.13,.18))*light;
+  let roughness=steppedGradient(hash(tile),5u);
+  let gleam=min(abs(abs(centre.x)-13.1),abs(abs(centre.x)-3.5));
+  result+=vec3f(.43,.19,.045)*(.16+.84*roughness)*steppedGradient(1.0-gleam/1.45,5u)*light;
   if (x>2.65 && x<13.25 && depth<650.0) {
     // The six lane streams are consecutive, ordered along -z at a fixed
     // cadence with small offsets. Resolve the nearest slot without a search.
@@ -92,11 +100,12 @@ fn road(world:vec3f, sun:vec3f, depth:f32, occlusion:f32) -> vec3f {
     let halfLength=select(2.5,5.4,car.origin.w==39.0);
     let q=max(vec2f(0),abs(delta)-vec2f(.94,halfLength));
     result*=1.0-.93*exp(-dot(q,q)*3.7);
-    let ahead=-delta.y*signX-halfLength;
-    let behind=delta.y*signX-halfLength;
-    let dx=abs(delta.x)-.66;
-    let head=exp(-dx*dx/(.22+.12*abs(ahead))-.18*abs(ahead))*smoothstep(-.1,.45,ahead);
-    let tail=exp(-dx*dx*6.0-.55*abs(behind))*smoothstep(-.25,.35,behind);
+    let tileDelta=centre-cityOrigin(car,view.time).xz;
+    let ahead=-tileDelta.y*signX-halfLength;
+    let behind=tileDelta.y*signX-halfLength;
+    let dx=abs(abs(tileDelta.x)-.66);
+    let head=steppedGradient(1.0-max(dx/(.52+.042*max(ahead,0.0)),ahead/8.0),6u)*step(0.0,ahead);
+    let tail=steppedGradient(1.0-max(dx/.56,behind/4.0),5u)*step(0.0,behind);
     let fade=(1.0-smoothstep(1.05,1.65,abs(delta.x)))*(1.0-smoothstep(10.0,16.0,abs(569.0+speed*view.time-z-32.0*f32(row))));
     result+=fade*(vec3f(.69,.65,.46)*head+vec3f(.84,.024,.003)*tail)*(.23+roughness*.77);
   }
@@ -114,17 +123,18 @@ fn room(local:vec2f, normal:vec3f, ray:vec3f, seed:f32, depth:f32, store:bool)->
   let open=select(step(0.66,suite*.67+tenant*.33+seed*.06),.83,store);
   let temp=mix(vec3f(.19,.62,.88),vec3f(1,.46,.155),step(.22,hash(vec2f(seed,id.y))));
   let v=vec2f(select(ray.x,ray.z,abs(normal.x)>.5),ray.y)/max(.07,-dot(normal,ray));
-  let side=(select(vec2f(0),vec2f(1),v>=vec2f(0))-f)/select(v,vec2f(.00001),abs(v)<vec2f(.00001));
-  let reach=min(min(side.x,side.y),.94);
-  let hit=f+reach*v;
-  let back=step(.939,reach);
-  let ceiling=step(.999,hit.y);
+  let wall=interiorMappingHit(f,v,.94);
+  let reach=wall.position.z;
+  let hit=wall.position.xy;
+  let back=select(0.0,1.0,wall.face==0u);
+  let ceiling=select(0.0,1.0,wall.face==4u);
   let lightPanel=ceiling*step(.26,hit.x)*step(hit.x,.76)*step(.25,reach)*step(reach,.65);
   // An intermediate plane gives the desk and reading lamp their own parallax.
-  let desk=f+v*.39;
+  let layer=interiorMappingLayer(f,v,wall,.39);
+  let desk=layer.uv;
   let layoutKey=hash(id.yx+vec2f(seed*53.0,4.7));
   let offset=mix(.19,.82,layoutKey);
-  let furnishing=step(.4,reach)*step(.24,tenant);
+  let furnishing=select(0.0,1.0,layer.visible)*step(.24,tenant);
   let top=.17+.27*hash(id+vec2f(17.3,seed));
   let shelf=step(desk.y,top)*step(abs(desk.x-.5),.39)*furnishing;
   let lamp=step(.47,layoutKey)*furnishing;
@@ -180,20 +190,45 @@ fn facade(world: vec3f, normal: vec3f, finish: f32, local:vec2f, ray: vec3f, dep
   return base*(fill+sun*.77)*(1.0+seed*.35)+bronze*vec3f(.18,.074,.021)*rim;
 
 }
+// The square and its glow lie in the same sun-centred tangent plane as the
+// light used by the tower projections, so they stay aligned as the camera turns.
+fn evening(ray:vec3f, skyColor:vec3f) -> vec3f {
+  let sun=sky.sunDirection;
+  let east=normalize(cross(sun,vec3f(0,1,0)));
+  let north=cross(east,sun);
+  let alignment=dot(ray,sun);
+  let q=vec2f(dot(ray,east),dot(ray,north))/max(alignment,.001);
+  let halo=steppedGradientBox(q,vec2f(.028),.112,6u)*step(0.0,alignment);
+  let core=steppedGradientBox(q,vec2f(.029),0.0,2u)*step(0.0,alignment);
+  let beam=skyViewLutSunLight(sky,trans,linearClamp);
+  var color=skyColor+vec3f(1.1,.37,.065)*halo*halo+core*(vec3f(6,3,1)+beam*10.0);
+  if(ray.y>.015){
+    let turn=mat3x3f(vec3f(.96,0,.28),vec3f(0,1,0),vec3f(-.28,0,.96));
+    var s=blockCloudLayerStart(vec3f(0),turn*ray,22.0*sin(view.time*.045),3000.0);
+    for(var i=0u;i<arrayLength(&clouds);i++){s=blockCloudLayerStep(s,clouds[i]);}
+    if(s.hit){
+      let side=select(vec3f(.46,.14,.235),vec3f(1.42,.50,.29),abs(s.normal.x)>.5);
+      let shade=select(side,vec3f(.063,.042,.146),s.normal.y<-.5);
+      let lit=blockCloudLayerLight(s.normal,turn*sun,shade,vec3f(4.8,1.5,.41));
+      color=mix(lit,skyColor,steppedGradient(s.distance/4700.0,9u));
+    }
+  }
+  return color;
+}
 @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let uv = p.xy/view.size;
   let xy = (p.xy-view.size*0.5)/view.focal;
   let dir = view.forward+view.right*xy.x-view.up*xy.y;
   let ray = normalize(dir);
   let z = textureLoad(depths,vec2i(p.xy),0).r;
-  let angle = length(ray-sky.sunDirection);
-  let haze = vec3f(1.0,0.31,0.09)*exp(-angle*7.5);
-  let lookout = normalize(vec3f(ray.x,max(ray.y,0.002),ray.z));
-  let atmosphere = skyViewLutLuminance(sky,skyView,linearClamp,lookout);
-  let skyColor = atmosphere*vec3f(5.6,3.6,4.2)+haze+vec3f(0.08,0.075,0.17);
-  if (z<=0.0) {
-    let disc = skyViewLutSunDisc(sky,trans,linearClamp,ray);
-    return vec4f(skyColor+min(disc,vec3f(14,7,2)),1);
+  let angle=length(ray-sky.sunDirection);
+  let lookout=normalize(vec3f(ray.x,max(.002,ray.y),ray.z));
+  let atmosphere=skyViewLutLuminance(sky,skyView,linearClamp,lookout);
+  let haze=vec3f(1.0,.31,.09)*exp(-angle*7.5);
+  let skyColor=atmosphere*vec3f(5.6,3.6,4.2)+haze+vec3f(.08,.075,.17);
+  if(z<=0.0 || view.skyOnly!=0u){
+    let band=steppedGradientRamp(vec3f(1.85,.45,.18),vec3f(.085,.055,.195),ray.y/.49,11u);
+    return vec4f(evening(ray,band+atmosphere*.67),1.0);
   }
   let surface = textureLoad(surfaces,vec2i(p.xy),0);
   let ambient = textureLoad(ao,vec2i(p.xy),0).r;
