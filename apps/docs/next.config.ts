@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // run on bare node, with no TS toolchain), so the gate and the app can never
 // disagree about what the redirect table is.
 import { loadDocsRedirects } from "./lib/docs-redirects.mjs";
-import { homepageLinkHeader } from "./lib/site";
+import { homepageLinkHeader, IS_CANARY_SITE } from "./lib/site";
 
 const withMDX = createMDX();
 
@@ -94,6 +94,11 @@ const config: NextConfig = {
           },
         ],
       },
+      // canary.vgpu.sh documents unreleased APIs; robots.txt blocks crawling and this header keeps
+      // any page reached through an outside link out of search indexes.
+      ...(IS_CANARY_SITE
+        ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }]
+        : []),
     ];
   },
 
