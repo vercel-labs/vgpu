@@ -13,6 +13,7 @@ const HTML_ROUTE_PATHS = new Set([
   "/index.md",
   "/llms-full.txt",
   "/llms.txt",
+  "/preview/distance-field-garden",
   "/rss.xml",
   "/sitemap.md",
 ]);
