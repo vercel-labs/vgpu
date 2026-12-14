@@ -4,10 +4,8 @@ Waves wash around a basalt headland under low clouds.
 Change the depth and wind to see how a shelf affects the swell, then look down at the relief in the wet stone.
 
 ## Run
-```sh
-npx vgpu examples pull rocky-coast --out ./rocky-coast
-```
-Live page: `/examples/rocky-coast`.
+Open `/examples/rocky-coast` or `/preview/examples/rocky-coast` in the docs app.
+The gallery command `npx vgpu examples pull rocky-coast --out ./rocky-coast` does not yet serve registry examples.
 
 ## Controls
 | Control or gesture | What it changes |
