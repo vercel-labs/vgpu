@@ -16,6 +16,12 @@ in one catalogue, `apps/docs/lib/catalogue.ts`. A `slug` is unique within its ki
 a primitive may both be `fft-ocean`. The family of an item (`water`, `sky`, `post`, `noise`,
 `geometry`, `input`) is its `category`, whatever its kind.
 
+An example that ships a model commits the script that generates it at `demo/model.py`, with a
+header that says how to run it and which Blender version, and exactly one exported model that the
+example's code imports or fetches. Working files are not committed: no `.blend` files, earlier
+versions of the model or intermediate exports. To change the model, change the script and export
+again.
+
 ## The bar
 
 This registry aims to be the frontier of real-time graphics in the browser: the reference people
