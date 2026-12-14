@@ -35,7 +35,18 @@ struct Wave { @builtin(position) clip: vec4f, @location(0) world: vec3f, @locati
   let sky = mix(vec3f(0.43,0.54,0.62), vec3f(0.13,0.19,0.24), saturate(reflected.y * 2.6));
   let beam = vec3f(0.7,0.59,0.41) * pow(saturate(dot(reflected,sun)), 64.0);
   let light = MicrofacetWaterLight(sun,vec3f(0.48,0.42,0.34),sky + beam,vec3f(0.66,0.78,0.83));
-  let bathy = textureSampleLevel(land, linear, coastGridUv(v.world.xz), 0).x;
+  // A breaking wave runs out beyond the point of contact. Search the shelf
+  // nearby, with less influence at larger distances and a wind-driven bias.
+  let shore = coastGridUv(v.world.xz);
+  var bathy = textureSampleLevel(land, linear, shore, 0).x;
+  if (dist < 120.0) {
+    for (var i = 0; i < 12; i++) {
+      let a = f32(i) * 2.399963;
+      let offset = vec2f(cos(a), sin(a)) * (0.25 + 0.083 * f32(i));
+      let sampleHeight = textureSampleLevel(land, linear, shore + offset / 160.0, 0).x;
+      bathy = max(bathy, min(sampleHeight, 0.95) - length(offset) * 1.7);
+    }
+  }
   let edge = 1.0 - smoothstep(0.0,2.1, v.world.y - bathy);
   let drift = p + 0.54 * small.normal.xz + fine.normal.xz * 0.17;
   let density = jacobianFoamSample(foam, repeated, sea.patchSize, drift);

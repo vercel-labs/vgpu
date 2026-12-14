@@ -23,7 +23,7 @@ it('evolves the field before foam, clouds, opaque scene and display', async () =
       }) as Frame['pass'];
       coast.encode(f, output, 0.1, 0.1);
     });
-    expect(steps).toEqual(['compute', '256x256', '512x512', '64x36', '128x72', 'display']);
+    expect(steps).toEqual(['compute', '256x256', '256x256', '512x512', '64x36', '128x72', 'display']);
     coast.dispose();
   } finally {
     gpu.dispose();

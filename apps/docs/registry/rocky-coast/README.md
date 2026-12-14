@@ -19,15 +19,15 @@ Live page: `/examples/rocky-coast`.
 | Reset view | Restore camera, wind and depth. |
 
 ## How it works
-- `passes/land.wgsl` builds the cliffs once and stores their height, compressed normal and cavity shading.
-- `rocky-coast.ts` advances the wave field and carries foam forward where waves compress.
+- `geology.ts` fractures dipping beds into ledges, stacks and loose blocks. `passes/land.wgsl` maps the shelf from above.
+- `rocky-coast.ts` advances the waves, retains film and stain heights and carries foam forward where waves compress.
 - `passes/sky.wgsl` combines the atmosphere and clouds after the sky tables and cloud view are ready.
-- `passes/rock.wgsl` traces small grooves in tiled stone; `passes/sea.wgsl` displaces a second grid and breaks up foam near the shore.
+- `passes/rock.wgsl` traces grooves and barnacle rims in tiled stone; `passes/sea.wgsl` displaces a second grid and breaks up foam near the shore.
 - `passes/spray.wgsl` lifts wisps where the water reaches the rocks; `passes/grade.wgsl` maps the lighting to the display.
 
 ## Uses
 - `pcg-hash`, `simplex-noise`, `octahedral-encoding`, `parallax-occlusion-mapping`, `histogram-preserving-tiling`, `ggx-microfacet-brdf`
-- `tma-wave-spectrum`, `fft-ocean`, `jacobian-foam`, `microfacet-water`, `sky-view-lut`, `raymarched-cloud-layer`
+- `tma-wave-spectrum`, `fft-ocean`, `wetting-history`, `jacobian-foam`, `microfacet-water`, `sky-view-lut`, `raymarched-cloud-layer`
 
 ## Keep in mind
 - The sea repeats after 160 metres; one depth applies across the patch. Shore foam suggests impact, not fluid collision.
