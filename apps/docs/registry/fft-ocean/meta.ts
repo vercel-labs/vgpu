@@ -24,9 +24,15 @@ export const meta = {
     demo: ['demo/surface.wgsl', 'demo/cascades-surface.wgsl', 'demo/buoys.wgsl', 'demo/render.ts', 'demo/readback-cost.ts'],
     // The page (`/preview/primitives/fft-ocean`) and the card draw the same height view.
     page: ['page.tsx', 'demo/height-view.ts', 'demo/height-view.wgsl'],
-    tests: ['fft-ocean.test.ts', 'gpu.test.ts', 'cascades-continuity.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'lost-variance-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
+    tests: ['external-spectrum.test.ts', 'fft-ocean.test.ts', 'gpu.test.ts', 'cascades-continuity.test.ts', 'reference.ts', 'sample-probe.wgsl', 'cascades-probe.wgsl', 'lost-variance-probe.wgsl', 'fixtures/spectrum-init-today.wgsl'],
   },
   sources: [
+    {
+      title: 'Empirical Directional Wave Spectra for Computer Graphics',
+      authors: ['Christopher J. Horvath'],
+      year: 2015,
+      doi: 'https://doi.org/10.1145/2791261.2791267',
+    },
     {
       title: 'Simulating Ocean Water',
       authors: ['Jerry Tessendorf'],
@@ -42,7 +48,7 @@ export const meta = {
     equations: [
       'P(k) = A exp(-1 / (|k|^2 L^2)) / |k|^4 * (k^ . w^)^2 * exp(-|k|^2 (patchSize / 2000)^2), L = windSpeed^2 / g; times 0.07 when k^ . w^ < 0; 0 when |k| < 1e-4',
       'h0(k) = sqrt(P(k) / 2) * gauss(k); h0m(k) = conj(sqrt(P(-k) / 2) * gauss(-k))',
-      'h(k, t) = h0 e^(i w t) + h0m e^(-i w t), w = sqrt(g |k|)',
+      'h(k, t) = h0 e^(i w t) + h0m e^(-i w t), w = sqrt(g |k|) in deep water, sqrt(g |k| tanh(|k| depth)) otherwise',
       'specY = h; specX = -i h k.x / |k|; specZ = -i h k.z / |k|',
       'f(x, z) = (-1)^(x + z) Re( 1 / N^2 * sum over (a, b) of spec(a, b) e^(2 pi i (a x + b z) / N) ), by 256-point FFTs along rows, then columns',
       'displaced point = (p.x + choppy * X, height * Y, p.z + choppy * Z); normal from finite differences one texel apart; foam = Jacobian of the horizontal displacement',

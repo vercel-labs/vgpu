@@ -18,6 +18,7 @@ export const registryExamplePageLoaders = {
   'planet-from-orbit': () => import('../registry/planet-from-orbit/page'),
   'realistic-ocean': () => import('../registry/realistic-ocean/page'),
   'reef': () => import('../registry/reef/page'),
+  'rocky-coast': () => import('../registry/rocky-coast/page'),
   'still-life': () => import('../registry/still-life/page'),
   'studio-turntable': () => import('../registry/studio-turntable/page'),
   'undertow': () => import('../registry/undertow/page'),

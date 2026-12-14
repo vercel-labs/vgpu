@@ -17,4 +17,5 @@ export struct SimParams {
   smallWaveCutoff: f32,
   // Added to the hash input as seed * 0x9e3779b9 (wrapping). 0 gives the example's random numbers.
   seed: u32,
+  depth: f32, // metres; zero selects deep water
 }

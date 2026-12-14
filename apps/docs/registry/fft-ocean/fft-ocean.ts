@@ -31,6 +31,8 @@ import spectrumInitShader from './passes/spectrum-init.wgsl';
 import spectrumUpdateShader from './passes/spectrum-update.wgsl';
 
 export interface FftOceanOptions {
+  /** Positive water depth in metres, or Infinity for deep water (default). Affects phase only. */
+  depth?: number;
   /**
    * The direction the waves travel towards, in the x-z plane (the wind blows that way). Default
    * [cos 18deg, sin 18deg]; normalized for you.
@@ -139,6 +141,14 @@ interface VarianceSource {
 }
 const varianceSources = new WeakMap<object, VarianceSource>();
 
+function checkedDepth(depth = Infinity): number {
+  if (depth === Infinity) return depth;
+  if (typeof depth !== 'number' || !(Math.fround(depth) > 0) || !Number.isFinite(Math.fround(depth))) {
+    throw new RangeError('fft-ocean: depth must be positive in f32 metres or Infinity.');
+  }
+  return depth;
+}
+
 /**
  * Called by `set()` when a parameter really changed, so a reader can drop its copies of the old
  * field. Not part of the `FftOcean` interface; a reader of an object that did not come from
@@ -147,10 +157,26 @@ const varianceSources = new WeakMap<object, VarianceSource>();
 const changeListeners = new WeakMap<object, Set<() => void>>();
 
 /**
- * Creates the field and compiles its four compute pipelines. Resolves once they are compiled, so
+ * Creates the field and compiles its compute pipelines. Resolves once they are compiled, so
  * the first `encode` can dispatch them inside a frame.
  */
-export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): Promise<FftOcean> {
+export async function createFftOcean(
+  gpu: Gpu,
+  options: FftOceanOptions & {
+    /**
+     * Borrowed same-device 256² vec4f buffer; populate before encode to bypass Phillips.
+     * Store xy = h0(k) in metres × 256² and zw = conjugate of the opposite cell’s xy.
+     * A 1 m cosine uses 32768 in one x and the mirror z. Zero row and column 0 (Nyquist).
+     * Only size is validated here; device mismatches surface at binding, imaginary output is discarded.
+     */
+    initialSpectrum?: StorageBuffer;
+  } = {},
+): Promise<FftOcean> {
+  const external = options.initialSpectrum;
+  if (external !== undefined && external?.size !== VEC4_BYTES) {
+    throw new RangeError(`fft-ocean: initialSpectrum must hold exactly ${VEC4_BYTES} bytes.`);
+  }
+  let depth = checkedDepth(options.depth);
   let windDirection = normalizeDirection(options.windDirection ?? [Math.cos(DEFAULT_WIND_ANGLE), Math.sin(DEFAULT_WIND_ANGLE)]);
   let windSpeed = options.windSpeed ?? DEFAULT_WIND_SPEED;
   let amplitude = options.amplitude ?? DEFAULT_AMPLITUDE;
@@ -185,13 +211,13 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
   });
 
   let update: Compute;
-  let init: Compute;
+  let init: Compute | undefined;
   let rows: Compute;
   let columns: Compute;
   let bake: Effect;
   let field: Target;
   try {
-    const h0 = buffer(VEC4_BYTES);
+    const h0 = external ?? buffer(VEC4_BYTES);
     const specX = buffer(COMPLEX_BYTES);
     const specY = buffer(COMPLEX_BYTES);
     const specZ = buffer(COMPLEX_BYTES);
@@ -200,7 +226,9 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     const tmpZ = buffer(COMPLEX_BYTES);
     const displacement = buffer(VEC4_BYTES);
 
-    init = own(kernels, compute(gpu, spectrumInitShader, { label: 'fft-ocean-init', set: { h0, sim: simUniform(0) } }));
+    if (!external) {
+      init = own(kernels, compute(gpu, spectrumInitShader, { label: 'fft-ocean-init', set: { h0, sim: simUniform(0) } }));
+    }
     update = own(
       kernels,
       compute(gpu, spectrumUpdateShader, { label: 'fft-ocean-update', set: { h0, specX, specY, specZ, sim: simUniform(0) } }),
@@ -245,6 +273,7 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       amplitude,
       patchSize,
       time,
+      depth: depth === Infinity ? 0 : depth,
       // The shader has no infinity to compare with: a very large number does the same.
       band: [band[0], Number.isFinite(band[1]) ? band[1] : BAND_INFINITY],
       // -1 tells the shader to compute `patchSize / 2000` itself.
@@ -262,7 +291,10 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     return JSON.stringify([windDirection, windSpeed, amplitude, patchSize, String(band[0]), String(band[1]), String(smallWaveCutoff)]);
   }
   const variance: VarianceSource = {
-    options: () => ({ windDirection, windSpeed, amplitude, patchSize, band, smallWaveCutoff }),
+    options: () => {
+      if (external) throw new Error('fft-ocean: slope variance unavailable with initialSpectrum.');
+      return { windDirection, windSpeed, amplitude, patchSize, band, smallWaveCutoff };
+    },
     cached: undefined,
   };
 
@@ -270,11 +302,11 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
     encode(frame, time) {
       live('encode');
       if (!Number.isFinite(time)) throw new Error(`fft-ocean: time must be a finite number of seconds, got ${time}.`);
-      const rebuild = spectrumStale;
-      if (rebuild) init.set({ sim: simUniform(0) });
+      const rebuild = spectrumStale ? init : undefined;
+      if (rebuild) rebuild.set({ sim: simUniform(0) });
       update.set({ sim: simUniform(time) });
       frame.computePass({ label: 'fft-ocean' }, (pass) => {
-        if (rebuild) pass.dispatch(init, SPECTRUM_GROUPS, SPECTRUM_GROUPS);
+        if (rebuild) pass.dispatch(rebuild, SPECTRUM_GROUPS, SPECTRUM_GROUPS);
         pass.dispatch(update, SPECTRUM_GROUPS, SPECTRUM_GROUPS);
         pass.dispatch(rows, N, 1);
         pass.dispatch(columns, N, 1);
@@ -292,8 +324,10 @@ export async function createFftOcean(gpu: Gpu, options: FftOceanOptions = {}): P
       const nextBand = values.band === undefined ? undefined : checkBand(values.band);
       if (values.smallWaveCutoff !== undefined) assertCutoff(values.smallWaveCutoff);
       if (values.seed !== undefined) assertSeed(values.seed);
+      const nextDepth = values.depth === undefined ? depth : checkedDepth(values.depth);
       const keyBefore = varianceKey();
-      let changed = false;
+      let changed = nextDepth !== depth;
+      depth = nextDepth;
       if (nextDirection && (nextDirection[0] !== windDirection[0] || nextDirection[1] !== windDirection[1])) {
         windDirection = nextDirection;
         spectrumStale = true;

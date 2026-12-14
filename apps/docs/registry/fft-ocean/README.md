@@ -1,5 +1,4 @@
 # fft-ocean
-
 Makes an endlessly repeating sea: a 256 x 256 grid of wave displacements, updated every frame on the GPU, or three grids of different sizes added together so waves near the camera are small and sharp. It follows J. Tessendorf, ["Simulating Ocean Water"](https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf) (2001/2004).
 ## Use
 ```wgsl
@@ -26,15 +25,16 @@ frameLoop(gpu, (frame) => {
 | `patchSize` | 265 | Metres of sea before the pattern repeats. |
 | `band` | `[0, Infinity]` | Only waves with `2 pi / length` in `[kMin, kMax)`; a band no cell falls in is flat. |
 | `smallWaveCutoff` | `patchSize / 2000` | Metres; waves shorter than about 6 times this fade out. |
+| `depth` | Infinity | Water depth in metres, positive; single field only. |
 All of them and `seed` (integer, default 0; another seed is another sea) go through `ocean.set({ ... })`. Cascades take `patchSizes` (default `[265, 43, 7]`, neighbours 2 to 9 times apart), the wind, `amplitude` as for a 265 m field and one `smallWaveCutoff` (default `patchSizes[2] / 400`). Height and sideways push (34 and 14) are `fftOceanSurfaceUniform(ocean, { height, choppy })`; give the reader the same, plus `rate` (reads per second, default 10).
 ## Resize and cleanup
-```ts
-reader.dispose(); ocean.dispose(); sea.dispose(); // after the frame that encoded them was submitted; a reader or foam holding `sea.cascades[0]` goes first; your own targets stay yours
-```
+After submission, release readers and foam before fields: `reader.dispose(); ocean.dispose(); sea.dispose();` Your own targets stay yours.
 ## Keep in mind
+- At creation only, pass `initialSpectrum` to skip Phillips: keep your same-device 256² storage buffer alive (device checked at binding), each cell `[Re h0(k), Im h0(k), Re h0(-k), -Im h0(-k)]` with zero frequency at (128,128), x fastest. Update it yourself before encoding; wind, amplitude, seed and filters no longer shape waves, and slope variance is unavailable.
 - `patchSize` also changes the wave height, so retune `height` and `choppy` with it, and after `set({ patchSize })` set your surface uniform again; the repeat shows when it tiles to the horizon.
 - The reader's answers lag the drawn sea by up to one read interval (0.1 s at `rate: 10`) plus the read; a change of wind or `patchSize` drops its copies and `ready` is false for a moment. A read takes about 0.3 ms and does not slow the frames that overlap it (Apple M5 Max, 2026-12-02).
 - Cascades cost three times the single field (3 compute and 3 bake passes, 24 buffers, 16.5 MiB, 9 samples per `fftOceanCascadesSample`), turn the 7 m field 6 times faster (fade the two small fields by pixel size, or the 7 m field aliases a few metres out; keep `time` under about ten minutes; a wrap jumps all three) and need the uniform set again after `set({ patchSizes })`. `fftOceanCascadesSlopeVariance` sums about 200,000 cells on the CPU when an option other than `seed` changes and costs nothing per frame; it is half the total slope variance (the axes differ 3 to 1), for the options last given to `set`; the WGSL function is a few multiplications.
 - With cascades, give the reader and `createJacobianFoam` `sea.cascades[0]`: they see the swell only (reader about 6 cm rms off), so retune the foam `threshold`, and the one you use on the cascade sample's `.foam` (the small waves spread it wider). The swell still repeats from far away; use a larger `patchSizes[0]`.
+- Store amplitudes in metres × 256²: a 1 m cosine needs 32768 in one cell’s x and its opposite’s z. Set zw to the conjugate of the opposite xy or imaginary output is lost; zero the Nyquist row and column (index 0). Depth changes phase only, not horizontal displacement by 1/tanh(kh).
 ## Check
 `pnpm exec vitest run apps/docs/registry/fft-ocean`
