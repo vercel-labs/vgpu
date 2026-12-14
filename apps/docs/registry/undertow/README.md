@@ -1,6 +1,6 @@
 # Undertow
 
-A tangerine octopus rolls its arms over a sunlit reef. Follow the two rows of suckers to see how the skin twists.
+A vermilion octopus rolls its arms over a turquoise reef. Switch from ink to soft light to compare the same twisting arms and paired suckers.
 
 ## Run
 Live page: `/examples/undertow` or `/preview/examples/undertow`.
@@ -9,6 +9,7 @@ The gallery download API does not yet offer `npx vgpu examples pull undertow --o
 ## Controls
 | Control | What it changes |
 | --- | --- |
+| Cel shading button or C | Switch between ink and soft light without moving the camera. |
 | Tap, L or Enter | Switch between dual quaternion and linear skinning. |
 | Drag or left/right arrows | Orbit the octopus. |
 | Space | Pause or resume the six-second loop. |
@@ -19,10 +20,11 @@ The gallery download API does not yet offer `npx vgpu examples pull undertow --o
 - `pose.ts` samples 42 joints from the embedded glTF and combines each with its inverse bind matrix.
 - `undertow.wgsl` skins both light and camera views with the selected blend.
 - `passes/reef.wgsl` shades wet skin, thin arms, rock, sand and sea ribbons under moving light.
-- A fog volume scatters sunlight through the water; `passes/water.wgsl` adds shafts and suspended particles.
+- In cel mode, the reef shader bands light and transmission, shapes the glints and writes normals and depth for the ink pass. Filtered stripes draw the shafts.
+- In soft mode, a fog volume scatters sunlight through the water; `passes/water.wgsl` adds shafts and suspended particles.
 
 ## Uses
-`dual-quaternion-skinning`, `ggx-microfacet-brdf`, `thickness-translucency`, `pcss-shadows`, `improved-perlin-noise`, `sky-view-lut`, `froxel-volumetric-fog`.
+`filtered-stripe-mask`, `banded-diffuse-ramp`, `depth-normal-edge-lines`, `view-dependent-tone-ramp`, `stylised-highlight-shapes`, `dual-quaternion-skinning`, `ggx-microfacet-brdf`, `thickness-translucency`, `pcss-shadows`, `improved-perlin-noise`, `sky-view-lut`, `froxel-volumetric-fog`.
 
 ## Keep in mind
 - Tab to the canvas to use the keys. Reduced motion starts paused.

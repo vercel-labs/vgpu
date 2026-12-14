@@ -1,7 +1,7 @@
 import { clock, frame, frameLoop, init, surface, type Gpu } from 'vgpu';
 import { createUndertow, initial } from '../undertow';
 
-export function mountOctopus(canvas: HTMLCanvasElement) {
+export function mountOctopus(canvas: HTMLCanvasElement, style: HTMLButtonElement) {
   const listeners = new AbortController();
   const { signal } = listeners;
   let gpu: Gpu | undefined, scene: Awaited<ReturnType<typeof createUndertow>> | undefined;
@@ -32,6 +32,11 @@ export function mountOctopus(canvas: HTMLCanvasElement) {
       state.linear = !state.linear;
       canvas.setAttribute('aria-pressed', String(state.linear));
     };
+    const toggleStyle = () => {
+      state.cel = !state.cel;
+      style.setAttribute('aria-pressed', String(state.cel));
+    };
+    style.addEventListener('click', toggleStyle, { signal });
     let drag: { id: number; x: number; y: number; yaw: number; moved: boolean } | undefined;
     canvas.addEventListener(
       'pointerdown',
@@ -81,6 +86,9 @@ export function mountOctopus(canvas: HTMLCanvasElement) {
       'keydown',
       (e) => {
         switch (e.key.toLowerCase()) {
+          case 'c':
+            if (!e.repeat) toggleStyle();
+            break;
           case 'l':
           case 'enter':
             if (!e.repeat) toggle();

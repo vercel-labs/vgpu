@@ -2,6 +2,7 @@ import { compute, texture, storage, draw, effect, target, type Frame, type Gpu, 
 import { createGeometryClipmaps } from '../geometry-clipmaps/clipmap';
 import { createVirtualPipeErosion } from '../virtual-pipe-erosion/erosion';
 import { createFftOcean, fftOceanSurfaceUniform } from '../fft-ocean/fft-ocean';
+import { shorelineUniform } from '../shoreline-mask/shoreline';
 import { createJacobianFoam } from '../jacobian-foam/jacobian-foam';
 import { microfacetWaterUniform } from '../microfacet-water/microfacet-water';
 import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
@@ -33,6 +34,7 @@ export async function createIsland(gpu: Gpu, size: readonly [number,number]) {
   const common = {skyView:sky.skyView,transmittance:sky.transmittance,linear:sky.sampler};
   const ground = draw(gpu,{shader:groundShader,vertices:mesh.vertices,set:{...common,cells:visible,shade:clouds.shade,
     field:sea.texture, fieldSampler:sea.sampler, ocean:fftOceanSurfaceUniform(sea), foamSampler:foam.sampler,
+    coastline:shorelineUniform({wetHeight:1.25,surfDepth:4.8,spacing:1.65,speed:0.46}),
     water:microfacetWaterUniform({roughness:0.25,scatterColor:[0.002,0.055,0.09]}),
     scatter:air.inscatter, extinction:air.transmittance,airSampler:air.sampler}});
   const display = effect(gpu,displayShader,{set:{...common,landscape,clouds:clouds.image}});
