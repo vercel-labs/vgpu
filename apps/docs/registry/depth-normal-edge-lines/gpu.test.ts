@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { init, frame, target, effect } from 'vgpu/node';
 import { createDepthNormalEdgeLines, edgeLinesCombineCpu, edgeLinesDepthCpu, edgeLinesNormalCpu } from './depth-normal-edge-lines';
+import coverage from './coverage-probe.wgsl';
 import fixture from './probe.wgsl';
 
 it('inks the near side and creases, not a grazing slope', async ctx => {
@@ -44,6 +45,16 @@ it('inks the near side and creases, not a grazing slope', async ctx => {
         edgeLinesCombineCpu([1,.5,.25],a,strength).forEach((v,j) => expect(data[x*4+j]).toBeCloseTo(v,3));
       }
     }
+    // Standalone coverage uses the same tent, independent of surface tint.
+    const mask = effect(gpu,coverage,{set:{guide:g}});
+    frame(gpu,f => {
+      source.set({test:{mode:0}});
+      f.pass(g,source);
+      f.pass(output,mask);
+    });
+    const pixels = await output.color.readFloats({mipLevel:0,region:'all'});
+    expect([13,14,15,16].map(x => pixels[x*4])).toEqual([.25,.75,.75,.25]);
+    mask.dispose();
     ink.dispose();
   } finally { gpu.dispose(); }
 });
