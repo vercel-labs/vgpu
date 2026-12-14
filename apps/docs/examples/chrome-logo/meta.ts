@@ -1,0 +1,38 @@
+export const meta = {
+  slug: "chrome-logo",
+  title: "Chrome Logo",
+  description:
+    "The vercel.com/x logomark turning from flat ink into liquid chrome: a vector mask inflated into a slab and ray marched against a studio HDRI.",
+  tags: ["raymarching", "sdf", "lighting", "hdr", "shader"],
+  capabilities: [
+    "webgpu",
+    "fragment-shader",
+    "multi-pass",
+    "render-targets",
+    "offscreen-rendering",
+    "textures",
+    "hdr",
+    "pointer-input",
+    "controls",
+    "responsive-canvas",
+    "continuous-rendering",
+  ],
+  thumb: {
+    warmupFrames: 1,
+    time: 3,
+  },
+  files: [
+    "index.tsx",
+    "renderer.ts",
+    "pipeline.ts",
+    "mask.wgsl",
+    "blur.wgsl",
+    "seed.wgsl",
+    "jump-flood.wgsl",
+    "field.wgsl",
+    "rim.wgsl",
+    "decode-rgbe.wgsl",
+    "downsample.wgsl",
+    "march.wgsl",
+  ],
+} as const;

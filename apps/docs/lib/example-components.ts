@@ -48,6 +48,7 @@ export const exampleComponentLoaders = {
   'marble-machine': () => import('../examples/marble-machine/index'),
   'mechanical-garden': () => import('../examples/mechanical-garden/index'),
   'physical-ui': () => import('../examples/physical-ui/index'),
+  'chrome-logo': () => import('../examples/chrome-logo/index'),
 } satisfies Record<ExampleSlug, ExampleComponentLoader>;
 
 export function getExampleComponentLoader(slug: ExampleSlug): ExampleComponentLoader {
