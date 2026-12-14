@@ -11,9 +11,9 @@ export const meta = {
   sources: [{ title: 'X-Toon: An Extended Toon Shader', authors: ['Pascal Barla','Joëlle Thollot','Lee Markosian'],
     year: 2006, url: 'https://maverick.inria.fr/Publications/2006/BTM06a/x-toon.pdf' }],
   derivation: { equations: ['D = 1 − log(z/near)/log(far/near)', 'D = |N·V|^r or |R·V|^s',
-    'normal = normalize(mix(simple, detailed, D))', 'tone = mix(low[cell], high[cell], D)'] },
+    'normal = normalize(mix(simple, detailed, D))', 'tone = bandedDiffuse(x, mix thresholds and levels by D, width)'] },
   licence: 'MIT', provenance: 'Original four-column, two-row implementation of the detail maps in sections 3 and 4.',
   screening: { verdict: 'clear', checked: '2026-12-13', copied: [], patents: [
     { searched: 'Two-dimensional lighting and detail texture', result: 'None found; related US6975328B2 expired.' },
-  ] }, frameMs: null,
+  ] }, frameMs: 0.60, // Full demo, M5 Max Metal, 2026-12-14.
 } as const satisfies PrimitiveItemMeta;

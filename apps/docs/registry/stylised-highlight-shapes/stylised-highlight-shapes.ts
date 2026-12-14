@@ -59,3 +59,28 @@ export function highlightMaskCpu(nDotH: number,size: number,w: number) {
   const distance = finite('nDotH',nDotH,1,-1)-(1-finite('size',size,1));
   return finite('w',w)===0 ? Number(distance>0) : Math.min(1,Math.max(0,.5+distance/w));
 }
+
+function dot(a: Vector,b: Vector) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+function cross(a: Vector,b: Vector): Vector {
+  return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+}
+function unit(v: Vector): Vector {
+  const length = Math.hypot(...v);
+  return v.map(x => x/length) as Vector;
+}
+export function highlightLocalCpu(n: Vector,tangent: Vector,l: Vector,v: Vector): Vector {
+  for (const [name,direction] of Object.entries({n,l,v})) {
+    if (!(Math.abs(Math.hypot(...direction)-1)<.001)) throw new RangeError(name);
+  }
+  if (!tangent.every(Number.isFinite)) throw new RangeError('tangent');
+  const sum = l.map((x,i) => x+v[i]!) as Vector;
+  if (Math.hypot(...sum)<1e-6) return [0,0,-1];
+  const h = unit(sum);
+  const b = cross(n,tangent);
+  const up: Vector = Math.abs(n[1])>.98 ? [1,0,0] : [0,1,0];
+  const u = unit(Math.hypot(...b)<1e-6 ? cross(up,n) : cross(b,n));
+  return [dot(h,u),dot(h,cross(n,u)),dot(h,n)];
+}
+export function highlightLocalAutoCpu(n: Vector,l: Vector,v: Vector): Vector {
+  return highlightLocalCpu(n,[0,0,0],l,v);
+}

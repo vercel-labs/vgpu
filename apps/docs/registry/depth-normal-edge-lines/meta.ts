@@ -14,9 +14,9 @@ export const meta = {
     { title: 'Comprehensible Rendering of 3-D Shapes', authors: ['Takafumi Saito','Tokiichiro Takahashi'], year: 1990,
       doi: '10.1145/97879.97901', note: 'Original G-buffer publication, cited via the chapter.' },
   ],
-  derivation: { equations: ['depth = (z− + z+ − 2z)/z', 'crease = 1 − dot(n0,n1)', 'stroke = width * min(1,8/z)'] },
+  derivation: { equations: ['depth = 2 − z/z− − z/z+', 'crease = 1 − dot(n0,n1)', 'stroke = width * min(1,taperZ/z)'] },
   licence: 'MIT', provenance: 'Original signed curvature stencil and coverage rule using the chapter’s intermediate buffers.',
   screening: { verdict: 'clear', checked: '2026-12-13', copied: [], patents: [
     { searched: 'Neighbouring screen depths and normal edges', result: 'US6747642B1 expired 2019, EP2034436A1 withdrawn; US7206449B2 concerns multiple flashes, not these inputs.' },
-  ] }, frameMs: null,
+  ] }, frameMs: 1.91, // Full demo, M5 Max Metal, 2026-12-14.
 } as const satisfies PrimitiveItemMeta;
