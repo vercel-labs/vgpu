@@ -21,7 +21,7 @@ const handler = createVgpuMcpHttpHandler({
   version: publicPackage.version,
   docs,
   examples,
-  allowedOriginHostnames: ["vgpu.sh", "vgpu.labs.vercel.dev"],
+  allowedOriginHostnames: ["vgpu.sh", "canary.vgpu.sh", "vgpu.labs.vercel.dev"],
   onerror: (error) => console.error("vgpu MCP request error", error),
 });
 
