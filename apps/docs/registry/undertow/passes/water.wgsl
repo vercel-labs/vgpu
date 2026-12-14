@@ -1,5 +1,5 @@
-import { stripeMaskCoverage, stripeMaskFootprint } from "../../filtered-stripe-mask/filtered-stripe-mask.wgsl";
-import { edgeLinesCoverage, edgeLinesCombine } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
+import { stripeMaskFiltered, stripeMaskFootprint } from "../../filtered-stripe-mask/filtered-stripe-mask.wgsl";
+import { edgeLinesResolve, EdgeLinesParams } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
 import { Tide } from "../undertow.wgsl";
 @group(0) @binding(0) var<uniform> tide:Tide;
 @group(0) @binding(1) var scene:texture_2d<f32>;
@@ -8,9 +8,9 @@ import { Tide } from "../undertow.wgsl";
 fn printed(p:vec2i,water:vec3f,width:f32)->vec3f {
   let z = textureLoad(guide,p,0).w;
   if (z>=29.) {return water;}
-  let alpha = edgeLinesCoverage(guide,p,width);
-  let c = textureLoad(scene,p,0).rgb;
-  let ink = edgeLinesCombine(c,alpha*(1.-.8*smoothstep(9.,15.,z)));
+  let strength = .88*(1.-.8*smoothstep(9.,15.,z));
+  let opt = EdgeLinesParams(width,.04,.22,.25,8.,strength);
+  let ink = edgeLinesResolve(guide,scene,p,opt);
   return mix(ink,water,smoothstep(10.,16.,z));
 }
 @fragment fn fs_main(@builtin(position) pixel:vec4f)->@location(0) vec4f {
@@ -27,7 +27,7 @@ fn printed(p:vec2i,water:vec3f,width:f32)->vec3f {
     // Align both stripes with the peak of the soft shaft. Filter before wrapping.
     let cycle = theta/6.2831853-.25;
     let width = stripeMaskFootprint(cycle);
-    let glow = stripeMaskCoverage(cycle+.145,.29,width)+.36*stripeMaskCoverage(cycle+.075,.15,width);
+    let glow = stripeMaskFiltered(cycle+.145,.29,width)+.36*stripeMaskFiltered(cycle+.075,.15,width);
     let shaft = water+vec3f(.12,.18,.13)*glow*exp(-uv.y*5.);
     if (textureDimensions(scene).x>u32(tide.size.x)) {
       let p = base*2;
