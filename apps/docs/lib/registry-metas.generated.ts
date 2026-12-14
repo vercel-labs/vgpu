@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
+import { meta as bandedDiffuseRampMeta } from '../registry/banded-diffuse-ramp/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as boidsMeta } from '../registry/boids/meta';
@@ -17,12 +18,14 @@ import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
 import { meta as depthFootprintMeta } from '../registry/depth-footprint/meta';
+import { meta as depthNormalEdgeLinesMeta } from '../registry/depth-normal-edge-lines/meta';
 import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as edgeAdaptiveUpscaleMeta } from '../registry/edge-adaptive-upscale/meta';
 import { meta as erodedIslandMeta } from '../registry/eroded-island/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
+import { meta as filteredStripeMaskMeta } from '../registry/filtered-stripe-mask/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
 import { meta as geometryClipmapsMeta } from '../registry/geometry-clipmaps/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
@@ -71,11 +74,13 @@ import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
+import { meta as stylisedHighlightShapesMeta } from '../registry/stylised-highlight-shapes/meta';
 import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
 import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reprojection-aa/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 import { meta as undertowMeta } from '../registry/undertow/meta';
+import { meta as viewDependentToneRampMeta } from '../registry/view-dependent-tone-ramp/meta';
 import { meta as virtualPipeErosionMeta } from '../registry/virtual-pipe-erosion/meta';
 import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
@@ -83,6 +88,7 @@ import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 export const registryPrimitiveMetas = {
   'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
+  'banded-diffuse-ramp': bandedDiffuseRampMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
   'boids': boidsMeta,
@@ -92,10 +98,12 @@ export const registryPrimitiveMetas = {
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
   'depth-footprint': depthFootprintMeta,
+  'depth-normal-edge-lines': depthNormalEdgeLinesMeta,
   'dual-quaternion-skinning': dualQuaternionSkinningMeta,
   'edge-adaptive-upscale': edgeAdaptiveUpscaleMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
+  'filtered-stripe-mask': filteredStripeMaskMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
   'geometry-clipmaps': geometryClipmapsMeta,
   'gerstner-waves': gerstnerWavesMeta,
@@ -135,10 +143,12 @@ export const registryPrimitiveMetas = {
   'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'stable-fluids': stableFluidsMeta,
+  'stylised-highlight-shapes': stylisedHighlightShapesMeta,
   'subpixel-morphological-aa': subpixelMorphologicalAaMeta,
   'temporal-reprojection-aa': temporalReprojectionAaMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
+  'view-dependent-tone-ramp': viewDependentToneRampMeta,
   'virtual-pipe-erosion': virtualPipeErosionMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 

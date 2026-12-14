@@ -20,7 +20,7 @@ import { seabed } from './seabed';
 import reef from './passes/reef.wgsl';
 import shadow from './passes/shadow.wgsl';
 import water from './passes/water.wgsl';
-export const initial = { yaw: 0, zoom: 1, linear: false };
+export const initial = { yaw: 0, zoom: 1, linear: false, cel: true };
 type Size = readonly [number, number];
 function camera([w, h]: Size, { yaw, zoom }: typeof initial) {
   const aspect = w / h,
@@ -88,12 +88,13 @@ export async function createUndertow(gpu: Gpu, size: Size) {
   const scene = target(gpu, {
     size: resolution(size),
     label: 'reef',
-    format: 'rgba8unorm',
+    colors: [{ format: 'rgba8unorm' }, { format: 'rgba16float' }],
     depth: true,
     clearColor: [0, 0, 0, 0],
   });
   const nearest = sampler(gpu, { minFilter: 'nearest', magFilter: 'nearest' });
   const settings = pcssUniform({ near: 3, width: 8, lightRadius: 0.21, bias: 0.012 });
+  const celSettings = pcssUniform({ near: 3, width: 8, lightRadius: 0.085, bias: 0.012 });
   const cast = draw(gpu, { shader: shadow, geometry: mesh, cull: 'none' });
   const shade = draw(gpu, {
     shader: reef,
@@ -110,7 +111,7 @@ export async function createUndertow(gpu: Gpu, size: Size) {
       const scaled = resolution(output.size);
       if (scaled[0] !== scene.size[0] || scaled[1] !== scene.size[1]) scene.resize(scaled);
       fog.set({ camera: camera(output.size, state) });
-      const tide = { size: [w, h], time, linear: Number(state.linear) };
+      const tide = { size: [w, h], time, linear: Number(state.linear), cel: Number(state.cel) };
       const q = pose(time);
       const rig = {
         joints: Array.from({ length: q.length / 8 }, (_, i) => ({
@@ -122,9 +123,16 @@ export async function createUndertow(gpu: Gpu, size: Size) {
       fog.encode(frame);
       cast.set({ tide, rig });
       frame.pass(map, (p) => p.draw(cast));
-      shade.set({ tide: { ...tide, size: [...scaled] }, rig, grid: froxelVolumetricFogUniform(fog) });
+      shade.set({
+        settings: state.cel ? celSettings : settings,
+        tide: { ...tide, size: [...scaled] },
+        rig,
+        grid: froxelVolumetricFogUniform(fog),
+      });
+      // The second attachment carries positive camera depth. Empty water lies beyond the reef.
+      scene.clearColor = state.cel ? [0, 0, 1, 30] : [0, 0, 0, 0];
       frame.pass(scene, (p) => p.draw(shade));
-      finish.set({ scene, tide });
+      finish.set({ scene: scene.color, guide: scene.colors[1]!, tide });
       frame.pass(output, finish);
     },
     dispose() {
