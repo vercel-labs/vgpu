@@ -12,11 +12,10 @@ it('decodes complete triangles, floor contacts and finite camera parameters', ()
   for (let i = 0; i < floats.length; i += 5) {
     if (!floats.subarray(i, i + 4).every(Number.isFinite)) throw new Error('Invalid position or material');
     const id = floats[i + 3]!;
-    if (id >= 6 && id <= 8) {
-      leaves++;
-      const normal = bytes.subarray(i * 4 + 16, i * 4 + 19);
-      if (Math.abs(Math.hypot(...normal) / 127 - 1) > 0.01) throw new Error('Invalid blade normal');
-    }
+    if (!Number.isInteger(id) || id < 0 || id >= 18) throw new Error('Invalid surface slot');
+    if (id >= 6 && id <= 8) leaves++;
+    const normal = bytes.subarray(i * 4 + 16, i * 4 + 19);
+    if (Math.abs(Math.hypot(...normal) / 127 - 1) > 0.01) throw new Error('Invalid packed normal');
   }
   expect(leaves).toBeGreaterThan(0);
   expect(indices.length % 3).toBe(0);
@@ -62,14 +61,14 @@ it('orders light, geometry and visibility before presentation and skips optional
     }
     record(false, 'Off');
     const direct = record(false, 'Off');
-    expect(direct).toHaveLength(3);
+    expect(direct.slice(1)).toEqual(['64x36', '64x36', 'present']);
     expect(direct.at(-1)).toBe('present');
     const full = record(true, 'Only');
     expect(direct[0]).toBe('2048x2048');
     expect(full[0]).toBe('1024x1024');
     expect(full.slice(1, 13)).toEqual(Array(12).fill('compute'));
     expect(full[13]).toBe(direct[1]);
-    expect(full).toHaveLength(22);
+    expect(full).toHaveLength(23);
     expect(full.at(-1)).toBe('present');
     scene.dispose();
   } finally {

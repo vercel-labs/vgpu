@@ -1,6 +1,6 @@
 import model from './patio.gltf.json';
 
-// Fixed export contract: POSITION, _SURFACE and signed-byte _BLADE interleaved, then unsigned short indices.
+// Fixed export contract: POSITION, _SURFACE and signed-byte _NORMAL interleaved, then unsigned short indices.
 export function patioMesh() {
   const bytes = Uint8Array.from(atob(model.buffers[0]!.uri.split(',')[1]!), (c) => c.charCodeAt(0));
   const offset = model.bufferViews[0]!.byteLength;
