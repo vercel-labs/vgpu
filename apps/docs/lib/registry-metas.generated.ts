@@ -62,6 +62,7 @@ import { meta as scalableAmbientObscuranceMeta } from '../registry/scalable-ambi
 import { meta as sdfOperatorsMeta } from '../registry/sdf-operators/meta';
 import { meta as sdfSoftShadowsMeta } from '../registry/sdf-soft-shadows/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
+import { meta as shorelineMaskMeta } from '../registry/shoreline-mask/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
@@ -127,6 +128,7 @@ export const registryPrimitiveMetas = {
   'sdf-operators': sdfOperatorsMeta,
   'sdf-soft-shadows': sdfSoftShadowsMeta,
   'sh-irradiance': shIrradianceMeta,
+  'shoreline-mask': shorelineMaskMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'spatial-hash-grid': spatialHashGridMeta,
