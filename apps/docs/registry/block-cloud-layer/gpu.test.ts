@@ -2,6 +2,7 @@ import { it, expect } from 'vitest';
 import { frame, init, target, storage, effect } from 'vgpu/node';
 import {
   blockCloudLayerCluster as cluster,
+  blockCloudLayerSampleCpu as sample,
   blockCloudLayerPack as pack,
   blockCloudLayerTraceCpu as trace,
   blockCloudLayerLightCpu as light,
@@ -27,10 +28,25 @@ it('resolves moving overlapping slabs from all six sides, including edges and cl
     const data = pack(boxes),
       buf = storage(gpu, data.byteLength, 'read');
     buf.write(data);
-    const out = target(gpu, { size: [1024, 12], format: 'rgba32float' });
+    const out = target(gpu, { size: [1024, 14], format: 'rgba32float' });
     const view = effect(gpu, probe, { set: { boxes: buf } });
     frame(gpu, (f) => f.pass(out, view));
     const pixels = await out.color.readFloats({ mipLevel: 0, region: 'all' });
+    // Two boxes meet at (4,0,-4). The first contributes +z, the second -x.
+    expect(Array.from(pixels.slice(12 * 4096, 12 * 4096 + 4))).toEqual([0, 0, 1, 4]);
+    let partial = 0;
+    for (let i = 0; i < 1024; i++) {
+      const ray = [0.5 + ((i % 64) - 32) / 512, (((Math.floor(i / 64) * 7) % 17) - 8) / 64, -1] as const;
+      let coverage = 0;
+      for (let tap = 0; tap < 4; tap++) {
+        const d = sample(ray, [0.04, 0, 0], [0, 0.04, 0], tap);
+        const h = trace([box], [0, 0, 0], d);
+        if (h.hit) coverage++;
+        expect(pixels[13 * 4096 + 4 * i + tap]).toBeCloseTo(h.hit ? h.distance : 0, 4);
+      }
+      if (coverage > 0 && coverage < 4) partial++;
+    }
+    expect(partial).toBeGreaterThan(100);
     const axes = new Set<string>();
     let error = 0,
       hits = 0;

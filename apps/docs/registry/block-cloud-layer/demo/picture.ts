@@ -19,7 +19,7 @@ export async function createPicture(gpu: Gpu, _out: Target | Surface) {
     },
     dispose() {
       draw.dispose();
-      (boxes as typeof boxes & { destroy?: () => void }).destroy?.();
+      // The owning GPU releases the storage buffer.
     },
   };
 }

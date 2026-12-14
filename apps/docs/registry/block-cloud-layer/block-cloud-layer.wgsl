@@ -30,3 +30,10 @@ export fn blockCloudLayerStep(state: BlockCloudLayerState, box: BlockCloudLayerB
 export fn blockCloudLayerLight(normal: vec3f, toSun: vec3f, shade: vec3f, lit: vec3f) -> vec3f {
   return mix(shade,lit,saturate(dot(normal,toSun)));
 }
+
+// Trace both sides of each silhouette. Independent nearest hits also resolve
+// transitions between touching faces without fading through to the sky.
+export fn blockCloudLayerSample(origin:vec3f, direction:vec3f, dx:vec3f, dy:vec3f, time:f32, limit:f32, tap:u32) -> BlockCloudLayerState {
+  let q=array<vec2f,4>(vec2f(-3,-1),vec2f(1,-3),vec2f(3,1),vec2f(-1,3))[tap];
+  return blockCloudLayerStart(origin,normalize(direction+(dx*q.x+dy*q.y)*.125),time,limit);
+}
