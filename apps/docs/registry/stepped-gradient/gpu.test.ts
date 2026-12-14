@@ -2,6 +2,8 @@ import { it, expect } from 'vitest';
 import { init, target, frame, effect } from 'vgpu/node';
 import {
   steppedGradientCpu as quantize,
+  steppedGradientFilteredCpu as filtered,
+  steppedGradientBoxFilteredCpu as filteredBox,
   steppedGradientRampCpu as ramp,
   steppedGradientBoxCpu as box,
 } from './stepped-gradient';
@@ -23,7 +25,7 @@ it('matches every level count across unclamped ramps and both axes of a rectangu
     return ctx.skip(String(e));
   });
   try {
-    const out = target(g, { size: [161, 255], format: 'rgba32float' });
+    const out = target(g, { size: [161, 510], format: 'rgba32float' });
     const render = effect(g, probe);
     frame(g, (f) => f.pass(out, render));
     const data = await out.color.readFloats({ mipLevel: 0, region: 'all' });
@@ -34,6 +36,14 @@ it('matches every level count across unclamped ramps and both axes of a rectangu
           n = y + 2;
         const colors = ramp([-0.5, 0.25, 3], [2, 1, 0.5], t, n);
         const wanted = [...colors, box([x - 80, y - 127], [20, 60], y % 3 ? 32 : 0, n)];
+        const span = [0, 1 / 128, 0.0625, 2][x % 4]!;
+        const extra = [
+          filtered(t, span, n),
+          filteredBox([x - 80, y - 127], [20, 60], y % 3 ? 32 : 0, 2.5, n),
+          filtered(0.5, 1 / 1024, 2),
+          filtered(t, 3, n),
+        ];
+        extra.forEach((v, k) => (error = Math.max(error, Math.abs(v - data[4 * (161 * (y + 255) + x) + k]!))));
         wanted.forEach((v, k) => (error = Math.max(error, Math.abs(v - data[4 * (161 * y + x) + k]!))));
       }
     console.info({ error });
@@ -41,4 +51,12 @@ it('matches every level count across unclamped ramps and both axes of a rectangu
   } finally {
     g.dispose();
   }
+});
+
+it('integrates across steps including the clamped tails and a moving square edge', () => {
+  expect(filtered(0.375, 0.125, 5)).toBe(0.375);
+  expect(filtered(0.25, 2, 2)).toBe(0.375);
+  expect(filtered(0.375, 0, 5)).toBe(0.5);
+  expect(filteredBox([2.25, 0], [2, 1], 0, 1)).toBe(0.25);
+  expect(() => filtered(0.5, -1)).toThrow('width');
 });
