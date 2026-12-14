@@ -26,3 +26,10 @@ export fn stripeMaskCoverage(phase: f32, duty: f32, width: f32) -> f32 {
   let head = clamp(start + rest - 1., 0., duty);
   return saturate((floor(width) * duty + tail + head) / width);
 }
+
+// A one-pixel box still has sidelobes. Retire contrast between four and
+// two pixels per period so unresolved stripes cannot form a beat pattern.
+export fn stripeMaskFiltered(phase: f32, duty: f32, width: f32) -> f32 {
+  if (width >= .5) { return duty; }
+  return mix(stripeMaskCoverage(phase,duty,width), duty, smoothstep(.25,.5,width));
+}

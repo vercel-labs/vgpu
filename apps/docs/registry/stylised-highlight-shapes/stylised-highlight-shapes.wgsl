@@ -34,3 +34,21 @@ export fn highlightMask(nDotH:f32,size:f32,w:f32) -> f32 {
   if (w<=0.) {return select(0.,1.,d>0.);}
   return saturate(.5+d/w);
 }
+
+// Unit outward normal, unit directions to light and eye. Project a mesh
+// tangent before building the right-handed basis; fall back at either pole.
+export fn highlightLocal(n:vec3f,tangent:vec3f,l:vec3f,v:vec3f) -> vec3f {
+  let sum = l+v;
+  if (dot(sum,sum)<1e-12) { return vec3f(0,0,-1); }
+  let h = normalize(sum);
+  var u = tangent-n*dot(n,tangent);
+  if (dot(u,u)<1e-12) {
+    let axis = select(vec3f(0,1,0),vec3f(1,0,0),abs(n.y)>.98);
+    u = cross(axis,n);
+  }
+  u = normalize(u);
+  return vec3f(dot(h,u),dot(h,cross(n,u)),dot(h,n));
+}
+export fn highlightLocalAuto(n:vec3f,l:vec3f,v:vec3f) -> vec3f {
+  return highlightLocal(n,vec3f(0),l,v);
+}
