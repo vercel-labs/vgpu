@@ -111,9 +111,15 @@ export async function CatalogueDetail({
           <Cards compact items={related} title={primitive ? "Used by" : "Primitives on this example"} />
         </aside>
         <article className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <h1 className="mb-4 flex items-center gap-3 text-heading-32 sm:text-heading-40 tracking-tighter text-gray-1000 [overflow-wrap:anywhere]">
-            <CatalogueKindIcon kind={item.kind} size={16} />
-            <span className="min-w-0">{title}</span>
+          <Link
+            href={primitive ? "/primitives" : "/examples"}
+            className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-gray-alpha-400 px-3 py-1 text-copy-13 text-gray-900 transition-colors hover:border-gray-alpha-600 hover:text-gray-1000 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <CatalogueKindIcon decorative kind={item.kind} className="text-current" />
+            {primitive ? "Primitives" : "Examples"}
+          </Link>
+          <h1 className="mb-4 text-heading-32 sm:text-heading-40 tracking-tighter text-gray-1000 [overflow-wrap:anywhere]">
+            {title}
           </h1>
           {markdown ? (
             <CatalogueReadme markdown={markdown} />
