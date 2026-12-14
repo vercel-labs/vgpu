@@ -1,4 +1,4 @@
-import { wettingHistoryStep } from "../wetting-history.wgsl";
+import { wettingHistoryStep, wettingHistoryPack, wettingHistoryUnpack } from "../wetting-history.wgsl";
 struct Settings { rates: vec2f, seconds: f32, channel: u32, reset: u32 }
 @group(0) @binding(0) var<uniform> settings: Settings;
 @group(0) @binding(1) var previous: texture_2d<f32>;
@@ -10,11 +10,7 @@ struct Settings { rates: vec2f, seconds: f32, channel: u32, reset: u32 }
   var marks = vec2f(height);
   if (settings.reset == 0u) {
     let history = textureLoad(previous, texel, 0);
-    marks = wettingHistoryStep(history.rg + history.ba, height, settings.rates, settings.seconds);
+    marks = wettingHistoryStep(wettingHistoryUnpack(history), height, settings.rates, settings.seconds);
   }
-  // Preserve increments below one half-float ULP over many frames.
-  // Do not rely on a pack/unpack round trip surviving backend optimisation.
-  // Clear 13 mantissa bits explicitly so the attachment stores an exact high part.
-  let coarse = bitcast<vec2f>(bitcast<vec2u>(marks) & vec2u(0xffffe000u));
-  return vec4f(coarse, marks - coarse);
+  return wettingHistoryPack(marks);
 }

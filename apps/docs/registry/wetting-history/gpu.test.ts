@@ -29,7 +29,12 @@ it('matches the maximum over all past elevations and preserves sub-ULP drops', a
       const peak = (rate: number) => Math.max(...history.map(h => h.height - (now - h.time) * rate));
       const marks = [peak(0.8), peak(0.08)] as const;
       let error = 0;
-      for (let i = 0; i < 40; i++) {
+      // The low bit of the ten-bit half mantissa must survive on both signs.
+      expect(data[0]).toBe(1 + 1 / 1024);
+      expect(data[1]).toBe(-1 - 1 / 1024);
+      expect(data[2]).toBeCloseTo(0.00123 - 1 / 1024, 6);
+      expect(data[3]).toBeCloseTo(-0.00123 + 1 / 1024, 6);
+      for (let i = 1; i < 40; i++) {
         const cov = wettingHistoryCoverage(marks, (i + 0.5) / 8 - 2, 0.16);
         [...marks, ...cov].forEach((v, c) => { error = Math.max(error, Math.abs(data[i * 4 + c]! - v)); });
       }
@@ -52,6 +57,40 @@ it('matches the maximum over all past elevations and preserves sub-ULP drops', a
     wet.dispose();
     wet.dispose();
     expect(() => wet.reset()).toThrow(/disposed/);
+  } finally {
+    gpu.dispose();
+  }
+});
+
+it('accepts load-only float sources and forgets the old channel before sampling alpha', async ctx => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const wet = await createWettingHistory(gpu, [1, 1]);
+    for (const format of ['r16float', 'rg16float', 'rgba16float', 'r32float', 'rg32float', 'rgba32float'] as const) {
+      const source = target(gpu, { size: [1, 1], format });
+      const value = format.includes('32') ? 1.00123 : 1.5;
+      wet.set({ channel: 0 });
+      wet.reset();
+      const read = async (dt: number) => {
+        frame(gpu, f => {
+          f.pass({ target: source, clear: [value, 0.5, 0.25, -1.25] }, () => {});
+          wet.encode(f, source, dt);
+        });
+        return wet.texture.color.readFloats({ mipLevel: 0, region: 'all' });
+      };
+      const data = await read(60);
+      expect(data[0]! + data[2]!).toBeCloseTo(value, 5);
+      if (format.startsWith('rgba')) {
+        wet.set({ channel: 3 });
+        expect(() => wet.texture).toThrow(/encode/);
+        expect((await read(0))[0]).toBe(-1.25);
+      }
+      expect(() => frame(gpu, f => wet.encode(f, source, 61))).toThrow(/deltaSeconds/);
+    }
+    wet.dispose();
   } finally {
     gpu.dispose();
   }
