@@ -5,7 +5,7 @@
  *
  * It is tooling for the pages, not part of any item: nothing here ships with an item.
  */
-import { clock, frameLoop, init, surface, type Frame, type Gpu, type Surface } from 'vgpu';
+import { clock, frameLoop, init, surface, type Frame, type Gpu, type InitOptions, type Surface } from 'vgpu';
 
 /** Longest step given to a view, seconds: a tab in the background must not jump a simulation. */
 const MAX_DELTA = 0.1;
@@ -30,7 +30,12 @@ export interface PageRenderer {
 }
 
 /** Runs `createView` in `canvas` until `dispose()`. `name` labels the errors the preview host shows. */
-export function createPageRenderer(canvas: HTMLCanvasElement, name: string, createView: CreatePageView, requiredLimits?: Record<string, number>): PageRenderer {
+export function createPageRenderer(
+  canvas: HTMLCanvasElement,
+  name: string,
+  createView: CreatePageView,
+  requiredLimits?: InitOptions['requiredLimits'],
+): PageRenderer {
   let disposed = false;
   let failed = false;
   let gpu: Gpu | undefined;
@@ -53,7 +58,7 @@ export function createPageRenderer(canvas: HTMLCanvasElement, name: string, crea
   };
 
   const initialize = async () => {
-    const nextGpu = await (requiredLimits ? init({ requiredLimits }) : init());
+    const nextGpu = await init(requiredLimits ? { requiredLimits } : undefined);
     gpu = nextGpu;
     if (disposed) {
       nextGpu.dispose();

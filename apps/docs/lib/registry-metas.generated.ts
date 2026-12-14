@@ -3,72 +3,140 @@
 import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';
 import type { PrimitiveSlug } from './registry-index.generated';
 
+import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
+import { meta as afterRainMeta } from '../registry/after-rain/meta';
+import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as boidsMeta } from '../registry/boids/meta';
+import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
+import { meta as brunetonPrecomputedScatteringMeta } from '../registry/bruneton-precomputed-scattering/meta';
+import { meta as cellularNoiseMeta } from '../registry/cellular-noise/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
+import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
+import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
+import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
+import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
+import { meta as edgeAdaptiveUpscaleMeta } from '../registry/edge-adaptive-upscale/meta';
+import { meta as erodedIslandMeta } from '../registry/eroded-island/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
+import { meta as geometryClipmapsMeta } from '../registry/geometry-clipmaps/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
 import { meta as ggxMicrofacetBrdfMeta } from '../registry/ggx-microfacet-brdf/meta';
 import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta';
+import { meta as glowingTypeMeta } from '../registry/glowing-type/meta';
+import { meta as goldenHourValleyMeta } from '../registry/golden-hour-valley/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
+import { meta as jumpFloodMeta } from '../registry/jump-flood/meta';
+import { meta as loopBlinnCurvesMeta } from '../registry/loop-blinn-curves/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
+import { meta as lumaEdgeAaMeta } from '../registry/luma-edge-aa/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
+import { meta as misPathTracerMeta } from '../registry/mis-path-tracer/meta';
+import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mapping/meta';
+import { meta as msdfTextMeta } from '../registry/msdf-text/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
+import { meta as nightStreetMeta } from '../registry/night-street/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
+import { meta as pathTracedSculptureMeta } from '../registry/path-traced-sculpture/meta';
 import { meta as pcgHashMeta } from '../registry/pcg-hash/meta';
+import { meta as pcssShadowsMeta } from '../registry/pcss-shadows/meta';
+import { meta as perlinWorleyCloudNoiseMeta } from '../registry/perlin-worley-cloud-noise/meta';
+import { meta as planetFromOrbitMeta } from '../registry/planet-from-orbit/meta';
 import { meta as pyramidBloomMeta } from '../registry/pyramid-bloom/meta';
+import { meta as quadraticGlyphCoverageMeta } from '../registry/quadratic-glyph-coverage/meta';
+import { meta as radianceCascades2dMeta } from '../registry/radiance-cascades-2d/meta';
 import { meta as rayPrimitiveIntersectionsMeta } from '../registry/ray-primitive-intersections/meta';
 import { meta as raymarchedCloudLayerMeta } from '../registry/raymarched-cloud-layer/meta';
 import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as reefMeta } from '../registry/reef/meta';
+import { meta as sahBvhMeta } from '../registry/sah-bvh/meta';
+import { meta as scalableAmbientObscuranceMeta } from '../registry/scalable-ambient-obscurance/meta';
+import { meta as sdfOperatorsMeta } from '../registry/sdf-operators/meta';
+import { meta as sdfSoftShadowsMeta } from '../registry/sdf-soft-shadows/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
+import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
+import { meta as stillLifeMeta } from '../registry/still-life/meta';
+import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
+import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
+import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reprojection-aa/meta';
+import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
+import { meta as undertowMeta } from '../registry/undertow/meta';
+import { meta as virtualPipeErosionMeta } from '../registry/virtual-pipe-erosion/meta';
+import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
 /** The `meta` of each registry primitive. */
 export const registryPrimitiveMetas = {
+  'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
+  'bezier-blade-grass': bezierBladeGrassMeta,
   'blelloch-scan': blellochScanMeta,
   'boids': boidsMeta,
+  'bokeh-gather-dof': bokehGatherDofMeta,
+  'bruneton-precomputed-scattering': brunetonPrecomputedScatteringMeta,
+  'cellular-noise': cellularNoiseMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
+  'dual-quaternion-skinning': dualQuaternionSkinningMeta,
+  'edge-adaptive-upscale': edgeAdaptiveUpscaleMeta,
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
+  'geometry-clipmaps': geometryClipmapsMeta,
   'gerstner-waves': gerstnerWavesMeta,
   'ggx-microfacet-brdf': ggxMicrofacetBrdfMeta,
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'jacobian-foam': jacobianFoamMeta,
+  'jump-flood': jumpFloodMeta,
+  'loop-blinn-curves': loopBlinnCurvesMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
+  'luma-edge-aa': lumaEdgeAaMeta,
   'microfacet-water': microfacetWaterMeta,
+  'mis-path-tracer': misPathTracerMeta,
+  'moment-shadow-mapping': momentShadowMappingMeta,
+  'msdf-text': msdfTextMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
   'pcg-hash': pcgHashMeta,
+  'pcss-shadows': pcssShadowsMeta,
+  'perlin-worley-cloud-noise': perlinWorleyCloudNoiseMeta,
   'pyramid-bloom': pyramidBloomMeta,
+  'quadratic-glyph-coverage': quadraticGlyphCoverageMeta,
+  'radiance-cascades-2d': radianceCascades2dMeta,
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
+  'sah-bvh': sahBvhMeta,
+  'scalable-ambient-obscurance': scalableAmbientObscuranceMeta,
+  'sdf-operators': sdfOperatorsMeta,
+  'sdf-soft-shadows': sdfSoftShadowsMeta,
   'sh-irradiance': shIrradianceMeta,
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'spatial-hash-grid': spatialHashGridMeta,
+  'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'stable-fluids': stableFluidsMeta,
+  'subpixel-morphological-aa': subpixelMorphologicalAaMeta,
+  'temporal-reprojection-aa': temporalReprojectionAaMeta,
+  'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
+  'virtual-pipe-erosion': virtualPipeErosionMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [realisticOceanMeta, reefMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, glowingTypeMeta, goldenHourValleyMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];

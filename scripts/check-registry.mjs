@@ -98,6 +98,12 @@ function commonReadmeProblems(lines, required) {
 export function checkReadme(itemDir) {
   const lines = readmeLines(itemDir);
   if (lines === undefined) return fail("README.md is missing");
+  // Registry examples can use the gallery format. Keep the older Use format for
+  // existing items, but validate the complete example contract when Run is present.
+  const meta = join(itemDir, "meta.ts");
+  if (readmeHeadings(lines).includes("## Run") && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
+    return checkExampleReadme(itemDir, { gallery: false });
+  }
   const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
 }
@@ -135,10 +141,11 @@ function sectionBody(lines, heading) {
 /**
  * The README of one gallery example (`apps/docs/examples/<slug>`): at most 40 lines, `# <meta.title>`
  * followed by a short description, then the sections of `exampleReadmeSections` in that order and no
- * others. `## Run` names the pull command and the live page, `## How it works` has three to six
+ * others. `## Run` names the pull command and the live page (a registry example, `gallery: false`,
+ * names the live page and must not offer the pull command, which does not serve it yet), `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
-export function checkExampleReadme(exampleDir, registry = false) {
+export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
   const lines = readmeLines(exampleDir);
   if (lines === undefined) return fail("README.md is missing");
   const slug = basename(exampleDir);
@@ -169,12 +176,12 @@ export function checkExampleReadme(exampleDir, registry = false) {
   }
 
   const run = sectionBody(lines, "## Run").join("\n");
-  if (registry) {
-    // Registry previews run from source, not the gallery pull API.
-    if (!run.includes("pnpm --filter docs dev")) problems.push("## Run lacks the docs dev command");
-    if (!run.includes(`/preview/${slug}`)) problems.push(`## Run lacks the live page /preview/${slug}`);
-  } else if (headings.includes("## Run")) {
-    if (!run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
+  if (headings.includes("## Run")) {
+    if (gallery && !run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
+    // The examples API serves the gallery examples only: a registry example cannot be pulled yet.
+    if (!gallery && run.split("\n").some((line) => line.trim().startsWith("npx vgpu examples pull"))) {
+      problems.push("## Run offers `npx vgpu examples pull`, which does not serve registry examples yet: say so instead");
+    }
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
   const bullets = sectionBody(lines, "## How it works").filter((line) => /^[-*] /.test(line)).length;
@@ -189,48 +196,11 @@ export function checkExampleReadme(exampleDir, registry = false) {
 }
 
 /**
- * Gallery examples that do not have a README.md of the example shape yet. Most have no README;
- * `physical-ui` has an older, longer one that predates the shape. The list only shrinks: an example
- * that is not listed must have a README that passes, so a new example cannot be added without one,
- * and a listed example whose README passes must leave the list in the same change.
+ * Gallery examples that do not have a README.md of the example shape yet. The list only shrinks:
+ * an example that is not listed must have a README that passes, so a new example cannot be added
+ * without one, and a listed example whose README passes must leave the list in the same change.
  */
-export const examplesWithoutReadme = [
-  "adaptive-quality",
-  "agent-radiance-cascades",
-  "air-painting",
-  "anti-aliasing",
-  "batch-rendering",
-  "clipping",
-  "depth-estimation",
-  "earth",
-  "environment-map",
-  "fft-ocean",
-  "glass-fractal",
-  "glass-sculpture",
-  "gradient",
-  "holographic-card",
-  "instanced-rendering",
-  "kinetic-sculpture",
-  "liquid-layout",
-  "marble-machine",
-  "matcap",
-  "mechanical-garden",
-  "mnist-classifier",
-  "modular-city",
-  "nextjs-flare",
-  "optimized-black-hole",
-  "particle-orbit",
-  "physical-ui",
-  "raymarched-fractal",
-  "spiral-galaxy",
-  "spring-choreography",
-  "three-tsl",
-  "transmission",
-  "triangle-led-front",
-  "tsl-exports",
-  "typegpu-liquid-glass",
-  "video-to-texture",
-];
+export const examplesWithoutReadme = [];
 
 /**
  * Checks the README of every example folder (a folder with a meta.ts) under `root`, skipping the
@@ -609,12 +579,13 @@ async function main(argv) {
       continue;
     }
     report(item, checkSharedWgsl(itemDir));
-    const liveExample = catalogue.some(entry => entry.folder === `registry/${item}` && entry.kind === "example")
-      && existsSync(join(itemDir, "page.tsx"));
-    report(item, liveExample ? checkExampleReadme(itemDir, true) : checkReadme(itemDir));
+    // Registry examples with a live page follow the gallery README contract.
+    // Older, headless examples document their factory like a primitive.
+    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
+    const liveExample = entry?.kind === "example" && existsSync(join(itemDir, "page.tsx"));
+    report(item, liveExample ? checkExampleReadme(itemDir, { gallery: false }) : checkReadme(itemDir));
     report(item, checkMeta(itemDir));
     report(item, checkThumbnail(itemDir));
-    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
     if (entry) {
       report(item, checkItemImports(entry, catalogue));
       report(item, checkDependencies(entry, catalogue));

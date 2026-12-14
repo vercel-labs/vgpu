@@ -15,7 +15,10 @@ vi.mock('@/components/example-actions', () => ({
 }));
 vi.mock('@/components/example-preview', () => ({ ExamplePreview: () => null }));
 vi.mock('@/components/example-source-viewer', () => ({ ExampleSourceViewer: () => null }));
+vi.mock('@/components/catalogue-detail', () => ({ CatalogueDetail: 'catalogue-detail' }));
 vi.mock('@/geistdocs', () => ({ translations: { en: {} } }));
+vi.mock('@/lib/catalogue', async () => import('./catalogue'));
+vi.mock('@/lib/registry-example-pages', async () => import('./registry-example-pages'));
 vi.mock('@/lib/example-actions', () => ({
   buildExamplePrompt: () => 'example prompt',
   buildV0OpenUrl: () => 'https://v0.dev/chat',
@@ -23,6 +26,7 @@ vi.mock('@/lib/example-actions', () => ({
 vi.mock('@/lib/example-readme', () => ({
   buildExampleSourceMarkdown: () => 'example source',
 }));
+vi.mock('@/lib/catalogue', async () => import('./catalogue'));
 vi.mock('@/lib/examples-registry', async () => import('./examples-registry'));
 vi.mock('@/lib/site', () => ({
   localizedSitePath: (pathname: string, lang: string) =>
@@ -45,7 +49,7 @@ import {
 import { adaptCanonicalSourceExport } from './examples-api/adapter-v1';
 import { generateExampleArtifacts } from './examples-api/artifact-generator';
 import { sourceSnapshotIdentity } from './examples-api/hashing';
-import ExampleDetailPage from '../app/[lang]/examples/[slug]/page';
+import ExampleDetailPage from '../app/[lang]/(detail)/examples/[slug]/page';
 
 function sorted(values: readonly string[]) {
   return [...values].sort();
@@ -122,9 +126,20 @@ test('example detail keeps its actions and renders a guide CTA only when declare
 
   expect(hasLink(three, '/docs/guides/threejs', 'Read guide')).toBe(true);
   expect(hasLink(gradient, '/docs/guides/threejs', 'Read guide')).toBe(false);
-  expect(hasLink(three, '/preview/three-tsl', 'Open fullscreen')).toBe(true);
+  // Fullscreen now belongs to the preview, not the gallery action group.
+  expect(hasLink(three, '/preview/three-tsl', 'Open fullscreen')).toBe(false);
   expect(hasElementType(three, 'example-actions')).toBe(true);
   expect(hasElementType(gradient, 'example-actions')).toBe(true);
+});
+
+test('a live registry scene opens in the catalogue detail page without offering a gallery download', async () => {
+  const scene = await ExampleDetailPage({
+    params: Promise.resolve({ lang: 'en', slug: 'curl-smoke' }),
+  });
+  // The detail page shows the live preview (with its fullscreen link) beside the guide.
+  expect(hasElementType(scene, 'catalogue-detail')).toBe(true);
+  expect(isValidElement(scene) && (scene.props as { item?: { slug?: string } }).item?.slug).toBe('curl-smoke');
+  expect(hasElementType(scene, 'example-actions')).toBe(false);
 });
 
 test('example detail keeps the current language in its guide CTA', async () => {

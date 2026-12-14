@@ -4,10 +4,8 @@ A school of yellow-tailed fish threads through a reef as a grey shark passes bel
 Each fish responds to its neighbours rather than following a recorded path.
 
 ## Run
-```sh
-pnpm --filter docs dev
-```
-Open `/preview/reef` on the docs server.
+Live page: `/examples/reef` or `/preview/examples/reef` for the full canvas.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
 
 ## Controls
 Open Camera & light to orbit with yaw and pitch, change distance and light, or pause. The counter reports the last 60 frames’ median interval.

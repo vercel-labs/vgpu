@@ -1,5 +1,6 @@
 'use client';
 
+import type { InitOptions } from 'vgpu';
 import { useEffect, useRef } from 'react';
 
 import { createPageRenderer, type CreatePageView } from './renderer';
@@ -8,7 +9,13 @@ import { createPageRenderer, type CreatePageView } from './renderer';
  * The one canvas of a registry item's page, filling its host, running `createView` (a module-level
  * function, so the effect runs once per mount). Failures reach the preview host through `ready`.
  */
-export function PageCanvas({ name, createView, requiredLimits }: { name: string; createView: CreatePageView; requiredLimits?: Record<string, number> }) {
+interface PageCanvasProps {
+  name: string;
+  createView: CreatePageView;
+  requiredLimits?: InitOptions['requiredLimits'];
+}
+
+export function PageCanvas({ name, createView, requiredLimits }: PageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
