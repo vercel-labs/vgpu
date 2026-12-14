@@ -133,6 +133,22 @@ check on both `canary` and `main`; configure `release-migrations` as required on
 Existing open PRs need both type and impact declarations and an edit/synchronize event after rollout. Branch protection
 is a separate GitHub setting; adding workflow YAML alone does not make a check merge-blocking.
 
+## Pull request CI
+
+`CI` compares the PR merge tree with its base, including both sides of renames. The
+[scope selector](.github/workflows/ci-scope.mjs) narrows checks only for known paths:
+
+- Repository instructions and selected root metadata need migration and generated-doc checks only.
+- Factory changes keep the workspace tests and factory build. Site changes keep workspace tests,
+  docs build and browser smoke, parity, and examples API checks. Render inputs (including the home
+  prism, examples and registry) also keep Docker GPU validation.
+- Package, lockfile, workflow, unknown and cross-area changes default to the full suite. Pushes to
+  `canary` and `main` always run it for release and production authorization.
+
+Required job names stay registered. Out-of-scope matrix entries report the decision on Linux
+without running platform tests. When adding test inputs, update the selector and
+`scripts/ci-scope.test.ts` together. Synchronize `ci.yml` and `ci-scope.mjs` together to `main`.
+
 ## Visual tests
 
 Run `pnpm test` locally. Exact image comparisons use one pinned native Linux x64 Vulkan environment
