@@ -16,5 +16,5 @@ export const meta = {
   licence: 'MIT', provenance: 'Original tangent-frame formulation based on the paper’s vector operators.',
   screening: { verdict: 'clear', checked: '2026-12-13', copied: [], patents: [
     { searched: 'Highlight vector field and stylistic transforms', result: 'None found; CN101477705A only cites the paper. Japanese filings not searched.' },
-  ] }, frameMs: null,
+  ] }, frameMs: 0.44, // Full demo, M5 Max Metal, 2026-12-13.
 } as const satisfies PrimitiveItemMeta;
