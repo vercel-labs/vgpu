@@ -3,7 +3,7 @@
 Watch light move over a table, a potted olive tree and a stair from noon to dusk. Compare two ways of softening sunlight and isolate the shade at surface contacts.
 
 ## Run
-Open `/examples/courtyard` or `/preview/courtyard` in the docs app.
+Open `/examples/courtyard` or `/preview/examples/courtyard` in the docs app.
 The gallery command `npx vgpu examples pull courtyard --out ./courtyard` does not yet serve registry examples.
 
 ## Controls

@@ -3,10 +3,8 @@
 Fly from a sandy shelf towards a volcanic ridge and follow the river back to the sea. Turn on the rain to keep cutting into the hillside.
 
 ## Run
-```sh
-npx vgpu examples pull eroded-island --out ./eroded-island
-```
-Live page: `/preview/examples/eroded-island`.
+Live page: `/examples/eroded-island`.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
 
 ## Controls
 | Control or gesture | What it changes |

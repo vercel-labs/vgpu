@@ -3,10 +3,8 @@
 Turn toward the noodle kiosk and watch its reflection break up on the wet road. Compare the cables overhead and the spokes of the bicycle at two render resolutions.
 
 ## Run
-```sh
-npx vgpu examples pull night-street --out ./night-street
-```
-Live page: `/preview/examples/night-street`.
+Live page: `/examples/night-street`.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
 
 ## Controls
 | Control or gesture | What it changes |
