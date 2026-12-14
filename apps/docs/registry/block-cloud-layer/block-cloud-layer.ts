@@ -107,3 +107,18 @@ export function blockCloudLayerLightCpu(normal: V, toSun: V, shade: V, lit: V): 
   const c = (i: number) => shade[i]! * (1 - t) + lit[i]! * t;
   return [c(0), c(1), c(2)];
 }
+
+/** Full-pixel differentials of the unnormalised ray; return unit ray for this tap. */
+export function blockCloudLayerSampleCpu(direction: V, dx: V, dy: V, tap: number): V {
+  vector('direction', direction);
+  vector('dx', dx);
+  vector('dy', dy);
+  if (!Number.isInteger(tap) || tap < 0 || tap > 3) throw new RangeError('tap');
+  let x = -0.375,
+    y = -0.125;
+  for (let i = 0; i < tap; i++) [x, y] = [-y, x];
+  const r = direction.map((v, i) => v + x * dx[i]! + y * dy[i]!);
+  const len = Math.hypot(...r);
+  if (!len) throw new RangeError('direction');
+  return [r[0]! / len, r[1]! / len, r[2]! / len];
+}

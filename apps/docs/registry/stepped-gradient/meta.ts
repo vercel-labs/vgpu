@@ -34,6 +34,6 @@ export const meta = {
     ],
     copied: [],
   },
-  // M5 Max, 1280×720 preview, median of 60 submissions to settled, 2026-12-13.
-  frameMs: 0.773,
+  // M5 Max, 1280×720 preview, median of 60 submissions to settled, 2026-12-14.
+  frameMs: 0.41,
 } as const satisfies PrimitiveItemMeta;

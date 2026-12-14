@@ -29,3 +29,29 @@ export function steppedGradientBoxCpu(offset: Pair, halfSize: Pair, falloff = 1,
   };
   return steppedGradientCpu(Math.min(coverage(0), coverage(1)), levels);
 }
+
+/** Each threshold contributes the fraction of the interval above it. */
+export function steppedGradientFilteredCpu(value: number, width: number, levels = 6) {
+  const point = steppedGradientCpu(value, levels);
+  if (!Number.isFinite(width) || width < 0) throw new RangeError('width');
+  if (width === 0) return point;
+  let sum = 0;
+  for (let i = 1; i < levels; i++)
+    sum += Math.min(1, Math.max(0, 0.5 + (value - (i - 0.5) / (levels - 1)) / width));
+  return sum / (levels - 1);
+}
+export function steppedGradientBoxFilteredCpu(
+  offset: Pair,
+  halfSize: Pair,
+  falloff: number,
+  width: number,
+  levels = 6
+) {
+  const point = steppedGradientBoxCpu(offset, halfSize, falloff, levels);
+  if (!Number.isFinite(width) || width < 0) throw new RangeError('width');
+  if (width === 0) return point;
+  const d = Math.max(Math.abs(offset[0]) - halfSize[0], Math.abs(offset[1]) - halfSize[1]);
+  return falloff === 0
+    ? Math.max(0, Math.min(1, 0.5 - d / width))
+    : steppedGradientFilteredCpu(1 - d / falloff, width / falloff, levels);
+}
