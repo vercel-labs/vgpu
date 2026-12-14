@@ -6,6 +6,7 @@ import { cameraFor, initial, type View } from './camera';
 import { patioMesh } from './mesh';
 import shadow from './passes/shadow.wgsl';
 import surfaces from './passes/surfaces.wgsl';
+import { createLumaEdgeAa } from '../luma-edge-aa/luma-edge-aa';
 import lighting from './passes/lighting.wgsl';
 
 export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
@@ -19,23 +20,26 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
     depth: true,
     label: 'courtyard-surfaces',
   });
-  const ao = createScalableAmbientObscurance(gpu, { size: output.size, radius: 0.6, strength: 0.25 });
+  const ao = createScalableAmbientObscurance(gpu, { size: output.size, radius: 0.6, strength: 0.68 });
   const moments = createMomentShadowMap(gpu, { size });
   const { vertices, indices } = patioMesh();
   const mesh = geometry(gpu, {
     buffers: [
-      { data: vertices, stride: 20, attributes: { point: 'float32x3', material: 'float32', blade: 'snorm8x4' } },
+      { data: vertices, stride: 20, attributes: { point: 'float32x3', material: 'float32', normal: 'snorm8x4' } },
     ],
     indices,
   });
   const cast = draw(gpu, { shader: shadow, geometry: mesh, cull: 'none' });
   const project = draw(gpu, { shader: surfaces, geometry: mesh, cull: 'none' });
+  const shaded = target(gpu, { size: output.size, format: 'rgba8unorm', label: 'courtyard-lit' });
+  const smooth = createLumaEdgeAa(gpu);
   const light = effect(gpu, lighting);
   const nearest = sampler(gpu, { minFilter: 'nearest', magFilter: 'nearest' });
   return {
     encode(frame: Frame, current: Target | Surface, state: View) {
       const camera = cameraFor(current.size, state);
       if (scene.size[0] !== camera.width || scene.size[1] !== camera.height) {
+        shaded.resize(current.size);
         scene.resize(current.size);
         ao.resize(current.size);
       }
@@ -62,9 +66,11 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
         nearest,
         moments: moments.moments,
       });
-      frame.pass(current, light);
+      frame.pass(shaded, light);
+      smooth.encode(frame, shaded, current);
     },
     dispose() {
+      smooth.dispose();
       light.dispose();
       project.dispose();
       cast.dispose();
@@ -72,7 +78,7 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
       moments.dispose();
       ao.dispose();
       sky.dispose();
-      for (const t of [scene, coarse, fine]) {
+      for (const t of [scene, shaded, coarse, fine]) {
         (t as Target & { destroy(): void }).destroy();
       }
     },

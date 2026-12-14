@@ -738,8 +738,12 @@ describe('the CPU reader against the CPU reference', () => {
         let seaSquares = 0;
         let worst = 0;
         let samples = 0;
-        const start = performance.now();
         for (let index = 0; index < FRAMES; index++) {
+          // Each frame lasts at least 1/60 s from its own start, and the next one waits for it (as
+          // requestAnimationFrame does): after a stall of the machine the loop does not run the missed
+          // frames back to back to catch up. Those frames never yielded, so no read could arrive during
+          // them, and simulated time ran ahead of the reads (a 400 ms stall gave a worst of 25%).
+          const frameStart = performance.now();
           const time = index / 60;
           simTime = time;
           step(g, ocean, reader, time);
@@ -758,8 +762,7 @@ describe('the CPU reader against the CPU reference', () => {
               samples++;
             }
           }
-          const wait = start + ((index + 1) * 1000) / 60 - performance.now();
-          if (wait > 0) await sleep(wait);
+          await sleep(Math.max(0, frameStart + 1000 / 60 - performance.now()));
         }
         const rms = Math.sqrt(errorSquares / samples);
         const holdRms = Math.sqrt(holdSquares / samples);

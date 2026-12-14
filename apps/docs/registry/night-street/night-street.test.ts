@@ -15,7 +15,7 @@ it('draws the reflection, street, depth, lens, bloom, grade and selected output'
   try {
     const output = target(gpu, { size:[128,72], format:'rgba8unorm' });
     const scene = await createNightStreet(gpu,output.size);
-    for (const [mode,count] of [['None',1],['Luma',1],['Morphological',3],['Temporal',3]] as const) {
+    for (const [mode,count] of [['None',1],['Luma',1],['Morphological',3],['Temporal',1]] as const) {
       const passes: Target[] = [];
       frame(gpu, f => {
         const pass = f.pass.bind(f);

@@ -24,6 +24,10 @@ it('renders repeatable finite frames and distinct shadow and ambient modes', asy
       const next = await render(changes);
       expect(next.filter((v, i) => Math.abs(a[i]! - v) > 0.002).length).toBeGreaterThan(100);
     }
+    // A moving camera must not carry stochastic history into the next frame.
+    await render({ yaw: -0.42, pitch: 0.38, distance: 3 });
+    const returned = await render({});
+    expect(a.every((v, i) => returned[i] === v)).toBe(true);
     output.resize([95, 161]);
     expect((await render({})).length).toBe(95 * 161 * 4);
     scene.dispose();
