@@ -3,7 +3,7 @@
 A sign spelling “haze” shines through drifting fog. Drag the dark discs to see how the letters cast overlapping soft shadows.
 
 ## Run
-Open `/examples/glowing-type` or `/preview/glowing-type` in the docs app.
+Open `/examples/glowing-type` or `/preview/examples/glowing-type` in the docs app.
 The gallery command `npx vgpu examples pull glowing-type --out ./glowing-type` does not yet serve registry examples.
 
 ## Controls

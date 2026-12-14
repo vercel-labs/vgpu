@@ -3,10 +3,7 @@
 Fly along a blocky, low-polygon, flat-shaded boulevard towards a square sun. Drop to the pavement or stop beside a balcony to look into the rooms.
 
 ## Run
-```sh
-npx vgpu examples pull city-at-dusk --out ./city-at-dusk
-```
-Open `/examples/city-at-dusk` or `/preview/city-at-dusk` for the full canvas.
+Open `/examples/city-at-dusk` or `/preview/examples/city-at-dusk` for the full canvas.
 
 ## Controls
 - Camera selects Skyline, Avenue, Facade or Sky and pauses the flight for inspection.

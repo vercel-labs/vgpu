@@ -1,5 +1,6 @@
 import { createNotFoundResponse, shouldServeMarkdown } from "@vercel/agent-readability";
 import { isExampleSlug } from "../example-slugs";
+import { isRegistryExamplePageName } from "../registry-example-pages";
 import { localizedSitePath } from "../site";
 
 const HTML_ROUTE_PATHS = new Set([
@@ -8,12 +9,9 @@ const HTML_ROUTE_PATHS = new Set([
   "/about",
   "/agents.md",
   "/contact",
-  "/examples/city-at-dusk",
-  "/examples/courtyard",
   "/index.md",
   "/llms-full.txt",
   "/llms.txt",
-  "/preview/distance-field-garden",
   "/rss.xml",
   "/sitemap.md",
 ]);
@@ -47,12 +45,15 @@ function isKnownHtmlRoute(pathname: string): boolean {
   const exampleRoute = pathname.match(
     /^\/examples\/([^/]+)(?:\/(?:download|v0\.json))?$/u,
   );
+  // A registry example's page and its live preview (`/examples/<slug>`, `/preview/examples/<slug>`).
+  const registryRoute = pathname.match(/^\/(?:examples|preview\/examples)\/([^/]+)$/u);
 
   return (
     HTML_ROUTE_PATHS.has(pathname) ||
     pathname === "/docs" ||
     pathname === "/examples" ||
     (exampleRoute !== null && isExampleSlug(exampleRoute[1])) ||
+    (registryRoute !== null && isRegistryExamplePageName(registryRoute[1])) ||
     HTML_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }

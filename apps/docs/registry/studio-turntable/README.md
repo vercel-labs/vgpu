@@ -3,10 +3,8 @@
 An amber perfume bottle turns on a velvet cushion between two rectangular lights. Compare how the coating changes the metal and how each tone curve handles the bright reflections.
 
 ## Run
-```sh
-npx vgpu examples pull studio-turntable --out ./studio-turntable
-```
-Live page: `/examples/studio-turntable` once the gallery routes are integrated.
+Live page: `/examples/studio-turntable`.
+`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.
 
 ## Controls
 | Control or gesture | What it changes |
