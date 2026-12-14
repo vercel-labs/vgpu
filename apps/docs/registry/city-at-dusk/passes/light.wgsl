@@ -1,6 +1,6 @@
-import { interiorMappingHit, interiorMappingLayer } from "../../interior-mapping/interior-mapping.wgsl";
-import { steppedGradient, steppedGradientBox, steppedGradientRamp } from "../../stepped-gradient/stepped-gradient.wgsl";
-import { BlockCloudLayerBox, blockCloudLayerStart, blockCloudLayerStep, blockCloudLayerLight } from "../../block-cloud-layer/block-cloud-layer.wgsl";
+import { interiorMappingHit, interiorMappingLayer, interiorMappingSlope, interiorMappingSample } from "../../interior-mapping/interior-mapping.wgsl";
+import { steppedGradient, steppedGradientBoxFiltered, steppedGradientFiltered } from "../../stepped-gradient/stepped-gradient.wgsl";
+import { BlockCloudLayerBox, blockCloudLayerSample, blockCloudLayerStep, blockCloudLayerLight } from "../../block-cloud-layer/block-cloud-layer.wgsl";
 import { View, Lot, cityOrigin } from "../city.wgsl";
 import { SkyViewLut, skyViewLutLuminance, skyViewLutSunLight } from "../../sky-view-lut/sky-view-lut.wgsl";
 import { AerialPerspectiveVolume, aerialPerspectiveVolumeSample, aerialPerspectiveVolumeApply } from "../../aerial-perspective-volume/aerial-perspective-volume.wgsl";
@@ -75,17 +75,26 @@ fn road(world:vec3f, sun:vec3f, depth:f32, occlusion:f32) -> vec3f {
   result+=markings*(sun*.46+vec3f(.27,.25,.28))*occlusion;
   // Pools under the actual twin-arm and footway lamps, clipped at junctions.
   let grid=vec2f(3,2);
-  let tile=floor(world.xz*grid);
-  let centre=(tile+.5)/grid;
+  // Project the pixel onto the pavement. Interpolate only where the
+  // footprint straddles adjacent tiles; blend unresolved grain to its mean.
+  let pixel=depth/view.focal;
+  let extent=pixel*vec2f(1.0+abs(world.x-view.eye.x)/view.eye.y,1.0+abs(world.z-view.eye.z)/view.eye.y);
+  let pos=world.xz*grid-.5;
+  let tile=floor(pos);
+  let w=saturate((fract(pos)-.5)/min(extent*grid,vec2f(1))+.5);
+  let centre=(tile+w+.5)/grid;
+  let width=min(max(extent.x,extent.y*.58),2.0);
   let a=abs(fract((centre.y-117.0)/92.0)-.5)*92.0;
   let outside=vec2f(abs(centre.x)-14.1,min(abs(a-10.0),abs(a-30.0)));
   let median=vec2f(abs(centre.x)-3.0,min(a,abs(a-22.0)));
-  let light=steppedGradientBox(outside*vec2f(1,.58),vec2f(.3),5.5,7u)
-           +steppedGradientBox(median*vec2f(1,.58),vec2f(.3),5.5,7u);
+  let light=steppedGradientBoxFiltered(outside*vec2f(1,.58),vec2f(.3),5.5,width,7u)
+           +steppedGradientBoxFiltered(median*vec2f(1,.58),vec2f(.3),5.5,width,7u);
   result+=(asphalt*3.8+markings*.75)*vec3f(2.7,1.16,.36)*light;
-  let roughness=steppedGradient(hash(tile),5u);
+  let grain=mix(mix(steppedGradient(hash(tile),5u),steppedGradient(hash(tile+vec2f(1,0)),5u),w.x),
+                mix(steppedGradient(hash(tile+vec2f(0,1)),5u),steppedGradient(hash(tile+1.0),5u),w.x),w.y);
+  let roughness=mix(grain,.5,smoothstep(.5,1.5,width));
   let gleam=min(abs(abs(centre.x)-13.1),abs(abs(centre.x)-3.5));
-  result+=vec3f(.43,.19,.045)*(.16+.84*roughness)*steppedGradient(1.0-gleam/1.45,5u)*light;
+  result+=vec3f(.43,.19,.045)*(.16+.84*roughness)*steppedGradientFiltered(1.0-gleam/1.45,extent.x/1.45,5u)*light;
   if (x>2.65 && x<13.25 && depth<650.0) {
     // The six lane streams are consecutive, ordered along -z at a fixed
     // cadence with small offsets. Resolve the nearest slot without a search.
@@ -104,33 +113,30 @@ fn road(world:vec3f, sun:vec3f, depth:f32, occlusion:f32) -> vec3f {
     let ahead=-tileDelta.y*signX-halfLength;
     let behind=tileDelta.y*signX-halfLength;
     let dx=abs(abs(tileDelta.x)-.66);
-    let head=steppedGradient(1.0-max(dx/(.52+.042*max(ahead,0.0)),ahead/8.0),6u)*step(0.0,ahead);
-    let tail=steppedGradient(1.0-max(dx/.56,behind/4.0),5u)*step(0.0,behind);
+    let head=steppedGradientFiltered(1.0-max(dx/(.52+.042*max(ahead,0.0)),ahead/8.0),min(1.0,max(extent.x/.52,extent.y/8.0)),6u)*saturate(.5+ahead/extent.y);
+    let tail=steppedGradientFiltered(1.0-max(dx/.56,behind/4.0),min(1.0,max(extent.x/.56,extent.y/4.0)),5u)*saturate(.5+behind/extent.y);
     let fade=(1.0-smoothstep(1.05,1.65,abs(delta.x)))*(1.0-smoothstep(10.0,16.0,abs(569.0+speed*view.time-z-32.0*f32(row))));
     result+=fade*(vec3f(.69,.65,.46)*head+vec3f(.84,.024,.003)*tail)*(.23+roughness*.77);
   }
   return result;
 }
 
-// Intersect the refracted sightline with the back and four side planes of
-// each room in bay coordinates. Room lighting is behind, not on the pane.
-fn room(local:vec2f, normal:vec3f, ray:vec3f, seed:f32, depth:f32, store:bool)->vec3f {
-  let grid=select(vec2f(local.x/2.75,(local.y-7.0)/3.5),vec2f(local.x/2.4,local.y/5.8),store);
+// Shade one aperture sample; never interpolate material IDs or discontinuous face UVs.
+fn roomTap(grid:vec2f, v:vec2f, seed:f32, store:bool, reflection:vec3f, fade:f32)->vec3f {
   let id=floor(grid);
   let f=fract(grid);
   let suite=hash(vec2f(floor(id.x*.333)+31.0*seed,id.y));
   let tenant=hash(id+seed*83.0);
   let open=select(step(0.66,suite*.67+tenant*.33+seed*.06),.83,store);
   let temp=mix(vec3f(.19,.62,.88),vec3f(1,.46,.155),step(.22,hash(vec2f(seed,id.y))));
-  let v=vec2f(select(ray.x,ray.z,abs(normal.x)>.5),ray.y)/max(.07,-dot(normal,ray));
-  let wall=interiorMappingHit(f,v,.94);
-  let reach=wall.position.z;
+  let wall=interiorMappingHit(f,v,2.82);
+  let reach=wall.position.z/3.0;
   let hit=wall.position.xy;
   let back=select(0.0,1.0,wall.face==0u);
   let ceiling=select(0.0,1.0,wall.face==4u);
   let lightPanel=ceiling*step(.26,hit.x)*step(hit.x,.76)*step(.25,reach)*step(reach,.65);
   // An intermediate plane gives the desk and reading lamp their own parallax.
-  let layer=interiorMappingLayer(f,v,wall,.39);
+  let layer=interiorMappingLayer(f,v,wall,1.17);
   let desk=layer.uv;
   let layoutKey=hash(id.yx+vec2f(seed*53.0,4.7));
   let offset=mix(.19,.82,layoutKey);
@@ -151,6 +157,11 @@ fn room(local:vec2f, normal:vec3f, ray:vec3f, seed:f32, depth:f32, store:bool)->
   let interior=(.19+.43*back+.29*ceiling+2.5*lightPanel+pool)*(.54+.46*hit.y)*(.63+.37*trim);
   let walls=interior*(1.0-.86*shelf)*(1.0-.67*stem)*(1.0-.56*art)+lampShade*1.45;
   let radiance=mix(temp*open*(.35+tenant*1.88)*walls,vec3f(.045,.113,.22)*(.14+tenant*tenant),screen)*transmission;
+  let glass=reflection*(.7+.3*f.y);
+  return mix(mix(vec3f(.015,.022,.035),glass+radiance,frame),glass+vec3f(.045,.024,.013),fade);
+}
+
+fn room(local:vec2f, normal:vec3f, axes:vec3f, ray:vec3f, seed:f32, depth:f32, store:bool)->vec3f {
   let reflected=reflect(ray,normal);
   let skyRay=normalize(vec3f(reflected.x,max(.012,reflected.y),reflected.z));
   let skyTint=skyViewLutLuminance(sky,skyView,linearClamp,skyRay);
@@ -159,11 +170,33 @@ fn room(local:vec2f, normal:vec3f, ray:vec3f, seed:f32, depth:f32, store:bool)->
   let fresnel=pow(1.0-saturate(abs(dot(normal,ray))),3.0);
   let reflectedLot=floor((reflected.x+reflected.z)*20.0);
   let skyline=step(-.11+.31*hash(vec2f(reflectedLot,seed)),reflected.y);
-  let glass=sheen*(.14+.64*fresnel+.06*tenant+.31*skyline)*(.7+.3*f.y);
-  return mix(mix(vec3f(.015,.022,.035),glass+radiance,frame),glass+vec3f(.045,.024,.013),smoothstep(290.0,820.0,depth));
+  let reflection=sheen*(.14+.64*fresnel+.06*seed+.31*skyline);
+  let fade=smoothstep(290.0,820.0,depth);
+  if(fade>=1.0 || dot(normal,ray)>=-.001){return reflection*.85+vec3f(.045,.024,.013);}
+  let up=vec3f(0,1,0);
+  let tangent=normalize(vec3f(axes.x,0,axes.z));
+  let vertical=up;
+  let pitch=select(vec2f(2.75,3.5),vec2f(2.4,5.8),store);
+  let grid=(local-vec2f(0,select(7.0,0.0,store)))/pitch;
+  let size=pitch*vec2f(length(axes.xz),axes.y-2.0);
+  let v=interiorMappingSlope(ray,tangent,vertical,normal,size);
+  // Project screen differentials onto this plane, not across neighbouring geometry.
+  let px=depth/view.focal;
+  let dx=px*(vec2f(dot(view.right,tangent),dot(view.right,vertical))/size+v*dot(view.right,normal));
+  let dy=-px*(vec2f(dot(view.up,tangent),dot(view.up,vertical))/size+v*dot(view.up,normal));
+  var sum=vec3f(0);
+  for(var k=0u;k<4u;k++){
+    sum+=roomTap(interiorMappingSample(grid,dx,dy,k),v,seed,store,reflection,fade);
+  }
+  return sum*.25;
 }
 
-fn facade(world: vec3f, normal: vec3f, finish: f32, local:vec2f, ray: vec3f, depth: f32, occlusion: f32) -> vec3f {
+fn facade(world: vec3f, axes: vec3f, finish: f32, local:vec2f, ray: vec3f, depth: f32, occlusion: f32) -> vec3f {
+  var normal=normalize(axes);
+  if(axes.y>2.0){
+    let n=normalize(vec3f(-axes.z,0,axes.x));
+    normal=select(n,-n,dot(n,ray)>0.0);
+  }
   let seed=fract(finish);
   let mat=u32(finish);
   let s = parallelSplitShadowSelect(depth,1.0,maps.ends,2u);
@@ -176,8 +209,8 @@ fn facade(world: vec3f, normal: vec3f, finish: f32, local:vec2f, ray: vec3f, dep
   let bounce=vec3f(.082,.119,.208)*(.78+.46*normal.y+.29*normal.x+.002*min(world.y,140.0));
   let street=exp(-world.y*.21);
   let fill=(bounce+vec3f(.16,.055,.021)*street)*occlusion;
-  if ((mat==0u || mat==6u) && abs(normal.y)<.2 && abs(normal.x*normal.z)<.02) {
-    return room(local,normal,ray,seed,depth,mat==6u)+fill*.08+sun*.09;
+  if (axes.y>2.0) {
+    return room(local,normal,axes,ray,seed,depth,mat==6u)+fill*.08+sun*.09;
   }
   if (mat==27u || mat==19u || mat==20u) {return base*select(6.0,16.0,mat==27u);}
   if (mat==11u && world.y>4.0) {return base*1.28;}
@@ -192,26 +225,32 @@ fn facade(world: vec3f, normal: vec3f, finish: f32, local:vec2f, ray: vec3f, dep
 }
 // The square and its glow lie in the same sun-centred tangent plane as the
 // light used by the tower projections, so they stay aligned as the camera turns.
-fn evening(ray:vec3f, skyColor:vec3f) -> vec3f {
+fn evening(dir:vec3f, skyColor:vec3f) -> vec3f {
+  let ray=normalize(dir);
   let sun=sky.sunDirection;
   let east=normalize(cross(sun,vec3f(0,1,0)));
   let north=cross(east,sun);
   let alignment=dot(ray,sun);
   let q=vec2f(dot(ray,east),dot(ray,north))/max(alignment,.001);
-  let halo=steppedGradientBox(q,vec2f(.028),.112,6u)*step(0.0,alignment);
-  let core=steppedGradientBox(q,vec2f(.029),0.0,2u)*step(0.0,alignment);
+  let halo=steppedGradientBoxFiltered(q,vec2f(.028),.112,1.0/view.focal,6u)*step(0.0,alignment);
+  let core=steppedGradientBoxFiltered(q,vec2f(.029),0.0,1.0/view.focal,2u)*step(0.0,alignment);
   let beam=skyViewLutSunLight(sky,trans,linearClamp);
-  var color=skyColor+vec3f(1.1,.37,.065)*halo*halo+core*(vec3f(6,3,1)+beam*10.0);
+  let color=skyColor+vec3f(1.1,.37,.065)*halo*halo+core*(vec3f(6,3,1)+beam*10.0);
   if(ray.y>.015){
     let turn=mat3x3f(vec3f(.96,0,.28),vec3f(0,1,0),vec3f(-.28,0,.96));
-    var s=blockCloudLayerStart(vec3f(0),turn*ray,22.0*sin(view.time*.045),3000.0);
-    for(var i=0u;i<arrayLength(&clouds);i++){s=blockCloudLayerStep(s,clouds[i]);}
-    if(s.hit){
+    let dx=turn*view.right/view.focal;
+    let dy=turn*(-view.up)/view.focal;
+    var sum=vec3f(0);
+    for(var k=0u;k<4u;k++){
+      var s=blockCloudLayerSample(vec3f(0),turn*dir,dx,dy,22.0*sin(view.time*.045),3000.0,k);
+      for(var i=0u;i<arrayLength(&clouds);i++){s=blockCloudLayerStep(s,clouds[i]);}
+      if(!s.hit){sum+=color;continue;}
       let side=select(vec3f(.46,.14,.235),vec3f(1.42,.50,.29),abs(s.normal.x)>.5);
       let shade=select(side,vec3f(.063,.042,.146),s.normal.y<-.5);
       let lit=blockCloudLayerLight(s.normal,turn*sun,shade,vec3f(4.8,1.5,.41));
-      color=mix(lit,skyColor,steppedGradient(s.distance/4700.0,9u));
+      sum+=mix(lit,skyColor,steppedGradientFiltered(s.distance/4700.0,s.distance/(view.focal*4700.0),9u));
     }
+    return sum*.25;
   }
   return color;
 }
@@ -226,9 +265,10 @@ fn evening(ray:vec3f, skyColor:vec3f) -> vec3f {
   let atmosphere=skyViewLutLuminance(sky,skyView,linearClamp,lookout);
   let haze=vec3f(1.0,.31,.09)*exp(-angle*7.5);
   let skyColor=atmosphere*vec3f(5.6,3.6,4.2)+haze+vec3f(.08,.075,.17);
+  let bandWidth=fwidth(ray.y)/.49;
   if(z<=0.0 || view.skyOnly!=0u){
-    let band=steppedGradientRamp(vec3f(1.85,.45,.18),vec3f(.085,.055,.195),ray.y/.49,11u);
-    return vec4f(evening(ray,band+atmosphere*.67),1.0);
+    let band=mix(vec3f(1.85,.45,.18),vec3f(.085,.055,.195),steppedGradientFiltered(ray.y/.49,bandWidth,11u));
+    return vec4f(evening(dir,band+atmosphere*.67),1.0);
   }
   let surface = textureLoad(surfaces,vec2i(p.xy),0);
   let ambient = textureLoad(ao,vec2i(p.xy),0).r;

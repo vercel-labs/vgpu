@@ -16,6 +16,7 @@ Open `/examples/city-at-dusk` or `/preview/examples/city-at-dusk` for the full c
 - Twelve towers each have three detail levels, sharing an index buffer with twenty street pieces.
 - A 320×180 pass draws only nearby solid cores; the boxes grow and the cores shrink to cover four metres of camera travel.
 - A scan packs survivors into indirect draws by piece and projected size. Street props have their own distance limit.
+- Four samples per pixel cover room and cloud edges. Light bands average over the pixel width; geometry silhouettes can still shimmer.
 - Window rays meet the walls, furniture and ceiling lights behind the glass; each room has its own light and blinds.
 - Box clouds drift across stepped bands. Lamps cast stepped halos and tiled reflections. Smooth haze separates distant blocks without popping during flight.
 
