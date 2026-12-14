@@ -11,7 +11,14 @@ it('inks the near side and creases, not a grazing slope', async ctx => {
     const source = effect(gpu,fixture);
     const ink = createDepthNormalEdgeLines(gpu);
     expect(() => ink.set({width:4})).toThrow('width');
-    for (const mode of [0,1,2,3]) {
+    expect(() => ink.set({width: 0, depth: 0})).toThrow('depth');
+    expect(() => ink.set({ink: 2})).toThrow('ink');
+    for (const [mode, options] of [
+      [0, {}], [1, {}], [2, {width: 3}], [3, {width: 2}], [5, {}],
+      [0, {ink: .5}], [0, {depth: .3}], [1, {crease: 1.1}],
+      [1, {crease: .22, creaseWidth: .5}], [3, {depth: .04, taperZ: 16}],
+    ] as const) {
+      ink.set({width: 2, depth: .04, crease: .22, creaseWidth: .25, taperZ: 8, ink: .88, ...options});
       frame(gpu, f => {
         source.set({test:{mode:4}});
         f.pass(colour,source);
@@ -20,12 +27,21 @@ it('inks the near side and creases, not a grazing slope', async ctx => {
         ink.encode(f,colour,g,output);
       });
       const data = await output.color.readFloats({mipLevel:0,region:'all'});
-      for(let x=0;x<32;x++) {
-        let a = 0;
-        if(mode===0 && (x===14 || x===15)) a=edgeLinesDepthCpu([4,4,5],.04);
-        if(mode===1 && (x===15 || x===16)) a=.5*edgeLinesNormalCpu([0,0,1],[1,0,0],.22);
-        if(mode===3 && x===15) a=edgeLinesDepthCpu([16,16,17],.04);
-        edgeLinesCombineCpu([1,.5,.25],a).forEach((v,j) => expect(data[x*4+j]).toBeCloseTo(v,3));
+      const raw = (x: number) => {
+        if ((mode===0 || mode===5) && (x===14 || x===15))
+          return edgeLinesDepthCpu([4,4,5], 'depth' in options ? options.depth : .04);
+        if (mode===1 && (x===15 || x===16)) {
+          const crease = 'crease' in options ? options.crease : .22;
+          return ('creaseWidth' in options ? 1 : .5)*edgeLinesNormalCpu([0,0,1],[1,0,0],crease);
+        }
+        if (mode===3 && (x===15 || (x===14 && 'taperZ' in options))) return edgeLinesDepthCpu([16,16,17],.04);
+        return 0;
+      };
+      for (let x=0;x<32;x++) {
+        // A translated vertical edge must have two fractional shoulders, not a binary jump.
+        const a = (raw(x-1)+2*raw(x)+raw(x+1))/4;
+        const strength = 'ink' in options ? options.ink : .88;
+        edgeLinesCombineCpu([1,.5,.25],a,strength).forEach((v,j) => expect(data[x*4+j]).toBeCloseTo(v,3));
       }
     }
     ink.dispose();
