@@ -1,22 +1,23 @@
-import { bandedDiffuseRampCpu } from '../banded-diffuse-ramp/banded-diffuse-ramp';
+import { bandedDiffuseCpu, bandedDiffuseUniform, type BandedDiffuseBands } from '../banded-diffuse-ramp/banded-diffuse-ramp';
 
 type Row = [number,number,number,number];
 type Vec = [number,number,number];
-export interface ToneRampMap { low: Row; high: Row }
+export interface ToneRampMap { low: BandedDiffuseBands; high: BandedDiffuseBands }
 function check(name: string, value: number, minimum = -Infinity) {
   if (!Number.isFinite(value) || value < minimum) throw new RangeError(name);
   return value;
 }
 function clamp(d: number) { return Math.min(1,Math.max(0,check('detail',d))); }
-export function toneRampMap(low: Row, high: Row): ToneRampMap {
-  for (const [name,row] of Object.entries({low,high})) {
-    if (row.length !== 4 || !Array.from(row).every(v => v>=0 && v<=1)) throw new RangeError(name);
-  }
-  return {low:[...low], high:[...high]};
+type Cuts = BandedDiffuseBands['thresholds'];
+export function toneRampMap(low: Row, high: Row, lowCuts: Cuts = [.25,.5,.75], highCuts: Cuts = [.25,.5,.75]): ToneRampMap {
+  return {low: bandedDiffuseUniform(lowCuts,low), high: bandedDiffuseUniform(highCuts,high)};
 }
-export function toneRampLookupCpu(x: number, d: number, map: ToneRampMap) {
+export function toneRampLookupCpu(x: number, d: number, map: ToneRampMap, width = 0) {
   const t = clamp(d);
-  return (1-t)*bandedDiffuseRampCpu(x,map.low) + t*bandedDiffuseRampCpu(x,map.high);
+  const mix = (a: number, b: number) => (1-t)*a + t*b;
+  const thresholds = map.low.thresholds.map((v,i) => mix(v,map.high.thresholds[i]!)) as Cuts;
+  const levels = map.low.levels.map((v,i) => mix(v,map.high.levels[i]!)) as Row;
+  return bandedDiffuseCpu(x,{thresholds, levels},width);
 }
 export function toneRampDetailDepthCpu(z: number, nearZ: number, farZ: number) {
   if (check('z',z)<=0) throw new RangeError('z');
