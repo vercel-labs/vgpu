@@ -7,7 +7,7 @@ violations=$(
     | awk -F'\t' '
       function allowed_name(fname, path, stem) {
         # Ecosystem/config/convention dictated names.
-        if (fname ~ /^(README|CHANGELOG|CONTRIBUTING|SPIKE-REPORT|DOCS-TEMPLATE)\./) return 1
+        if (fname ~ /^(README|CHANGELOG|CONTRIBUTING|ROADMAP|SPIKE-REPORT|DOCS-TEMPLATE)\./) return 1
         if (fname == "LICENSE") return 1
         if (fname ~ /^Dockerfile(\.|$)/) return 1
         if (fname ~ /^package\.json$/) return 1
