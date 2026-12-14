@@ -50,6 +50,40 @@ intentional; a primitive must work, and a simple picture of it is enough.
    Fails: a week of modelling around a blur. Passes: the blur on a checkerboard and a bright dot,
    with tests against a CPU reference.
 
+## Primitives an example needs
+
+When an example needs something no primitive gives, build it as a primitive, in its own pull
+request under the example. It needs no paper, but it must be designed for many projects and meet
+the same bar as any other primitive.
+
+1. **Build the missing piece as a primitive, not as glue.** Do not stop, and do not leave a
+   reusable technique inside the example. Fails: a cloud-shadow pass written into an example's
+   `scene.ts`. Passes: a `cloud-shadow-map` primitive the example lists in `uses`.
+2. **No paper is required.** An original technique, or a well-known one with no single source, is
+   fine. `sources` may be `[]`; `derivation` and `provenance` say it is original and how it works.
+   Fails: citing a loosely related paper to fill `sources`. Passes: `sources: []` and a
+   `provenance` that says "original" and names each step.
+3. **Design it for many projects, not for your scene.** The test: would an example of a different
+   subject use it unchanged? Use a general name, inputs instead of your scene's constants, every
+   function and struct exported and usable alone, defaults that give a good result untouched.
+   Fails: `harbour-fog` with the harbour's height baked in. Passes: `height-fog` with the fog
+   height as an input.
+4. **The quality bar is the same as any primitive's.** A contract first, a CPU reference written
+   independently, GPU tests against it, broken variants shown to fail, a README a person can use
+   alone, a card that shows it working, a measured cost. Fails: "original, so tests later".
+   Passes: the same checklist as a paper-based primitive.
+5. **The commercial-use checks still hold.** Nothing from the roadmap's table of techniques not
+   to be proposed again, in any form; no code copied without a licence that allows it and its
+   notice kept; no product or studio named. If what you need is close to an avoided technique, or
+   you recognise it as a patented method, stop on that item and say so. Fails: a renamed copy of
+   an avoided technique. Passes: stopping with "this is close to an avoided item".
+6. **Scene-specific composition stays glue.** A primitive earns its place when it would be reused;
+   do not split a scene into primitives for the count. Fails: `harbour-scene-lighting`. Passes:
+   the harbour's light setup in the example, using general primitives.
+7. **Extend an existing primitive only by a small, backwards-compatible change.** Anything larger
+   is a new primitive. Fails: changing a primitive's defaults so its other users render
+   differently. Passes: a new optional input whose default keeps today's result.
+
 ## The metadata of an item
 
 `meta.ts` exports `meta`, typed with `as const satisfies PrimitiveItemMeta` (or `ExampleItemMeta`)
@@ -62,7 +96,7 @@ from `apps/docs/lib/item-meta.ts`, so a wrong or missing field fails `pnpm typec
 | `category` | required | The family, from `itemCategories`. |
 | `dependencies` | required | The npm packages the installed files import, without versions (`['vgpu']`; `[]` when none). |
 | `files` | required | The item's files by role (below). |
-| `sources` | required | The papers or talks it follows: `title`, `authors`, `year`, and `url` or `doi`. |
+| `sources` | required | The papers or talks it follows: `title`, `authors`, `year`, and `url` or `doi`; `[]` for an original primitive. |
 | `derivation` | required | `equations` in the convention of the code; `extractedFrom` names the repository folder it was extracted from, when it was. |
 | `licence`, `provenance` | required | The licence, and where the code and the maths came from. |
 | `frameMs` | required | Measured milliseconds per frame, `null` when not measured; the machine and the date go in a comment. |

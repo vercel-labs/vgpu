@@ -5,9 +5,14 @@ export const meta = {
   kind: 'example',
   category: 'geometry',
   description:
-    'An orange reef octopus twists its arms in shallow water. Follow the paired suckers and compare the same pose with linear skinning.',
+    'A vermilion octopus curls over a turquoise reef. Switch between ink and soft light or compare two ways to bend the arms.',
   dependencies: ['vgpu'],
   uses: [
+    'filtered-stripe-mask',
+    'banded-diffuse-ramp',
+    'depth-normal-edge-lines',
+    'view-dependent-tone-ramp',
+    'stylised-highlight-shapes',
     'dual-quaternion-skinning',
     'ggx-microfacet-brdf',
     'pcss-shadows',
