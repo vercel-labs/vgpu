@@ -93,4 +93,7 @@ it('renders a finite, exposed and repeatable golden-hour picture', async (contex
   } finally {
     ocean.dispose();
   }
-}, 60_000);
+  // 120 frames of the whole picture (three FFT cascades, clouds, bloom) on llvmpipe, the CPU renderer of
+  // the docker-gpu job: 34 to 59 s in passing runs, and past the old 60 s limit on a busy day, growing with
+  // the jobs sharing the runner. On a hardware adapter it takes under a second.
+}, 180_000);
