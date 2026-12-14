@@ -39,6 +39,7 @@ export const exampleSlugs = [
   'marble-machine',
   'mechanical-garden',
   'physical-ui',
+  'chrome-logo',
 ] as const;
 
 export type ExampleSlug = (typeof exampleSlugs)[number];
