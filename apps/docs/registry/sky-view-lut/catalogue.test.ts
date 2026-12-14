@@ -7,8 +7,13 @@ describe('sky-view-lut in the catalogue', () => {
     expect(getCatalogueItem('primitive', 'sky-view-lut')?.usedBy).toEqual([
       { kind: 'example', slug: 'after-rain' },
       { kind: 'example', slug: 'courtyard' },
+      { kind: 'example', slug: 'distance-field-garden' },
+      { kind: 'example', slug: 'eroded-island' },
+      { kind: 'example', slug: 'golden-hour-valley' },
+      { kind: 'example', slug: 'night-street' },
       { kind: 'example', slug: 'realistic-ocean' },
       { kind: 'example', slug: 'rocky-coast' },
+      { kind: 'example', slug: 'undertow' },
       { kind: 'example', slug: 'wind-meadow' },
       { kind: 'primitive', slug: 'adaptive-cloud-layer' },
       { kind: 'primitive', slug: 'aerial-perspective-volume' },
