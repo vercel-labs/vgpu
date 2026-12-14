@@ -38,7 +38,7 @@ describe('every registry example on disk opens in the gallery and on its page', 
       expect(existsSync(path.join(docsRoot, 'public', picture!)), `public${picture}`).toBe(true);
     }
 
-    // What the gallery and the examples sidebar list (`registryExamplesWithPages`), and the static
+    // What the examples gallery lists (`registryExamplesWithPages` in `gallery-items.ts`), and the static
     // params of `/examples/<slug>` and `/preview/examples/<slug>` (`registryExamplePageNames`).
     expect(item!.folder).toBe(`registry/${slug}`);
 
