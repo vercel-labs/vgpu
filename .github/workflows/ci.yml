@@ -5,25 +5,44 @@ on:
     branches: [canary, main]
   pull_request:
 
+# Supersede stale PR runs, never the push evidence used for release and production.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # CI only reads the checkout. Keeping its token read-only ensures that tests and third-party
 # actions cannot forge the separate production-authorization status that gates Vercel aliases.
 permissions:
   contents: read
 
 jobs:
+  # Plan in a required job: a failed diff cannot turn into a green set of skipped checks.
   release-migrations:
+    outputs:
+      scope: ${{ steps.plan.outputs.scope || 'full' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: node scripts/migrations.mjs check
+      - name: Select PR checks
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .github/workflows/ci-scope.mjs >> "$GITHUB_OUTPUT"
 
   visual-snapshots:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope == 'full'
     uses: ./.github/workflows/snapshots.yml
 
   test-fast:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope != 'metadata'
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +62,8 @@ jobs:
       - run: pnpm bundle-check
 
   factory-static:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'factory'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -71,6 +92,8 @@ jobs:
         run: pnpm --filter @vgpu/factory build
 
   wgsl-loader-bundler-tests:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -98,6 +121,8 @@ jobs:
           if-no-files-found: ignore
 
   docker-gpu:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -205,24 +230,33 @@ jobs:
           retention-days: 7
 
   wgsl-cachekey-determinism:
+    needs: release-migrations
     name: wgsl-cachekey-determinism (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Job-level if runs before matrix expansion and would lose the three required names.
+    # Report each decision on Linux without requesting a macOS or ARM runner for a no-op.
+    runs-on: ${{ needs.release-migrations.outputs.scope == 'full' && matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
     steps:
-      - uses: actions/checkout@v4
-      - name: Install pnpm
+      - if: needs.release-migrations.outputs.scope != 'full'
+        run: echo 'No compiler or CLI inputs changed.'
+      - if: needs.release-migrations.outputs.scope == 'full'
+        uses: actions/checkout@v4
+      - if: needs.release-migrations.outputs.scope == 'full'
+        name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.4
-      - name: Setup Node.js
+      - if: needs.release-migrations.outputs.scope == 'full'
+        name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: needs.release-migrations.outputs.scope == 'full'
+        run: pnpm install --frozen-lockfile
       # This suite loads the repo's own vitest.config.ts, which imports @vgpu/wgsl's Vite loader
       # by *source path* (./packages/wgsl/src/...), not by package name. Vite's config-file
       # bundler (a separate, alias-unaware esbuild pass that runs before the config it's loading
@@ -234,12 +268,17 @@ jobs:
       # needs it (and its own dependency chain, @vgpu/core <- @vgpu/wgsl) built first. A real
       # consumer never hits this: they import the loader by package name, which esbuild always
       # externalizes without reading its contents, so the dynamic import stays opaque to it.
-      - run: pnpm --filter @vgpu/adapter-node build
-      - name: Test examples CLI filesystem portability
+      - if: needs.release-migrations.outputs.scope == 'full'
+        run: pnpm --filter @vgpu/adapter-node build
+      - if: needs.release-migrations.outputs.scope == 'full'
+        name: Test examples CLI filesystem portability
         run: pnpm exec vitest run packages/vgpu/tests/examples packages/vgpu/tests/mcp-stdio.test.ts
-      - run: pnpm test packages/wgsl/tests/cache-key.test.ts
+      - if: needs.release-migrations.outputs.scope == 'full'
+        run: pnpm test packages/wgsl/tests/cache-key.test.ts
 
   examples-windows-online:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope == 'full'
     name: examples-windows-online
     runs-on: windows-2022
     timeout-minutes: 10
@@ -260,6 +299,8 @@ jobs:
         run: pnpm exec vitest run packages/vgpu/tests/examples/http-client.test.ts packages/vgpu/tests/mcp-stdio.test.ts
 
   wgsl-turbopack-smoke:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -330,6 +371,8 @@ jobs:
   # same reason the app directory is named `apps/docs`: it is the docs app, and the required status
   # check kept reporting across the cutover without a branch-protection edit.
   docs-app-build:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope != 'metadata' && needs.release-migrations.outputs.scope != 'factory'
     # Match the verified browser WebGPU baseline (issue #109): Jammy, pinned Playwright Chromium,
     # Mesa's Vulkan runtime, and headed rendering under Xvfb. System Chrome on Noble is not viable.
     runs-on: ubuntu-22.04
@@ -466,6 +509,8 @@ jobs:
   # `check-drift.js`, run by the `docs-generated` job below — it needs no install and no build, so
   # it belongs in the fast job, and putting it in both would just decay.
   docs-parity:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope != 'metadata' && needs.release-migrations.outputs.scope != 'factory'
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -538,6 +583,8 @@ jobs:
       # it reports next to gates (a), (c) and (d) as one suite. It is not duplicated here.
 
   examples-api-generated:
+    needs: release-migrations
+    if: needs.release-migrations.outputs.scope != 'metadata' && needs.release-migrations.outputs.scope != 'factory'
     # Frozen schemas, controlled vocabulary, and deterministic build-time revision artifacts.
     runs-on: ubuntu-24.04-arm
     steps:
