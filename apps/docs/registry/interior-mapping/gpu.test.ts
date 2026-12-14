@@ -25,14 +25,18 @@ it('matches every wall, texture coordinate and clipped layer on the native adapt
     return ctx.skip(String(e));
   });
   try {
-    const width = 7803;
-    const out = target(gpu, { size: [width, 4], format: 'rgba32float' });
+    // Four contiguous result planes. Tile each one so the full 7,803-ray
+    // sweep fits adapters with a 4,096-pixel texture dimension limit.
+    const width = 867,
+      height = 9,
+      count = width * height;
+    const out = target(gpu, { size: [width, 4 * height], format: 'rgba32float' });
     const shader = effect(gpu, probe);
     frame(gpu, (f) => f.pass(out, shader));
     const data = await out.color.readFloats({ mipLevel: 0, region: 'all' });
     let error = 0;
     const faces = new Set<number>();
-    for (let i = 0; i < width; i++) {
+    for (let i = 0; i < count; i++) {
       const entry = [(i % 9) / 8, (Math.floor(i / 9) % 9) / 8] as const;
       const slope = [((i % 17) - 8) / 4, ((Math.floor(i / 17) % 17) - 8) / 4] as const;
       const depth = [0.5, 1, 2][Math.floor(i / 2601) % 3]!;
@@ -44,7 +48,7 @@ it('matches every wall, texture coordinate and clipped layer on the native adapt
       const coord = sample([1, 0.5], [0.5, 0.125], [0.25, 0.5], i % 4);
       const rows = [[...h.position, h.face], [...h.uv, ...l.uv], [Number(l.visible)], [...slopeUV, ...coord]];
       rows.forEach((row, y) =>
-        row.forEach((v, k) => (error = Math.max(error, Math.abs(data[(i + y * width) * 4 + k]! - v))))
+        row.forEach((v, k) => (error = Math.max(error, Math.abs(data[(i + y * count) * 4 + k]! - v))))
       );
     }
     console.info({ error, faces: faces.size });
