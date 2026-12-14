@@ -3,7 +3,7 @@
 A vermilion octopus rolls its arms over a turquoise reef. Switch from ink to soft light to compare the same twisting arms and paired suckers.
 
 ## Run
-Live page: `/examples/undertow` or `/preview/undertow`.
+Live page: `/examples/undertow` or `/preview/examples/undertow`.
 The gallery download API does not yet offer `npx vgpu examples pull undertow --out ./undertow`.
 
 ## Controls
