@@ -6,7 +6,7 @@ export const meta = {
   dependencies: ['vgpu'],
   files: {
     wgsl: 'depth-normal-edge-lines.wgsl', typescript: 'depth-normal-edge-lines.ts', passes: ['passes/ink.wgsl'],
-    page: ['page.tsx', 'demo/picture.ts', 'demo/study.wgsl'], tests: ['gpu.test.ts', 'probe.wgsl'],
+    page: ['page.tsx', 'demo/picture.ts', 'demo/study.wgsl'], tests: ['gpu.test.ts', 'probe.wgsl', 'coverage-probe.wgsl'],
   },
   sources: [
     { title: 'Blueprint Rendering and Sketchy Drawings', authors: ['Marc Nienhaus','Jürgen Döllner'], year: 2005,
