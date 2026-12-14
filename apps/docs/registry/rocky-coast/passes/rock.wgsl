@@ -4,18 +4,17 @@ import { tilingSample } from "../../histogram-preserving-tiling/histogram-preser
 import { parallaxOcclusionStart, parallaxOcclusionStep, parallaxOcclusionOffset,
   parallaxSelfShadowStart, parallaxSelfShadowStep, parallaxSelfShadow } from "../../parallax-occlusion-mapping/parallax-occlusion-mapping.wgsl";
 import { ggxSpecular } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
-import { wettingHistoryCoverage } from "../../wetting-history/wetting-history.wgsl";
+import { wettingHistoryCoverage, wettingHistoryUnpack } from "../../wetting-history/wetting-history.wgsl";
 import { pcgHash2d, pcgHashToUnit } from "../../pcg-hash/pcg-hash.wgsl";
 import { simplexNoise2, simplexNoise3 } from "../../simplex-noise/simplex-noise.wgsl";
 @group(0) @binding(0) var<uniform> camera: CoastCamera;
-@group(0) @binding(1) var<storage,read> mesh: array<CoastVertex>;
 @group(0) @binding(2) var gaussian: texture_2d<f32>;
 @group(0) @binding(3) var inverse: texture_2d<f32>;
 @group(0) @binding(4) var repeated: sampler;
 
 struct Rock { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) n: vec3f, @location(2) ao: f32 }
-@vertex fn vs_main(@builtin(vertex_index) i: u32) -> Rock {
-  let vertex = mesh[i];
+@vertex fn vs_main(@location(0) point: vec4f, @location(1) surface: vec4f) -> Rock {
+  let vertex = CoastVertex(point, surface);
   let p = vertex.position.xyz;
   return Rock(coastProject(camera, p), p, octDecode(vertex.surface.xy), vertex.surface.z * vertex.position.w);
 }
@@ -87,7 +86,7 @@ fn relief(p: vec2f, crust: f32) -> f32 {
   let fracture = (1.0 - smoothstep(0.002,0.05,joint)) * near;
   let lip = select(vec3f(0.34,0,1),vec3f(1,0,-0.48),edges.x < edges.y);
   n = normalize(n + fracture * lip * sign(select(fract(faults.y),fract(faults.x),edges.x < edges.y) - 0.5) * 0.53);
-  let marks = textureSampleLevel(history, repeated, p.xz / period.size, 0).rg;
+  let marks = wettingHistoryUnpack(textureSampleLevel(history, repeated, p.xz / period.size, 0));
   let runoff = simplexNoise2(vec2f((p.x + p.z) * 8.4, p.y * 3.8 + camera.time * 3.1), 2u);
   let zones = wettingHistoryCoverage(marks * 1.25 + vec2f(0.42,0.98), tide + 0.14 * runoff, 0.24);
   let pooled = smoothstep(0.89,0.985,face.y) * smoothstep(0.22,0.56,-large - 0.17 * grain) * (1.0 - smoothstep(2.7,3.5,p.y));

@@ -1,4 +1,4 @@
-import { draw, storage, effect, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import { draw, geometry, effect, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { createTmaWaveSpectrum } from '../tma-wave-spectrum/tma-wave-spectrum';
 import { fftOceanSurfaceUniform } from '../fft-ocean/fft-ocean';
 import { createJacobianFoam, jacobianFoamLaceUniform } from '../jacobian-foam/jacobian-foam';
@@ -59,19 +59,18 @@ export async function createRockyCoast(gpu: Gpu, size: readonly [number, number]
     const hdr = target(gpu, { size: [size[0], size[1]], format: 'rgba16float', depth: 'depth32float', label: 'coast-hdr' });
     for (const image of [hdr, land]) cleanup.push(() => (image as Target & { destroy?: () => void }).destroy?.());
     const maps = own(basalt(gpu));
-    const geometry = coastGeology();
-    const mesh = storage(gpu, geometry.byteLength, 'read');
-    cleanup.push(() => (mesh as { destroy?: () => void }).destroy?.());
-    mesh.write(geometry);
-    const vertices = geometry.length / 8;
-    const bake = own(draw(gpu, { shader: terrainShader, label: 'coast-bake', vertices, set: { mesh },
+    const mesh = geometry(gpu, {
+      buffers: [{ data: coastGeology(), stride: 32, attributes: { point: 'float32x4', surface: 'float32x4' } }],
+    });
+    cleanup.push(() => mesh.destroy());
+    const bake = own(draw(gpu, { shader: terrainShader, label: 'coast-bake', geometry: mesh,
       cull: 'none', depth: { compare: 'greater' } }));
     const weather = own(draw(gpu, { shader: skyShader, vertices: 3, label: 'coast-sky', set: {
       sky: skyViewLutUniform(sky), skyMap: sky.skyView, linear: sky.sampler, cloudMap: clouds.view,
     } }));
     const rocks = own(draw(gpu, {
-      shader: rockShader, vertices, cull: 'none', depth: { compare: 'greater' }, label: 'coast-rock',
-      set: { mesh, land, gaussian: maps.gaussian, inverse: maps.inverse, repeated: maps.repeatLinear, linear: sky.sampler },
+      shader: rockShader, geometry: mesh, cull: 'none', depth: { compare: 'greater' }, label: 'coast-rock',
+      set: { land, gaussian: maps.gaussian, inverse: maps.inverse, repeated: maps.repeatLinear, linear: sky.sampler },
     }));
     const sea = own(draw(gpu, {
       shader: seaShader, vertices: 6 * 320 * 384, cull: 'none', depth: { compare: 'greater' }, label: 'coast-water',
