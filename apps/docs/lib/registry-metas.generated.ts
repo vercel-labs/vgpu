@@ -47,6 +47,7 @@ import { meta as liquidMetalFoundryMeta } from '../registry/liquid-metal-foundry
 import { meta as loopBlinnCurvesMeta } from '../registry/loop-blinn-curves/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as lumaEdgeAaMeta } from '../registry/luma-edge-aa/meta';
+import { meta as marchingCubesMeta } from '../registry/marching-cubes/meta';
 import { meta as microfacetWaterMeta } from '../registry/microfacet-water/meta';
 import { meta as misPathTracerMeta } from '../registry/mis-path-tracer/meta';
 import { meta as momentShadowMappingMeta } from '../registry/moment-shadow-mapping/meta';
@@ -137,6 +138,7 @@ export const registryPrimitiveMetas = {
   'loop-blinn-curves': loopBlinnCurvesMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
   'luma-edge-aa': lumaEdgeAaMeta,
+  'marching-cubes': marchingCubesMeta,
   'microfacet-water': microfacetWaterMeta,
   'mis-path-tracer': misPathTracerMeta,
   'moment-shadow-mapping': momentShadowMappingMeta,
