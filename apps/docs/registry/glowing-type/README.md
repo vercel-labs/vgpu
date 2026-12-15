@@ -14,7 +14,7 @@ The gallery command `npx vgpu examples pull glowing-type --out ./glowing-type` d
 ## How it works
 - Cast two rays through the quadratic letter outlines at each pixel.
 - Turn the inner edge into a narrow light source and colour it in Oklab.
-- Trace the light around the opaque discs and scatter it through moving noise.
+- Trace light around the discs on a four-pixel grid. Filter it horizontally and vertically before shading the fog, keeping the lettering sharp.
 - Add a little bloom to the glass, then tone map and add fine grain.
 
 ## Uses
