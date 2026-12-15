@@ -5,6 +5,7 @@ import { ReefView, ReefVertex, reefClip, reefShadowClip, reefShadow, reefCaustic
 @group(0) @binding(3) var<storage,read> mesh: array<ReefVertex>;
 @group(0) @binding(4) var shadowMap: texture_depth_2d;
 @group(0) @binding(5) var shadowCompare: sampler_comparison;
+@group(0) @binding(6) var shadowDepths: texture_2d<f32>;
 struct Fish { @builtin(position) clip: vec4f, @location(0) local: vec3f, @location(1) normal: vec3f, @location(2) world: vec3f, @location(3) tint:f32, @location(4) localNormal: vec3f }
 // Warp the swim volume around the banks, not the individual branches. Apply the
 // same transform to a look-ahead point so the nose follows the rising path.
@@ -45,7 +46,7 @@ fn body(i:u32, j:u32) -> Body {
 @vertex fn vs_shadow(@builtin(vertex_index) i:u32,@builtin(instance_index) j:u32) -> @builtin(position) vec4f {
   return reefShadowClip(body(i,j).world);
 }
-@fragment fn fs_shadow() -> @location(0) vec4f { return vec4f(0); }
+@fragment fn fs_shadow(@builtin(position) at: vec4f) -> @location(0) vec4f { return vec4f(at.z); }
 
 @fragment fn fs_main(in:Fish) -> @location(0) vec4f {
   var n = normalize(in.normal);
@@ -87,7 +88,7 @@ fn body(i:u32, j:u32) -> Body {
   let iris = smoothstep(eyeRadius.x,eyeRadius.y,pupil);
   albedo *= 0.04+0.96*iris;
 
-  let shadow = reefShadow(shadowMap,shadowCompare,p,n);
+  let shadow = reefShadow(shadowMap,shadowCompare,shadowDepths,p,n);
   let caustic = reefCaustics(p,view.time,smoothstep(4.,18.,dist));
   let sun = reefSunAt(p,view.light);
   let ndl = max(dot(n,REEF_SUN),0.);

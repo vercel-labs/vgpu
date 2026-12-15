@@ -3,6 +3,7 @@ import { ReefView, reefRay, reefGroundOcclusion, reefShadow, reefCaustics, reefD
 @group(0) @binding(1) var<storage,read> sediment: array<vec4f>;
 @group(0) @binding(2) var shadowMap: texture_depth_2d;
 @group(0) @binding(3) var shadowCompare: sampler_comparison;
+@group(0) @binding(4) var shadowDepths: texture_2d<f32>;
 fn sandAt(p:vec2u) -> f32 { return sediment[128u*p.y+p.x].z; }
 fn suspendedSand(p:vec2f) -> f32 {
   let uv = (p-vec2f(7,6))*8.;
@@ -34,10 +35,10 @@ fn sandHeight(x: vec2f) -> f32 {
     let sand = vec3f(0.66,0.61,0.50)*(0.82+0.3*speck);
     let rubble = mix(vec3f(0.25,0.24,0.20),vec3f(0.14,0.17,0.10),reefNoise(vec3f(p.xz*1.7,4.)))*(0.7+0.6*speck);
     let albedo = mix(rubble,sand,channel);
-    let shadow = reefShadow(shadowMap,shadowCompare,vec3f(p.x,h0,p.z),n);
+    let shadow = reefShadow(shadowMap,shadowCompare,shadowDepths,vec3f(p.x,h0,p.z),n);
     let caustic = reefCaustics(p,view.time,smoothstep(10.,40.,t)+0.25*smoothstep(0.98,0.3,abs(d.y)*3.));
     // Ambient occlusion near the banks: the reef walls hide part of the sky.
-    let ao = (0.6+0.4*channel)*reefGroundOcclusion(shadowMap,vec3f(p.x,h0,p.z));
+    let ao = (0.6+0.4*channel)*reefGroundOcclusion(shadowDepths,vec3f(p.x,h0,p.z));
     var col = reefDiffuse(p,n,albedo,shadow*caustic*mix(1.,ao,0.5),ao,0.,view.light);
     // Sand stirred up by the shark: a lit, scattering cloud over the bed.
     var density = 0.;

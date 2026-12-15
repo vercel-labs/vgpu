@@ -51,7 +51,7 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   // Radiance after the water: what the bloom and the tone curve read.
   const scene=target(gpu,{size:[...size],format:'rgba16float',label:'reef-scene'});
   // The sun's view of every caster, for shadows on the reef and the shafts in the water.
-  const shadows=target(gpu,{size:[2048,2048],format:'r8unorm',depth:'depth32float',label:'reef-shadows'});
+  const shadows=target(gpu,{size:[2048,2048],format:'r32float',depth:'depth32float',label:'reef-shadows'});
   const shadowMap=shadows;
   const shadowCompare=sampler(gpu,{compare:'less-equal',minFilter:'linear',magFilter:'linear',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge'});
   const linear=sampler(gpu,{minFilter:'linear',magFilter:'linear',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge'});
@@ -65,7 +65,8 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   const follow = compute(gpu,tracking,{set:{small:view,large:predatorView}});
   await follow.compile();
   const rocks=reefGarden();
-  const lit={shadowMap,shadowCompare};
+  // The caster pass also writes its depth to the colour target, for loads on compatibility-mode devices.
+  const lit={shadowMap,shadowCompare,shadowDepths:shadows.color};
   const casterDepth={compare:'less' as const};
   const shadowEntry={vertex:'vs_shadow',fragment:'fs_shadow'};
   const rockMesh=upload(rocks), fishMesh=upload(fish), sharkMesh=upload(shark);
@@ -73,10 +74,10 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   const coral=draw(gpu,{shader:garden,vertices:rocks.length/8,set:{mesh:rockMesh,...lit},depth:{compare:'less'}});
   const shoal=draw(gpu,{shader:fauna,vertices:fish.length/8,instances:count,set:{mesh:fishMesh,...lit},depth:{compare:'less'}});
   const hunter=draw(gpu,{shader:fauna,vertices:shark.length/8,set:{mesh:sharkMesh,...lit},depth:{compare:'less'}});
-  const coralCaster=draw(gpu,{shader:garden,entry:shadowEntry,vertices:rocks.length/8,set:{mesh:rockMesh},depth:casterDepth,writeMask:[]});
-  const shoalCaster=draw(gpu,{shader:fauna,entry:shadowEntry,vertices:fish.length/8,instances:count,set:{mesh:fishMesh},depth:casterDepth,writeMask:[]});
-  const hunterCaster=draw(gpu,{shader:fauna,entry:shadowEntry,vertices:shark.length/8,set:{mesh:sharkMesh},depth:casterDepth,writeMask:[]});
-  const waterLight=effect(gpu,lighting,{label:'reef-water-light',set:{surfaces,...lit}});
+  const coralCaster=draw(gpu,{shader:garden,entry:shadowEntry,vertices:rocks.length/8,set:{mesh:rockMesh},depth:casterDepth});
+  const shoalCaster=draw(gpu,{shader:fauna,entry:shadowEntry,vertices:fish.length/8,instances:count,set:{mesh:fishMesh},depth:casterDepth});
+  const hunterCaster=draw(gpu,{shader:fauna,entry:shadowEntry,vertices:shark.length/8,set:{mesh:sharkMesh},depth:casterDepth});
+  const waterLight=effect(gpu,lighting,{label:'reef-water-light',set:{surfaces,shadowMap,shadowCompare}});
   const plankton=draw(gpu,{shader:dust,vertices:6,instances:2400,depth:false,blend:'additive'});
   const finish=effect(gpu,grading,{label:'reef-grade',set:{linear}});
   const exposure=1.0;
@@ -106,7 +107,7 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
       const agents={positions:school.positions,velocities:school.velocities};
       shoal.set({...agents,view});hunter.set({...agents,view:predatorView});
       shoalCaster.set({...agents,view});hunterCaster.set({...agents,view:predatorView});
-      frame.pass({target:shadows,clearDepth:1},pass=>{
+      frame.pass({target:shadows,clear:[1,1,1,1],clearDepth:1},pass=>{
         pass.draw(coralCaster);pass.draw(shoalCaster);pass.draw(hunterCaster);
       });
       frame.pass({target:surfaces,clearDepth:1},pass=>{

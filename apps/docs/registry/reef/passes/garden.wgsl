@@ -3,6 +3,7 @@ import { ReefView, ReefVertex, reefClip, reefShadowClip, reefShadow, reefCaustic
 @group(0) @binding(1) var<storage,read> mesh: array<ReefVertex>;
 @group(0) @binding(2) var shadowMap: texture_depth_2d;
 @group(0) @binding(3) var shadowCompare: sampler_comparison;
+@group(0) @binding(4) var shadowDepths: texture_2d<f32>;
 struct Sprig { @builtin(position) clip:vec4f, @location(0) world:vec4f, @location(1) normal:vec4f }
 @vertex fn vs_main(@builtin(vertex_index) i:u32) -> Sprig {
   let v = mesh[i];
@@ -11,7 +12,7 @@ struct Sprig { @builtin(position) clip:vec4f, @location(0) world:vec4f, @locatio
 @vertex fn vs_shadow(@builtin(vertex_index) i:u32) -> @builtin(position) vec4f {
   return reefShadowClip(mesh[i].point.xyz);
 }
-@fragment fn fs_shadow() -> @location(0) vec4f { return vec4f(0); }
+@fragment fn fs_shadow(@builtin(position) at: vec4f) -> @location(0) vec4f { return vec4f(at.z); }
 
 // Natural reef pigments: muted rose, ochre, lilac, olive and a few saturated tips.
 fn coralPigment(h: f32) -> vec3f {
@@ -54,7 +55,7 @@ fn coralPigment(h: f32) -> vec3f {
   // Crevices and the lower parts of a colony see less of the sky.
   let ao = clamp(exp(-0.64*in.normal.w)*(0.55+0.45*smoothstep(-0.2,1.6,p.y))*(0.7+0.3*cells),0.,1.);
   let dist = length(view.eye-p);
-  let shadow = reefShadow(shadowMap,shadowCompare,p,n);
+  let shadow = reefShadow(shadowMap,shadowCompare,shadowDepths,p,n);
   let caustic = reefCaustics(p,view.time,smoothstep(6.,26.,dist));
   var col = reefDiffuse(p,n,albedo,shadow*caustic,ao,wrap,view.light);
   // Light through thin tips (fake subsurface): strongest looking towards the sun.

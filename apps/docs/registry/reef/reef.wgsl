@@ -142,7 +142,9 @@ export fn reefNoise(p: vec3f) -> f32 {
 // ---- Lighting a surface -----------------------------------------------------------------
 // Fraction of sunlight reaching `p`. The penumbra widens with the distance to the blocker (the sun's
 // disc plus forward scattering in the water), so a school high above throws dappled shade, not dots.
-export fn reefShadow(map: texture_depth_2d, cmp: sampler_comparison, p: vec3f, n: vec3f) -> f32 {
+// `depths` holds the same depths as `map` in a colour texture: compatibility-mode devices cannot
+// textureLoad a depth texture, so the blocker search reads this copy.
+export fn reefShadow(map: texture_depth_2d, cmp: sampler_comparison, depths: texture_2d<f32>, p: vec3f, n: vec3f) -> f32 {
   // Normal offset grows at grazing angles, where one texel spans more depth.
   let slope = 1.-abs(dot(n,REEF_SUN));
   let c = reefShadowCoord(p+n*(0.025+0.06*slope));
@@ -154,7 +156,7 @@ export fn reefShadow(map: texture_depth_2d, cmp: sampler_comparison, p: vec3f, n
   for (var i=0; i<16; i++) {
     let a = f32(i)*2.39996+0.4;
     let uv = c.xy+vec2f(cos(a),sin(a))*texel*(2.+22.*sqrt((f32(i)+0.5)/16.));
-    let z = textureLoad(map,vec2i(uv*vec2f(textureDimensions(map))),0);
+    let z = textureLoad(depths,vec2i(clamp(uv,vec2f(0),vec2f(0.9999))*vec2f(textureDimensions(depths))),0).r;
     if (z<c.z-0.001) { blocker += z; hits += 1.; }
   }
   if (hits<0.5) { return 1.; }
@@ -171,16 +173,16 @@ export fn reefShadow(map: texture_depth_2d, cmp: sampler_comparison, p: vec3f, n
 }
 // Sky occlusion near the ground, read from the shadow map as a height field: casters a little above
 // the receiver, close by, hide part of the sky. The school is high and does not count.
-export fn reefGroundOcclusion(map: texture_depth_2d, p: vec3f) -> f32 {
+export fn reefGroundOcclusion(depths: texture_2d<f32>, p: vec3f) -> f32 {
   let c = reefShadowCoord(p);
   if (any(c.xy<vec2f(0)) || any(c.xy>vec2f(1))) { return 1.; }
-  let dims = vec2f(textureDimensions(map));
+  let dims = vec2f(textureDimensions(depths));
   var hidden = 0.;
   for (var i=0; i<12; i++) {
     let r = 0.15+0.9*sqrt((f32(i)+0.5)/12.);
     let a = f32(i)*2.39996;
     let uv = c.xy+vec2f(cos(a),sin(a))*r/(2.*REEF_SHADOW_HALF);
-    let z = textureLoad(map,vec2i(clamp(uv,vec2f(0),vec2f(0.9999))*dims),0);
+    let z = textureLoad(depths,vec2i(clamp(uv,vec2f(0),vec2f(0.9999))*dims),0).r;
     let above = (c.z-z)*2.*REEF_SHADOW_DEPTH;
     hidden += smoothstep(0.05,0.5,above)*(1.-smoothstep(1.5,3.5,above))/(1.+r*1.5);
   }
