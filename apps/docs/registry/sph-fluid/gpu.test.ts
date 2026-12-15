@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest';
+import { frame, init } from 'vgpu/node';
+import { sphReference } from './reference';
+import { createSphFluid, sphPoly6, sphSpikyGradient, sphViscosityLaplacian } from './sph-fluid';
+
+it('normalizes the 3D kernels and cuts off at the support radius', () => {
+  expect(sphPoly6(0, 1)).toBeCloseTo(1.56668147, 7);
+  expect(sphSpikyGradient([0, 0, 0], 1)).toEqual([0, 0, 0]);
+  expect(sphSpikyGradient([0, 0.5, 0], 1)[1]).toBeCloseTo(-45 / (4 * Math.PI));
+  expect(sphViscosityLaplacian(0, 2)).toBeCloseTo(45 / (32 * Math.PI));
+  for (const r of [1, 1.1]) {
+    expect(sphPoly6(r, 1)).toBe(0);
+    expect(sphSpikyGradient([r, 0, 0], 1)).toEqual([0, 0, 0]);
+    expect(sphViscosityLaplacian(r, 1)).toBe(0);
+  }
+});
+
+// Mutation checks on Metal: first mismatching lane and absolute error (tolerance 0.00005).
+// Omit self contribution       density[0]  1.62412
+// Reverse pressure             density[0]  0.13578
+// Remove viscosity             density[0]  0.00111
+// Integrate with old velocity  density[0]  0.04830
+// Remove bounce sign           position[16] 0.02916
+it('matches all pairs across a grid corner, coincidence, cell changes and opposite wall impacts', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const p = [1.24, 1.24, 1.24, 0, 1.6, 1.5, 1.3, 0, 2.4, 1.3, 1.3, 0, 1.6, 1.5, 1.3, 0, 0.01, 4.99, 3, 0];
+    const v = [3, 1, 0, 0, 0, 1, 2, 0, 0, 0, -1, 0, 1, 0, 0, 0, -4, 3, 0, 0];
+    const options = {
+      positions: new Float32Array(p),
+      velocities: new Float32Array(v),
+      size: [5, 5, 5],
+      radius: 1.25,
+      mass: 2,
+      restDensity: 1,
+      stiffness: 32,
+      viscosity: 0.7,
+      restitution: 0.4,
+    } as const;
+    await expect(createSphFluid(gpu, { ...options, radius: 0 })).rejects.toThrow('radius');
+    const fluid = await createSphFluid(gpu, options);
+    options.positions.fill(0);
+    expect(() => fluid.set({ viscosity: -1 })).toThrow('viscosity');
+    const check = async (buffer: typeof fluid.positions, expected: number[]) => {
+      const actual = new Float32Array(await buffer.read());
+      expected.forEach((value, i) => expect(actual[i], `lane ${i}`).toBeCloseTo(value, 4));
+    };
+    const start = [...p];
+    let density: number[] = [];
+    frame(gpu, (f) => {
+      expect(() => fluid.encode(f, -1)).toThrow('dt');
+      for (const dt of [0.01, 0.006, 0.012]) {
+        const gravity = [2, -dt * 1000, 0] as const;
+        fluid.set({ gravity });
+        fluid.encode(f, dt);
+        density = sphReference(p, v, dt, gravity);
+      }
+    });
+    await check(fluid.densities, density);
+    await check(fluid.positions, p);
+    await check(fluid.velocities, v);
+    fluid.reset();
+    await check(fluid.densities, [0, 0, 0, 0, 0]);
+    await check(fluid.positions, start);
+    await check(fluid.velocities, Array.from(options.velocities));
+    fluid.dispose();
+    fluid.dispose();
+    expect(() => fluid.reset()).toThrow('disposed');
+  } finally {
+    gpu.dispose();
+  }
+});
+
+it('lets an underdense pair fall without tension and preserves the fourth lane', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const positions = new Float32Array([2, 3, 2, 7, 2.4, 3, 2, 9]);
+    const fluid = await createSphFluid(gpu, { positions, size: [5, 5, 5] });
+    frame(gpu, (f) => fluid.encode(f, 1 / 120));
+    const result = new Float32Array(await fluid.positions.read());
+    expect(result).toEqual(new Float32Array([2, 3 - 9.81 / 14400, 2, 7, 2.4, 3 - 9.81 / 14400, 2, 9]));
+    fluid.dispose();
+  } finally {
+    gpu.dispose();
+  }
+});

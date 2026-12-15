@@ -8,6 +8,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as bandedDiffuseRampMeta } from '../registry/banded-diffuse-ramp/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
+import { meta as bitonicSortMeta } from '../registry/bitonic-sort/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as blockCloudLayerMeta } from '../registry/block-cloud-layer/meta';
 import { meta as boidsMeta } from '../registry/boids/meta';
@@ -81,6 +82,7 @@ import { meta as shorelineMaskMeta } from '../registry/shoreline-mask/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
+import { meta as sphFluidMeta } from '../registry/sph-fluid/meta';
 import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
@@ -107,6 +109,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'banded-diffuse-ramp': bandedDiffuseRampMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
+  'bitonic-sort': bitonicSortMeta,
   'blelloch-scan': blellochScanMeta,
   'block-cloud-layer': blockCloudLayerMeta,
   'boids': boidsMeta,
@@ -166,6 +169,7 @@ export const registryPrimitiveMetas = {
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'spatial-hash-grid': spatialHashGridMeta,
+  'sph-fluid': sphFluidMeta,
   'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'stable-fluids': stableFluidsMeta,
