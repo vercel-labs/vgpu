@@ -92,6 +92,7 @@ export const registryExampleSlugs = [
   'eroded-island',
   'glowing-type',
   'golden-hour-valley',
+  'liquid-metal-foundry',
   'night-street',
   'path-traced-sculpture',
   'planet-from-orbit',

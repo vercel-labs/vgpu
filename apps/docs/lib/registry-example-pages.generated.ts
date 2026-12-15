@@ -13,6 +13,7 @@ export const registryExamplePageLoaders = {
   'eroded-island': () => import('../registry/eroded-island/page'),
   'glowing-type': () => import('../registry/glowing-type/page'),
   'golden-hour-valley': () => import('../registry/golden-hour-valley/page'),
+  'liquid-metal-foundry': () => import('../registry/liquid-metal-foundry/page'),
   'night-street': () => import('../registry/night-street/page'),
   'path-traced-sculpture': () => import('../registry/path-traced-sculpture/page'),
   'planet-from-orbit': () => import('../registry/planet-from-orbit/page'),
