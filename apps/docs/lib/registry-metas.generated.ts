@@ -15,6 +15,7 @@ import { meta as boidsMeta } from '../registry/boids/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as brunetonPrecomputedScatteringMeta } from '../registry/bruneton-precomputed-scattering/meta';
 import { meta as brushedGrainMeta } from '../registry/brushed-grain/meta';
+import { meta as cdlodTerrainMeta } from '../registry/cdlod-terrain/meta';
 import { meta as cellularNoiseMeta } from '../registry/cellular-noise/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as cityAtDuskMeta } from '../registry/city-at-dusk/meta';
@@ -82,6 +83,7 @@ import { meta as shorelineMaskMeta } from '../registry/shoreline-mask/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
+import { meta as sphFluidMeta } from '../registry/sph-fluid/meta';
 import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
@@ -114,6 +116,7 @@ export const registryPrimitiveMetas = {
   'bokeh-gather-dof': bokehGatherDofMeta,
   'bruneton-precomputed-scattering': brunetonPrecomputedScatteringMeta,
   'brushed-grain': brushedGrainMeta,
+  'cdlod-terrain': cdlodTerrainMeta,
   'cellular-noise': cellularNoiseMeta,
   'charlie-sheen': charlieSheenMeta,
   'curl-noise': curlNoiseMeta,
@@ -167,6 +170,7 @@ export const registryPrimitiveMetas = {
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'spatial-hash-grid': spatialHashGridMeta,
+  'sph-fluid': sphFluidMeta,
   'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'stable-fluids': stableFluidsMeta,
