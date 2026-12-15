@@ -56,6 +56,7 @@ import { meta as motionBlurReconstructionMeta } from '../registry/motion-blur-re
 import { meta as msdfTextMeta } from '../registry/msdf-text/meta';
 import { meta as multiscatterEnergyCompensationMeta } from '../registry/multiscatter-energy-compensation/meta';
 import { meta as nightStreetMeta } from '../registry/night-street/meta';
+import { meta as nishitaSingleScatterMeta } from '../registry/nishita-single-scatter/meta';
 import { meta as octahedralEncodingMeta } from '../registry/octahedral-encoding/meta';
 import { meta as oklabColorMeta } from '../registry/oklab-color/meta';
 import { meta as owenScrambledSobolMeta } from '../registry/owen-scrambled-sobol/meta';
@@ -149,6 +150,7 @@ export const registryPrimitiveMetas = {
   'motion-blur-reconstruction': motionBlurReconstructionMeta,
   'msdf-text': msdfTextMeta,
   'multiscatter-energy-compensation': multiscatterEnergyCompensationMeta,
+  'nishita-single-scatter': nishitaSingleScatterMeta,
   'octahedral-encoding': octahedralEncodingMeta,
   'oklab-color': oklabColorMeta,
   'owen-scrambled-sobol': owenScrambledSobolMeta,
