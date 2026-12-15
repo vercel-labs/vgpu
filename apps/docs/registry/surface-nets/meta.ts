@@ -5,6 +5,8 @@ export const meta = {
   title: 'Surface nets',
   kind: 'primitive',
   category: 'geometry',
+  // mesh.wgsl fetches positions, indices and the index count in vs_main.
+  thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 3 } },
   description:
     'Build an indexed mesh from a binary mask. Compare cell centres (left) with the same mesh after constrained smoothing (right).',
   uses: ['blelloch-scan'],
