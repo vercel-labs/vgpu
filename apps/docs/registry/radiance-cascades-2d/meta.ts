@@ -18,7 +18,5 @@ export const meta = {
   ]},
   licence: 'MIT', provenance: 'Independent derivation from the draft, using jump flooding for empty-space skipping.',
   screening: {verdict: 'clear', checked: '2026-12-12', patents: [{searched: 'Sannikov, radiance cascades', result: 'none found'}], copied: []},
-  // M5 Max, 2026-12-13: 1280×720 card scene at default spacing 4. Median union of native GPU
-  // timestamps from mask to resolve, 3 runs of 65 frames after 20 warmups each; p95 3.146 ms.
-  frameMs: 2.490 as number | null,
+  frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

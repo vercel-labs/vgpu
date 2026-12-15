@@ -1,6 +1,6 @@
-import { radianceCascades2dDirection, radianceCascades2dMarchStart, radianceCascades2dMarchStep } from "../radiance-cascades-2d.wgsl";
+import { radianceCascades2dCoverage, radianceCascades2dDirection, radianceCascades2dMarchStart, radianceCascades2dMarchStep } from "../radiance-cascades-2d.wgsl";
 
-struct Level { pitch: f32, start: f32, end: f32, angles: f32, rows: f32, scale: i32 }
+struct Level { pitch: f32, start: f32, end: f32, angles: f32, rows: f32, scale: i32, coverage: u32 }
 @group(0) @binding(0) var<uniform> level: Level;
 @group(0) @binding(1) var field: texture_2d<f32>;
 @group(0) @binding(2) var emission: texture_2d<f32>;
@@ -12,6 +12,7 @@ struct Level { pitch: f32, start: f32, end: f32, angles: f32, rows: f32, scale: 
   let index = floor(pos.y / level.rows);
   let origin = min(size-0.5, vec2f(pos.x,pos.y-index*level.rows)*level.pitch);
   let dir = radianceCascades2dDirection(index,level.angles);
+  var previous = vec2i(-1);
   var state = radianceCascades2dMarchStart(level.start);
   for (var i = 0; i < 64 && state.t < level.end; i++) {
     let p = origin + state.t*dir;
@@ -19,9 +20,11 @@ struct Level { pitch: f32, start: f32, end: f32, angles: f32, rows: f32, scale: 
     let cell = vec2i(p);
     let d = textureLoad(field,cell/level.scale,0).r;
     var hit = vec4f(0.0,0.0,0.0,1.0);
-    if (d == 0.0) {
-      let rgb = textureLoad(emission,cell,0).rgb;
-      if (any(rgb > vec3f(0.0))) { hit = vec4f(rgb,0.0); }
+    // A half-pixel march can visit one cell twice. Composite its coverage once.
+    if (d == 0.0 && any(cell != previous)) {
+      previous = cell;
+      let lamp = textureLoad(emission,cell,0);
+      hit = vec4f(lamp.rgb,1.0-radianceCascades2dCoverage(lamp,level.coverage));
       if (textureLoad(occlusion,cell,0).r >= 0.5) { hit = vec4f(0.0); }
     }
     // Leave room for the two cell half-diagonals. JFA itself is approximate.
