@@ -32,16 +32,19 @@ export function mountGarden(canvas: HTMLCanvasElement) {
     const camera = { ...gardenCamera };
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const controls = {
+      cycle: !motion.matches,
       orbit: !motion.matches,
       reset() {
         Object.assign(camera, gardenCamera);
         controls.orbit = !motion.matches;
+        controls.cycle = !motion.matches;
       },
     };
     motion.addEventListener(
       'change',
       () => {
         controls.orbit = !motion.matches;
+        controls.cycle = !motion.matches;
       },
       { signal }
     );
@@ -49,6 +52,10 @@ export function mountGarden(canvas: HTMLCanvasElement) {
     panel = gui;
     Object.assign(gui.domElement.style, { position: 'absolute', top: '12px', right: '12px' });
     gui.add(controls, 'orbit').name('Orbit').listen();
+    gui.add(controls, 'cycle').name('Cycle seasons').listen();
+    gui.add(camera, 'season', 0, 4, 0.01).name('Season').decimals(2).listen().onChange(() => {
+      controls.cycle = false;
+    });
     gui.add(camera, 'zoom', 0.7, 2.5, 0.01).name('Zoom').listen();
     gui.add(camera, 'exposure', 0.6, 2.6, 0.01).name('Exposure').listen();
     gui.add(controls, 'reset').name('Reset');
@@ -124,7 +131,9 @@ export function mountGarden(canvas: HTMLCanvasElement) {
     const timer = clock(device);
     frameLoop(device, (f) => {
       if (signal.aborted || document.hidden) return;
-      if (controls.orbit) camera.yaw += Math.min(0.05, timer.deltaTime) * 0.036;
+      const dt = Math.min(0.05, timer.deltaTime);
+      if (controls.orbit) camera.yaw += dt * 0.036;
+      if (controls.cycle) camera.season = (camera.season + dt / 8) % 4;
       garden.encode(f, output, camera);
     });
   }

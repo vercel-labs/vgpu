@@ -5,7 +5,7 @@ export const meta = {
   kind: 'example',
   category: 'raytracing',
   description:
-    'Orbit a moss garden on a porcelain tray. One signed field describes the stones, water, trees, gate and path, and supplies the shadows and contact shading.',
+    'Scrub through four seasons in a tray garden. A signed distance field grows the tree crowns, grass and lily pads and casts their shadows and reflections.',
   dependencies: ['vgpu'],
   uses: [
     'sdf-operators',
