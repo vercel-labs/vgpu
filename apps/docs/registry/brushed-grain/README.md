@@ -1,30 +1,35 @@
 # brushed-grain
 
-Sample straight brush marks along a direction or concentric marks around the local Z axis.
-The upper samples show the finish under moving light; the strips below show the signed variation in grey.
+Add straight or concentric brush marks to a material without a texture.
+The strips below the panel and dial show the grain without lighting.
 
 ## Use
+For brushed metal under one light, import `ggx-microfacet-brdf` alongside `brushed-grain`.
+Use local position `p`, unit normal `n` and unit directions `v` and `l` toward the eye and light, all in the same frame.
+
 ```wgsl
-import { brushedGrainLinear, brushedGrainCircular } from "./brushed-grain.wgsl";
-let frequency = vec3f(93,110,5);
-let sheet = brushedGrainLinear(p,vec2f(1,0),frequency,27u);
-let dial = brushedGrainCircular(p,frequency,27u);
-let normal = normalize(n + 0.004*dial.xyz);
-let roughness = clamp(0.3 + 0.04*dial.w,0.0,1.0);
+import { brushedGrainFrequency, brushedGrainLinear, brushedGrainCircular } from "./brushed-grain.wgsl";
+import { ggxAlphaFromRoughness, ggxSpecular } from "../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
+let frequency = brushedGrainFrequency(width);
+let grain = brushedGrainLinear(p, vec2f(1,0), frequency, 27u);
+// For a dial centred on local Z, use brushedGrainCircular(p, frequency, 27u) instead.
+let normal = normalize(n + 0.004 * grain.xyz);
+let roughness = clamp(0.3 + 0.04 * grain.w, 0.05, 1.0);
+let steel = vec3f(0.55,0.53,0.49);
+let specular = ggxSpecular(normal, v, l, ggxAlphaFromRoughness(roughness), steel);
+let radiance = specular * saturate(dot(normal, l)) * lightColor;
 ```
-Use `brushedGrainLinearCpu` or `brushedGrainCircularCpu` in TypeScript with tuples in the same order.
 
 ## Options
-- `p` and `n` are a position and a unit normal in the same local frame. Subtract the dial centre from `p` first.
-- `along` sets the direction in XY. Lengths at or below 1e-8 select horizontal strokes.
-- `frequency` sets nonnegative noise scales across the marks, in depth and along the breakup axis. Use a small third value for long marks.
-- `seed` is an unsigned 32-bit integer. All inputs are required.
+- Pass a positive panel width or dial diameter in the same units as `p`. A width of 2 gives `(96,96,3)`; double the width to halve the frequencies.
+- The default spans 192 noise units across and in depth, but only 6 along the marks so the scratches stay long. Supply your own nonnegative vector for finer control.
+- The linear direction lies in XY and defaults to horizontal at lengths up to 1e-8. The last argument is an unsigned seed.
+- Append `Cpu` to each function name for the TypeScript version, using tuples for vectors.
 
 ## Keep in mind
-- One 3D simplex gradient per call. No bindings, textures or screen derivatives.
-- XYZ gives a bump direction in noise units, not a unit normal. W lies in [-1, 1].
-- Circular breakup uses local Y to avoid an angle seam. The radial slope fades within 0.01 local units of the centre.
-- Reduce frequency or fade the effect when marks become smaller than a pixel.
+- XYZ is a bump direction, not a unit normal. W is signed variation in [-1, 1]. Use both with your own lighting if preferred.
+- Circular marks fade their radial slope within one grain interval of the axis. Centre the position before sampling.
+- For distant surfaces, fade the effect as the marks become smaller than a pixel.
 
 ## Check
 ```sh

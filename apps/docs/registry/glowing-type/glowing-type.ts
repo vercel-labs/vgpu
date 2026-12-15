@@ -7,6 +7,7 @@ import { outline } from './outline';
 import lettersShader from './passes/letters.wgsl';
 import lampsShader from './passes/lamps.wgsl';
 import discsShader from './passes/discs.wgsl';
+import scatterShader from './passes/scatter.wgsl';
 import fogShader from './passes/fog.wgsl';
 
 type Point = [number,number];
@@ -26,12 +27,16 @@ export function createSign(gpu:Gpu) {
   const emission = target(gpu,{size,format:'rgba16float'});
   const occlusion = target(gpu,{size,format:'rgba16float'});
   const flood = createJumpFlood(gpu,{size});
-  const rc = createRadianceCascades2d(gpu,{size,spacing:8});
+  const rc = createRadianceCascades2d(gpu,{size,spacing:4,emissionCoverage:true});
   const bloom = createPyramidBloom(gpu,{size:[4,4],levels:5});
   const linear = sampler(gpu,{minFilter:'linear',magFilter:'linear'});
   const text = effect(gpu,lettersShader,{label:'letters',set:{curves,bands}});
   const lamps = effect(gpu,lampsShader,{label:'lamps',set:{letters}});
   const walls = effect(gpu,discsShader,{label:'discs'});
+  const rows = target(gpu,{size,format:'rgba16float'});
+  const diffuse = target(gpu,{size,format:'rgba16float'});
+  const horizontal = effect(gpu,scatterShader,{label:'scatter-x',set:{linear,axis:[1,0]}});
+  const vertical = effect(gpu,scatterShader,{label:'scatter-y',set:{linear,axis:[0,1],light:rows}});
   const show = effect(gpu,fogShader,{label:'fog',set:{linear,emit:emission,discs:occlusion}});
   return {
     encode(frame:Frame, output:Target | Surface, time:number, view:SignView) {
@@ -53,16 +58,21 @@ export function createSign(gpu:Gpu) {
       walls.set({discs:{first:point(view.first),second:point(view.second),radius:0.078*Math.min(w,h)}});
       frame.pass(occlusion,walls);
       rc.encode(frame,emission,occlusion);
+      rows.resize([Math.ceil(w/4),h]);
+      diffuse.resize([Math.ceil(w/4),Math.ceil(h/4)]);
+      horizontal.set({light:rc.light});
+      frame.pass(rows,horizontal);
+      frame.pass(diffuse,vertical);
       bloom.resize(size);
       bloom.encodeBloom(frame,emission);
-      show.set({glow:bloom.texture,light:rc.light,field:flood.distance,air:{size,time,density:view.density,bloomScale:bloom.scale}});
+      show.set({glow:bloom.texture,light:diffuse,field:flood.distance,air:{size,time,density:view.density,bloomScale:bloom.scale}});
       frame.pass(output,show);
     },
     dispose() {
-      for (const pass of [show,walls,lamps,text]) pass.dispose();
+      for (const pass of [show,vertical,horizontal,walls,lamps,text]) pass.dispose();
       bloom.dispose(); rc.dispose(); flood.dispose();
       for (const buffer of [curves,bands]) (buffer as {destroy?:()=>void}).destroy?.();
-      for (const image of [letters,emission,occlusion]) image.color.destroy();
+      for (const image of [letters,emission,occlusion,rows,diffuse]) image.color.destroy();
     },
   };
 }

@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'Sample parallel or concentric brush marks for surface normals and roughness, without textures or a lighting model.',
+    'Create brushed metal with straight or concentric marks. Use object width to set the grain scale and feed one sample into normal and roughness.',
   dependencies: [],
   uses: ['simplex-noise'],
   files: {
@@ -19,8 +19,9 @@ export const meta = {
   derivation: {
     extractedFrom: 'apps/docs/registry/liquid-metal-foundry',
     equations: [
+      'Default: frequency = (192,192,6) / width, in local units.',
       'Straight: t = unit(along), b = (-t.y,t.x), q = (dot(p.xy,b), p.z, dot(p.xy,t)).',
-      'Circular: r = length(p.xy), b = p.xy / max(0.01,r), q = (r,p.z,p.y).',
+      'Circular: r = length(p.xy), b = p.xy * frequency.x / max(1,r * frequency.x), q = (r,p.z,p.y).',
       'g = simplexNoise3Gradient(q * frequency, seed); result = (b * g.x, g.y, g.w).',
     ],
     note: 'Original coordinate mapping. Slopes are in noise units, not the full spatial derivative. Breakup varies the marks without an extra along-stroke bump.',

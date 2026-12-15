@@ -3,6 +3,12 @@ import { simplexNoise3GradientCpu } from '../simplex-noise/simplex-noise';
 type Point = readonly [number, number, number];
 type Direction = readonly [number, number];
 
+/** A starting frequency for a panel width or dial diameter in local units. */
+export function brushedGrainFrequencyCpu(width: number): Point {
+  if (!Number.isFinite(width) || width <= 0) throw new RangeError('Grain width must be finite and positive');
+  return [192 / width, 192 / width, 6 / width];
+}
+
 function sample(
   q: Point,
   across: Direction,
@@ -31,6 +37,6 @@ export function brushedGrainLinearCpu([x, y, z]: Point, along: Direction, freque
 /** Concentric strokes about local Z, with the radial slope fading at the axis. */
 export function brushedGrainCircularCpu([x, y, z]: Point, frequency: Point, seed: number) {
   const radius = Math.hypot(x, y);
-  const denom = Math.max(0.01, radius);
-  return sample([radius, z, y], [x / denom, y / denom], frequency, seed);
+  const gain = frequency[0] / Math.max(1, radius * frequency[0]);
+  return sample([radius, z, y], [x * gain, y * gain], frequency, seed);
 }

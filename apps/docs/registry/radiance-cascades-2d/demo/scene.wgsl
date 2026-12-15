@@ -7,7 +7,8 @@ struct Scene { wall: u32, time: f32, aspect: f32 }
     return vec4f(select(0.0,1.0,cut));
   }
   let dir = vec2f(cos(scene.time*0.38),sin(scene.time*0.38));
-  let a = length(p+0.17*dir) < 0.047;
-  let b = length(p-0.17*dir) < 0.047;
-  return vec4f(select(vec3f(0.0),vec3f(11.0,1.3,0.18),a) + select(vec3f(0.0),vec3f(0.08,4.0,12.0),b),1.0);
+  let pixel = fwidth(p.y);
+  let a = clamp((0.047-length(p+0.17*dir))/pixel+0.5,0.0,1.0);
+  let b = clamp((0.047-length(p-0.17*dir))/pixel+0.5,0.0,1.0);
+  return vec4f(vec3f(11.0,1.3,0.18)*a + vec3f(0.08,4.0,12.0)*b,a+b);
 }

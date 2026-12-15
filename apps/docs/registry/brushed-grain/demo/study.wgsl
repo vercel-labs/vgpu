@@ -1,4 +1,4 @@
-import { brushedGrainLinear, brushedGrainCircular } from "../brushed-grain.wgsl";
+import { brushedGrainFrequency, brushedGrainLinear, brushedGrainCircular } from "../brushed-grain.wgsl";
 
 struct View { size: vec2f, time: f32 }
 @group(0) @binding(0) var<uniform> view: View;
@@ -15,8 +15,8 @@ struct View { size: vec2f, time: f32 }
   let p = uv-select(-offset,offset,circular)+vec2f(0,0.18);
   let strip = abs(p.y-1.19)<0.105 && abs(p.x)<1.0;
   let q = vec3f(p.x,select(p.y,p.y-1.52,strip),0);
-  let across = p/max(length(p),0.01);
-  let frequency = vec3f(min(96.0,0.42/pixel),1,3);
+  let frequency = brushedGrainFrequency(max(2.0,192.0*pixel/0.42));
+  let across = p/max(length(p),1.0/frequency.x);
   var grain = brushedGrainLinear(q,vec2f(1,0),frequency,27u);
   if (circular) { grain = brushedGrainCircular(q,frequency,27u); }
   if (strip) { return vec4f(vec3f(0.48+0.49*grain.w),1); }
