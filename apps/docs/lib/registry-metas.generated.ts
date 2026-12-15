@@ -93,6 +93,7 @@ import { meta as stillLifeMeta } from '../registry/still-life/meta';
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
 import { meta as stylisedHighlightShapesMeta } from '../registry/stylised-highlight-shapes/meta';
 import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
+import { meta as surfaceNetsMeta } from '../registry/surface-nets/meta';
 import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reprojection-aa/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
@@ -179,6 +180,7 @@ export const registryPrimitiveMetas = {
   'stepped-gradient': steppedGradientMeta,
   'stylised-highlight-shapes': stylisedHighlightShapesMeta,
   'subpixel-morphological-aa': subpixelMorphologicalAaMeta,
+  'surface-nets': surfaceNetsMeta,
   'temporal-reprojection-aa': temporalReprojectionAaMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
