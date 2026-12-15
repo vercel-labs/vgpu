@@ -45,7 +45,9 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   // Eight cells per metre in the 16 m patch centred on the channel.
   const sand=await createStableFluids(gpu,{size:128,cycles:1,confinement:1.2});
   // The surfaces, multisampled; alpha carries the distance from the eye for the water pass.
-  const surfaces=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float',msaa:true,label:'reef-surfaces'});
+  // Dawn's compatibility mode cannot multisample rgba16float; those devices render without MSAA.
+  const msaa=!gpu.device.isCompatibilityMode;
+  const surfaces=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float',msaa,label:'reef-surfaces'});
   // Radiance after the water: what the bloom and the tone curve read.
   const scene=target(gpu,{size:[...size],format:'rgba16float',label:'reef-scene'});
   // The sun's view of every caster, for shadows on the reef and the shafts in the water.
