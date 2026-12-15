@@ -4,7 +4,7 @@ import { SphereTracingOptions, sphereTracingStart, sphereTracingStep } from "../
 
 struct View {
   size: vec2f, phase: f32, core: f32, open: f32, braid: f32, melt: f32,
-  heat: f32, turn: f32, roll: f32, drops: array<vec4f,8>,
+  heat: f32, turn: f32, roll: f32, yaw: f32, pitch: f32, drops: array<vec4f,8>,
 }
 @group(0) @binding(0) var<uniform> view: View;
 
@@ -107,7 +107,11 @@ fn photograph(uv: vec2f, basis: mat3x3f) -> vec3f {
   let yaw = spin(view.turn);
   let axis = vec3f(yaw[0].x,0,yaw[0].y);
   let up = vec3f(0,1,0);
-  let basis = mat3x3f(axis*tilt[0].x+up*tilt[0].y,axis*tilt[1].x+up*tilt[1].y,cross(axis,up));
+  let model = mat3x3f(axis*tilt[0].x+up*tilt[0].y,axis*tilt[1].x+up*tilt[1].y,cross(axis,up));
+  // Orbit in screen space, independent of the casting's animated rotation.
+  let right = vec3f(cos(view.yaw),0,-sin(view.yaw));
+  let back = cross(right,up)*cos(view.pitch)+up*sin(view.pitch);
+  let basis = model*mat3x3f(right,cross(back,right),back);
   let zoom = 0.65*view.core*(1.0-view.open);
   let pitch = (4.24-zoom)/min(view.size.x,view.size.y);
   let uv = (frag.xy-view.size*0.5)*vec2f(pitch,-pitch);

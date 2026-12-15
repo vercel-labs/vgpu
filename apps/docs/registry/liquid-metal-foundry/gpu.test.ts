@@ -22,15 +22,22 @@ it('opens the sphere, separates the strands and loops across resizes', async (co
     sample.dispose();
 
     const foundry = createFoundry(gpu);
-    const render = async (time: number, width = 240, height = 144) => {
+    const render = async (
+      time: number,
+      width = 240,
+      height = 144,
+      camera?: { yaw: number; pitch: number }
+    ) => {
       output.resize([width, height]);
-      frame(gpu, (f) => foundry.encode(f, output, foundryPose(time)));
+      frame(gpu, (f) => foundry.encode(f, output, foundryPose(time), camera));
       const pixels = await read();
       expect(pixels.every(Number.isFinite)).toBe(true);
       expect(pixels.some((v, i) => i % 4 !== 3 && v > 0.85)).toBe(true);
       return Buffer.from(pixels.slice().buffer);
     };
     const first = await render(0);
+    expect(first.equals(await render(0, 240, 144, { yaw: 0.7, pitch: 0 }))).toBe(false);
+    expect(first.equals(await render(0, 240, 144, { yaw: 0, pitch: 0.4 }))).toBe(false);
     expect(first.equals(await render(6))).toBe(false);
     await render(4);
     await render(10, 96, 180);

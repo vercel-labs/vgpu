@@ -11,7 +11,8 @@ The gallery command `npx vgpu examples pull liquid-metal-foundry --out ./liquid-
 | Control or gesture | What it changes |
 | --- | --- |
 | Play or Space | Play or pause the 16-second loop. Reduced motion starts on the finished sculpture. |
-| Time, horizontal drag or Left and Right | Pause and scrub through the casting. |
+| Drag or arrow keys | Orbit the camera without changing playback. |
+| Time | Pause and scrub through the casting. |
 
 ## How it works
 - `foundry.ts` sends eight drops along staggered spirals toward a shared centre.

@@ -62,7 +62,12 @@ export function createFoundry(gpu: Gpu) {
   const linear = sampler(gpu, { minFilter: 'linear', magFilter: 'linear' });
   const show = effect(gpu, display, { label: 'foundry-display', set: { linear } });
   return {
-    encode(frame: Frame, output: Target | Surface, pose: ReturnType<typeof foundryPose>) {
+    encode(
+      frame: Frame,
+      output: Target | Surface,
+      pose: ReturnType<typeof foundryPose>,
+      camera = { yaw: 0, pitch: 0 }
+    ) {
       const [width, height] = output.size;
       const fit = Math.min(1, 2048 / Math.max(width, height));
       const size: [number, number] = [
@@ -71,7 +76,7 @@ export function createFoundry(gpu: Gpu) {
       ];
       hdr.resize(size);
       bloom.resize(size);
-      scene.set({ view: { size, ...pose } });
+      scene.set({ view: { size, ...pose, ...camera } });
       frame.pass(hdr, scene);
       bloom.encodeBloom(frame, hdr);
       show.set({ image: hdr, glow: bloom.texture, settings: { scale: bloom.scale, size: [width, height] } });
