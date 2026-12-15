@@ -8,6 +8,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as bandedDiffuseRampMeta } from '../registry/banded-diffuse-ramp/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
+import { meta as bitonicSortMeta } from '../registry/bitonic-sort/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as blockCloudLayerMeta } from '../registry/block-cloud-layer/meta';
 import { meta as boidsMeta } from '../registry/boids/meta';
@@ -43,6 +44,7 @@ import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noi
 import { meta as interiorMappingMeta } from '../registry/interior-mapping/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as jumpFloodMeta } from '../registry/jump-flood/meta';
+import { meta as liquidMetalFoundryMeta } from '../registry/liquid-metal-foundry/meta';
 import { meta as loopBlinnCurvesMeta } from '../registry/loop-blinn-curves/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
 import { meta as lumaEdgeAaMeta } from '../registry/luma-edge-aa/meta';
@@ -105,6 +107,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'banded-diffuse-ramp': bandedDiffuseRampMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
+  'bitonic-sort': bitonicSortMeta,
   'blelloch-scan': blellochScanMeta,
   'block-cloud-layer': blockCloudLayerMeta,
   'boids': boidsMeta,
@@ -181,4 +184,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, glowingTypeMeta, goldenHourValleyMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, glowingTypeMeta, goldenHourValleyMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
