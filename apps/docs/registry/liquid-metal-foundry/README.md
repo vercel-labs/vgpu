@@ -23,7 +23,7 @@ The gallery command `npx vgpu examples pull liquid-metal-foundry --out ./liquid-
 - `passes/display.wgsl` maps the result to display colours.
 
 ## Uses
-`sdf-operators`, `sphere-tracing`, `pyramid-bloom`, `filmic-tone-curves`, `oklab-color`, `split-sum-ibl`, `sh-irradiance`, `simplex-noise`.
+`sdf-operators`, `sphere-tracing`, `pyramid-bloom`, `filmic-tone-curves`, `oklab-color`, `split-sum-ibl`, `sh-irradiance`, `simplex-noise`, `brushed-grain`.
 
 ## Keep in mind
 - The shapes follow a timeline, not a fluid simulation.

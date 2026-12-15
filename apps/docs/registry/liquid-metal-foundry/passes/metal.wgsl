@@ -1,3 +1,4 @@
+import { brushedGrainCircular } from "../../brushed-grain/brushed-grain.wgsl";
 import { foundryCasting } from "../foundry.wgsl";
 import { sdfOperatorsNormalTetra, sdfOperatorsSmoothUnion, sdfOperatorsSphere } from "../../sdf-operators/sdf-operators.wgsl";
 import { SphereTracingOptions, sphereTracingStart, sphereTracingStep } from "../../sphere-tracing/sphere-tracing.wgsl";
@@ -100,10 +101,8 @@ fn photograph(uv: vec2f, basis: mat3x3f, world: mat3x3f) -> vec3f {
   let scale = simplexNoise3Gradient(p*26.0,13u);
   let ripple = simplexNoise3Gradient(p*3.2+vec3f(view.phase,0,0),7u);
   // Drawn striations wrap around the casting, with broken parallel scratches.
-  let grain = simplexNoise3Gradient(vec3f(length(p.xy)*93.0,p.z*110.0,p.y*5.0),27u);
-  let radial = vec3f(p.xy/max(0.01,length(p.xy)),0);
-  let brush = radial*grain.x+vec3f(0,0,grain.y);
-  let bump = mix(0.005*ripple.xyz,0.004*brush,solid)+scale.xyz*(0.011*oxide+0.0018*solid);
+  let grain = brushedGrainCircular(p,vec3f(93,110,5),27u);
+  let bump = mix(0.005*ripple.xyz,0.004*grain.xyz,solid)+scale.xyz*(0.011*oxide+0.0018*solid);
   let n = normalize(geometric+bump);
   let roughness = clamp(0.054+solid*(0.24+0.036*grain.w)+oxide*0.47+heat*0.14,0.04,0.62);
   let r = reflect(ray,n);

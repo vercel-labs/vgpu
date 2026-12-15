@@ -17,6 +17,7 @@ export const meta = {
     'split-sum-ibl',
     'sh-irradiance',
     'simplex-noise',
+    'brushed-grain',
   ],
   files: {
     wgsl: 'foundry.wgsl',
