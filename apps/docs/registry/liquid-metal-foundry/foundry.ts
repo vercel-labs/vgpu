@@ -1,5 +1,7 @@
 import { effect, sampler, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
+import { createSplitSumIbl } from '../split-sum-ibl/split-sum-ibl';
+import studio from './passes/studio.wgsl';
 import metal from './passes/metal.wgsl';
 import display from './passes/display.wgsl';
 
@@ -54,11 +56,23 @@ export function foundryPose(seconds: number) {
   };
 }
 
-export function createFoundry(gpu: Gpu) {
+export async function createFoundry(gpu: Gpu) {
+  const ibl = await createSplitSumIbl(gpu, { size: 512, levels: 7, samples: 128 });
+  const environment = target(gpu, { size: [512, 256], format: 'rgba16float' });
+  const lights = effect(gpu, studio, { label: 'foundry-studio' });
+  let ready = false;
   const size = [4, 4] as const;
   const hdr = target(gpu, { size, format: 'rgba16float' });
   const bloom = createPyramidBloom(gpu, { size });
-  const scene = effect(gpu, metal, { label: 'foundry-metal' });
+  const scene = effect(gpu, metal, {
+    label: 'foundry-metal',
+    set: {
+      prefiltered: ibl.prefiltered,
+      dfg: ibl.dfg,
+      envSampler: ibl.sampler,
+      dfgSampler: ibl.dfgSampler,
+    },
+  });
   const linear = sampler(gpu, { minFilter: 'linear', magFilter: 'linear' });
   const show = effect(gpu, display, { label: 'foundry-display', set: { linear } });
   return {
@@ -76,7 +90,12 @@ export function createFoundry(gpu: Gpu) {
       ];
       hdr.resize(size);
       bloom.resize(size);
-      scene.set({ view: { size, ...pose, ...camera } });
+      if (!ready) {
+        frame.pass(environment, lights);
+        ibl.encode(frame, environment);
+        ready = true;
+      }
+      scene.set({ view: { size, ...pose, ...camera, levels: ibl.levels } });
       frame.pass(hdr, scene);
       bloom.encodeBloom(frame, hdr);
       show.set({ image: hdr, glow: bloom.texture, settings: { scale: bloom.scale, size: [width, height] } });
@@ -85,6 +104,9 @@ export function createFoundry(gpu: Gpu) {
     dispose() {
       show.dispose();
       scene.dispose();
+      lights.dispose();
+      ibl.dispose();
+      environment.color.destroy();
       bloom.dispose();
       hdr.color.destroy();
     },

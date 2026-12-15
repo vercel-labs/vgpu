@@ -21,15 +21,18 @@ it('opens the sphere, separates the strands and loops across resizes', async (co
     expect(gap).toBeGreaterThan(0);
     sample.dispose();
 
-    const foundry = createFoundry(gpu);
+    const foundry = await createFoundry(gpu);
     const render = async (
       time: number,
       width = 240,
       height = 144,
-      camera?: { yaw: number; pitch: number }
+      camera?: { yaw: number; pitch: number },
+      heat?: number
     ) => {
       output.resize([width, height]);
-      frame(gpu, (f) => foundry.encode(f, output, foundryPose(time), camera));
+      const pose = foundryPose(time);
+      if (heat !== undefined) pose.heat = heat;
+      frame(gpu, (f) => foundry.encode(f, output, pose, camera));
       const pixels = await read();
       expect(pixels.every(Number.isFinite)).toBe(true);
       expect(pixels.some((v, i) => i % 4 !== 3 && v > 0.85)).toBe(true);
@@ -40,7 +43,16 @@ it('opens the sphere, separates the strands and loops across resizes', async (co
     expect(first.equals(await render(0, 240, 144, { yaw: 0, pitch: 0.4 }))).toBe(false);
     expect(first.equals(await render(6))).toBe(false);
     await render(4);
-    await render(10, 96, 180);
+    // Hold shape and camera constant so only the thermal treatment can change.
+    const cooled = await render(10, 96, 180);
+    const hot = await render(10, 96, 180, undefined, 1);
+    const warmth = (image: Buffer) => {
+      const pixels = new Float32Array(image.buffer, image.byteOffset, image.length / 4);
+      let sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) sum += pixels[i]! - pixels[i + 2]!;
+      return sum / (pixels.length / 4);
+    };
+    expect(warmth(hot) - warmth(cooled)).toBeGreaterThan(0.05);
     await render(13);
     expect(first.equals(await render(16))).toBe(true);
     foundry.dispose();

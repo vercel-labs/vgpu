@@ -15,14 +15,15 @@ The gallery command `npx vgpu examples pull liquid-metal-foundry --out ./liquid-
 | Time | Pause and scrub through the casting. |
 
 ## How it works
+- `passes/studio.wgsl` draws the workshop lights once. `foundry.ts` filters them for different surface roughnesses.
 - `foundry.ts` sends eight drops along staggered spirals toward a shared centre.
 - `foundry.wgsl` opens the sphere into a ring and winds its cross-section into a single knot.
-- `passes/metal.wgsl` blends the drops into the casting and traces the surface and one reflection.
+- `passes/metal.wgsl` traces one reflection and adds liquid ripples, glowing scale and brushed steel grain.
 - `foundry.ts` spreads the heat glow with a bloom pyramid.
 - `passes/display.wgsl` maps the result to display colours.
 
 ## Uses
-`sdf-operators`, `sphere-tracing`, `pyramid-bloom`, `filmic-tone-curves`, `oklab-color`.
+`sdf-operators`, `sphere-tracing`, `pyramid-bloom`, `filmic-tone-curves`, `oklab-color`, `split-sum-ibl`, `sh-irradiance`, `simplex-noise`.
 
 ## Keep in mind
 - The shapes follow a timeline, not a fluid simulation.

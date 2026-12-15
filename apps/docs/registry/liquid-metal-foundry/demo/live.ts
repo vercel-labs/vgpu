@@ -27,7 +27,8 @@ export function mountFoundry(canvas: HTMLCanvasElement) {
       }
     });
     const output = surface(device, canvas, { dpr: 1 });
-    const foundry = createFoundry(device);
+    const foundry = await createFoundry(device);
+    if (signal.aborted) return;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const controls = { play: !motion.matches, time: motion.matches ? 10 : 0 };
     const pause = () => {

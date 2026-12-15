@@ -11,8 +11,8 @@ struct Settings { size: vec2f, scale: f32 }
   let uv = frag.xy / settings.size;
   let metal = textureSample(image,linear,uv).rgb;
   let haze = textureSample(glow,linear,uv).rgb * settings.scale;
-  let hdr = metal + 0.124*haze;
-  // Compress each channel separately in the hot bore to preserve the amber core.
+  let hdr = metal + 0.075*haze;
+  // Compress each channel separately in the molten metal to preserve the amber core.
   let warm = smoothstep(0.24,1.1,hdr.r-hdr.b);
   let mapped = mix(filmicToneCurvesPbrNeutral(hdr),hdr/(hdr+vec3f(0.58,0.84,1.25)),warm);
   return vec4f(oklabSrgbFromLinear(mapped),1);
