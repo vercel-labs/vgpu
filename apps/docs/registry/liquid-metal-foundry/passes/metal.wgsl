@@ -1,8 +1,11 @@
-import { foundryMetal } from "../foundry.wgsl";
-import { sdfOperatorsNormalTetra } from "../../sdf-operators/sdf-operators.wgsl";
+import { foundryCasting } from "../foundry.wgsl";
+import { sdfOperatorsNormalTetra, sdfOperatorsSmoothUnion, sdfOperatorsSphere } from "../../sdf-operators/sdf-operators.wgsl";
 import { SphereTracingOptions, sphereTracingStart, sphereTracingStep } from "../../sphere-tracing/sphere-tracing.wgsl";
 
-struct View { size: vec2f, phase: f32, spacing: f32, punch: f32, turn: f32 }
+struct View {
+  size: vec2f, phase: f32, core: f32, open: f32, braid: f32, melt: f32,
+  heat: f32, turn: f32, roll: f32, drops: array<vec4f,8>,
+}
 @group(0) @binding(0) var<uniform> view: View;
 
 fn spin(a: f32) -> mat2x2f {
@@ -11,26 +14,20 @@ fn spin(a: f32) -> mat2x2f {
   return mat2x2f(c,s,-s,c);
 }
 
-// Bend the two sides in opposite directions so the strip lights cross the neck.
-fn bent(p: vec3f) -> vec3f {
-  let angle = 0.38*p.x+0.19*sin(view.phase*2.0);
-  let twist = spin(angle)*p.yz;
-  let flow = 0.017*sin(5.0*p.y+3.0*p.x+2.0*view.phase)*cos(4.0*p.z+view.phase);
-  return vec3f(p.x+flow,twist.x,twist.y+flow);
-}
-
 fn field(p: vec3f) -> f32 {
-  let q = bent(p);
-  let metal = foundryMetal(q,view.spacing,view.punch);
-  let u = abs(p.x)-view.spacing;
-  let floatY = 0.08*sin(view.phase*3.0);
-  let a = length(vec3f(u-0.84,p.y-0.76-floatY,p.z-0.15))-select(0.123,0.075,p.x<0.0);
-  let b = length(vec3f(u-1.04,p.y+0.35+floatY,p.z+0.24))-select(0.041,0.071,p.x<0.0);
-  let c = length(p-vec3f(-0.42,1.0+floatY,0.47))-0.051;
-  let d = length(p-vec3f(0.56,-1.1+floatY,0.12))-0.092;
-  let e = length(p-vec3f(0.87,-1.19+floatY,-0.14))-0.027;
-  let f = length(p-vec3f(-view.spacing-0.65,0.88-floatY,0.32))-0.035;
-  return min(min(0.68*metal,min(e,f)),min(min(a,b),min(c,d)));
+  var d = 12.0;
+  if (view.core>0.0 && view.melt<1.0) {
+    let swell = 0.038*(1.0-view.braid)*sin(5.0*p.y+view.phase*6.0)*cos(4.0*p.x+3.0*p.z);
+    d = foundryCasting(p,view.open,view.braid,view.melt)+1.01*(1.0-view.core)+swell;
+  }
+  if (view.drops[0].w>0.0) {
+    for (var i=0; i<8; i++) {
+      let bead = view.drops[i];
+      let drop = sdfOperatorsSphere(p-bead.xyz,bead.w);
+      d = sdfOperatorsSmoothUnion(d,drop,min(0.12+0.19*view.core*(1.0-view.melt),bead.w*1.4));
+    }
+  }
+  return d*0.82;
 }
 
 fn normal(p: vec3f) -> vec3f {
@@ -69,18 +66,15 @@ fn studio(d: vec3f) -> vec3f {
 }
 
 fn furnace(p: vec3f) -> vec3f {
-  let q = bent(p);
-  let radius = length(vec2f(abs(q.x)-view.spacing,q.y));
-  let front = max(0.0,1.5-3.0*view.punch);
-  let r = length(vec2f(radius,min(0.0,q.z-front)));
-  let hot = smoothstep(0.04,0.32,view.punch)*exp(-23.0*max(0.0,r-0.29));
+  let seam = abs(length(p.xy)-view.open+0.22*sin(3.0*p.y+view.phase*5.0));
+  let hot = view.heat*(0.06+exp(-10.0*seam));
   return vec3f(5.5,0.49,0.016)*hot + vec3f(3.7,1.85,0.24)*hot*hot*hot;
 }
 
 fn photograph(uv: vec2f, basis: mat3x3f) -> vec3f {
   let eye = basis*vec3f(0,0,7);
   let ray = basis*normalize(vec3f(uv,-7));
-  let t = trace(eye,ray,SphereTracingOptions(4.4,10.0,0.00036,0.0,1.1,90u));
+  let t = trace(eye,ray,SphereTracingOptions(4.4,10.0,0.00036,0.0,1.15,128u));
   if (t<0.0) {
     let backlight = uv-vec2f(-0.64,0.43);
     let haze = exp(-0.64*dot(backlight,backlight));
@@ -94,7 +88,7 @@ fn photograph(uv: vec2f, basis: mat3x3f) -> vec3f {
   let world = transpose(basis);
   var light = studio(world*r);
   let origin = p+0.004*n;
-  let second = trace(origin,r,SphereTracingOptions(0.006,4.6,0.001,0.0,1.0,36u));
+  let second = trace(origin,r,SphereTracingOptions(0.006,4.6,0.001,0.0,1.0,50u));
   if (second>0.0) {
     let q = origin+second*r;
     let bounce = 0.42*studio(world*reflect(r,normal(q)))+furnace(q);
@@ -102,22 +96,20 @@ fn photograph(uv: vec2f, basis: mat3x3f) -> vec3f {
   }
   let fresnel = pow(1.0-saturate(dot(n,-ray)),5.0);
   let chrome = mix(vec3f(0.78,0.83,0.89),vec3f(1),fresnel);
-  // Soften the sharpest reflected strips across the hot, rougher inside walls.
+  // Soften the sharpest reflected strips while the liquid is hot.
   let emission = furnace(p);
   light *= 1.0-0.76*smoothstep(0.4,2.5,emission.r);
   return chrome*light+emission+vec3f(0.16,0.26,0.42)*fresnel;
 }
 
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
-  // Roll the composition toward the long axis of a portrait canvas.
-  let portrait = smoothstep(1.0,1.55,view.size.y/view.size.x);
-  let tilt = spin(-0.39-0.84*portrait-0.1*sin(view.phase));
+  let tilt = spin(-view.roll);
   let yaw = spin(view.turn);
   let axis = vec3f(yaw[0].x,0,yaw[0].y);
   let up = vec3f(0,1,0);
   let basis = mat3x3f(axis*tilt[0].x+up*tilt[0].y,axis*tilt[1].x+up*tilt[1].y,cross(axis,up));
-  let span = mix(vec2f(5.1,3.25),vec2f(3.6,5.15),portrait);
-  let pitch = max(span.x/view.size.x,span.y/view.size.y);
+  let zoom = 0.65*view.core*(1.0-view.open);
+  let pitch = (4.24-zoom)/min(view.size.x,view.size.y);
   let uv = (frag.xy-view.size*0.5)*vec2f(pitch,-pitch);
   var sum = vec3f(0);
   let offsets = array<vec2f,4>(vec2f(-3,1),vec2f(1,3),vec2f(3,-1),vec2f(-1,-3));

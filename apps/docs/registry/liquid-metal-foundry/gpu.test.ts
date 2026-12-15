@@ -3,7 +3,7 @@ import { effect, frame, init, target } from 'vgpu/node';
 import { createFoundry, foundryPose } from './foundry';
 import probe from './probe.wgsl';
 
-it('pierces the drops, separates the neck and loops across resizes', async (context) => {
+it('opens the sphere, separates the strands and loops across resizes', async (context) => {
   const gpu = await init().catch((error) => {
     if (process.env.VGPU_DOCKER_TEST) throw error;
     context.skip(String(error));
@@ -14,11 +14,11 @@ it('pierces the drops, separates the neck and loops across resizes', async (cont
     const sample = effect(gpu, probe);
     sample.draw({ target: output });
     const read = () => output.color.readFloats({ mipLevel: 0, region: 'all' });
-    const [solid, hole, joined, split] = await read();
-    expect(solid).toBeCloseTo(-0.82, 4);
-    expect(hole).toBeCloseTo(0.62 - 0.31, 4);
-    expect(joined).toBeLessThan(0);
-    expect(split).toBeGreaterThan(0);
+    const [solid, hole, strand, gap] = await read();
+    expect(solid).toBeCloseTo(-1.01, 4);
+    expect(hole).toBeCloseTo(1 - 0.48, 4);
+    expect(strand).toBeLessThan(0);
+    expect(gap).toBeGreaterThan(0);
     sample.dispose();
 
     const foundry = createFoundry(gpu);
@@ -32,7 +32,9 @@ it('pierces the drops, separates the neck and loops across resizes', async (cont
     };
     const first = await render(0);
     expect(first.equals(await render(6))).toBe(false);
-    await render(9, 96, 180);
+    await render(4);
+    await render(10, 96, 180);
+    await render(13);
     expect(first.equals(await render(16))).toBe(true);
     foundry.dispose();
   } finally {

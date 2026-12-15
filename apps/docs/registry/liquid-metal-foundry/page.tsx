@@ -13,7 +13,7 @@ export function Example() {
       <canvas
         ref={ref}
         tabIndex={0}
-        aria-label="Liquid metal. Drag sideways to fuse or separate, up to punch. Arrow keys adjust the shape."
+        aria-label="Liquid metal. Drag or use left and right arrows to scrub. Space plays or pauses."
         className="block h-full w-full touch-none focus-visible:outline-2 focus-visible:-outline-offset-2"
       />
     </div>

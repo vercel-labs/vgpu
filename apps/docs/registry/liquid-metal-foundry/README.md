@@ -1,6 +1,6 @@
 # Liquid metal foundry
 
-Two chrome drops fuse, open into glowing rings and pull apart.
+Eight drops of metal merge, twist into a knot and cool before melting again.
 The renderer traces one signed distance field for both the metal and its reflections.
 
 ## Run
@@ -10,18 +10,14 @@ The gallery command `npx vgpu examples pull liquid-metal-foundry --out ./liquid-
 ## Controls
 | Control or gesture | What it changes |
 | --- | --- |
-| Play | Run the 16-second loop; off initially with reduced motion. |
-| Time | Pause and scrub the loop in seconds. |
-| Separation | Pull the drops apart or fuse them. Drag either side horizontally or use Left and Right. |
-| Punch | Pierce both drops. Drag up to open or down to close, or use Up and Down. |
-| Turn | Rotate the sculpture around its vertical axis. |
-| Reset | Return to the joined rings and restore the motion preference. |
+| Play or Space | Play or pause the 16-second loop. Reduced motion starts on the finished sculpture. |
+| Time, horizontal drag or Left and Right | Pause and scrub through the casting. |
 
 ## How it works
-- `foundry.ts` turns the playhead into distance, punch depth and rotation.
-- `foundry.wgsl` cuts each sphere, rounds its lip into a ring and blends the halves.
-- `passes/metal.wgsl` traces the bent surface and one reflection under studio lights.
-- `foundry.ts` spreads bright reflections and hot edges into a glow with a bloom pyramid.
+- `foundry.ts` sends eight drops along staggered spirals toward a shared centre.
+- `foundry.wgsl` opens the sphere into a ring and winds its cross-section into a single knot.
+- `passes/metal.wgsl` blends the drops into the casting and traces the surface and one reflection.
+- `foundry.ts` spreads the heat glow with a bloom pyramid.
 - `passes/display.wgsl` maps the result to display colours.
 
 ## Uses

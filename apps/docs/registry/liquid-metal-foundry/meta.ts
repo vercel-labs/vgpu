@@ -6,7 +6,7 @@ export const meta = {
   kind: 'example',
   category: 'raytracing',
   description:
-    'Fuse two chrome drops, punch glowing holes through them and pull the rings apart. One signed distance field traces the surface and its reflections.',
+    'Eight liquid metal drops spiral together and fuse. The glowing mass twists into a polished trefoil knot, then melts back into droplets.',
   dependencies: ['vgpu'],
   uses: ['sdf-operators', 'sphere-tracing', 'pyramid-bloom', 'filmic-tone-curves', 'oklab-color'],
   files: {
