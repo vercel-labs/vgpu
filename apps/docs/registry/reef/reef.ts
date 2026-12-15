@@ -1,5 +1,8 @@
 import tracking from "./passes/track.wgsl";
-import {compute,draw, storage, target, type Frame, type Gpu, type StorageBuffer} from 'vgpu';
+import {compute,draw,effect,sampler,storage,target,type Frame,type Gpu,type StorageBuffer,type Surface,type Target} from 'vgpu';
+import {createPyramidBloom} from '../pyramid-bloom/pyramid-bloom';
+import lighting from './passes/light.wgsl';
+import grading from './passes/grade.wgsl';
 import {createStableFluids} from '../stable-fluids/stable-fluids';
 import {createBoids} from '../boids/boids';
 import {fish, shark, reefGarden, sequence} from './geometry';
@@ -41,7 +44,16 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   const school=await createBoids(gpu,{...reefSeed(),radius:1.15,size:[31.05,13.8,31.05],maxSpeed:1.8});
   // Eight cells per metre in the 16 m patch centred on the channel.
   const sand=await createStableFluids(gpu,{size:128,cycles:1,confinement:1.2});
-  const scene=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float'});
+  // The surfaces, multisampled; alpha carries the distance from the eye for the water pass.
+  const surfaces=target(gpu,{size:[...size],format:'rgba16float',depth:'depth32float',msaa:true,label:'reef-surfaces'});
+  // Radiance after the water: what the bloom and the tone curve read.
+  const scene=target(gpu,{size:[...size],format:'rgba16float',label:'reef-scene'});
+  // The sun's view of every caster, for shadows on the reef and the shafts in the water.
+  const shadows=target(gpu,{size:[2048,2048],format:'r8unorm',depth:'depth32float',label:'reef-shadows'});
+  const shadowMap=shadows;
+  const shadowCompare=sampler(gpu,{compare:'less-equal',minFilter:'linear',magFilter:'linear',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge'});
+  const linear=sampler(gpu,{minFilter:'linear',magFilter:'linear',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge'});
+  const bloom=createPyramidBloom(gpu,{size,levels:6,intensity:0.07,fireflySuppression:true});
   const buffers:StorageBuffer[]=[];
   function upload(data:Float32Array<ArrayBuffer>) {
     const buffer=storage(gpu,data.byteLength,'read-write');
@@ -51,11 +63,21 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   const follow = compute(gpu,tracking,{set:{small:view,large:predatorView}});
   await follow.compile();
   const rocks=reefGarden();
+  const lit={shadowMap,shadowCompare};
+  const casterDepth={compare:'less' as const};
+  const shadowEntry={vertex:'vs_shadow',fragment:'fs_shadow'};
+  const rockMesh=upload(rocks), fishMesh=upload(fish), sharkMesh=upload(shark);
   const sea=draw(gpu,{shader:water,vertices:3,depth:false});
-  const coral=draw(gpu,{shader:garden,vertices:rocks.length/8,set:{mesh:upload(rocks)},depth:{compare:'less'}});
-  const plankton=draw(gpu,{shader:dust,vertices:3,instances:2100,depth:{compare:'less'}});
-  const shoal=draw(gpu,{shader:fauna,vertices:fish.length/8,instances:count,set:{mesh:upload(fish)},depth:{compare:'less'}});
-  const hunter=draw(gpu,{shader:fauna,vertices:shark.length/8,set:{mesh:upload(shark)},depth:{compare:'less'}});
+  const coral=draw(gpu,{shader:garden,vertices:rocks.length/8,set:{mesh:rockMesh,...lit},depth:{compare:'less'}});
+  const shoal=draw(gpu,{shader:fauna,vertices:fish.length/8,instances:count,set:{mesh:fishMesh,...lit},depth:{compare:'less'}});
+  const hunter=draw(gpu,{shader:fauna,vertices:shark.length/8,set:{mesh:sharkMesh,...lit},depth:{compare:'less'}});
+  const coralCaster=draw(gpu,{shader:garden,entry:shadowEntry,vertices:rocks.length/8,set:{mesh:rockMesh},depth:casterDepth,writeMask:[]});
+  const shoalCaster=draw(gpu,{shader:fauna,entry:shadowEntry,vertices:fish.length/8,instances:count,set:{mesh:fishMesh},depth:casterDepth,writeMask:[]});
+  const hunterCaster=draw(gpu,{shader:fauna,entry:shadowEntry,vertices:shark.length/8,set:{mesh:sharkMesh},depth:casterDepth,writeMask:[]});
+  const waterLight=effect(gpu,lighting,{label:'reef-water-light',set:{surfaces,...lit}});
+  const plankton=draw(gpu,{shader:dust,vertices:6,instances:2400,depth:false,blend:'additive'});
+  const finish=effect(gpu,grading,{label:'reef-grade',set:{linear}});
+  const exposure=1.0;
   return {scene,
     encode(frame:Frame,time:number,dt:number,camera=reefCamera) {
       const {yaw,distance,pitch,light}=camera;
@@ -78,20 +100,37 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
       const cameraState={eye,time,predator,size:[...scene.size],light,large:0,focus:[15,5.35,14],pad:0};
       follow.set({points:school.positions,camera:cameraState});
       frame.computePass({label:'reef-camera'},pass=>pass.dispatch(follow,1));
-      sea.set({view, sediment:sand.state});coral.set({view});plankton.set({view});
+      sea.set({view,sediment:sand.state,...lit});coral.set({view});coralCaster.set({view});
       const agents={positions:school.positions,velocities:school.velocities};
       shoal.set({...agents,view});hunter.set({...agents,view:predatorView});
-      frame.pass({target:scene,clearDepth:1},pass=>{
-        pass.draw(sea);pass.draw(coral);pass.draw(shoal);pass.draw(hunter);pass.draw(plankton);
+      shoalCaster.set({...agents,view});hunterCaster.set({...agents,view:predatorView});
+      frame.pass({target:shadows,clearDepth:1},pass=>{
+        pass.draw(coralCaster);pass.draw(shoalCaster);pass.draw(hunterCaster);
       });
+      frame.pass({target:surfaces,clearDepth:1},pass=>{
+        pass.draw(sea);pass.draw(coral);pass.draw(shoal);pass.draw(hunter);
+      });
+      waterLight.set({view});
+      plankton.set({view,surfaces});
+      frame.pass({target:scene},pass=>{pass.draw(waterLight);pass.draw(plankton);});
+    },
+    /** Bloom, exposure and the tone curve, from `scene` into a display target or the canvas. */
+    present(frame:Frame,output:Target|Surface) {
+      bloom.encodeBloom(frame,scene);
+      finish.set({hdr:scene,glow:bloom.texture,grade:{bloomScale:bloom.scale,bloom:0.07,exposure,encode:output.format.endsWith('-srgb')?0:1}});
+      frame.pass(output,finish);
+    },
+    resize(next:readonly [number,number]) {
+      surfaces.resize(next);scene.resize(next);bloom.resize(next);
     },
     dispose() {
-      for(const item of [sea,coral,shoal,hunter,plankton]) item.dispose();
+      for(const item of [sea,coral,shoal,hunter,plankton,coralCaster,shoalCaster,hunterCaster]) item.dispose();
+      waterLight.dispose();finish.dispose();bloom.dispose();
       follow.dispose();
       sand.dispose();
       school.dispose();
       for (const b of buffers) (b as {destroy?:()=>void}).destroy?.();
-      (scene as {destroy?:()=>void}).destroy?.();
+      for (const t of [scene,surfaces,shadows]) (t as {destroy?:()=>void}).destroy?.();
     },
   };
 }
