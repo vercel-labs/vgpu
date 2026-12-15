@@ -1,8 +1,12 @@
 import { cdlodMorph } from "../cdlod.wgsl";
 struct View { eye: vec3f, aspect: f32 }
-struct Tile { origin: vec2f, side: f32, level: f32, band: vec2f, padding: vec2f }
+struct Tile {
+  @location(0) origin: vec2f,
+  @location(1) side: f32,
+  @location(2) level: f32,
+  @location(3) band: vec2f,
+}
 @group(0) @binding(0) var<uniform> view: View;
-@group(0) @binding(1) var<storage, read> patches: array<Tile>;
 struct Vertex {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -17,8 +21,7 @@ fn height(p: vec2f) -> f32 {
 }
 
 @vertex
-fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) instance: u32) -> Vertex {
-  let tile = patches[instance];
+fn vs_main(@builtin(vertex_index) i: u32, tile: Tile) -> Vertex {
   let corners = array(vec2u(0,0),vec2u(0,1),vec2u(1,0),vec2u(1,0),vec2u(0,1),vec2u(1,1));
   let grid = vec2u(i/6u%4u,i/24u) + corners[i%6u];
   let stepSize = tile.side * 0.25;

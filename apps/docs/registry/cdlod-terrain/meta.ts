@@ -74,5 +74,5 @@ export const meta = {
       },
     ],
   },
-  frameMs: 0.616, // Apple M5 Max, Metal, 2026-12-15; 1280×720 demo, median encode through settled.
+  frameMs: 0.394, // Apple M5 Max, Metal, 2026-12-15; 1280×720 demo, median encode through settled.
 } as const satisfies PrimitiveItemMeta;
