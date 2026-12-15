@@ -82,6 +82,7 @@ import { meta as shorelineMaskMeta } from '../registry/shoreline-mask/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
+import { meta as sphFluidMeta } from '../registry/sph-fluid/meta';
 import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
 import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
@@ -167,6 +168,7 @@ export const registryPrimitiveMetas = {
   'simplex-noise': simplexNoiseMeta,
   'sky-view-lut': skyViewLutMeta,
   'spatial-hash-grid': spatialHashGridMeta,
+  'sph-fluid': sphFluidMeta,
   'sphere-tracing': sphereTracingMeta,
   'split-sum-ibl': splitSumIblMeta,
   'stable-fluids': stableFluidsMeta,
