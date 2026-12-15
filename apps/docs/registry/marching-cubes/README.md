@@ -27,6 +27,7 @@ frame(gpu, f => mesh.encode(f, field));
 ## Keep in mind
 
 - Call `encode` once per frame and read only the first `indirect[0]` vertices, in grid units with w = 1 and winding toward lower values.
+- To read `mesh.vertices` in a vertex shader, request `maxStorageBuffersInVertexStage: 1` at device creation.
 - Budget 192 bytes of vertices and 12 bytes of scratch per cell plus the table and scan; the vertex buffer must fit one storage binding.
 - Use finite samples with representable differences; exact ties can collapse triangles and ambiguous faces can leave cracks.
 - Call `mesh.dispose()` when finished or before recreating for another size; the input stays yours.

@@ -8,6 +8,7 @@ export const meta = {
   description: 'Extract a triangle mesh from a sampled 3D field. createMarchingCubes compacts the vertices and writes indirect draw arguments without a CPU readback.',
   dependencies: ['vgpu'],
   uses: ['blelloch-scan'],
+  thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 1 } },
   files: {
     wgsl: 'marching-cubes.wgsl',
     passes: ['passes/classify.wgsl', 'passes/emit.wgsl'],
