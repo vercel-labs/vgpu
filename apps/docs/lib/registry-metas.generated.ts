@@ -8,6 +8,7 @@ import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspect
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
 import { meta as bandedDiffuseRampMeta } from '../registry/banded-diffuse-ramp/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
+import { meta as bitonicSortMeta } from '../registry/bitonic-sort/meta';
 import { meta as blellochScanMeta } from '../registry/blelloch-scan/meta';
 import { meta as blockCloudLayerMeta } from '../registry/block-cloud-layer/meta';
 import { meta as boidsMeta } from '../registry/boids/meta';
@@ -106,6 +107,7 @@ export const registryPrimitiveMetas = {
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
   'banded-diffuse-ramp': bandedDiffuseRampMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
+  'bitonic-sort': bitonicSortMeta,
   'blelloch-scan': blellochScanMeta,
   'block-cloud-layer': blockCloudLayerMeta,
   'boids': boidsMeta,
