@@ -3,6 +3,7 @@ import { effect, frame, init, target } from 'vgpu/node';
 import { prepareShader } from '@vgpu/wgsl/prepare';
 import { createRadianceCascades2d, radianceCascades2dLevels } from './radiance-cascades-2d';
 import traceShader from './passes/trace.wgsl';
+import { createPicture } from './demo/picture';
 import { trace } from './reference';
 
 it('doubles probe pitch, ray count and contiguous interval length', () => {
@@ -64,7 +65,7 @@ it('measures point/wall and area/slit error against an exhaustive grid tracer', 
         const rays = target(gpu,{size:[40,24*8],format:'rgba16float'});
         const empty = target(gpu,{size});
         const probe = effect(gpu,traceShader,{set:{emission,occlusion,field:empty,
-          level:{pitch:1,start:0,end:4,angles:8,rows:24,scale:1}}});
+          level:{pitch:1,start:0,end:4,angles:8,rows:24,scale:1,coverage:0}}});
         frame(gpu,f => f.pass(rays,probe));
         const data = await rays.color.readFloats({mipLevel:0,region:'all'});
         expect(data[(11*40+4)*4]).toBe(1);
@@ -94,5 +95,57 @@ it('measures point/wall and area/slit error against an exhaustive grid tracer', 
     }
     rc.dispose();
     expect(() => rc.light).toThrow(/disposed/);
+  } finally { gpu.dispose(); }
+});
+
+it('keeps the light between the moving lamps stable', async context => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return context.skip(String(error));
+  });
+  try {
+    const picture = await createPicture(gpu);
+    const output = target(gpu,{size:[384,256],format:'rgba16float'});
+    let previous: Float32Array | undefined;
+    let peak = 0;
+    for (let i=0;i<24;i++) {
+      frame(gpu,f => picture.encode(f,output,i/60));
+      const pixels = await output.color.readFloats({mipLevel:0,region:'all'});
+      // Empty space inside the ring, clear of both moving silhouettes.
+      if (previous) for (let y=80;y<176;y++) for (let x=168;x<216;x++) {
+        const k = (y*384+x)*4;
+        peak = Math.max(peak,Math.abs(pixels[k]!-previous[k]!));
+      }
+      previous = pixels;
+    }
+    expect(peak).toBeLessThan(0.04);
+    picture.dispose();
+  } finally { gpu.dispose(); }
+}, 60000);
+
+it('composites a fractional edge once even when two steps visit it', async context => {
+  const gpu = await init().catch(error => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return context.skip(String(error));
+  });
+  try {
+    const size = [2,1] as const;
+    const emission = target(gpu,{size,format:'rgba16float'});
+    const empty = target(gpu,{size});
+    const rays = target(gpu,{size:[2,8],format:'rgba16float'});
+    const draw = effect(gpu,prepareShader(`
+      @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
+        return select(vec4f(0.25,0,0,0.25),vec4f(0,0,1,1),p.x >= 1.0);
+      }`));
+    const probe = effect(gpu,traceShader,{set:{emission,occlusion:empty,field:empty}});
+    for (const coverage of [0,1]) {
+      probe.set({level:{pitch:1,start:0,end:2,angles:8,rows:1,scale:1,coverage}});
+      frame(gpu,f => { f.pass(emission,draw); f.pass(rays,probe); });
+      const data = await rays.color.readFloats({mipLevel:0,region:'all'});
+      // The first ray samples red twice before it reaches opaque blue.
+      expect(Array.from(data.slice(0,4))).toEqual([0.25,0,coverage ? 0.75 : 0,0]);
+    }
+    probe.dispose();
+    draw.dispose();
   } finally { gpu.dispose(); }
 });

@@ -27,7 +27,7 @@ export function createSign(gpu:Gpu) {
   const emission = target(gpu,{size,format:'rgba16float'});
   const occlusion = target(gpu,{size,format:'rgba16float'});
   const flood = createJumpFlood(gpu,{size});
-  const rc = createRadianceCascades2d(gpu,{size,spacing:4});
+  const rc = createRadianceCascades2d(gpu,{size,spacing:4,emissionCoverage:true});
   const bloom = createPyramidBloom(gpu,{size:[4,4],levels:5});
   const linear = sampler(gpu,{minFilter:'linear',magFilter:'linear'});
   const text = effect(gpu,lettersShader,{label:'letters',set:{curves,bands}});

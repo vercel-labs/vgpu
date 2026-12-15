@@ -1,6 +1,6 @@
-import { radianceCascades2dGrid } from "../radiance-cascades-2d.wgsl";
+import { radianceCascades2dCoverage, radianceCascades2dGrid } from "../radiance-cascades-2d.wgsl";
 
-struct Base { pitch: f32, scale: i32 }
+struct Base { pitch: f32, scale: i32, coverage: u32 }
 @group(0) @binding(0) var<uniform> base: Base;
 @group(0) @binding(1) var meanLight: texture_2d<f32>;
 @group(0) @binding(2) var linearClamp: sampler;
@@ -23,8 +23,9 @@ fn visible(pixel: vec2f, probe: vec2f) -> bool {
 @fragment fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let p = vec2i(pos.xy);
   if (textureLoad(occlusion,p,0).r >= 0.5) { return vec4f(0.0,0.0,0.0,1.0); }
-  let source = textureLoad(emission,p,0).rgb;
-  if (any(source > vec3f(0.0))) { return vec4f(source,1.0); }
+  let source = textureLoad(emission,p,0);
+  let coverage = radianceCascades2dCoverage(source,base.coverage);
+  if (coverage == 1.0) { return vec4f(source.rgb,1.0); }
   let size = vec2f(textureDimensions(meanLight));
   let extent = vec2f(textureDimensions(emission));
   let grid = radianceCascades2dGrid(pos.xy,extent,base.pitch);
@@ -44,5 +45,5 @@ fn visible(pixel: vec2f, probe: vec2f) -> bool {
       if (sample.a > 0.0 && visible(pos.xy,probe)) { weighted += sample*w.x*w.y; }
     }
   }
-  return vec4f(weighted.rgb / max(weighted.a, 0.0001), 1.0);
+  return vec4f(source.rgb + (1.0-coverage)*weighted.rgb / max(weighted.a, 0.0001), 1.0);
 }

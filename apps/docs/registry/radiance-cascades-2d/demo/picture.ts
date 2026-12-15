@@ -8,7 +8,7 @@ export async function createPicture(gpu: Gpu) {
   const occlusion = target(gpu,{size:[1,1]});
   const draw = effect(gpu,scene);
   const view = effect(gpu,show);
-  const rc = createRadianceCascades2d(gpu,{size:[1,1], spacing:8});
+  const rc = createRadianceCascades2d(gpu,{size:[1,1], spacing:4, emissionCoverage:true});
   return {
     encode(frame: Frame, output: Surface | Target, time: number) {
       const [w,h] = output.size;

@@ -39,8 +39,25 @@ it('keeps fog stable during a pan and moves shadows with the blocker', async con
     const moved = await draw();
     // Below both silhouettes: changes here come from transported light.
     expect(moved.some((v,i) => i>=126*256*4 && Math.abs(v-a[i]!)>0.01)).toBe(true);
+    // Replay the diagonal pan from the browser capture at its native size.
+    // Track the patch just above the z across the same probe boundaries.
+    output.resize([960,600]);
+    view.first = initialView().first;
+    let last: number | undefined;
+    let jump = 0;
+    for (let i=16;i<=30;i++) {
+      const t = Math.sin(i*Math.PI/150);
+      view.pan = [95*t/960,20*t/600];
+      const image = await draw();
+      const x = 583+Math.round(95*t), y = 216+Math.round(20*t);
+      let mean = 0;
+      for (let v=y;v<y+8;v++) for (let u=x;u<x+8;u++) mean += image[(v*960+u)*4]!/64;
+      if (last !== undefined) jump = Math.max(jump, Math.abs(mean-last));
+      last = mean;
+    }
+    expect(jump).toBeLessThan(0.04);
     output.resize([101,193]);
     expect((await draw()).every(Number.isFinite)).toBe(true);
     sign.dispose();
   } finally { gpu.dispose(); }
-});
+}, 60000);

@@ -10,6 +10,8 @@ type Size = readonly [number, number];
 export interface RadianceCascades2dOptions {
   size: Size;
   spacing?: number;
+  /** Emission RGB is premultiplied by fractional coverage in alpha. */
+  emissionCoverage?: boolean;
 }
 export interface RadianceCascades2d {
   readonly light: Target;
@@ -32,7 +34,8 @@ export function radianceCascades2dLevels(size: Size, spacing = 4) {
   return levels;
 }
 
-export function createRadianceCascades2d(gpu: Gpu, {size, spacing = 4}: RadianceCascades2dOptions): RadianceCascades2d {
+export function createRadianceCascades2d(gpu: Gpu, {size, spacing = 4, emissionCoverage = false}: RadianceCascades2dOptions): RadianceCascades2d {
+  const coverage = Number(emissionCoverage);
   function build(dimensions: Size) {
     const levels = radianceCascades2dLevels(dimensions, spacing);
     // Max-pool occupancy, not radiance: a one-pixel lamp must survive reduction.
@@ -68,7 +71,7 @@ export function createRadianceCascades2d(gpu: Gpu, {size, spacing = 4}: Radiance
       const layers = levels.reverse().map((level,i) => {
         const rows = Math.ceil(dimensions[1]/level.pitch);
         const raw = image([Math.ceil(dimensions[0]/level.pitch),rows*level.angles]);
-        const trace = keep(effect(gpu,traceShader,{set: {field: flood.distance, level: {...level,rows,scale}}}));
+        const trace = keep(effect(gpu,traceShader,{set: {field: flood.distance, level: {...level,rows,scale,coverage}}}));
         const result = i === 0 ? raw : image(raw.size);
         return {raw, trace, rows, result, level};
       });
@@ -84,9 +87,9 @@ export function createRadianceCascades2d(gpu: Gpu, {size, spacing = 4}: Radiance
       });
       const base = chain[chain.length-1]!;
       const meanLight = image([base.result.size[0],base.rows]);
-      const average = keep(effect(gpu,averageShader,{set:{rays:base.result,base:{pitch:spacing}}}));
+      const average = keep(effect(gpu,averageShader,{set:{rays:base.result,base:{pitch:spacing,coverage}}}));
       const resolve = keep(effect(gpu,resolveShader,{set: {
-        linearClamp, meanLight, field: flood.distance, base: {pitch: spacing, scale},
+        linearClamp, meanLight, field: flood.distance, base: {pitch: spacing, scale, coverage},
       }}));
       function check(input: Target, field: string) {
         if (input === light || input.size[0] !== light.size[0] || input.size[1] !== light.size[1] ||
