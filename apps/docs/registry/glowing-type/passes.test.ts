@@ -17,10 +17,12 @@ it('encodes both distance fields, intervals, glow and a single presentation pass
       sign.encode(f,output,0,initialView());
     });
     // Letters, 9 flood passes, lamps and discs, pooled mask, 8 flood
-    // passes, 4 traces + 3 merges, mean, resolve, 7 bloom passes, fog.
-    expect(passes).toHaveLength(38);
+    // passes, 5 traces + 4 merges, mean, resolve, 2 scatter passes, 7 bloom passes, fog.
+    expect(passes).toHaveLength(42);
     expect(passes[12]!.size).toEqual([32,18]);
-    expect(passes[29]!.size).toEqual([64,36]);
+    expect(passes[31]!.size).toEqual([64,36]);
+    expect(passes[32]!.size).toEqual([16,36]);
+    expect(passes[33]!.size).toEqual([16,9]);
     expect(passes.filter(p => p===output)).toHaveLength(1);
     expect(passes.at(-1)).toBe(output);
     sign.dispose();

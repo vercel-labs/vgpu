@@ -1,3 +1,9 @@
+// Empty RGB stays transparent even on targets that clear alpha to one.
+export fn radianceCascades2dCoverage(lamp: vec4f, useAlpha: u32) -> f32 {
+  if (!any(lamp.rgb > vec3f(0.0))) { return 0.0; }
+  return select(1.0, clamp(lamp.a,0.0,1.0), useAlpha != 0u);
+}
+
 export fn radianceCascades2dMerge(near: vec4f, far: vec4f) -> vec4f {
   return vec4f(near.rgb + near.a * far.rgb, near.a * far.a);
 }
