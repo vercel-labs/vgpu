@@ -6,7 +6,7 @@ on the technique, licences of anything an implementation would copy, and names i
 primitive is implemented here.
 
 The registry holds at most 150 primitives (the maintainer raised the cap from 100 on 2026-12-13).
-On 2026-12-16, `canary` has 88 primitives, leaving room for 62 (see [Built so far](#built-so-far)).
+On 2026-12-16, `canary` has 89 primitives, leaving room for 61 (see [Built so far](#built-so-far)).
 A primitive follows a paper where one exists. Where an example needs
 something no candidate here gives, it builds an original primitive, with no paper: designed for
 many projects, and shipping everything a paper-based primitive ships (see
@@ -61,19 +61,19 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The sty
 ### Built so far
 
 Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples. On
-2026-12-16 five additions in [stylised rendering](#stylised-rendering) brought `canary` from 83 to 88.
+2026-12-16 six additions in [stylised rendering](#stylised-rendering) brought `canary` from 83 to 89.
 
 | Group | Before this round | Added | On `canary` |
 | --- | --- | --- | --- |
 | Primitives that predate this roadmap | 7 | 0 | 7 |
-| Cleared candidates | 66 | 5 | 71 |
+| Cleared candidates | 66 | 6 | 72 |
 | Binary `surface-nets` (narrower than the original proposal) | 1 | 0 | 1 |
 | Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
 | [Original primitives](#original-primitives) | 7 | 0 | 7 |
 | Later primitives from a paper (`interior-mapping`) | 1 | 0 | 1 |
-| **Built** | **83** | **5** | **88 of 150** |
+| **Built** | **83** | **6** | **89 of 150** |
 
-Six cleared candidates remain unbuilt: five in vegetation and `strand-anisotropic-highlights`.
+Five cleared candidates remain unbuilt, all in [vegetation](#vegetation).
 The original scalar-field proposal for `surface-nets` is now `unsure`; the binary implementation
 counts once. The [summary](#summary) preserves the initial verdicts.
 
@@ -282,12 +282,14 @@ Cloth and the position-based solvers are not cleared ([table](#not-to-be-propose
 
 Screened on 2026-12-13 for a stylised character renderer (cel shading, outlines, painterly
 filters). The rows describe behaviour; none reproduces the look of a particular work.
-Nine of ten are built. The [first four](#stylised-rendering-what-to-build-first) predate this round.
-The five additions below use the cited methods with these implementation choices:
+All ten are built. The [first four](#stylised-rendering-what-to-build-first) predate this round.
+The six additions below use the cited methods with these implementation choices:
 
 - `warm-cool-tone-shading` follows §4.4 (warm toward the light), reversing the weights printed in Eq. 2.
 - `suggestive-contours` uses the 2003 zero-crossing test with [Rusinkiewicz’s curvature fit](https://gfx.cs.princeton.edu/pubs/Rusinkiewicz_2004_ECA/curvpaper.pdf)
   and the [2004 derivative split](https://gfx.cs.princeton.edu/pubs/DeCarlo_2004_IRO/npar04sug.pdf), not temporal stroke tracking.
+- `strand-anisotropic-highlights` uses Kajiya–Kay diffuse and Scheuermann’s shifted tangents.
+  The half-vector approximation preserves the specular peak, not the original cone falloff.
 - `anisotropic-kuwahara` implements §§3–4 in five passes, splitting the smoothing into two.
 - `flow-xdog-lines` follows §§2.4–2.6 of the 2012 paper, using RGB and unit-range luminance
   instead of the Lab and L* scale in Appendix A.
@@ -302,7 +304,7 @@ The five additions below use the cited methods with these implementation choices
 | `depth-normal-edge-lines` | Lines on silhouettes, creases and borders, found in screen space from jumps in depth and normals, with width and thresholds per line type; needs no change to the mesh. | Nienhaus, Döllner, [Blueprint Rendering and "Sketchy Drawings"](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-15-blueprint-rendering-and-sketchy), GPU Gems 2, 2005 (the authors' own description, read); original publications: Saito, Takahashi, Comprehensible Rendering of 3-D Shapes, SIGGRAPH 1990, and Decaudin, Cartoon-Looking Rendering of 3D-Scenes, INRIA report 2919, 1996, and Nienhaus, Döllner, Edge-Enhancement, WSCG 2003 (none of the three opened) | WGSL `edgeLinesDepth(depths, threshold)`, `edgeLinesNormal(normals, threshold)`, `edgeLinesCombine`; passes: one full-screen pass over the depth and normal targets; TS `createDepthNormalEdgeLines(gpu, { width })` | `octahedral-encoding` (optional, for the normal target) | M | clear |
 | `suggestive-contours` | **[Built](./suggestive-contours/meta.ts).** Lines where a surface almost turns away from the eye (folds, the side of a nose), drawn from the mesh, beside the true contours. | DeCarlo, Finkelstein, Rusinkiewicz, Santella, [Suggestive Contours for Conveying Shape](https://gfx.cs.princeton.edu/pubs/DeCarlo_2003_SCF/DeCarlo2003.pdf), SIGGRAPH 2003, and the [project page](https://gfx.cs.princeton.edu/proj/sugcon/) | TS `meshCurvature(positions, indices)` (principal directions and curvatures, and the derivative of curvature, on the CPU); WGSL `suggestiveContourValue(normal, view, curvature) -> f32` per vertex, `suggestiveContourTest` (the derivative test) | none | M | clear |
 | `stylised-highlight-shapes` | Specular highlights as flat shapes an artist moves, turns, stretches, splits and squares on the surface, animated by their parameters. | Anjyo, Hiramitsu, [Stylized Highlights for Cartoon Rendering and Animation](http://ivizlab.sfu.ca/arya/Papers/IEEE/C%20G%20&%20A/2003/July/Stylized%20Highlights%20for%20Cartoon%20Rendering.pdf), IEEE CG&A 23(4), 2003 | WGSL `highlightHalfVector(h, tangentFrame, params) -> vec3f` (translation, rotation, directional scale, split, square), `highlightMask(nDotH, size, softness) -> f32`, struct `HighlightShapeParams` | none | S | clear |
-| `strand-anisotropic-highlights` | **Not built on `canary`.** Highlights along strands (hair, fur, brushed or grooved surfaces): two lobes shifted toward the tip and the root by moving the tangent along the normal, with a shift texture to break them up. | Kajiya, Kay, [Rendering Fur with Three Dimensional Textures](https://www.cs.drexel.edu/~deb39/Classes/Papers/p271-kajiya.pdf), SIGGRAPH 1989; Scheuermann, [Practical Real-Time Hair Rendering and Shading](https://history.siggraph.org/wp-content/uploads/2022/12/2004-Talks-Scheuermann_Practical-Real-Time-Hair-Rendering-and-Shading.pdf), SIGGRAPH 2004 sketch | WGSL `strandShiftTangent(tangent, normal, shift)`, `strandSpecular(tangent, halfVector, exponent) -> f32`, `strandDiffuse(tangent, toLight)` | none | S | clear |
+| `strand-anisotropic-highlights` | **[Built](./strand-anisotropic-highlights/meta.ts).** Highlights along strands (hair, fur, brushed or grooved surfaces): two lobes shifted toward the tip and the root by moving the tangent along the normal, with a shift texture to break them up. | Kajiya, Kay, [Rendering Fur with Three Dimensional Textures](https://www.cs.drexel.edu/~deb39/Classes/Papers/p271-kajiya.pdf), SIGGRAPH 1989; Scheuermann, [Practical Real-Time Hair Rendering and Shading](https://history.siggraph.org/wp-content/uploads/2022/12/2004-Talks-Scheuermann_Practical-Real-Time-Hair-Rendering-and-Shading.pdf), SIGGRAPH 2004 sketch | WGSL `strandShiftTangent(tangent, normal, shift)`, `strandSpecular(tangent, halfVector, exponent) -> f32`, `strandDiffuse(tangent, toLight)` | none | S | clear |
 | `anisotropic-kuwahara` | **[Built](./anisotropic-kuwahara/meta.ts).** A painterly filter over a rendered image or a photograph: flat patches of colour that follow its edges and directions, keeping edges sharp. | Kyprianidis, Kang, Döllner, [Image and Video Abstraction by Anisotropic Kuwahara Filtering](https://www.kyprianidis.com/p/pg2009/), Pacific Graphics 2009 | passes: structure tensor, smoothing, orientation and anisotropy, filter; WGSL `structureTensor`, `structureTensorOrientation`, `kuwaharaSectorWeight`; TS `createAnisotropicKuwahara(gpu, { radius, sectors })` | none | M | clear |
 | `flow-xdog-lines` | **[Built](./flow-xdog-lines/meta.ts).** Ink lines and two-tone drawings from an image: a difference of Gaussians across the edges, smoothed along the edge flow, with a soft threshold. | Winnemöller, Kyprianidis, Olsen, [XDoG: An eXtended difference-of-Gaussians compendium including advanced image stylization](https://users.cs.northwestern.edu/~sco590/winnemoeller-cag2012.pdf), Computers & Graphics 36(6), 2012; original flow-based form: Kang, Lee, Chui, Coherent Line Drawing, NPAR 2007 (the author host's certificate did not match, not opened) | passes: gradient DoG, flow smoothing, threshold; WGSL `xdogSharpen(g1, g2, p)`, `xdogThreshold(value, epsilon, phi)`; TS `createFlowXdogLines(gpu, { sigma, k, p })` | `anisotropic-kuwahara` (its structure tensor and orientation) | M | clear |
 | `tonal-art-map-hatching` | **[Built](./tonal-art-map-hatching/meta.ts).** Pencil or ink hatching whose density follows the light, stable as the object moves and at every distance, from a set of nested stroke textures. | Praun, Hoppe, Webb, Finkelstein, [Real-Time Hatching](https://hhoppe.com/hatching.pdf), SIGGRAPH 2001 | TS `buildTonalArtMap({ tones, levels, strokes })` (nested strokes per tone and mip level); WGSL `tonalArtMapWeights(tone) -> array<f32, 6>`, `tonalArtMapBlend` | `pcg-hash` (stroke placement) | M | clear |
@@ -765,10 +767,7 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
   `bezier-blade-grass` stays outside them rests on the abstract. The talk behind `tiled-blade-lod` was
   not watched, and the Boulanger, Pattanaik, Bouatouch density scheme (IEEE CG&A 2009) could not be
   opened (the archive blocked automated requests).
-- Stylised rendering: [strand highlights](https://github.com/vercel-labs/vgpu/pull/679) are not yet on
-  `canary`. The CN106815883B check covers the shading helpers, not a complete hair renderer.
-  The five merged additions have supporting sources; none needs to move to `unsure`.
-  `inverted-hull-outline` still waits on a reading of US9916676B2 (above).
+- Stylised rendering: `inverted-hull-outline` still waits on a reading of US9916676B2 (above).
   CN107749077B is active in China only; `banded-diffuse-ramp` stays outside it by not offsetting
   diffuse and highlight together from a texture map, and whether that is enough was not established.
   Japanese filings (where the cel-shading patents of the early 2000s were first filed) were not
