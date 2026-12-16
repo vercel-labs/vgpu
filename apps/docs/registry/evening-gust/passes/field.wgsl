@@ -32,7 +32,7 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
     pos.x += side*(.009+.015*c)*bezierBladeTaper(t);
     uv=vec2f(side+.5,t);
   }
-  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.418,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
+  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.595,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
   let exposure = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
   return V(vec4f((pos.x-view.z)/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,exposure,c),vec2f(view.w,depth));
 }

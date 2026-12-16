@@ -46,8 +46,12 @@ export fn gustLamp(side:f32, span:f32, time:f32) -> vec3f {
 // seen from a slat, including the part hidden from the camera.
 const frontBeam = vec3f(0,.9,-2.84);
 const frontHalf = vec3f(5,.1,.083);
-const farBeam = vec3f(0,.953,-7.48);
+const farBeam = vec3f(0,.953,-6.12);
 const farHalf = vec3f(5,.047,.2);
+
+export fn gustVineAnchor() -> vec2f {
+  return vec2f(-farBeam.z,farBeam.y);
+}
 
 fn beamGap(z:f32, center:vec3f, halfSize:vec3f) -> f32 {
   return max(0.,abs(z-center.z)-halfSize.z);
@@ -78,12 +82,14 @@ export fn gustRoofLight(pos:vec3f, lamp:vec3f, radius:f32) -> f32 {
 export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
   // Only the board at the slab entry and its neighbour can be visible through a gap.
-  let roof = rayAabb(ray,vec3f(-5,1,-7.68),vec3f(5,1.016,-1.6));
+  let end = farBeam.z-farHalf.z;
+  let start = -1.6;
+  let roof = rayAabb(ray,vec3f(-5,1,end),vec3f(5,1.016,start));
   if(roof.x<=roof.y){
     let index = floor((rayAt(ray,roof.x).x+.09)/.236);
     for(var k=0;k<2;k++){
       let x = (index+f32(k)*sign(ray.direction.x))*.236+.003;
-      h = timber(h,ray,vec3f(x,1.008,-4.64),vec3f(.093,.008,3.04),1u);
+      h = timber(h,ray,vec3f(x,1.008,(start+end)*.5),vec3f(.093,.008,(start-end)*.5),1u);
     }
   }
   h = timber(h,ray,farBeam,farHalf,2u);

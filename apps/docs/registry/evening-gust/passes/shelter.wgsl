@@ -1,5 +1,5 @@
 import { Ray, rayAt } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-import { gustDeckHeight, gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
+import { gustVineAnchor, gustDeckHeight, gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
 import { bandedDiffuse, BandedDiffuseBands } from "../../banded-diffuse-ramp/banded-diffuse-ramp.wgsl";
 import { warmCoolTone, WarmCoolToneParams } from "../../warm-cool-tone-shading/warm-cool-tone-shading.wgsl";
 import { edgeLinesTint } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
@@ -134,7 +134,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let q = (uv-.5)*vec2f(aspect,-1);
   let ray = vec3f(q*.9,-1);
   let camera = Ray(grid.position,.01,ray,30.);
-  let moon = q-vec2f(.494,.464);
+  let moon = q-vec2f(.494,.661);
   let disc = 1.-smoothstep(.031,.034,length(moon));
   let glow = vec3f(.47,.72,1.)*(4.*disc+.24*exp(-length(moon)*12.));
   let grass = textureLoad(field,vec2i(pixel.xy),0);
@@ -181,20 +181,21 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
       if(h.material==5u){wood=vec2f(p.y,p.x+p.z);}
       if(h.material==6u){wood=p.xz;}
       let grain = simplexNoise2(wood*vec2f(2.,64.),12u)+.37*simplexNoise2(wood*vec2f(6.,193.),52u);
-      let incidence = saturate(dot(n,normalize(vec3f(.445,.418,-1))));
+      let incidence = saturate(dot(n,normalize(vec3f(.445,.595,-1))));
       let sky = vec3f(.016,.019,.043)*(.65+.5*abs(n.x)+.21*n.y);
       rgb = (sky*ambient+vec3f(.093,.165,.34)*incidence*moonlight(pos,.001))*(1.+.24*grain);
       if(h.material==5u && pos.y<gustDeckHeight()+.11){rgb*=.46;}
       if(h.material==2u && length(vec2f(abs(pos.x)-span,p.y))<.019){rgb=vec3f(.024,.013,.025);}
     }
   }
-  // Cutout vines hang from the far beam at z=-7.48, behind the front posts.
-  let vine = rayAt(camera,7.48).xy/(7.48*.9);
-  if(depth>7.48 && vine.x<-.17 && vine.y>.015 && vine.y<.34){
+  // Keep the vines anchored to the meadow-side beam.
+  let anchor = gustVineAnchor();
+  let vine = rayAt(camera,anchor.x).xy/(anchor.x*.9);
+  if(depth>anchor.x && vine.x<-.17 && vine.y>.015 && vine.y<.34){
     for(var i=0u;i<14u;i++){
       let x = -.91+.049*f32(i)+.032*gustHash(i+44u);
       let height = .055+.158*gustHash(i+64u)*smoothstep(.16,.74,-x);
-      let t = (.165-vine.y)/height;
+      let t = (anchor.y/(anchor.x*.9)-vine.y)/height;
       let offset = vine.x-x-.014*sin(t*5.+f32(i))-.012*t*sin(1.7*view.z+x*4.);
       if(t<0. || t>1. || abs(offset)>.058){continue;}
       let node = t*7.;
@@ -205,7 +206,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
         let green = .1+.64*gustHash(17u*i+u32(node));
         rgb = mix(vec3f(.008,.02,.031),vec3f(.018,.054,.092),green*select(.47,1.,v<0.));
         rgb += vec3f(.085,.151,.199)*smoothstep(.7,1.,u);
-        depth = 7.48;
+        depth = anchor.x;
       }
     }
   }
