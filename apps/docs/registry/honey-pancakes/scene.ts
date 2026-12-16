@@ -35,7 +35,7 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
         radius: 1.35,
         viscosity: 7,
         stiffness: 105,
-        restDensity: 7,
+        restDensity: 9,
         restitution: 0,
         gravity: [0, -14, 0],
       })
@@ -51,7 +51,9 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
     );
     const clear = own(compute(gpu, clearShader, { set: { field } }));
     const convert = own(compute(gpu, convertShader, { set: { field } }));
-    const splat = own(compute(gpu, splatShader, { set: { field, positions: fluid.positions } }));
+    const splat = own(
+      compute(gpu, splatShader, { set: { field, positions: fluid.positions, velocities: fluid.velocities } })
+    );
     const table = own(effect(gpu, tableShader));
     const honey = own(
       draw(gpu, {
@@ -64,6 +66,7 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
     await Promise.all([pour.compile(), clear.compile(), convert.compile(), splat.compile(), honey.compile(syrup)]);
     let poured = 0;
     let nozzle = 0;
+    let speed = 0;
     let rebuild = true;
     let lastScale = 0;
     let lastMelt = -1;
@@ -79,10 +82,15 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
         poured = Math.min(count, poured + step * Math.max(0, camera.rate) * 84);
         elapsed += step;
         fluid.encode(frame, step);
-        // Bound spout travel, never the velocity of particles already in flight.
-        nozzle += Math.max(-18 * step, Math.min(18 * step, x - nozzle));
+        // Critically damped nozzle. Integrate the spring exactly for a stationary
+        // target so a sudden reversal cannot change the spout velocity instantly.
+        const offset = nozzle - x;
+        const slope = speed + 4.6 * offset;
+        const decay = Math.exp(-4.6 * step);
+        nozzle = x + (offset + slope * step) * decay;
+        speed = (speed - 4.6 * slope * step) * decay;
         pour.set({
-          flow: { before, after: Math.floor(poured), x: nozzle, dt: step, melt: Math.min(1, elapsed / 16) },
+          flow: { before, after: Math.floor(poured), x: nozzle, speed, dt: step, melt: Math.min(1, elapsed / 16) },
         });
         frame.computePass((pass) => pass.dispatch(pour, count / 64));
       }
@@ -96,6 +104,7 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
         fluid.reset();
         poured = 0;
         nozzle = 0;
+        speed = 0;
         elapsed = 0;
         rebuild = true;
       },

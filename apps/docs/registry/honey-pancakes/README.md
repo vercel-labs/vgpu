@@ -9,7 +9,7 @@ Open `/examples/honey-pancakes` or mount `page.tsx` in the docs preview host.
 ## Controls
 | Control | Effect |
 | --- | --- |
-| Drag or left/right arrows | Move the stream while pouring. |
+| Drag or left/right arrows | Steer the spout. Drops already falling keep their momentum. |
 | Scroll or up/down arrows | Zoom. |
 | Pour speed | Set to zero to stop pouring without freezing the drops. |
 | Pause | Freeze or resume the pour. Reduced motion starts paused. |
@@ -18,7 +18,7 @@ Open `/examples/honey-pancakes` or mount `page.tsx` in the docs preview host.
 ## How it works
 - `passes/table.wgsl` draws the plate, pancakes and butter as the butter melts.
 - `passes/pour.wgsl` releases drops at the spout and slows them against the stack.
-- `passes/splat.wgsl` spreads each drop over a grid, wider on flat surfaces.
+- `passes/splat.wgsl` narrows the footprint of faster falls and overlaps drops on the sides.
 - `scene.ts` builds triangles from the grid and `passes/honey.wgsl` shades them.
 - `passes/resolve.wgsl` combines the honey and background with a soft focus falloff.
 

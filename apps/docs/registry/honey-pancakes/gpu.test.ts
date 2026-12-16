@@ -31,12 +31,17 @@ it('emits only at the nozzle, keeps old drops through a sweep and drains onto th
     const first = await particles();
     expect(first.length).toBeGreaterThan(0);
     expect(first.every((p) => p[1]! > 16)).toBe(true);
-    advance(7, 1);
+    advance(2, 1);
+    const onset = await particles();
+    // Compare like aperture samples. A target jump starts slowly, not at full speed.
+    const newest = onset.length - 1;
+    expect(Math.abs(onset[newest]![0]! - first[newest % 3]![0]!)).toBeLessThan(0.4);
+    advance(12, 1);
     const moving = await particles();
     expect(moving[0]![1]).toBeLessThan(first[0]![1]!);
     expect(moving[0]![0]).toBeCloseTo(first[0]![0]!, 0);
     expect(moving.at(-1)![0]).toBeLessThan(first[0]![0]! - 2);
-    advance(290);
+    advance(283);
     const landed = await particles();
     expect(landed.length).toBeGreaterThan(768);
     expect(landed.some((p) => p[1]! < 0.6)).toBe(true);

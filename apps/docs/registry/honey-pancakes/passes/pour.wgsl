@@ -1,5 +1,5 @@
 import { stackDistance } from "../breakfast.wgsl";
-struct Flow { before:u32, after:u32, x:f32, dt:f32, melt:f32 }
+struct Flow { before:u32, after:u32, x:f32, speed:f32, dt:f32, melt:f32 }
 @group(0) @binding(0) var<uniform> flow: Flow;
 @group(0) @binding(1) var<storage,read_write> positions: array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> velocities: array<vec4f>;
@@ -15,8 +15,8 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
   if (i >= flow.before) {
     // Sample a round aperture; the pointer affects only newly emitted drops.
     let offset = array(vec2f(0,0.34),vec2f(-0.294,-0.17),vec2f(0.294,-0.17))[i%3];
-    positions[i] = vec4f(14+flow.x+offset.x,22,19.1+offset.y,1);
-    velocities[i] = vec4f(0,-13,0,0);
+    positions[i] = vec4f(14+flow.x+offset.x,22,20.25+offset.y,1);
+    velocities[i] = vec4f(flow.speed*0.25,-9.5,0,0);
     return;
   }
   var p = positions[i].xyz-vec3f(14,0,14);
@@ -33,9 +33,13 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
   }
   // Tangential drag at solid contacts, not in the falling stream.
   let drag = 1-smoothstep(0.31,1.25,min(distance,p.y));
-  v *= exp(-flow.dt*drag*mix(5.0,15.0,smoothstep(5.6,6.5,p.y)));
+  v *= exp(-flow.dt*drag*mix(6.8,27.0,smoothstep(5.6,6.5,p.y)));
   if (p.y < 0.29) { p.y = 0.29; v.y = max(v.y,0.0); }
   let r = length(p.xz);
+  // A wetting film loses lateral momentum against the rough crust.
+  let wall = drag*(1-smoothstep(5.3,6.3,p.y))*smoothstep(0.3,1.0,p.y);
+  let tangent = vec3f(-p.z,0,p.x)/max(r,0.001);
+  v -= tangent*dot(v,tangent)*(1-exp(-flow.dt*wall*48));
   if (r>13.1) {
     let n = vec3f(p.x,0,p.z)/r;
     p -= n*(r-13.1);
