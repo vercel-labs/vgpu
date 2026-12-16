@@ -12,6 +12,16 @@ it('keeps the four-metre pivot centered and clamps both axes', () => {
         expect(Math.hypot(...c.forward)).toBeCloseTo(1, 6);
       }
 });
+it('continues the solar track through the horizon without turning or stopping', () => {
+  const [x, y] = lightAt(1).light;
+  const [dx, dy] = lightAt(2).light;
+  for (const t of [0.6, 0.9, 1.1, 1.5]) {
+    const [u, v] = lightAt(t).light;
+    expect((u - x) * (dy - y)).toBeCloseTo((v - y) * (dx - x), 6);
+  }
+  expect(lightAt(0.99).light[0] - x).toBeGreaterThan(0.001);
+  expect(lightAt(0.99).light[0] - x).toBeCloseTo(x - lightAt(1.01).light[0], 6);
+});
 it('moves the grass, restores the card pose and redraws portrait after resize', async (ctx) => {
   const gpu = await init().catch((e) => {
     if (process.env.VGPU_VALIDATE === 'require' || process.env.VGPU_DOCKER_TEST) throw e;
@@ -41,8 +51,8 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
     expect(lightAt(0.6).light[1]).toBeLessThan(0);
     // Follow the rising sun across the sky opening.
     for (const [phase, x, y] of [
-      [1.2, 153, 78],
-      [1.3, 145, 70],
+      [1.1, 165, 78],
+      [1.2, 161, 69],
     ] as const) {
       const image = await capture(0, true, 0, true, 0, phase);
       const disc = (y * 320 + x) * 4;

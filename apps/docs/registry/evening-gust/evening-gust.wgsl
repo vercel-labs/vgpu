@@ -96,6 +96,21 @@ export fn gustPostLight(p:vec3f, span:f32, pixel:f32, slope:f32) -> f32 {
   return light;
 }
 
+const slatPitch = .236;
+const slatHalf = vec2f(.093,.008);
+const firstSlat = vec2f(.003,1.008);
+
+// Intersect the sun ray with the slat midplane. The board thickness
+// widens its projected footprint; a small penumbra softens either edge.
+export fn gustSlatLight(pos:vec3f, sun:vec3f, pixel:f32) -> f32 {
+  let slope = sun.x/sun.y;
+  let x = pos.x+(firstSlat.y-pos.y)*slope-firstSlat.x;
+  let offset = abs(x-slatPitch*round(x/slatPitch));
+  let edge = offset-slatHalf.x-slatHalf.y*abs(slope);
+  let blur = max(pixel,.014);
+  return smoothstep(-blur,blur,edge);
+}
+
 export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
   // Only the board at the slab entry and its neighbour can be visible through a gap.
@@ -103,10 +118,10 @@ export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   let start = -1.6;
   let roof = rayAabb(ray,vec3f(-5,1,end),vec3f(5,1.016,start));
   if(roof.x<=roof.y){
-    let index = floor((rayAt(ray,roof.x).x+.09)/.236);
+    let index = floor((rayAt(ray,roof.x).x+slatHalf.x-firstSlat.x)/slatPitch);
     for(var k=0;k<2;k++){
-      let x = (index+f32(k)*sign(ray.direction.x))*.236+.003;
-      h = timber(h,ray,vec3f(x,1.008,(start+end)*.5),vec3f(.093,.008,(start-end)*.5),1u);
+      let x = (index+f32(k)*sign(ray.direction.x))*slatPitch+firstSlat.x;
+      h = timber(h,ray,vec3f(x,firstSlat.y,(start+end)*.5),vec3f(slatHalf,(start-end)*.5),1u);
     }
   }
   h = timber(h,ray,farBeam,farHalf,2u);

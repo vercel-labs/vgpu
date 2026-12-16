@@ -43,9 +43,12 @@ export function lightAt(phase: number) {
   const turn = lunar ? 2.25 * (t / 0.55) ** 2 : 0;
   const c = Math.cos(turn),
     s = Math.sin(turn);
-  const rise = Math.max(0, t - 1);
+  // One signed distance along the line from the horizon to the day sun.
+  // Continue below the ridge with the same tangent and nonzero velocity.
+  const distance = t - 1;
+  const rise = distance * (0.35 + 0.65 * Math.abs(distance));
   const x = lunar ? 0.445 : 0.042 - 0.382 * rise;
-  const y = lunar ? 0.418 : 0.028 + 0.792 * rise * rise - 0.12 * Math.max(0, (1 - t) / 0.45);
+  const y = lunar ? 0.418 : 0.028 + 0.792 * rise;
   const light: [number, number, number, number] = [x, y * c + s, y * s - c, t];
   const fade = Math.min(1, Math.abs(t - 0.55) / 0.35);
   const power = fade * fade * (3 - 2 * fade);
