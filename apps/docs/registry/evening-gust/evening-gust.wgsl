@@ -22,11 +22,24 @@ fn oriented(hit:GustHit, ray:Ray, a:vec3f, b:vec3f, across:vec3f, halfSize:vec2f
   return h;
 }
 
-export fn gustLamp(side:f32, span:f32) -> vec3f {
+fn restingLamp(side:f32, span:f32) -> vec3f {
   return vec3f(side*(span-.26*min(1.,span)),.16,-3.28);
 }
 
-export fn gustStructure(ray:Ray, span:f32) -> GustHit {
+// A shared breeze with slightly different periods, at most 2.5 degrees either way.
+fn swing(side:f32, time:f32) -> mat3x3f {
+  let angle = .034*sin(time*(1.26+.09*side))+.009*sin(time*.59);
+  let c = cos(angle);
+  let s = sin(angle);
+  return mat3x3f(vec3f(c,s,0),vec3f(-s,c,0),vec3f(0,0,1));
+}
+
+export fn gustLamp(side:f32, span:f32, time:f32) -> vec3f {
+  let arm = vec3f(0,-.384,0);
+  return restingLamp(side,span)+(swing(side,time)*arm-arm);
+}
+
+export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
   // Only the board at the slab entry and its neighbour can be visible through a gap.
   let roof = rayAabb(ray,vec3f(-5,1,-7.68),vec3f(5,1.016,-1.6));
@@ -58,22 +71,28 @@ export fn gustStructure(ray:Ray, span:f32) -> GustHit {
     // Extend into the beam and post so neither square end is exposed.
     let run = min(.39,.44*span);
     h = oriented(h,ray,vec3f(x,.8-run,-2.84),vec3f(x-side*(run+.046),.846,-2.84),vec3f(0,0,1),vec2f(width*.79,.034),6u);
-    let lamp = gustLamp(side,span);
+    let lamp = restingLamp(side,span);
     let radius = min(.191,.207*span);
     let mount = vec3f(x,.544,-2.84-width);
     let hook = vec3f(lamp.x,mount.y,lamp.z);
     h = timber(h,ray,mount,vec3f(width*.76,.068,.042),7u);
     h = oriented(h,ray,mount,hook,vec3f(0,1,0),vec2f(.016,.021),7u);
-    h = timber(h,ray,vec3f(lamp.x,.352,lamp.z),vec3f(.006,.192,.006),7u);
-    let globe = raySphere(ray,lamp,radius);
+    // Transform the ray into the hanging assembly’s rest frame. The bracket stays fixed.
+    let rot = swing(side,time);
+    let offset = ray.origin-hook;
+    let local = Ray(ray.origin+(offset*rot-offset),ray.tMin,ray.direction*rot,ray.tMax);
+    let before = h.t;
+    h = timber(h,local,vec3f(lamp.x,.352,lamp.z),vec3f(.006,.192,.006),7u);
+    let globe = raySphere(local,lamp,radius);
     if(globe.hit && globe.t<h.t){
-      let n = (rayAt(ray,globe.t)-lamp)/radius;
+      let n = (rayAt(local,globe.t)-lamp)/radius;
       h = GustHit(globe.t,8u,n,n);
     }
     for(var j=0;j<2;j++){
       let center = lamp+vec3f(0,select(-.94,.94,j==1)*radius,0);
-      h = timber(h,ray,center,radius*vec3f(.408,.092,.408),7u);
+      h = timber(h,local,center,radius*vec3f(.408,.092,.408),7u);
     }
+    if(h.t<before){h.normal=rot*h.normal;}
   }
   return h;
 }

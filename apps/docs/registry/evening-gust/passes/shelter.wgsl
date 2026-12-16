@@ -87,7 +87,7 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
     let flux = pow(gustHash(star+9u),9.);
     rgb += vec3f(.49,.73,1.)*flux*exp(-dot(offset,offset)*460.);
   }
-  let h = gustStructure(camera,span);
+  let h = gustStructure(camera,span,view.z);
   let pos = rayAt(camera,h.t);
   let visible = h.material!=0u && h.t<depth;
   if(visible){
@@ -102,7 +102,7 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
       rgb=vec3f(.012,.008,.015);
     }else if(h.material==8u){
       let radius = min(.191,.207*span);
-      rgb = lantern(n,dot(n,-normalize(ray)),.9*h.t/(radius*view.y));
+      rgb = lantern(h.local,dot(n,-normalize(ray)),.9*h.t/(radius*view.y));
     }else if(h.material==7u){
       rgb = vec3f(.018,.009,.012)+vec3f(.053,.024,.021)*abs(n.y);
     }else{
@@ -146,7 +146,7 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   var scatter = vec3f(0);
   let amber = vec3f(1.,.312,.074);
   for(var i=0u;i<2u;i++){
-    let toLamp = gustLamp(select(-1.,1.,i==1),span)-camera.origin;
+    let toLamp = gustLamp(select(-1.,1.,i==1),span,view.z)-camera.origin;
     let along = dot(toLamp,direction);
     let closest = direction*along-toLamp;
     let radius = min(.191,.207*span);

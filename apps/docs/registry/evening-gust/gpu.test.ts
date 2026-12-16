@@ -40,6 +40,11 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       expect(Math.abs(shift - expectedShift)).toBeLessThan(1);
     }
     const other = await capture(1);
+    for (const x of [0, 223]) {
+      const drift = lampCenter(other, x) - lampCenter(first, x);
+      expect(drift).toBeGreaterThan(0.35);
+      expect(drift).toBeLessThan(1.6);
+    }
     // Keep the moving meadow separate from the stationary floor below it.
     const changed = (row: number, end: number) =>
       other.slice(320 * row * 4, 320 * end * 4).filter((v, i) => Math.abs(v - first[i + 320 * row * 4]!) > 20)

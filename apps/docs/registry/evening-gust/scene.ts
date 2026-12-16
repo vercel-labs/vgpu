@@ -92,7 +92,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         bloom.resize(out.size);
       }
       const span = Math.min(1.91, 1.04 * aspect);
-      cast.set({ span });
+      cast.set({ span, time });
       fog.set({ camera: { ...camera(aspect), position: [eyeX, 0, 0] } });
       f.pass(map, cast);
       sky.encode(f);
@@ -109,8 +109,9 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       horizon.set({ view: [...plate.size, aspect, time], clouds: clouds.view });
       f.pass(plate, horizon);
       brush.encode(f, plate, painted);
-      cards.set({ view: [aspect, time, eyeX, 1] });
-      blades.set({ view: [aspect, time, eyeX, 0] });
+      const grassTime = time * 0.5;
+      cards.set({ view: [aspect, grassTime, eyeX, 1] });
+      blades.set({ view: [aspect, grassTime, eyeX, 0] });
       f.pass({ target: field, clear: [0, 0, 0, 0] }, (p) => {
         p.draw(cards);
         p.draw(blades);
