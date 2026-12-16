@@ -15,6 +15,7 @@ export const registryExamplePageLoaders = {
   'fish-tank': () => import('../registry/fish-tank/page'),
   'glowing-type': () => import('../registry/glowing-type/page'),
   'golden-hour-valley': () => import('../registry/golden-hour-valley/page'),
+  'honey-pancakes': () => import('../registry/honey-pancakes/page'),
   'liquid-metal-foundry': () => import('../registry/liquid-metal-foundry/page'),
   'night-street': () => import('../registry/night-street/page'),
   'path-traced-sculpture': () => import('../registry/path-traced-sculpture/page'),

@@ -45,6 +45,7 @@ import { meta as ggxVndfSamplingMeta } from '../registry/ggx-vndf-sampling/meta'
 import { meta as glowingTypeMeta } from '../registry/glowing-type/meta';
 import { meta as goldenHourValleyMeta } from '../registry/golden-hour-valley/meta';
 import { meta as histogramPreservingTilingMeta } from '../registry/histogram-preserving-tiling/meta';
+import { meta as honeyPancakesMeta } from '../registry/honey-pancakes/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as interiorMappingMeta } from '../registry/interior-mapping/meta';
@@ -210,4 +211,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, eveningGustMeta, fishTankMeta, glowingTypeMeta, goldenHourValleyMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, eveningGustMeta, fishTankMeta, glowingTypeMeta, goldenHourValleyMeta, honeyPancakesMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
