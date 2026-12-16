@@ -115,12 +115,15 @@ fn lantern(p:vec2f, pixel:f32) -> vec4f {
   let span = min(.76,.42*aspect);
   let post = abs(q.x)-span;
   let halfPost = min(.044,.05*aspect);
-  let brace = abs(-post+q.y-.34);
-  let beam = q.y>.302 && q.y<.361;
+  // Inward distance starts at the inner face of either post. Rise one unit
+  // per unit inward and cut the top flush with the underside of the beam.
+  let inward = -post-halfPost;
+  let beam = q.y>=.302 && q.y<.361;
   let upright = abs(post)<halfPost && q.y<.34 && q.y>-.258;
-  let diagonal = brace<.026 && post<0. && q.y>.172 && q.y<.31;
+  let diagonal = inward>=0. && q.y<.302 && abs(q.y-inward-.19)<.026;
   if(beam || upright || diagonal){
-    let grainUV = select(q.yx,q,beam)*vec2f(5.,136.);
+    let local = select(q.yx,q,beam);
+    let grainUV = select(local,vec2f(q.y+inward,q.y-inward)*.7071,diagonal)*vec2f(5.,136.);
     let stripe = simplexNoise2(grainUV,12u)+.37*simplexNoise2(grainUV*3.,52u);
     let lit = select(post<-.58*halfPost,q.y<.316,beam);
     rgb = vec3f(.066,.03,.042)+.018*stripe+vec3f(.14,.061,.021)*f32(lit);
