@@ -45,7 +45,7 @@ function ring(gpu: Gpu) {
 }
 export async function createView(gpu: Gpu, output: Target | Surface) {
   const mesh = ring(gpu);
-  const scene = target(gpu, { size: output.size, format: 'rgba16float', depth: true, msaa: 4 });
+  const scene = target(gpu, { size: output.size, format: 'rgba8unorm', depth: true, msaa: 4 });
   const lines = draw(gpu, { geometry: mesh, shader });
   const present = createPresent(gpu);
   return {
