@@ -20,7 +20,7 @@ import { steppedGradientFiltered } from "../../stepped-gradient/stepped-gradient
 
 @group(0) @binding(10) var<uniform> span:f32;
 
-fn sunlight(p:vec3f,radius:f32)->f32 {
+fn moonlight(p:vec3f,radius:f32)->f32 {
   let clip = projection*vec4f(p,1);
   let uv = .5+clip.xy*vec2f(.5,-.5);
   if(any(abs(clip.xy)>vec2f(1))){return 1.;}
@@ -46,7 +46,7 @@ fn deck(p:vec2f, lit:f32) -> vec3f {
   let nail = length(vec2f(abs(u-.5)-.29,(v-.03)*9.));
   let bevel = smoothstep(.009,.024,gap);
   let wood = (.78+.28*tint+.114*grain+.066*streak-.28*exp(-r*19.))*bevel;
-  let tone = mix(vec3f(.154,.105,.139),vec3f(1.09,.59,.252),lit);
+  let tone = mix(vec3f(.016,.018,.044),vec3f(.116,.23,.426),lit);
   return tone*(wood+.05+.34*step(.974,u))*smoothstep(.014,.053,nail);
 }
 
@@ -68,16 +68,24 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   let q = (uv-.5)*vec2f(aspect,-1);
   let ray = vec3f(q*.9,-1);
   let camera = Ray(grid.position,.01,ray,30.);
-  let sun = q-vec2f(.494,.389);
-  let disc = 1.-smoothstep(.031,.034,length(sun));
-  let glow = vec3f(1,.62,.23)*(6.*disc+1.27*exp(-length(sun)*12.));
+  let moon = q-vec2f(.494,.389);
+  let disc = 1.-smoothstep(.031,.034,length(moon));
+  let glow = vec3f(.47,.72,1.)*(4.*disc+.24*exp(-length(moon)*12.));
   let grass = textureLoad(field,vec2i(pixel.xy),0);
   var rgb = textureSampleLevel(plate,samp,uv,0).rgb+glow;
   var depth = 30.;
   if(grass.a>0.) {
     depth=grass.a;
-    let sunlit = sunlight(rayAt(camera,depth),.0028);
-    rgb = mix(grass.rgb*vec3f(.16,.24,.45)+vec3f(.008,.011,.026),grass.rgb,sunlit);
+    let moonlit = moonlight(rayAt(camera,depth),.0028);
+    rgb = mix(grass.rgb*vec3f(.16,.24,.45)+vec3f(.008,.011,.026),grass.rgb,moonlit);
+  }
+  // Stars are behind the roofs and distant ridge, not an overlay on the timbers.
+  if(depth==30. && q.y>.084){
+    let cell = q*37.;
+    let star = bitcast<u32>(i32(floor(cell.x))+137*i32(floor(cell.y)));
+    let offset = fract(cell)-.15-.7*vec2f(gustHash(star),gustHash(star+81u));
+    let flux = pow(gustHash(star+9u),9.);
+    rgb += vec3f(.49,.73,1.)*flux*exp(-dot(offset,offset)*460.);
   }
   let h = gustStructure(camera,span);
   let pos = rayAt(camera,h.t);
@@ -88,7 +96,7 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
     let n = h.normal;
     if(h.material==3u){
       let contact = vec2f(abs(pos.x)-span,pos.z+2.84);
-      rgb = deck(vec2f(pos.x,-pos.z),sunlight(pos,.00085));
+      rgb = deck(vec2f(pos.x,-pos.z),moonlight(pos,.00085));
       rgb *= (1.-.7*exp(-dot(contact,contact)*48.))*(.16+.84*n.y);
     }else if(h.material==4u){
       rgb=vec3f(.012,.008,.015);
@@ -96,15 +104,17 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
       let radius = min(.191,.207*span);
       rgb = lantern(n,dot(n,-normalize(ray)),.9*h.t/(radius*view.y));
     }else if(h.material==7u){
-      rgb = vec3f(.045,.014,.014)+vec3f(.18,.063,.018)*abs(n.y);
+      rgb = vec3f(.018,.009,.012)+vec3f(.053,.024,.021)*abs(n.y);
     }else{
       var wood = p.xy;
       if(h.material==1u){wood=p.zx;}
       if(h.material==5u){wood=vec2f(p.y,p.x+p.z);}
       if(h.material==6u){wood=p.xz;}
       let grain = simplexNoise2(wood*vec2f(2.,64.),12u)+.37*simplexNoise2(wood*vec2f(6.,193.),52u);
-      let side = abs(n.x)+.57*abs(n.y);
-      rgb = vec3f(.071,.029,.039)+.018*grain+vec3f(.139,.063,.016)*side;
+      let incidence = saturate(dot(n,normalize(vec3f(.445,.35,-1))));
+      let occlusion = .48+.52*smoothstep(.0,.29,abs(pos.y-.81));
+      let sky = vec3f(.016,.019,.043)*(.65+.5*abs(n.x)+.21*n.y);
+      rgb = (sky*occlusion+vec3f(.093,.165,.34)*incidence*moonlight(pos,.001))*(1.+.24*grain);
       if(h.material==5u && pos.y<-.56){rgb*=.46;}
       if(h.material==2u && length(vec2f(abs(pos.x)-span,p.y))<.019){rgb=vec3f(.024,.013,.025);}
     }
@@ -124,41 +134,64 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
       let leaf = u>0. && u<1. && abs(v)<.42*sin(u*3.14159);
       if(abs(offset)<.0011 || leaf){
         let green = .1+.64*gustHash(17u*i+u32(node));
-        rgb = mix(vec3f(.008,.02,.031),vec3f(.12,.19,.041),green*select(.47,1.,v<0.));
-        rgb += vec3f(.42,.28,.054)*smoothstep(.7,1.,u);
+        rgb = mix(vec3f(.008,.02,.031),vec3f(.018,.054,.092),green*select(.47,1.,v<0.));
+        rgb += vec3f(.085,.151,.199)*smoothstep(.7,1.,u);
         depth = 7.48;
       }
     }
   }
+  let direction = normalize(ray);
+  let path = min(depth*length(ray),7.);
   var warmth = 0.;
+  var scatter = vec3f(0);
+  let amber = vec3f(1.,.312,.074);
   for(var i=0u;i<2u;i++){
     let toLamp = gustLamp(select(-1.,1.,i==1),span)-camera.origin;
-    let closest = ray*dot(toLamp,ray)/dot(ray,ray)-toLamp;
+    let along = dot(toLamp,direction);
+    let closest = direction*along-toLamp;
     let radius = min(.191,.207*span);
-    warmth += exp(-.45*dot(closest,closest)/(radius*radius));
-    if(visible && h.material!=8u){
+    let radial2 = dot(closest,closest);
+    warmth += exp(-.45*radial2/(radius*radius));
+    // Integrate inverse-square scattering in a uniform mist, softened by
+    // the paper globe radius. Never integrate through the first surface.
+    let d = sqrt(radial2+radius*radius);
+    let integral = (atan((path-along)/d)+atan(along/d))/d;
+    scatter += amber*.009*integral*exp(-.73*radial2);
+    if(visible && h.material!=8u && h.material!=4u){
       let delta = camera.origin+toLamp-pos;
-      let bounce = saturate(dot(h.normal,normalize(delta)))*exp(-dot(delta,delta)*6.);
-      rgb += vec3f(.88,.285,.05)*bounce;
+      let dist2 = dot(delta,delta);
+      let l = normalize(delta);
+      let diffuse = saturate(dot(h.normal,l));
+      let spec = pow(saturate(dot(h.normal,normalize(l-direction))),22.);
+      let gloss = select(.16,.65,h.material==3u || h.material==7u);
+      let wood = .8+.2*simplexNoise2(vec2f(pos.x*84.+pos.z*25.,pos.y*4.+pos.z),27u);
+      let falloff = exp(-.59*dist2)/(.16+dist2);
+      let contact = 1.-.68*exp(-length(vec2f(abs(pos.x)-span,pos.z+2.84))*12.);
+      rgb += amber*(.34*wood*diffuse+.21*gloss*spec+.018)*falloff*contact;
+    }else if(!visible && grass.a>0.){
+      let delta = toLamp-ray*depth;
+      rgb += amber*.135*exp(-dot(delta,delta)*1.9)*(.14+grass.g*3.);
     }
   }
   let fog = froxelVolumetricFogSample(grid,integrated,fogSampler,uv,min(5.,depth*length(ray)));
   let light = dot(fog.inscatter,vec3f(.33));
   let band = steppedGradientFiltered(saturate(light*4.),.055,9u)*.25;
   let delta = (band-min(.25,light))*view.w;
-  rgb = rgb*fog.transmittance + (fog.inscatter+delta)*vec3f(.96,.96,1.);
-  // Shape only the sunlit component, leaving the blue ambient floor continuous.
+  rgb = rgb*fog.transmittance + (fog.inscatter+delta)*vec3f(.082,.205,.513)+scatter;
+  // Shape only the moonlit component, leaving the blue ambient floor continuous.
   let shaft = smoothstep(.008,.075,light);
-  rgb += vec3f(.11,.08,.04)*shaft*(1.-smoothstep(.08,.42,q.y));
+  rgb += vec3f(.004,.012,.032)*shaft*(1.-smoothstep(.08,.42,q.y));
   // A thin veil of pollen hanging just inside the shelter catches the same light.
-  let mist = sunlight(rayAt(camera,1.82),.002);
+  let mist = select(moonlight(rayAt(camera,1.82),.002),0.,visible);
   let weight = smoothstep(.51,.68,q.x+1.-q.y)*smoothstep(-.55,.09,q.y)*(1.-smoothstep(.12,.4,q.y));
-  rgb += vec3f(.32,.235,.128)*mist*weight*smoothstep(2.4,3.4,depth);
+  rgb += vec3f(.037,.093,.166)*mist*weight*smoothstep(2.4,3.4,depth);
   // Drifting seed hulls. Each cell carries a jittered speck on a shared breeze.
   let seed = q*vec2f(9,10)-vec2f(.48*view.z,.16*sin(view.z+q.x*4.));
   let id = bitcast<u32>(i32(floor(seed.x))+97*i32(floor(seed.y)));
   let local = fract(seed)-.18-.64*vec2f(gustHash(id),gustHash(id+614u));
   let dust = 1.-smoothstep(.002,.019,length(local*vec2f(.68,1.4)));
-  rgb += dust*vec3f(2.8,1.58,.68)*smoothstep(.54,.98,gustHash(id+37u));
+  if(!visible && q.y<.15){
+    rgb += dust*vec3f(2.8,1.58,.68)*smoothstep(.54,.98,gustHash(id+37u));
+  }
   return vec4f(max(rgb,vec3f(0)),saturate(1.75*warmth));
 }

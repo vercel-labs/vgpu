@@ -33,16 +33,16 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
     uv=vec2f(side+.5,t);
   }
   let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.35,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
-  let sun = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
-  return V(vec4f((pos.x-view.z)/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,sun,c),vec2f(view.w,depth));
+  let exposure = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
+  return V(vec4f((pos.x-view.z)/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,exposure,c),vec2f(view.w,depth));
 }
 @fragment fn fs_main(v:V) -> @location(0) vec4f {
   if(v.style.x>0. && cardGrassMask(v.uv,v.light.w)<0.){ discard; }
   let t = v.uv.y;
-  let gold = v.light.x*.72+v.light.w*.18;
-  let teal = mix(vec3f(.009,.047,.078),vec3f(.054,.28,.114),v.light.z);
-  let lit = mix(teal,vec3f(.9,.61,.072),gold)*(.38+.62*v.light.z);
-  let rim = t*t*t*(.18+v.light.y)*(.06+gold)*vec3f(1.65,.85,.22);
+  let silver = v.light.x*.72+v.light.w*.18;
+  let teal = mix(vec3f(.006,.016,.042),vec3f(.012,.078,.114),v.light.z);
+  let lit = mix(teal,vec3f(.052,.266,.344),silver)*(.38+.62*v.light.z);
+  let rim = t*t*t*(.18+v.light.y)*(.06+silver)*vec3f(.2,.64,.97);
   let rgb = lit*(.18+1.04*t)+rim;
-  return vec4f(mix(rgb,vec3f(.59,.39,.26),.34*smoothstep(4.,18.,v.style.y)),v.style.y);
+  return vec4f(mix(rgb,vec3f(.042,.096,.18),.34*smoothstep(4.,18.,v.style.y)),v.style.y);
 }

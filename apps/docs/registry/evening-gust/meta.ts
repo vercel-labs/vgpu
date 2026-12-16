@@ -5,7 +5,7 @@ export const meta = {
   kind: 'example',
   category: 'terrain',
   description:
-    'A gust turns a hillside gold under the slats of an orchard shelter. Painted clouds, cel-shaded paper lanterns and two scales of grass share the same low light.',
+    'Watch a gust cross a moonlit meadow. Light from paper lanterns falls across a wooden deck and scatters in the mist.',
   uses: [
     'ray-primitive-intersections',
     'sky-view-lut',

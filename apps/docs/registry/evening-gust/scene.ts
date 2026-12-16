@@ -23,7 +23,7 @@ function camera(aspect: number): FroxelVolumetricFogCamera {
     aspect,
   };
 }
-// Project along the sunlight onto y=1. The map spans 10 metres around (0,1,-3).
+// Use the sky LUT’s directional source as the moon. Project along its light onto y=1. The map spans 10 metres around (0,1,-3).
 const sx = 0.445 / 0.35,
   sd = 1 / 0.35;
 const projection = [0.2, 0, 0, 0, -sx / 5, sd / 5, -0.1, 0, 0, 0.2, 0, 0, sx / 5, (3 - sd) / 5, 0.6, 1];

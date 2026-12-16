@@ -45,15 +45,24 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       other.slice(320 * row * 4, 320 * end * 4).filter((v, i) => Math.abs(v - first[i + 320 * row * 4]!) > 20)
         .length;
     expect(changed(106, 131)).toBeGreaterThan(1000);
-    // A scan across the deck should alternate between cool boards and narrow sunlit strips.
+    // Cool moonlight through the roof, warm falloff towards the fixtures.
     let strips = 0;
     let inLight = false;
     for (let x = 10; x < 310; x++) {
-      const red = first[(320 * 164 + x) * 4]!;
-      if (!inLight && red > 175) strips++;
-      if (red > 175 || red < 125) inLight = red > 175;
+      const j = (320 * 164 + x) * 4;
+      const blue = first[j + 2]!;
+      if (!inLight && blue > 105 && blue > first[j]! + 30) strips++;
+      if (blue > 105 || blue < 85) inLight = blue > 105;
     }
     expect(strips).toBeGreaterThan(5);
+    function averageRed(start: number, end: number) {
+      let sum = 0;
+      for (let y = 140; y < 151; y++) for (let x = start; x < end; x++) sum += first[(320 * y + x) * 4]!;
+      return sum / (11 * (end - start));
+    }
+    const center = averageRed(140, 180);
+    expect(averageRed(29, 59)).toBeGreaterThan(center + 15);
+    expect(averageRed(261, 291)).toBeGreaterThan(center + 15);
     expect((await capture(0)).every((v, i) => v === first[i])).toBe(true);
     // Compare temporal changes over the open band beneath the canopy, not moving grass.
     let prior: Int16Array | undefined;

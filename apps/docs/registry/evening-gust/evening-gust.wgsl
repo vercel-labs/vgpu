@@ -38,7 +38,7 @@ export fn gustStructure(ray:Ray, span:f32) -> GustHit {
     }
   }
   h = timber(h,ray,vec3f(0,.953,-7.48),vec3f(5,.047,.2),2u);
-  h = timber(h,ray,vec3f(0,.9,-2.84),vec3f(5,.1,.095),2u);
+  h = timber(h,ray,vec3f(0,.9,-2.84),vec3f(5,.1,.083),2u);
   let deck = rayAabb(ray,vec3f(-5,-.73,-2.98),vec3f(5,-.67,0));
   if(deck.x<=deck.y){
     let index = floor(rayAt(ray,deck.x).x/.186);
@@ -47,17 +47,20 @@ export fn gustStructure(ray:Ray, span:f32) -> GustHit {
       h = timber(h,ray,vec3f(x,-.7,-1.49),vec3f(.091,.03,1.49),3u);
     }
     h = timber(h,ray,vec3f(0,-.75,-1.49),vec3f(5,.02,1.49),4u);
+    // Solid end joist closes the sight line through the plank seams.
+    h = timber(h,ray,vec3f(0,-.712,-2.964),vec3f(5,.04,.016),4u);
   }
   for(var i=0;i<2;i++){
     let side = select(-1.,1.,i==1);
     let x = side*span;
-    let width = min(.1,.103*span);
-    h = timber(h,ray,vec3f(x,.065,-2.84),vec3f(width,.735,.1),5u);
-    let run = min(.42,.44*span);
-    h = oriented(h,ray,vec3f(x,.8-run,-2.84),vec3f(x-side*run,.8,-2.84),vec3f(0,0,1),vec2f(.068,.048),6u);
+    let width = min(.062,.081*span);
+    h = timber(h,ray,vec3f(x,.075,-2.84),vec3f(width,.745,width),5u);
+    // Extend into the beam and post so neither square end is exposed.
+    let run = min(.39,.44*span);
+    h = oriented(h,ray,vec3f(x,.8-run,-2.84),vec3f(x-side*(run+.046),.846,-2.84),vec3f(0,0,1),vec2f(width*.79,.034),6u);
     let lamp = gustLamp(side,span);
     let radius = min(.191,.207*span);
-    let mount = vec3f(x,.544,-2.94);
+    let mount = vec3f(x,.544,-2.84-width);
     let hook = vec3f(lamp.x,mount.y,lamp.z);
     h = timber(h,ray,mount,vec3f(width*.76,.068,.042),7u);
     h = oriented(h,ray,mount,hook,vec3f(0,1,0),vec2f(.016,.021),7u);

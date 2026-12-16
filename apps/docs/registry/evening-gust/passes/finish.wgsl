@@ -10,5 +10,5 @@ import { filmicToneCurvesPbrNeutral } from "../../filmic-tone-curves/filmic-tone
   let base = textureLoad(original,vec2i(p.xy),0);
   let bloom = textureLoad(picture,vec2i(p.xy),0).rgb;
   let color = filmicToneCurvesPbrNeutral(mix(base.rgb,bloom,mix(.14,.84,base.a))*vignette);
-  return vec4f(pow(color,vec3f(.4545))+.018*grain,1);
+  return vec4f(pow(max(color,vec3f(0)),vec3f(.4545))+.012*grain,1);
 }
