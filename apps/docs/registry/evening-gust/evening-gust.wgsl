@@ -112,17 +112,22 @@ export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   h = timber(h,ray,farBeam,farHalf,2u);
   h = timber(h,ray,frontBeam,frontHalf,2u);
   let floorY = gustDeckHeight();
-  let deck = rayAabb(ray,vec3f(-5,floorY-.06,-2.98),vec3f(5,floorY,0));
+  let deckRun = 2.98;
+  let tolerance = .006;
+  let deck = rayAabb(ray,vec3f(-5,floorY-.06,-deckRun-tolerance),vec3f(5,floorY,0));
   if(deck.x<=deck.y){
     let pitch = gustPlankWidth();
     let index = floor(rayAt(ray,deck.x).x/pitch);
     for(var k=0;k<2;k++){
-      let x = (index+.5+f32(k)*sign(ray.direction.x))*pitch;
-      h = timber(h,ray,vec3f(x,floorY-.03,-1.49),vec3f(.49*pitch,.03,1.49),3u);
+      let board = index+f32(k)*sign(ray.direction.x);
+      let x = (board+.5)*pitch;
+      // Keep the near ends flush. Each cut stays within 6 mm of the line.
+      let halfRun = .5*deckRun+tolerance*(gustHash(u32(board+701.))-.5);
+      h = timber(h,ray,vec3f(x,floorY-.03,-halfRun),vec3f(.49*pitch,.03,halfRun),3u);
     }
-    h = timber(h,ray,vec3f(0,floorY-.08,-1.49),vec3f(5,.02,1.49),4u);
-    // Solid end joist closes the sight line through the plank seams.
-    h = timber(h,ray,vec3f(0,floorY-.042,-2.964),vec3f(5,.04,.016),4u);
+    h = timber(h,ray,vec3f(0,floorY-.08,-deckRun*.5),vec3f(5,.02,deckRun*.5),4u);
+    // Keep the end joist behind even the shortest plank.
+    h = timber(h,ray,vec3f(0,floorY-.042,-deckRun+tolerance+.016),vec3f(5,.04,.016),4u);
   }
   for(var i=0;i<2;i++){
     let side = select(-1.,1.,i==1);
