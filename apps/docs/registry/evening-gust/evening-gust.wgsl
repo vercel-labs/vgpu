@@ -82,14 +82,14 @@ export fn gustRoofLight(pos:vec3f, lamp:vec3f, radius:f32) -> f32 {
 
 fn postWidth(span:f32) -> f32 { return min(.062,.081*span); }
 
-// Project each square footprint away from the moon. The two axis-aligned
+// Project each square footprint away from the light. The two axis-aligned
 // edges and the strip between the tangent corners bound the swept square.
-export fn gustPostLight(p:vec3f, span:f32, pixel:f32) -> f32 {
+export fn gustPostLight(p:vec3f, span:f32, pixel:f32, slope:f32) -> f32 {
   let width = postWidth(span);
   var light = 1.;
   for(var i=0;i<2;i++){
     let d = p.xz-vec2f(select(-span,span,i==1),-2.84);
-    let edge = max(max(d.x,-d.y)-width,abs(d.x+.445*d.y)-1.445*width);
+    let edge = max(max(sign(slope)*d.x,-d.y)-width,abs(d.x+slope*d.y)-(1.+abs(slope))*width);
     let blur = max(pixel,.003+.02*max(0.,d.y));
     light = min(light,smoothstep(-blur,blur,edge));
   }

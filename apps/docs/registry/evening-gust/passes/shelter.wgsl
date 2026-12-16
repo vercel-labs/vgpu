@@ -6,6 +6,7 @@ import { edgeLinesTint } from "../../depth-normal-edge-lines/depth-normal-edge-l
 import { simplexNoise2 } from "../../simplex-noise/simplex-noise.wgsl";
 import { FroxelVolumetricFogGrid, froxelVolumetricFogSample } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
 import { steppedGradientFiltered } from "../../stepped-gradient/stepped-gradient.wgsl";
+@group(0) @binding(13) var<uniform> source:vec4f;
 @group(0) @binding(0) var<uniform> view:vec4f;
 @group(0) @binding(1) var plate:texture_2d<f32>;
 @group(0) @binding(2) var samp:sampler;
@@ -41,11 +42,20 @@ fn ambientScale(pixel:vec2f, depth:f32) -> f32 {
   return mix(1.,sum/max(total,.0001),.91*smoothstep(0.,.2,total));
 }
 
-fn moonlight(p:vec3f,radius:f32)->f32 {
+fn directLight(p:vec3f,radius:f32)->f32 {
   let clip = projection*vec4f(p,1);
   let uv = .5+clip.xy*vec2f(.5,-.5);
   if(any(abs(clip.xy)>vec2f(1))){return 1.;}
   var sum=0.;
+  if(source.w==2. && p.y<.3){
+    // The high sun reveals fine slat shadows. Filter across both map axes.
+    for(var y=-1;y<=1;y++){
+      for(var x=-1;x<=1;x++){
+        sum += textureSampleCompareLevel(shadowMap,compareSun,uv+vec2f(f32(x),f32(y))*.0018,clip.z-.001);
+      }
+    }
+    return sum/9.;
+  }
   for(var i=-2;i<=2;i++){
     sum += textureSampleCompareLevel(shadowMap,compareSun,uv+vec2f(f32(i),.27*f32(i))*radius,clip.z-.001);
   }
@@ -68,7 +78,10 @@ fn deck(p:vec2f, lit:f32, ambient:f32) -> vec3f {
   let nail = length(vec2f(abs(u-.5)-.29,(v-.03)*9.));
   let bevel = smoothstep(.009,.024,gap);
   let wood = (.78+.28*tint+.114*grain+.066*streak-.28*exp(-r*19.))*bevel;
-  let tone = vec3f(.016,.018,.044)*ambient+vec3f(.1,.212,.382)*lit;
+  var tone = vec3f(.016,.018,.044)*ambient+vec3f(.1,.212,.382)*lit;
+  if(source.w>0.){
+    tone = vec3f(.18,.105,.082)*ambient+select(vec3f(1.17,.76,.39),vec3f(1.08,.38,.09),source.w==1.)*lit;
+  }
   return tone*(wood+.05+.34*step(.974,u))*smoothstep(.014,.053,nail);
 }
 
@@ -79,6 +92,10 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   let phase = n.y*7.6;
   let ring = .5+.5*cos(6.283185*phase);
   let rib = mix(ring*ring,.375,smoothstep(.28,.74,pixel*7.6));
+  if(source.w>0.){
+    let shade = .52+.46*dot(n,normalize(source.xyz));
+    return vec3f(.97,.47,.245)*shade*(1.-.32*rib);
+  }
   let core = pow(saturate(facing),1.6)*smoothstep(.0,.52,.96-abs(n.y));
   let light = paper+mix(vec3f(1.3,.34,.056),vec3f(6.8,4.6,1.27),core);
   let edge = 1.-smoothstep(.0,sqrt(pixel),facing);
@@ -114,11 +131,11 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
     // its light on a single shadow-map texel as it drifts between slats.
     var beam = 0.;
     for(var tap=-2;tap<=2;tap++){
-      beam += (3.-abs(f32(tap)))*moonlight(pos+vec3f(.0195*f32(tap),0,0),.00195);
+      beam += (3.-abs(f32(tap)))*directLight(pos+vec3f(.0195*f32(tap),0,0),.00195);
     }
     let shaft = (beam/9.)*smoothstep(.002,.042,fog.inscatter.g);
     var light = vec3f(.225,.24,.26)*shaft;
-    for(var i=0u;i<2u;i++){
+    for(var i=0u;i<2u && source.w==0.;i++){
       let delta = pos-gustLamp(select(-1.,1.,i==1),span,view.z);
       let d2 = dot(delta,delta);
       light += vec3f(.38,.19,.064)*exp(-2.4*d2)/(.14+d2);
@@ -140,15 +157,16 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let disc = 1.-smoothstep(.031,.034,length(moon));
   let glow = vec3f(.47,.72,1.)*(4.*disc+.24*exp(-length(moon)*12.));
   let grass = textureLoad(field,vec2i(pixel.xy),0);
-  var rgb = textureSampleLevel(plate,samp,uv,0).rgb+glow;
+  var rgb = textureSampleLevel(plate,samp,uv,0).rgb+select(vec3f(0),glow,source.w==0.);
   var depth = 30.;
   if(grass.a>0.) {
     depth=grass.a;
-    let moonlit = moonlight(rayAt(camera,depth),.0028);
+    let moonlit = directLight(rayAt(camera,depth),.0028);
     rgb = mix(grass.rgb*vec3f(.16,.24,.45)+vec3f(.008,.011,.026),grass.rgb,moonlit);
+    if(source.w>0.){rgb=grass.rgb*mix(vec3f(.37,.44,.58),vec3f(1),moonlit);}
   }
   // Stars are behind the roofs and distant ridge, not an overlay on the timbers.
-  if(depth==30. && q.y>.084){
+  if(source.w==0. && depth==30. && q.y>.084){
     let cell = q*37.;
     let star = bitcast<u32>(i32(floor(cell.x))+137*i32(floor(cell.y)));
     let offset = fract(cell)-.15-.7*vec2f(gustHash(star),gustHash(star+81u));
@@ -168,10 +186,9 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
     let p = h.local;
     let n = h.normal;
     if(h.material==3u){
-      // Start the map lookup past the posts along the same moon ray.
-      // Across the deck a post can block at most 1.31 m along -Z.
-      let overhead = moonlight(pos+1.4*vec3f(.445,.418,-1),.00085);
-      let posts = gustPostLight(pos,span,.9*h.t/view.y);
+      // Skip the post in the depth map, then filter its exact footprint separately.
+      let overhead = directLight(pos+1.4*source.xyz,.00085);
+      let posts = gustPostLight(pos,span,.9*h.t/view.y,source.x);
       rgb = deck(vec2f(pos.x,-pos.z),overhead*posts,ambient);
       rgb *= .16+.84*n.y;
     }else if(h.material==4u){
@@ -187,9 +204,14 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
       if(h.material==5u){wood=vec2f(p.y,p.x+p.z);}
       if(h.material==6u){wood=p.xz;}
       let grain = simplexNoise2(wood*vec2f(2.,64.),12u)+.37*simplexNoise2(wood*vec2f(6.,193.),52u);
-      let incidence = saturate(dot(n,normalize(vec3f(.445,.418,-1))));
+      let incidence = saturate(dot(n,normalize(source.xyz)));
       let sky = vec3f(.016,.019,.043)*(.65+.5*abs(n.x)+.21*n.y);
-      rgb = (sky*ambient+vec3f(.093,.165,.34)*incidence*moonlight(pos,.001))*(1.+.24*grain);
+      rgb = (sky*ambient+vec3f(.093,.165,.34)*incidence*directLight(pos,.001))*(1.+.24*grain);
+      if(source.w>0.){
+        let bounce = select(vec3f(.195,.106,.062),vec3f(.104,.046,.046),source.w==1.);
+        let sun = select(vec3f(1.,.58,.31),vec3f(1.,.35,.1),source.w==1.);
+        rgb=(bounce*ambient*(.62+.65*abs(n.x)+.31*n.y)+sun*incidence*directLight(pos,.001))*(1.+.3*grain);
+      }
       if(h.material==5u && pos.y<gustDeckHeight()+.11){rgb*=.46;}
       if(h.material==2u && length(vec2f(abs(pos.x)-span,p.y))<.019){rgb=vec3f(.024,.013,.025);}
     }
@@ -213,6 +235,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
         let green = .1+.64*gustHash(17u*i+u32(node));
         rgb = mix(vec3f(.008,.02,.031),vec3f(.018,.054,.092),green*select(.47,1.,v<0.));
         rgb += vec3f(.085,.151,.199)*smoothstep(.7,1.,u);
+        if(source.w>0.){rgb=vec3f(.045,.105,.026)*(.4+green);}
         depth = vineDepth;
       }
     }
@@ -222,7 +245,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   var warmth = 0.;
   var scatter = vec3f(0);
   let amber = vec3f(1.,.312,.074);
-  for(var i=0u;i<2u;i++){
+  for(var i=0u;i<2u && source.w==0.;i++){
     let toLamp = gustLamp(select(-1.,1.,i==1),span,view.z)-camera.origin;
     let along = dot(toLamp,direction);
     let closest = direction*along-toLamp;
@@ -256,12 +279,20 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let light = dot(fog.inscatter,vec3f(.33));
   let band = steppedGradientFiltered(saturate(light*4.),.055,9u)*.25;
   let delta = (band-min(.25,light))*view.w;
+  if(source.w>0.){
+    let tint = select(vec3f(.64,.64,.56),vec3f(1.2,.58,.27),source.w==1.);
+    let sun = length(q-source.xy/.9);
+    // Aerial glow stops at the first foreground surface.
+    let halo = vec3f(1.,.48,.14)*exp(-sun*9.)*smoothstep(3.,12.,depth);
+    rgb = rgb*fog.transmittance+(fog.inscatter+delta)*tint+halo+motes(camera,depth);
+    return vec4f(max(rgb,vec3f(0)),0.);
+  }
   rgb = rgb*fog.transmittance + (fog.inscatter+delta)*vec3f(.082,.205,.513)+scatter;
   // Shape only the moonlit component, leaving the blue ambient floor continuous.
   let shaft = smoothstep(.008,.075,light);
   rgb += vec3f(.004,.012,.032)*shaft*(1.-smoothstep(.08,.42,q.y));
   // A thin veil of pollen hanging just inside the shelter catches the same light.
-  let mist = select(moonlight(rayAt(camera,(-1.82-camera.origin.z)/ray.z),.002),0.,visible);
+  let mist = select(directLight(rayAt(camera,(-1.82-camera.origin.z)/ray.z),.002),0.,visible);
   let weight = smoothstep(.51,.68,q.x+1.-q.y)*smoothstep(-.55,.09,q.y)*(1.-smoothstep(.12,.4,q.y));
   rgb += vec3f(.037,.093,.166)*mist*weight*smoothstep(2.4,3.4,depth);
   rgb += motes(camera,depth);

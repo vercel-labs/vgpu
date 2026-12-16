@@ -4,6 +4,7 @@ import { bezierBladePoint, bezierBladeTaper } from "../../bezier-blade-grass/bez
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "../../thickness-translucency/thickness-translucency.wgsl";
 import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
 @group(0) @binding(1) var<uniform> grid:FroxelVolumetricFogGrid;
+@group(0) @binding(2) var<uniform> light:vec4f;
 @group(0) @binding(0) var<uniform> view:vec4f;
 struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) light:vec4f, @location(2) style:vec2f }
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@builtin(instance_index) id:u32) -> V {
@@ -34,7 +35,7 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
     pos.x += side*(.009+.015*c)*bezierBladeTaper(t);
     uv=vec2f(side+.5,t);
   }
-  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.418,-1)),normalize(grid.position-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
+  let through = thicknessTranslucency(vec3f(0,1,0),normalize(light.xyz),normalize(grid.position-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
   let exposure = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
   let delta = pos-grid.position;
   let axial = dot(delta,grid.forward);
@@ -49,5 +50,13 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
   let lit = mix(teal,vec3f(.052,.266,.344),silver)*(.38+.62*v.light.z);
   let rim = t*t*t*(.18+v.light.y)*(.06+silver)*vec3f(.2,.64,.97);
   let rgb = lit*(.18+1.04*t)+rim;
+  if(light.w>0.){
+    let dawn = light.w<1.5;
+    let base = select(vec3f(.043,.128,.054),vec3f(.043,.032,.043),dawn);
+    let tip = select(vec3f(.69,1.04,.217),vec3f(1.05,.49,.075),dawn);
+    let sunlit = mix(base,tip,(.18+.82*silver)*t)*(.45+.78*v.light.z);
+    let haze = select(vec3f(.42,.68,.75),vec3f(.86,.38,.19),dawn);
+    return vec4f(mix(sunlit,haze,.47*smoothstep(4.,18.,v.style.y)),v.style.y);
+  }
   return vec4f(mix(rgb,vec3f(.042,.096,.18),.34*smoothstep(4.,18.,v.style.y)),v.style.y);
 }

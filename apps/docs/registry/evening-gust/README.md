@@ -31,7 +31,7 @@ The gallery command `npx vgpu examples pull evening-gust --out ./evening-gust` d
 
 ## Keep in mind
 
-Move the mouse to orbit a point four metres ahead. Leave the canvas to recenter. The hills are painted and the vines are cutouts. The backdrop runs at half resolution, while the 44,000 blades and 9,700 tufts draw at one pixel per CSS pixel.
+Choose Night, Sunrise or Day above the scene. Only Night lights the lanterns. Move the mouse to orbit a point four metres ahead. Leave the canvas to recenter. The hills are painted and the vines are cutouts. The backdrop runs at half resolution, while the 44,000 blades and 9,700 tufts draw at one pixel per CSS pixel.
 
 ## Check
 

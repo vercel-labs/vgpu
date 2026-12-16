@@ -3,6 +3,7 @@ import { raymarchedCloudLayerSample } from "../../raymarched-cloud-layer/raymarc
 import { simplexNoise2 } from "../../simplex-noise/simplex-noise.wgsl";
 import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
 @group(0) @binding(5) var<uniform> grid:FroxelVolumetricFogGrid;
+@group(0) @binding(6) var<uniform> light:vec4f;
 @group(0) @binding(0) var<uniform> view:vec4f;
 @group(0) @binding(1) var<uniform> sky:SkyViewLut;
 @group(0) @binding(2) var skyView:texture_2d<f32>;
@@ -24,6 +25,16 @@ import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volu
   let relief = simplexNoise2(q*vec2f(22,36),3u)*.054+simplexNoise2(q*vec2f(63,110),17u)*.028;
   let silver = mix(vec3f(.021,.025,.09),vec3f(.137,.226,.46),saturate(edge+cloud.r*2.1+glow*.64+relief+.09));
   color = mix(color,silver,smoothstep(.01,.65,1.-cloud.a));
+  let dawn = light.w==1.;
+  let solar = length(q-light.xy/.9);
+  if(light.w>0.){
+    let peach = mix(vec3f(1.,.49,.17),vec3f(.29,.21,.48),smoothstep(.035,.28,q.y));
+    let blue = mix(vec3f(.79,.94,1.),vec3f(.08,.43,.94),smoothstep(.0,.31,q.y));
+    let bank = select(vec3f(.92,.98,1.),vec3f(.68,.27,.25),dawn);
+    color = mix(select(blue,peach,dawn),bank+relief+.19*edge,.72*smoothstep(.01,.65,1.-cloud.a));
+    color += vec3f(1.,.69,.32)*exp(-solar*8.)+.012*air;
+    color = mix(color,vec3f(1.,1.,.85),1.-smoothstep(.033,.037,solar));
+  }
   // Distant orchard ridges: soften the contours and fade the rows into haze.
   for(var i=0;i<4;i++) {
     let k = f32(i);
@@ -31,7 +42,12 @@ import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volu
     let ridge = .017-.049*k+.059*sin(5.*x)+.029*simplexNoise2(vec2f(x*4.,1),7u)+.008*simplexNoise2(vec2f(x*29.,1),5u);
     let d = ridge-q.y;
     let rows = simplexNoise2(vec2f(x*14.,d*86.),9u);
-    let paint = mix(vec3f(.036,.067,.18),vec3f(.006,.015,.047),k/3.) + vec3f(.03,.055,.098)*glow + rows*.009;
+    var paint = mix(vec3f(.036,.067,.18),vec3f(.006,.015,.047),k/3.) + vec3f(.03,.055,.098)*glow + rows*.009;
+    if(light.w>0.){
+      let far = select(vec3f(.37,.64,.84),vec3f(.62,.215,.15),dawn);
+      let near = select(vec3f(.035,.194,.172),vec3f(.092,.044,.09),dawn);
+      paint=mix(far,near,k/3.)+rows*.028+vec3f(.58,.21,.025)*exp(-solar*10.);
+    }
     color = mix(color,paint,smoothstep(-.002,.002,d));
   }
   return vec4f(saturate(color),1);

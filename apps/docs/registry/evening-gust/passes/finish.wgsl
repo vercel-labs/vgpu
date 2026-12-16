@@ -1,5 +1,6 @@
 import { brushedGrainLinear } from "../../brushed-grain/brushed-grain.wgsl";
 import { filmicToneCurvesPbrNeutral } from "../../filmic-tone-curves/filmic-tone-curves.wgsl";
+@group(0) @binding(2) var<uniform> exposure:f32;
 @group(0) @binding(0) var picture:texture_2d<f32>;
 @group(0) @binding(1) var original:texture_2d<f32>;
 @fragment fn fs_main(@builtin(position) p:vec4f) -> @location(0) vec4f {
@@ -11,6 +12,6 @@ import { filmicToneCurvesPbrNeutral } from "../../filmic-tone-curves/filmic-tone
   // Localise the stronger bloom to the lamps without softening the grass.
   let base = textureLoad(original,vec2i(p.xy),0);
   let bloom = textureLoad(picture,vec2i(p.xy),0).rgb;
-  let color = filmicToneCurvesPbrNeutral(mix(base.rgb,bloom,mix(.14,.84,base.a))*vignette);
+  let color = filmicToneCurvesPbrNeutral(mix(base.rgb,bloom,mix(.14,.84,base.a))*vignette*exposure);
   return vec4f(pow(max(color,vec3f(0)),vec3f(.4545))+.012*grain,1);
 }

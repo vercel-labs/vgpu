@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { init, frame, target } from 'vgpu/node';
-import { camera, createEveningGust } from './scene';
+import { camera, createEveningGust, type Lighting } from './scene';
 it('keeps the four-metre pivot centered and clamps both axes', () => {
   for (const aspect of [16 / 9, 390 / 740])
     for (const x of [-1, 1])
@@ -20,14 +20,32 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
   try {
     const out = target(gpu, { size: [320, 180], format: 'rgba8unorm' });
     const scene = await createEveningGust(gpu, out);
-    async function capture(time: number, stepped = true, x = 0, ao = true, y = 0) {
-      frame(gpu, (f) => scene.encode(f, out, time, stepped, [x, y], ao));
+    async function capture(
+      time: number,
+      stepped = true,
+      x = 0,
+      ao = true,
+      y = 0,
+      lighting: Lighting = 'Night',
+    ) {
+      frame(gpu, (f) => scene.encode(f, out, time, stepped, [x, y], ao, lighting));
       await gpu.settled();
       const data = new Uint8Array(await out.color.read({ mipLevel: 0, region: 'all' }));
       expect(new Set(data).size).toBeGreaterThan(120);
       return data;
     }
     const first = await capture(0);
+    const sunrise = await capture(0, true, 0, true, 0, 'Sunrise');
+    const day = await capture(0, true, 0, true, 0, 'Day');
+    // The lantern cores stop emitting, while the ridge changes from amber to blue.
+    for (const x of [63, 257]) {
+      const core = (80 * 320 + x) * 4;
+      expect(first[core]!).toBeGreaterThan(230);
+      for (const frame of [sunrise, day]) expect(frame[core]!).toBeLessThan(180);
+    }
+    const ridge = (81 * 320 + 178) * 4;
+    expect(sunrise[ridge]!).toBeGreaterThan(sunrise[ridge + 2]! + 30);
+    expect(day[ridge + 2]!).toBeGreaterThan(day[ridge]!);
     const unoccluded = await capture(0, true, 0, false);
     // The top beam and braces should gain contact shadows, not the open sky.
     let darker = 0;

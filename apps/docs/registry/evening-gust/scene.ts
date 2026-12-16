@@ -35,6 +35,17 @@ export function camera(aspect: number, x = 0, y = 0): FroxelVolumetricFogCamera 
 const sx = 0.445 / 0.418,
   sd = 1 / 0.418;
 const projection = [0.2, 0, 0, 0, -sx / 5, sd / 5, -0.1, 0, 0, 0.2, 0, 0, sx / 5, (3 - sd) / 5, 0.6, 1];
+// Sun views project onto z=-3 instead of y=1 so a grazing sunrise
+// retains shadow precision. light.xy are slopes per metre toward -Z.
+const sources = {
+  Night: [0.445, 0.418, -1, 0],
+  Sunrise: [0.042, 0.028, -1, 1],
+  Day: [-0.34, 0.82, -1, 2],
+} as const;
+export type Lighting = keyof typeof sources;
+function solarProjection(x: number, y: number) {
+  return [0.2, 0, 0, 0, 0, 0.2, 0, 0, x / 5, y / 5, 0.1, 0, (3 * x) / 5, (3 * y) / 5, 0.8, 1];
+}
 const plateSize = ([w, h]: readonly number[]): [number, number] => [Math.ceil(w! / 2), Math.ceil(h! / 2)];
 const radius = 0.18;
 function aoView([width, height]: readonly [number, number]) {
@@ -106,6 +117,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       stepped = true,
       [orbitX, orbitY]: readonly [number, number] = [0, 0],
       occlusion = true,
+      lighting: Lighting = 'Night',
     ) {
       const [w, h] = out.size;
       const aspect = w / h;
@@ -122,8 +134,15 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         bloom.resize(out.size);
       }
       const span = Math.min(1.91, 1.04 * aspect);
-      cast.set({ span, time });
-      fog.set({ camera: camera(aspect, orbitX, orbitY) });
+      const light = sources[lighting];
+      const matrix = lighting === 'Night' ? projection : solarProjection(light[0], light[1]);
+      sky.set({ sunDirection: [light[0], light[1], -1] });
+      cast.set({ span, time, light });
+      fog.set({
+        camera: camera(aspect, orbitX, orbitY),
+        medium: { sun: lighting === 'Day' ? 4 : 1 },
+        shadow: { map, viewProjection: matrix, bias: 0.0008 },
+      });
       const grid = froxelVolumetricFogUniform(fog);
       const [x, y, z] = grid.position;
       const scale = (v: readonly number[], k: number): [number, number, number] => [
@@ -143,12 +162,18 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
           rayUp: scale(grid.up, grid.tanHalfFov),
         },
       });
-      horizon.set({ grid, view: [...plate.size, aspect, time], clouds: clouds.view });
+      horizon.set({
+        grid,
+        light,
+        sky: skyViewLutUniform(sky),
+        view: [...plate.size, aspect, time],
+        clouds: clouds.view,
+      });
       f.pass(plate, horizon);
       brush.encode(f, plate, painted);
       const grassTime = time * 0.5;
-      cards.set({ grid, view: [aspect, grassTime, 0, 1] });
-      blades.set({ grid, view: [aspect, grassTime, 0, 0] });
+      cards.set({ grid, light, view: [aspect, grassTime, 0, 1] });
+      blades.set({ grid, light, view: [aspect, grassTime, 0, 0] });
       f.pass({ target: field, clear: [0, 0, 0, 0] }, (p) => {
         p.draw(cards);
         p.draw(blades);
@@ -159,6 +184,8 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         ao.encode(f, depth.color);
       }
       composite.set({
+        source: light,
+        projection: matrix,
         visibility: ao.visibility,
         aoEnabled: occlusion ? 1 : 0,
         view: [w, h, time, stepped ? 1 : 0],
@@ -169,7 +196,11 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       });
       f.pass(hdr, composite);
       bloom.encode(f, hdr, glow);
-      grade.set({ picture: glow, original: hdr });
+      grade.set({
+        exposure: lighting === 'Night' ? 1 : lighting === 'Sunrise' ? 0.87 : 0.72,
+        picture: glow,
+        original: hdr,
+      });
       f.pass(out, grade);
     },
     dispose() {
