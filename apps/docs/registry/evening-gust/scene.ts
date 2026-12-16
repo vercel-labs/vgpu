@@ -80,7 +80,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const bloom = createPyramidBloom(gpu, { size, intensity: 0.48, radius: 1.65 });
   const grade = effect(gpu, finish);
   return {
-    encode(f: Frame, out: Target | Surface, time: number, stepped = true) {
+    encode(f: Frame, out: Target | Surface, time: number, stepped = true, eyeX = 0) {
       const [w, h] = out.size;
       const aspect = w / h;
       if (hdr.size[0] !== w || hdr.size[1] !== h) {
@@ -90,15 +90,17 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         brush.resize(next);
         clouds.resize(next);
         bloom.resize(out.size);
-        fog.set({ camera: camera(aspect) });
       }
+      const span = Math.min(1.91, 1.04 * aspect);
+      cast.set({ span });
+      fog.set({ camera: { ...camera(aspect), position: [eyeX, 0, 0] } });
       f.pass(map, cast);
       sky.encode(f);
       fog.encode(f);
       clouds.encode(f, {
         time: time * 2,
         camera: {
-          position: [0, 2, 0],
+          position: [eyeX, 2, 0],
           rayForward: [0, 0, -1],
           rayRight: [aspect * 0.45, 0, 0],
           rayUp: [0, 0.45, 0],
@@ -107,14 +109,15 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       horizon.set({ view: [...plate.size, aspect, time], clouds: clouds.view });
       f.pass(plate, horizon);
       brush.encode(f, plate, painted);
-      cards.set({ view: [aspect, time, 0, 1] });
-      blades.set({ view: [aspect, time, 0, 0] });
+      cards.set({ view: [aspect, time, eyeX, 1] });
+      blades.set({ view: [aspect, time, eyeX, 0] });
       f.pass({ target: field, clear: [0, 0, 0, 0] }, (p) => {
         p.draw(cards);
         p.draw(blades);
       });
       composite.set({
         view: [w, h, time, stepped ? 1 : 0],
+        span,
         grid: froxelVolumetricFogUniform(fog),
         plate: painted,
         field,

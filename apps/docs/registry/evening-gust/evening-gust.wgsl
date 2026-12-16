@@ -1,9 +1,78 @@
-// Camera at the origin looking down -Z. Roof 1 m overhead, slats spaced along X.
-export fn gustBoard(x:f32) -> f32 { return fract((x+.09)/.236); }
-export fn gustSlat(p:vec2f) -> bool {
-  let slats = gustBoard(p.x)<.79;
-  let lintel = p.y>7.28 && p.y<7.68;
-  return p.x<4.95 && p.y>1.6 && p.y<7.68 && (slats || lintel);
+import { Ray, rayAabb, rayAt, raySphere } from "../ray-primitive-intersections/ray-primitive-intersections.wgsl";
+
+// World metres, +Y up, -Z into the orchard. Local coordinates follow the grain.
+export struct GustHit { t:f32, material:u32, local:vec3f, normal:vec3f }
+
+fn timber(hit:GustHit, ray:Ray, center:vec3f, halfSize:vec3f, material:u32) -> GustHit {
+  let bounds = rayAabb(ray,center-halfSize,center+halfSize);
+  if(bounds.x>bounds.y || bounds.x>=hit.t){return hit;}
+  let p = rayAt(ray,bounds.x)-center;
+  let d = abs(p/halfSize);
+  let n = select(vec3f(0,0,1),select(vec3f(0,1,0),vec3f(1,0,0),d.x>d.y),max(d.x,d.y)>d.z);
+  return GustHit(bounds.x,material,p,n*sign(p));
+}
+
+// A local orthonormal basis gives diagonal braces and receding iron arms true end faces.
+fn oriented(hit:GustHit, ray:Ray, a:vec3f, b:vec3f, across:vec3f, halfSize:vec2f, material:u32) -> GustHit {
+  let axis = normalize(b-a);
+  let basis = mat3x3f(axis,across,cross(axis,across));
+  let local = Ray((ray.origin-.5*(a+b))*basis,ray.tMin,ray.direction*basis,ray.tMax);
+  var h = timber(hit,local,vec3f(0),vec3f(.5*length(b-a),halfSize),material);
+  if(h.t<hit.t){h.normal=basis*h.normal;}
+  return h;
+}
+
+export fn gustLamp(side:f32, span:f32) -> vec3f {
+  return vec3f(side*(span-.26*min(1.,span)),.16,-3.28);
+}
+
+export fn gustStructure(ray:Ray, span:f32) -> GustHit {
+  var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
+  // Only the board at the slab entry and its neighbour can be visible through a gap.
+  let roof = rayAabb(ray,vec3f(-5,1,-7.68),vec3f(5,1.016,-1.6));
+  if(roof.x<=roof.y){
+    let index = floor((rayAt(ray,roof.x).x+.09)/.236);
+    for(var k=0;k<2;k++){
+      let x = (index+f32(k)*sign(ray.direction.x))*.236+.003;
+      h = timber(h,ray,vec3f(x,1.008,-4.64),vec3f(.093,.008,3.04),1u);
+    }
+  }
+  h = timber(h,ray,vec3f(0,.953,-7.48),vec3f(5,.047,.2),2u);
+  h = timber(h,ray,vec3f(0,.9,-2.84),vec3f(5,.1,.095),2u);
+  let deck = rayAabb(ray,vec3f(-5,-.73,-2.98),vec3f(5,-.67,0));
+  if(deck.x<=deck.y){
+    let index = floor(rayAt(ray,deck.x).x/.186);
+    for(var k=0;k<2;k++){
+      let x = (index+.5+f32(k)*sign(ray.direction.x))*.186;
+      h = timber(h,ray,vec3f(x,-.7,-1.49),vec3f(.091,.03,1.49),3u);
+    }
+    h = timber(h,ray,vec3f(0,-.75,-1.49),vec3f(5,.02,1.49),4u);
+  }
+  for(var i=0;i<2;i++){
+    let side = select(-1.,1.,i==1);
+    let x = side*span;
+    let width = min(.1,.103*span);
+    h = timber(h,ray,vec3f(x,.065,-2.84),vec3f(width,.735,.1),5u);
+    let run = min(.42,.44*span);
+    h = oriented(h,ray,vec3f(x,.8-run,-2.84),vec3f(x-side*run,.8,-2.84),vec3f(0,0,1),vec2f(.068,.048),6u);
+    let lamp = gustLamp(side,span);
+    let radius = min(.191,.207*span);
+    let mount = vec3f(x,.544,-2.94);
+    let hook = vec3f(lamp.x,mount.y,lamp.z);
+    h = timber(h,ray,mount,vec3f(width*.76,.068,.042),7u);
+    h = oriented(h,ray,mount,hook,vec3f(0,1,0),vec2f(.016,.021),7u);
+    h = timber(h,ray,vec3f(lamp.x,.352,lamp.z),vec3f(.006,.192,.006),7u);
+    let globe = raySphere(ray,lamp,radius);
+    if(globe.hit && globe.t<h.t){
+      let n = (rayAt(ray,globe.t)-lamp)/radius;
+      h = GustHit(globe.t,8u,n,n);
+    }
+    for(var j=0;j<2;j++){
+      let center = lamp+vec3f(0,select(-.94,.94,j==1)*radius,0);
+      h = timber(h,ray,center,radius*vec3f(.408,.092,.408),7u);
+    }
+  }
+  return h;
 }
 export fn gustHash(x:u32) -> f32 {
   var n = x*747796405u+2891336453u;

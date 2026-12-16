@@ -9,14 +9,36 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
   try {
     const out = target(gpu, { size: [320, 180], format: 'rgba8unorm' });
     const scene = await createEveningGust(gpu, out);
-    async function capture(time: number, stepped = true) {
-      frame(gpu, (f) => scene.encode(f, out, time, stepped));
+    async function capture(time: number, stepped = true, eyeX = 0) {
+      frame(gpu, (f) => scene.encode(f, out, time, stepped, eyeX));
       await gpu.settled();
       const data = new Uint8Array(await out.color.read({ mipLevel: 0, region: 'all' }));
       expect(new Set(data).size).toBeGreaterThan(120);
       return data;
     }
     const first = await capture(0);
+    // A 16 cm translation shifts both fixtures by focal length * baseline / depth.
+    const shifted = await capture(0, true, 0.16);
+    function lampCenter(image: Uint8Array, start: number) {
+      let sum = 0,
+        count = 0;
+      for (let y = 60; y < 100; y++)
+        for (let x = start; x < start + 97; x++) {
+          const j = (y * 320 + x) * 4;
+          if (image[j]! > 240 && image[j + 1]! > 181 && image[j + 2]! < 210) {
+            sum += x;
+            count++;
+          }
+        }
+      expect(count).toBeGreaterThan(80);
+      return sum / count;
+    }
+    for (const x of [0, 223]) {
+      const shift = lampCenter(first, x) - lampCenter(shifted, x);
+      const expectedShift = ((180 / 0.9) * 0.16) / 3.28;
+      console.info({ x, shift, expectedShift });
+      expect(Math.abs(shift - expectedShift)).toBeLessThan(1);
+    }
     const other = await capture(1);
     // Keep the moving meadow separate from the stationary floor below it.
     const changed = (row: number, end: number) =>

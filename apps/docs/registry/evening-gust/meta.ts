@@ -7,6 +7,7 @@ export const meta = {
   description:
     'A gust turns a hillside gold under the slats of an orchard shelter. Painted clouds, cel-shaded paper lanterns and two scales of grass share the same low light.',
   uses: [
+    'ray-primitive-intersections',
     'sky-view-lut',
     'raymarched-cloud-layer',
     'simplex-noise',

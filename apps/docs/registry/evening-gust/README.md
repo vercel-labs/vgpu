@@ -18,19 +18,19 @@ The gallery command `npx vgpu examples pull evening-gust --out ./evening-gust` d
 
 ## How it works
 
-- `passes/shadow.wgsl` projects the slats onto a depth map for the fog in `scene.ts`.
+- `passes/shadow.wgsl` projects the 3D shelter onto a depth map for the fog in `scene.ts`.
 - `passes/plate.wgsl` layers clouds over the sky and paints the ridges. Only this layer gets the brush filter.
 - `passes/field.wgsl` bends the grass at both distances and stores its depth alongside its colour.
-- `passes/shelter.wgsl` shades the plank floor, canopy, vines and paired lanterns, then adds scattered sunlight and seeds.
+- `passes/shelter.wgsl` traces solid planks, posts, braces and lanterns against the grass depth, then adds scattered sunlight and seeds.
 - `passes/finish.wgsl` concentrates bloom around the paper shades, compresses highlights and adds fine grain.
 
 ## Uses
 
-`sky-view-lut`, `raymarched-cloud-layer`, `simplex-noise`, `anisotropic-kuwahara`, `card-grass`, `bezier-blade-grass`, `thickness-translucency`, `banded-diffuse-ramp`, `warm-cool-tone-shading`, `depth-normal-edge-lines`, `froxel-volumetric-fog`, `stepped-gradient`, `pyramid-bloom`, `brushed-grain`, `filmic-tone-curves`.
+`ray-primitive-intersections`, `sky-view-lut`, `raymarched-cloud-layer`, `simplex-noise`, `anisotropic-kuwahara`, `card-grass`, `bezier-blade-grass`, `thickness-translucency`, `banded-diffuse-ramp`, `warm-cool-tone-shading`, `depth-normal-edge-lines`, `froxel-volumetric-fog`, `stepped-gradient`, `pyramid-bloom`, `brushed-grain`, `filmic-tone-curves`.
 
 ## Keep in mind
 
-The shot has a fixed camera. The backdrop runs at half resolution, while the 44,000 blades and 9,700 tufts draw at one pixel per CSS pixel.
+The live shot has a fixed camera. The hills are painted and the vines are cutouts. The backdrop runs at half resolution, while the 44,000 blades and 9,700 tufts draw at one pixel per CSS pixel.
 
 ## Check
 

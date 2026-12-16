@@ -34,7 +34,7 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
   }
   let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.35,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
   let sun = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
-  return V(vec4f(pos.x/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,sun,c),vec2f(view.w,depth));
+  return V(vec4f((pos.x-view.z)/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,sun,c),vec2f(view.w,depth));
 }
 @fragment fn fs_main(v:V) -> @location(0) vec4f {
   if(v.style.x>0. && cardGrassMask(v.uv,v.light.w)<0.){ discard; }
