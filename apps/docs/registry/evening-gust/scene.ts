@@ -24,16 +24,16 @@ function camera(aspect: number): FroxelVolumetricFogCamera {
   };
 }
 // Project along the sunlight onto y=1. The map spans 10 metres around (0,1,-3).
-const sx = 0.333 / 0.247,
-  sd = 1 / 0.247;
+const sx = 0.445 / 0.35,
+  sd = 1 / 0.35;
 const projection = [0.2, 0, 0, 0, -sx / 5, sd / 5, -0.1, 0, 0, 0.2, 0, 0, sx / 5, (3 - sd) / 5, 0.6, 1];
 const plateSize = ([w, h]: readonly number[]): [number, number] => [Math.ceil(w! / 2), Math.ceil(h! / 2)];
 export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const size = output.size;
   const small = plateSize(size);
-  const length = Math.hypot(0.333, 0.247, 1);
+  const length = Math.hypot(0.445, 0.35, 1);
   const sky = await createSkyViewLut(gpu, {
-    sunDirection: [0.333 / length, 0.247 / length, -1 / length],
+    sunDirection: [0.445 / length, 0.35 / length, -1 / length],
     altitude: 2,
   });
   const clouds = await createRaymarchedCloudLayer(gpu, {
@@ -68,7 +68,14 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const cards = vegetation(9700),
     blades = vegetation(44000);
   const composite = effect(gpu, shelter, {
-    set: { samp: sky.sampler, integrated: fog.integrated, fogSampler: fog.sampler },
+    set: {
+      samp: sky.sampler,
+      integrated: fog.integrated,
+      fogSampler: fog.sampler,
+      shadowMap: map,
+      compareSun: fog.shadowSampler,
+      projection,
+    },
   });
   const bloom = createPyramidBloom(gpu, { size, intensity: 0.068 });
   const grade = effect(gpu, finish);

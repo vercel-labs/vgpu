@@ -1,10 +1,8 @@
 // Camera at the origin looking down -Z. Roof 1 m overhead, slats spaced along X.
 export fn gustSlat(p:vec2f) -> bool {
-  let near = p.y>1.6 && p.y<4.15 && (fract((p.x-.04)/.36)<.61 || p.y>3.92);
-  // The outer laths flare out in plan from the sunny corner of the canopy.
-  let fan = atan2(p.y*.333-p.x,max(.001,p.y*.247-1.));
-  let far = p.y>4.1 && p.y<6.5 && (fract(fan*7.5)<.66 || p.y>6.35);
-  return (p.x<.86 && near) || (p.x<1.23 && far);
+  let slats = fract((p.x+.15)/.53)<.54;
+  let lintel = p.y>7.28 && p.y<7.68;
+  return p.x<3.48 && p.y>1.6 && p.y<7.68 && (slats || lintel);
 }
 export fn gustHash(x:u32) -> f32 {
   var n = x*747796405u+2891336453u;

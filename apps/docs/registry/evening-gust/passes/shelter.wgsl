@@ -13,20 +13,34 @@ import { steppedGradientFiltered } from "../../stepped-gradient/stepped-gradient
 @group(0) @binding(5) var integrated:texture_3d<f32>;
 @group(0) @binding(6) var fogSampler:sampler;
 
+@group(0) @binding(7) var shadowMap:texture_depth_2d;
+@group(0) @binding(8) var compareSun:sampler_comparison;
+@group(0) @binding(9) var<uniform> projection:mat4x4f;
+
+fn sunlight(p:vec3f,radius:f32)->f32 {
+  let clip = projection*vec4f(p,1);
+  let uv = .5+clip.xy*vec2f(.5,-.5);
+  if(any(abs(clip.xy)>vec2f(1))){return 1.;}
+  var sum=0.;
+  for(var i=-2;i<=2;i++){
+    sum += textureSampleCompareLevel(shadowMap,compareSun,uv+vec2f(f32(i),.27*f32(i))*radius,clip.z-.001);
+  }
+  return sum*.2;
+}
 // Local distance to the cast rim, five tapered spokes, hex nut, stem and pipe collars.
 fn valve(p:vec3f) -> vec2f {
   let q = vec3f(.88*p.x+.475*p.z,p.y,-.475*p.x+.88*p.z);
   let r = length(q.xy);
   let angle = atan2(q.y,q.x);
-  let sector = fract(angle*.7957747+.61)-.5;
+  let sector = fract(angle*.7957747+.95)-.5;
   let spoke = length(vec2f(r*sin(sector*1.256637),q.z))-(.024-.028*r);
   let rim = length(vec2f(r-.305,q.z))-.028;
   let hub = max(r-.067,abs(q.z)-.055);
   let red = min(min(rim,hub),max(spoke,r-.303));
   let hex = cos((fract(angle*.95493)-.5)*1.0472)*r;
   let nut = max(hex-.036,abs(q.z-.068)-.018);
-  let shaft = max(r-.036,abs(q.z+.12)-.12);
-  let pipe = length(p.xz-vec2f(.111,-.208));
+  let shaft = max(r-.051,abs(q.z+.15)-.15);
+  let pipe = length(p.xz-vec2f(.038,-.201));
   let tube = max(pipe-.079,p.y-.074);
   let joint = max(pipe-.113,min(abs(p.y+.13),abs(p.y-.055))-.024);
   let iron = min(min(nut,shaft),min(tube,joint));
@@ -50,25 +64,29 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
   let aspect = view.x/view.y;
   let q = (uv-.5)*vec2f(aspect,-1);
   let ray = vec3f(q*.9,-1);
-  let sun = q-vec2f(.37,.274);
+  let sun = q-vec2f(.494,.389);
   let disc = 1.-smoothstep(.031,.034,length(sun));
   let glow = vec3f(1,.62,.23)*(6.*disc+1.27*exp(-length(sun)*12.));
   let grass = textureLoad(field,vec2i(pixel.xy),0);
   var rgb = textureSampleLevel(plate,samp,uv,0).rgb+glow;
   var depth = 30.;
-  if(grass.a>0.) {rgb=grass.rgb;depth=grass.a;}
+  if(grass.a>0.) {
+    depth=grass.a;
+    let sunlit = sunlight(ray*depth,.0028);
+    rgb = mix(grass.rgb*vec3f(.16,.24,.45)+vec3f(.008,.011,.026),grass.rgb,sunlit);
+  }
   let roof = 1./max(.001,ray.y);
   let board = vec2f(ray.x,1)*roof;
   if(gustSlat(board)){
     let grain = simplexNoise2(board*vec2f(95,2),23u);
-    let lip = select(0.,smoothstep(.54,.62,fract((board.x-.04)/.36)),board.y<4.1);
+    let lip = smoothstep(.49,.55,fract((board.x+.15)/.53));
     rgb = vec3f(.045,.027,.051)+grain*.017+vec3f(.37,.168,.056)*lip;
-    if((board.y>3.92 && board.y<4.15) || board.y>6.35){rgb = vec3f(.058,.034,.043)+.019*grain;}
+    if(board.y>7.28){rgb = vec3f(.058,.034,.043)+.019*grain;}
     depth=roof;
   }
   // The cedar upright and a handful of vine tips curl over the lintel.
   let left = q.x+.755;
-  if(abs(left)<.046 && q.y<.29 && depth>2.7){
+  if(abs(left)<.046 && q.y<.155 && depth>2.7){
     let stripe = simplexNoise2(vec2f(left*96.,q.y*3.),12u);
     rgb = vec3f(.045,.021,.039)+.013*stripe+vec3f(.14,.061,.021)*step(.029,left);
     depth = 2.7;
@@ -76,8 +94,8 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
   if(q.x<-.17 && q.y>.015 && q.y<.34){
     for(var i=0u;i<14u;i++){
       let x = -.91+.049*f32(i)+.032*gustHash(i+44u);
-      let height = .055+.188*gustHash(i+64u)*smoothstep(.16,.74,-x);
-      let t = (.275-q.y)/height;
+      let height = .055+.158*gustHash(i+64u)*smoothstep(.16,.74,-x);
+      let t = (.165-q.y)/height;
       let offset = q.x-x-.014*sin(t*5.+f32(i))-.012*t*sin(1.7*view.z+x*4.);
       if(t<0. || t>1. || abs(offset)>.058){continue;}
       let node = t*7.;
@@ -101,8 +119,11 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
     let lit = dot(n,normalize(vec3f(.72,.58,.23)));
     let level = bandedDiffuse(.5+.5*lit,BandedDiffuseBands(vec3f(.33,.64,.89),vec4f(.04,.26,.69,1)),.028);
     let chip = simplexNoise2(p.xy*89.,12u)+.5*simplexNoise2(p.xy*230.,22u);
-    let paint = select(vec3f(.095,.122,.141),vec3f(.82,.069,.023),hit.y>.5 && chip<1.05);
+    let paint = select(vec3f(.18,.23,.29),vec3f(.82,.069,.023),hit.y>.5 && chip<1.05);
     rgb = warmCoolTone(2.*level-1.,paint,WarmCoolToneParams(.059,.14,.14,1.12));
+    if (hit.y<.5 && p.z<-.038 && abs(p.y)<.05){
+      rgb += vec3f(.31,.21,.11)*smoothstep(-.03,.04,p.y);
+    }
     let px = .99/view.y;
     let edge = edgeLinesDepth(vec3f(hardware(ray-vec3f(px,0,0),aspect).x,depth,hardware(ray+vec3f(px,0,0),aspect).x),.024);
     rgb = edgeLinesTint(rgb,edge,.93);
@@ -111,10 +132,14 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
   let light = dot(fog.inscatter,vec3f(.33));
   let band = steppedGradientFiltered(saturate(light*4.),.055,9u)*.25;
   let delta = (band-min(.25,light))*view.w;
-  rgb = rgb*fog.transmittance + (fog.inscatter+delta)*vec3f(1.5,1.5,1.6);
+  rgb = rgb*fog.transmittance + (fog.inscatter+delta)*vec3f(.96,.96,1.);
   // Shape only the sunlit component, leaving the blue ambient floor continuous.
   let shaft = smoothstep(.008,.075,light);
-  rgb += vec3f(.29,.21,.123)*shaft*(1.-smoothstep(.08,.42,q.y));
+  rgb += vec3f(.11,.08,.04)*shaft*(1.-smoothstep(.08,.42,q.y));
+  // A thin veil of pollen hanging just inside the shelter catches the same light.
+  let mist = sunlight(ray*1.82,.004);
+  let weight = smoothstep(.51,.68,q.x+1.-q.y)*smoothstep(-.55,.09,q.y)*(1.-smoothstep(.12,.4,q.y));
+  rgb += vec3f(.27,.193,.104)*mist*weight*smoothstep(2.4,3.4,depth);
   // Drifting seed hulls. Each cell carries a jittered speck on a shared breeze.
   let seed = q*vec2f(9,10)-vec2f(.48*view.z,.16*sin(view.z+q.x*4.));
   let id = bitcast<u32>(i32(floor(seed.x))+97*i32(floor(seed.y)));
