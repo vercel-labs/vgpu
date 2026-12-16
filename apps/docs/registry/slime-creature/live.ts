@@ -1,0 +1,87 @@
+import { mountScene } from '../../lib/live-scene';
+import { meta } from './meta';
+import { createSlimeCreature, scale } from './scene';
+
+export function mount(canvas: HTMLCanvasElement) {
+  const events = new AbortController();
+  const { signal } = events;
+  const state = { yaw: 0, zoom: 1, paused: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  let release: (() => void) | undefined;
+  const stop = mountScene(
+    canvas,
+    meta.title,
+    state,
+    async (gpu, output, panel) => {
+      const scene = await createSlimeCreature(gpu, output);
+      const s = scene.slime;
+      if (signal.aborted) {
+        scene.dispose();
+        return () => {};
+      }
+      release = scene.dispose;
+      const actions = {
+        slice() {
+          s.slice();
+          state.paused = false;
+        },
+        reset() {
+          s.reset();
+        },
+      };
+      panel.add(actions, 'slice').name('Slice');
+      panel.add(state, 'paused').name('Pause').listen();
+      panel.add(actions, 'reset').name('Reset');
+      function steer(x: number, z: number) {
+        s.x = Math.max(-5.3, Math.min(5.3, x));
+        s.z = Math.max(-3.6, Math.min(3.6, z));
+      }
+      function point(e: PointerEvent) {
+        const b = canvas.getBoundingClientRect();
+        const unit = scale(b.width, b.height);
+        if (unit > 0)
+          steer((e.clientX - b.left - b.width / 2) / unit, (2 * (e.clientY - b.top - b.height / 2)) / unit);
+      }
+      canvas.addEventListener('pointerdown', point, { signal });
+      canvas.addEventListener('pointermove', point, { signal });
+      canvas.addEventListener(
+        'keydown',
+        (e) => {
+          switch (e.key.toLowerCase()) {
+            case 'arrowleft':
+              steer(s.x - 0.6, s.z);
+              break;
+            case 'arrowright':
+              steer(s.x + 0.6, s.z);
+              break;
+            case 'arrowup':
+              steer(s.x, s.z - 0.6);
+              break;
+            case 'arrowdown':
+              steer(s.x, s.z + 0.6);
+              break;
+            case 's':
+              if (!e.repeat) actions.slice();
+              break;
+            case 'r':
+              actions.reset();
+              break;
+            case ' ':
+              if (!e.repeat) state.paused = !state.paused;
+              break;
+            default:
+              return;
+          }
+          e.preventDefault();
+        },
+        { signal },
+      );
+      return (f, dt) => scene.encode(f, output, state.paused ? 0 : dt);
+    },
+    meta.thumb.requiredLimits,
+  );
+  return () => {
+    events.abort();
+    release?.();
+    stop();
+  };
+}

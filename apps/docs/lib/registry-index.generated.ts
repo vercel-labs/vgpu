@@ -116,6 +116,7 @@ export const registryExampleSlugs = [
   'realistic-ocean',
   'reef',
   'rocky-coast',
+  'slime-creature',
   'still-life',
   'studio-turntable',
   'undertow',
