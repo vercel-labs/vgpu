@@ -16,6 +16,7 @@ import { meta as boidsMeta } from '../registry/boids/meta';
 import { meta as bokehGatherDofMeta } from '../registry/bokeh-gather-dof/meta';
 import { meta as brunetonPrecomputedScatteringMeta } from '../registry/bruneton-precomputed-scattering/meta';
 import { meta as brushedGrainMeta } from '../registry/brushed-grain/meta';
+import { meta as cardGrassMeta } from '../registry/card-grass/meta';
 import { meta as cdlodTerrainMeta } from '../registry/cdlod-terrain/meta';
 import { meta as cellularNoiseMeta } from '../registry/cellular-noise/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
@@ -127,6 +128,7 @@ export const registryPrimitiveMetas = {
   'bokeh-gather-dof': bokehGatherDofMeta,
   'bruneton-precomputed-scattering': brunetonPrecomputedScatteringMeta,
   'brushed-grain': brushedGrainMeta,
+  'card-grass': cardGrassMeta,
   'cdlod-terrain': cdlodTerrainMeta,
   'cellular-noise': cellularNoiseMeta,
   'charlie-sheen': charlieSheenMeta,
