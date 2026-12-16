@@ -50,7 +50,7 @@ export function mount(canvas: HTMLCanvasElement) {
     from = lighting;
     targetPhase = phases[name];
     elapsed = 0;
-    duration = Math.max(0.5, 4 * Math.abs(targetPhase - from));
+    duration = Math.max(0.35, 1.5 * Math.abs(targetPhase - from));
   });
   const state = {
     paused: reduced.matches,

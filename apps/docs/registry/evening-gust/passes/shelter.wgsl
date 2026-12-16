@@ -42,11 +42,13 @@ fn ambientScale(pixel:vec2f, depth:f32) -> f32 {
   return mix(1.,sum/max(total,.0001),.91*smoothstep(0.,.2,total));
 }
 
+@group(0) @binding(14) var<uniform> power:f32;
 fn morning()->f32 {return smoothstep(.45,1.,source.w);}
 fn dawn()->f32 {return 1.-saturate(source.w-1.);}
 fn lamps()->f32 {return 1.-smoothstep(.35,.92,source.w);}
 
-fn directLight(p:vec3f,radius:f32)->f32 {
+fn directLight(p:vec3f,radius:f32)->f32 {return power*shadowVisibility(p,radius);}
+fn shadowVisibility(p:vec3f,radius:f32)->f32 {
   let clip = projection*vec4f(p,1);
   let uv = .5+clip.xy*vec2f(.5,-.5);
   if(any(abs(clip.xy)>vec2f(1))){return 1.;}
@@ -158,7 +160,8 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let ray = grid.forward+grid.right*xy.x+grid.up*xy.y;
   let q = ray.xy/(-.9*ray.z);
   let camera = Ray(grid.position,.01,ray,30.);
-  let glow = vec3f(.47,.72,1.)*.24*exp(-length(q-source.xy/.9)*12.);
+  let moon = length(q-source.xy/(.9*max(.001,-source.z)));
+  let glow = select(vec3f(0),vec3f(.47,.72,1.)*.24*exp(-moon*12.),source.w<.55 && source.z<0.);
   let grass = textureLoad(field,vec2i(pixel.xy),0);
   var rgb = textureSampleLevel(plate,samp,uv,0).rgb+glow*(1.-morning());
   var depth = 30.;
@@ -190,9 +193,12 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
     let n = h.normal;
     if(h.material==3u){
       // Skip the post in the depth map, then filter its exact footprint separately.
-      let overhead = directLight(pos+1.4*source.xyz,.00085);
-      let posts = gustPostLight(pos,span,.9*h.t/view.y,source.x);
-      rgb = deck(vec2f(pos.x,-pos.z),overhead*posts,ambient);
+      let advance = 1.4/max(.5,-source.z);
+      let posts = gustPostLight(pos,span,.9*h.t/view.y,source.x/max(.5,-source.z));
+      let farLight = directLight(pos+advance*source.xyz,.00085)*posts;
+      // Once overhead, the ray can hit a slat before it clears the posts.
+      let overhead = smoothstep(.65,1.15,advance*source.y);
+      rgb = deck(vec2f(pos.x,-pos.z),mix(farLight,directLight(pos,.00085),overhead),ambient);
       rgb *= .16+.84*n.y;
     }else if(h.material==4u){
       rgb=vec3f(.012,.008,.015);
@@ -285,7 +291,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let solarTint = mix(vec3f(.64,.64,.56),vec3f(1.2,.58,.27),dawn());
   let tint = mix(vec3f(.082,.205,.513),solarTint,morning());
   let sun = length(q-source.xy/.9);
-  let halo = vec3f(1.,.48,.14)*exp(-sun*9.)*smoothstep(3.,12.,depth);
+  let halo = power*vec3f(1.,.48,.14)*exp(-sun*9.)*smoothstep(3.,12.,depth);
   rgb = rgb*fog.transmittance + (fog.inscatter+delta)*tint+scatter+halo*morning();
   // Shape only the moonlit component, leaving the blue ambient floor continuous.
   let shaft = smoothstep(.008,.075,light);

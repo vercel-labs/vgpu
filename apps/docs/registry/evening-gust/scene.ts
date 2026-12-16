@@ -34,22 +34,41 @@ export function camera(aspect: number, x = 0, y = 0): FroxelVolumetricFogCamera 
 export const phases = { Night: 0, Sunrise: 1, Day: 2 } as const;
 export type Lighting = keyof typeof phases;
 
-// Travel through dawn even when jumping directly from night to day. Ease
-// the height near the ridge so the disc spends time in the narrow opening.
-export function lightAt(phase: number): [number, number, number, number] {
+// Rotate the lunar shadow camera with the moon so the map stays well
+// conditioned even as the moon passes directly overhead. The two sources
+// exchange at zero direct intensity, with the sun still below the ridge.
+export function lightAt(phase: number) {
   const t = Math.max(0, Math.min(2, phase));
-  if (t < 1) {
-    const set = 1 - t;
-    // Hide the hand-off from moon to sun behind the ridge, not in open sky.
-    const dip = Math.max(0, 1 - Math.abs(t - 0.78) / 0.22);
-    return [0.042 + 0.403 * set, 0.028 + 0.39 * set * set - 0.041 * dip * dip, -1, t];
-  }
-  const rise = t - 1;
-  return [0.042 - 0.382 * rise, 0.028 + 0.792 * rise * rise, -1, t];
-}
-// Project onto z=-3 to retain shadow precision at grazing angles.
-function solarProjection(x: number, y: number) {
-  return [0.2, 0, 0, 0, 0, 0.2, 0, 0, x / 5, y / 5, 0.1, 0, (3 * x) / 5, (3 * y) / 5, 0.8, 1];
+  const lunar = t < 0.55;
+  const turn = lunar ? 2.25 * (t / 0.55) ** 2 : 0;
+  const c = Math.cos(turn),
+    s = Math.sin(turn);
+  const rise = Math.max(0, t - 1);
+  const x = lunar ? 0.445 : 0.042 - 0.382 * rise;
+  const y = lunar ? 0.418 : 0.028 + 0.792 * rise * rise - 0.12 * Math.max(0, (1 - t) / 0.45);
+  const light: [number, number, number, number] = [x, y * c + s, y * s - c, t];
+  const fade = Math.min(1, Math.abs(t - 0.55) / 0.35);
+  const power = fade * fade * (3 - 2 * fade);
+  // Orthographic map in rotated coordinates around (0,0,-3).
+  const projection = [
+    0.2,
+    0,
+    0,
+    0,
+    (-x * s) / 5,
+    (c - y * s) / 5,
+    -s * 0.1,
+    0,
+    (x * c) / 5,
+    (s + y * c) / 5,
+    c * 0.1,
+    0,
+    (3 * x * c) / 5,
+    (3 * (s + y * c)) / 5,
+    0.5 + 0.3 * c,
+    1,
+  ];
+  return { light, projection, rotation: [c, s], power };
 }
 const plateSize = ([w, h]: readonly number[]): [number, number] => [Math.ceil(w! / 2), Math.ceil(h! / 2)];
 const radius = 0.18;
@@ -63,7 +82,7 @@ function aoView([width, height]: readonly [number, number]) {
 export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const size = output.size;
   const small = plateSize(size);
-  const projection = solarProjection(0.445, 0.418);
+  const { projection } = lightAt(0);
   const sky = await createSkyViewLut(gpu, {
     sunDirection: [0.445, 0.418, -1],
     altitude: 2,
@@ -139,14 +158,18 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         bloom.resize(out.size);
       }
       const span = Math.min(1.91, 1.04 * aspect);
-      const light = lightAt(typeof lighting === 'number' ? lighting : phases[lighting]);
+      const {
+        light,
+        projection: matrix,
+        rotation,
+        power,
+      } = lightAt(typeof lighting === 'number' ? lighting : phases[lighting]);
       const day = Math.max(0, light[3] - 1);
-      const matrix = solarProjection(light[0], light[1]);
-      sky.set({ sunDirection: [light[0], light[1], -1] });
-      cast.set({ span, time, light });
+      sky.set({ sunDirection: [light[0], light[1], light[2]] });
+      cast.set({ span, time, light, rotation });
       fog.set({
         camera: camera(aspect, orbitX, orbitY),
-        medium: { sun: 1 + 3 * day },
+        medium: { sun: power * (1 + 3 * day) },
         shadow: { map, viewProjection: matrix, bias: 0.0008 },
       });
       const grid = froxelVolumetricFogUniform(fog);
@@ -191,6 +214,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       }
       composite.set({
         source: light,
+        power,
         projection: matrix,
         visibility: ao.visibility,
         aoEnabled: occlusion ? 1 : 0,

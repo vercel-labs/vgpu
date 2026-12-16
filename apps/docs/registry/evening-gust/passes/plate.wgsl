@@ -17,7 +17,8 @@ import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volu
   let dir = normalize(ray);
   let air = skyViewLutLuminance(sky,skyView,samp,normalize(vec3f(dir.x,max(.01,dir.y),dir.z)));
   let cloud = raymarchedCloudLayerSample(clouds,samp,uv);
-  let distanceMoon = length(q-light.xy/.9);
+  let lunar = light.w<.55;
+  let distanceMoon = select(10.,length(q-light.xy/(.9*max(.001,-light.z))),lunar && light.z<0.);
   let glow = exp(-distanceMoon*3.6);
   var color = mix(vec3f(.064,.156,.32),vec3f(.005,.01,.049),smoothstep(.0,.41,q.y));
   color += .011*air+glow*vec3f(.035,.086,.19);
@@ -27,7 +28,7 @@ import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volu
   color = mix(color,silver,smoothstep(.01,.65,1.-cloud.a));
   let dawn = 1.-saturate(light.w-1.);
   let morning = smoothstep(.45,1.,light.w);
-  let solar = length(q-light.xy/.9);
+  let solar = select(length(q-light.xy/.9),10.,lunar);
   if(light.w>0.){
     let peach = mix(vec3f(1.,.49,.17),vec3f(.29,.21,.48),smoothstep(.035,.28,q.y));
     let blue = mix(vec3f(.79,.94,1.),vec3f(.08,.43,.94),smoothstep(.0,.31,q.y));
@@ -36,9 +37,9 @@ import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volu
     skyColor += vec3f(1.,.69,.32)*exp(-solar*8.)+.012*air;
     color = mix(color,skyColor,morning);
   }
-  // Draw the moving disc before the ridge so it sets behind the silhouette.
-  let disc = mix(vec3f(.69,.88,1.),vec3f(1.,1.,.85),morning);
-  color = mix(color,disc,1.-smoothstep(.033,.037,solar));
+  // The moon exits above the camera. The sun enters from below the ridge.
+  color = mix(color,vec3f(.69,.88,1.),1.-smoothstep(.029,.033,distanceMoon));
+  color = mix(color,vec3f(1.,1.,.85),1.-smoothstep(.033,.037,solar));
   // Distant orchard ridges: soften the contours and fade the rows into haze.
   for(var i=0;i<4;i++) {
     let k = f32(i);

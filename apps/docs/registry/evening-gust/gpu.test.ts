@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { init, frame, target } from 'vgpu/node';
-import { camera, createEveningGust, type Lighting } from './scene';
+import { camera, createEveningGust, lightAt, type Lighting } from './scene';
 it('keeps the four-metre pivot centered and clamps both axes', () => {
   for (const aspect of [16 / 9, 390 / 740])
     for (const x of [-1, 1])
@@ -35,14 +35,18 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       return data;
     }
     const first = await capture(0);
-    // Follow the disc across the sky opening, not just the endpoint palettes.
+    // The moon crosses behind the eye before the sun rises from below.
+    expect(lightAt(0.5).light[2]).toBeGreaterThan(0);
+    expect(lightAt(0.55).power).toBe(0);
+    expect(lightAt(0.6).light[1]).toBeLessThan(0);
+    // Follow the rising sun across the sky opening.
     for (const [phase, x, y] of [
-      [0.55, 205, 68],
+      [1.2, 153, 78],
       [1.3, 145, 70],
     ] as const) {
       const image = await capture(0, true, 0, true, 0, phase);
       const disc = (y * 320 + x) * 4;
-      const away = await capture(0, true, 0, true, 0, phase + .25);
+      const away = await capture(0, true, 0, true, 0, phase + 0.25);
       expect(image[disc + 1]!).toBeGreaterThan(away[disc + 1]! + 15);
     }
     const sunrise = await capture(0, true, 0, true, 0, 'Sunrise');
