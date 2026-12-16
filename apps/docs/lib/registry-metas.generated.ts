@@ -94,6 +94,7 @@ import { meta as splitSumIblMeta } from '../registry/split-sum-ibl/meta';
 import { meta as stableFluidsMeta } from '../registry/stable-fluids/meta';
 import { meta as steppedGradientMeta } from '../registry/stepped-gradient/meta';
 import { meta as stillLifeMeta } from '../registry/still-life/meta';
+import { meta as strandAnisotropicHighlightsMeta } from '../registry/strand-anisotropic-highlights/meta';
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
 import { meta as stylisedHighlightShapesMeta } from '../registry/stylised-highlight-shapes/meta';
 import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
@@ -188,6 +189,7 @@ export const registryPrimitiveMetas = {
   'split-sum-ibl': splitSumIblMeta,
   'stable-fluids': stableFluidsMeta,
   'stepped-gradient': steppedGradientMeta,
+  'strand-anisotropic-highlights': strandAnisotropicHighlightsMeta,
   'stylised-highlight-shapes': stylisedHighlightShapesMeta,
   'subpixel-morphological-aa': subpixelMorphologicalAaMeta,
   'suggestive-contours': suggestiveContoursMeta,
