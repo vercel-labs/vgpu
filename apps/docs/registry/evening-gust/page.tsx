@@ -11,7 +11,7 @@ export function Example() {
       <canvas
         ref={canvas}
         tabIndex={0}
-        aria-label="Evening gust. A breeze sweeps the grass beside an irrigation wheel."
+        aria-label="Evening gust. A breeze sweeps the grass beyond a wooden deck hung with paper lanterns."
         className="block h-full w-full touch-none"
       />
     </div>

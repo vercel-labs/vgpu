@@ -5,7 +5,7 @@ export const meta = {
   kind: 'example',
   category: 'terrain',
   description:
-    'A gust turns a hillside gold under the slats of an orchard shelter. Painted clouds, cel-shaded iron and two scales of grass share the same low light.',
+    'A gust turns a hillside gold under the slats of an orchard shelter. Painted clouds, cel-shaded paper lanterns and two scales of grass share the same low light.',
   uses: [
     'sky-view-lut',
     'raymarched-cloud-layer',

@@ -18,9 +18,20 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
     }
     const first = await capture(0);
     const other = await capture(1);
-    expect(other.slice(320 * 120 * 4).some((v, i) => Math.abs(v - first[i + 320 * 120 * 4]!) > 20)).toBe(
-      true,
-    );
+    // Keep the moving meadow separate from the stationary floor below it.
+    const changed = (row: number, end: number) =>
+      other.slice(320 * row * 4, 320 * end * 4).filter((v, i) => Math.abs(v - first[i + 320 * row * 4]!) > 20)
+        .length;
+    expect(changed(106, 131)).toBeGreaterThan(1000);
+    // A scan across the deck should alternate between cool boards and narrow sunlit strips.
+    let strips = 0;
+    let inLight = false;
+    for (let x = 10; x < 310; x++) {
+      const red = first[(320 * 164 + x) * 4]!;
+      if (!inLight && red > 175) strips++;
+      if (red > 175 || red < 125) inLight = red > 175;
+    }
+    expect(strips).toBeGreaterThan(5);
     expect((await capture(0)).every((v, i) => v === first[i])).toBe(true);
     // Compare temporal changes over the open band beneath the canopy, not moving grass.
     let prior: Int16Array | undefined;

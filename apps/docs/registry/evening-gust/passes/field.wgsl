@@ -9,7 +9,7 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
   let a = gustHash(id*3u);
   let b = gustHash(id*3u+1u);
   let c = gustHash(id*3u+2u);
-  let depth = select(1.15+4.55*b,5.18+12.*b,card);
+  let depth = select(2.98+2.72*b,5.18+12.*b,card);
   let x = (a-.5)*(view.x*.94*depth+1.4);
   let hill = -.98+.14*sin(x*.76+.31*depth)+.07*sin(x*1.3-depth*.6)-.026*x;
   let root = vec3f(x,hill,-depth);

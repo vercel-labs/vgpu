@@ -1,4 +1,4 @@
-import { gustSlat, gustHash } from "../evening-gust.wgsl";
+import { gustBoard, gustSlat, gustHash } from "../evening-gust.wgsl";
 import { bandedDiffuse, BandedDiffuseBands } from "../../banded-diffuse-ramp/banded-diffuse-ramp.wgsl";
 import { warmCoolTone, WarmCoolToneParams } from "../../warm-cool-tone-shading/warm-cool-tone-shading.wgsl";
 import { edgeLinesDepth, edgeLinesTint } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
@@ -27,37 +27,55 @@ fn sunlight(p:vec3f,radius:f32)->f32 {
   }
   return sum*.2;
 }
-// Local distance to the cast rim, five tapered spokes, hex nut, stem and pipe collars.
-fn valve(p:vec3f) -> vec2f {
-  let q = vec3f(.88*p.x+.475*p.z,p.y,-.475*p.x+.88*p.z);
-  let r = length(q.xy);
-  let angle = atan2(q.y,q.x);
-  let sector = fract(angle*.7957747+.95)-.5;
-  let spoke = length(vec2f(r*sin(sector*1.256637),q.z))-(.024-.028*r);
-  let rim = length(vec2f(r-.305,q.z))-.028;
-  let hub = max(r-.067,abs(q.z)-.055);
-  let red = min(min(rim,hub),max(spoke,r-.303));
-  let hex = cos((fract(angle*.95493)-.5)*1.0472)*r;
-  let nut = max(hex-.036,abs(q.z-.068)-.018);
-  let shaft = max(r-.051,abs(q.z+.15)-.15);
-  let pipe = length(p.xz-vec2f(.038,-.201));
-  let tube = max(pipe-.079,p.y-.074);
-  let joint = max(pipe-.113,min(abs(p.y+.13),abs(p.y-.055))-.024);
-  let iron = min(min(nut,shaft),min(tube,joint));
-  return vec2f(min(red,iron),select(0.,1.,red<iron));
+// Weathered planks run away from the camera. Stagger butt joints and paired nails.
+fn deck(p:vec2f, lit:f32) -> vec3f {
+  let board = p.x/.186;
+  let id = u32(512.+floor(board));
+  let tint = gustHash(id);
+  let u = fract(board);
+  let v = fract(p.y/1.67+tint);
+  let knot = vec2f(u-.25-.5*gustHash(id+73u),(v-.5)*3.);
+  let r = length(knot);
+  let bend = .09*exp(-r*6.)*sin(r*23.);
+  let grain = simplexNoise2(vec2f(board*7.+bend,p.y*1.7),21u);
+  let streak = simplexNoise2(vec2f(board*33.+bend*4.+grain*.5,p.y*3.),5u);
+  let gap = min(min(u,1.-u),min(v,1.-v)*9.);
+  let nail = length(vec2f(abs(u-.5)-.29,(v-.03)*9.));
+  let bevel = smoothstep(.009,.024,gap);
+  let wood = (.78+.28*tint+.114*grain+.066*streak-.28*exp(-r*19.))*bevel;
+  let tone = mix(vec3f(.154,.105,.139),vec3f(1.09,.59,.252),lit);
+  return tone*(wood+.05+.34*step(.974,u))*smoothstep(.014,.053,nail);
 }
-fn hardware(ray:vec3f,aspect:f32) -> vec2f {
-  let center = vec3f(-min(.656,.37*aspect),-.077,-2.14);
-  var d = 1.86;
-  if(abs(ray.x*2.14-center.x)<.45 && ray.y<.16){
-    for(var j=0;j<52;j++){
-      let hit = valve(ray*d-center);
-      if(hit.x<.00068){return vec2f(d,hit.y);}
-      d += hit.x*.8;
-      if(d>2.57){break;}
+
+// Local coordinates with +Y down, in lantern radii. Rounded paper between lacquered caps.
+fn shadeDepth(p:vec2f) -> f32 {
+  let radius = sqrt(max(.001,1.-.44*p.y*p.y));
+  return select(8.,2.-.16*sqrt(max(0.,radius*radius-p.x*p.x)),abs(p.x)<radius && abs(p.y)<1.29);
+}
+fn lantern(p:vec2f, pixel:f32) -> vec4f {
+  let ink = vec3f(.036,.014,.026);
+  if(abs(p.x)<.42 && abs(abs(p.y)-1.29)<.095){
+    return vec4f(ink+vec3f(.14,.046,.014)*smoothstep(.1,.38,p.x),1);
+  }
+  if(p.y>1.35 && p.y<2.36){
+    let width = select(.027,.086+.048*(p.y-1.7),p.y>1.65);
+    if(abs(p.x)<width || length(p-vec2f(0,1.64))<.106){
+      return vec4f(mix(vec3f(.28,.017,.025),vec3f(.98,.126,.042),smoothstep(-.06,.06,p.x)),1);
     }
   }
-  return vec2f(30,0);
+  let z = shadeDepth(p);
+  if(z>3.){return vec4f(0);}
+  let radius = sqrt(1.-.44*p.y*p.y);
+  let n = normalize(vec3f(p.x,.44*p.y,(2.-z)/.16));
+  let level = bandedDiffuse(.5+.5*dot(n,normalize(vec3f(.78,.52,.4))),BandedDiffuseBands(vec3f(.31,.64,.87),vec4f(.06,.34,.71,1)),.035);
+  let paper = warmCoolTone(level*2.-1.,vec3f(1.,.48,.129),WarmCoolToneParams(.072,.09,.42,1.15));
+  let glow = exp(-dot(p-vec2f(-.19,.42),p-vec2f(-.19,.42)));
+  let rings = abs(fract(p.y*4.4-.32*n.z+.5)-.5);
+  let reed = abs(abs(p.x)-.68*radius);
+  let rib = min(smoothstep(.036,.105,rings),smoothstep(.009,.038,reed));
+  let edge = edgeLinesDepth(vec3f(shadeDepth(p-vec2f(pixel,0)),z,shadeDepth(p+vec2f(pixel,0))),.08);
+  let light = paper+glow*vec3f(1.74,1.27,.58);
+  return vec4f(edgeLinesTint(mix(ink,light,.38+.62*rib),edge,.95),1);
 }
 @fragment fn fs_main(@builtin(position) pixel:vec4f) -> @location(0) vec4f {
   let uv = pixel.xy/view.xy;
@@ -75,21 +93,42 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
     let sunlit = sunlight(ray*depth,.0028);
     rgb = mix(grass.rgb*vec3f(.16,.24,.45)+vec3f(.008,.011,.026),grass.rgb,sunlit);
   }
+  // At the lip of the platform the meadow starts, 2.98 m ahead.
+  let distanceDeck = .67/max(.001,-ray.y);
+  if(distanceDeck<2.98){
+    let pos = ray*distanceDeck;
+    rgb = deck(vec2f(pos.x,distanceDeck),sunlight(pos,.0011));
+    let contact = vec2f(abs(q.x)-min(.76,.42*aspect),q.y+.258);
+    rgb *= 1.-.6*exp(-dot(contact,contact)*360.);
+    depth = distanceDeck;
+  }
   let roof = 1./max(.001,ray.y);
   let board = vec2f(ray.x,1)*roof;
   if(gustSlat(board)){
     let grain = simplexNoise2(board*vec2f(95,2),23u);
-    let lip = smoothstep(.49,.55,fract((board.x+.15)/.53));
-    rgb = vec3f(.045,.027,.051)+grain*.017+vec3f(.37,.168,.056)*lip;
+    let lip = smoothstep(.735,.79,gustBoard(board.x));
+    rgb = vec3f(.073,.035,.042)+grain*.022+vec3f(.37,.168,.056)*lip;
     if(board.y>7.28){rgb = vec3f(.058,.034,.043)+.019*grain;}
     depth=roof;
   }
-  // The cedar upright and a handful of vine tips curl over the lintel.
-  let left = q.x+.755;
-  if(abs(left)<.046 && q.y<.155 && depth>2.7){
-    let stripe = simplexNoise2(vec2f(left*96.,q.y*3.),12u);
-    rgb = vec3f(.045,.021,.039)+.013*stripe+vec3f(.14,.061,.021)*step(.029,left);
-    depth = 2.7;
+  // Matched posts sit on the deck. Pull them inward for the portrait crop.
+  let span = min(.76,.42*aspect);
+  let post = abs(q.x)-span;
+  let halfPost = min(.044,.05*aspect);
+  let brace = abs(-post+q.y-.34);
+  let beam = q.y>.302 && q.y<.361;
+  let upright = abs(post)<halfPost && q.y<.34 && q.y>-.258;
+  let diagonal = brace<.026 && post<0. && q.y>.172 && q.y<.31;
+  if(beam || upright || diagonal){
+    let grainUV = select(q.yx,q,beam)*vec2f(5.,136.);
+    let stripe = simplexNoise2(grainUV,12u)+.37*simplexNoise2(grainUV*3.,52u);
+    let lit = select(post<-.58*halfPost,q.y<.316,beam);
+    rgb = vec3f(.066,.03,.042)+.018*stripe+vec3f(.14,.061,.021)*f32(lit);
+    if(diagonal && !upright && !beam){rgb*=1.38;}
+    if(upright && q.y<-.211){rgb*=.46;}
+    if(upright && abs(q.y+.212)<.003){rgb+=vec3f(.14,.076,.024);}
+    if(length(vec2f(post,q.y-.335))<.007){rgb=vec3f(.024,.013,.025);}
+    depth = 2.88;
   }
   if(q.x<-.17 && q.y>.015 && q.y<.34){
     for(var i=0u;i<14u;i++){
@@ -110,23 +149,20 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
       }
     }
   }
-  let hit = hardware(ray,aspect);
-  if(hit.x<depth){
-    depth = hit.x;
-    let p = ray*depth-vec3f(-min(.656,.37*aspect),-.077,-2.14);
-    let e = vec2f(.001,0);
-    let n = normalize(vec3f(valve(p+e.xyy).x-valve(p-e.xyy).x,valve(p+e.yxy).x-valve(p-e.yxy).x,valve(p+e.yyx).x-valve(p-e.yyx).x));
-    let lit = dot(n,normalize(vec3f(.72,.58,.23)));
-    let level = bandedDiffuse(.5+.5*lit,BandedDiffuseBands(vec3f(.33,.64,.89),vec4f(.04,.26,.69,1)),.028);
-    let chip = simplexNoise2(p.xy*89.,12u)+.5*simplexNoise2(p.xy*230.,22u);
-    let paint = select(vec3f(.18,.23,.29),vec3f(.82,.069,.023),hit.y>.5 && chip<1.05);
-    rgb = warmCoolTone(2.*level-1.,paint,WarmCoolToneParams(.059,.14,.14,1.12));
-    if (hit.y<.5 && p.z<-.038 && abs(p.y)<.05){
-      rgb += vec3f(.31,.21,.11)*smoothstep(-.03,.04,p.y);
+  for(var i=0u;i<3u;i++){
+    let x = span*array<f32,3>(-.65,-.31,.64)[i];
+    let radius = array<f32,3>(.065,.041,.052)[i]*min(1.,aspect*1.4);
+    let drop = array<f32,3>(.224,.13,.172)[i];
+    let angle = .095+.116*sin(view.z*1.7+f32(i)*1.45);
+    let v = vec2f(q.x-x,.315-q.y);
+    let local = vec2f(v.x*cos(angle)-v.y*sin(angle),dot(v,vec2f(sin(angle),cos(angle))));
+    if(abs(local.x)<.0018 && local.y>0. && local.y<drop){rgb=vec3f(.047,.014,.021);depth=2.5;}
+    let p = (local-vec2f(0,drop))/radius;
+    rgb += vec3f(.28,.136,.042)*exp(-.87*dot(p,p));
+    if(abs(p.x)<1.02 && abs(p.y)<2.4){
+      let lamp = lantern(p,1.1/(view.y*radius));
+      if(lamp.a>0.){rgb=lamp.rgb;depth=2.45;}
     }
-    let px = .99/view.y;
-    let edge = edgeLinesDepth(vec3f(hardware(ray-vec3f(px,0,0),aspect).x,depth,hardware(ray+vec3f(px,0,0),aspect).x),.024);
-    rgb = edgeLinesTint(rgb,edge,.93);
   }
   let fog = froxelVolumetricFogSample(grid,integrated,fogSampler,uv,min(5.,depth*length(ray)));
   let light = dot(fog.inscatter,vec3f(.33));
@@ -137,9 +173,9 @@ fn hardware(ray:vec3f,aspect:f32) -> vec2f {
   let shaft = smoothstep(.008,.075,light);
   rgb += vec3f(.11,.08,.04)*shaft*(1.-smoothstep(.08,.42,q.y));
   // A thin veil of pollen hanging just inside the shelter catches the same light.
-  let mist = sunlight(ray*1.82,.004);
+  let mist = sunlight(ray*1.82,.002);
   let weight = smoothstep(.51,.68,q.x+1.-q.y)*smoothstep(-.55,.09,q.y)*(1.-smoothstep(.12,.4,q.y));
-  rgb += vec3f(.27,.193,.104)*mist*weight*smoothstep(2.4,3.4,depth);
+  rgb += vec3f(.32,.235,.128)*mist*weight*smoothstep(2.4,3.4,depth);
   // Drifting seed hulls. Each cell carries a jittered speck on a shared breeze.
   let seed = q*vec2f(9,10)-vec2f(.48*view.z,.16*sin(view.z+q.x*4.));
   let id = bitcast<u32>(i32(floor(seed.x))+97*i32(floor(seed.y)));
