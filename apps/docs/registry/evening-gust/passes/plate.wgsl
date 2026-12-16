@@ -12,7 +12,7 @@ import { simplexNoise2 } from "../../simplex-noise/simplex-noise.wgsl";
   let dir = normalize(vec3f(q*.9,-1));
   let air = skyViewLutLuminance(sky,skyView,samp,normalize(vec3f(dir.x,max(.01,dir.y),dir.z)));
   let cloud = raymarchedCloudLayerSample(clouds,samp,uv);
-  let distanceMoon = length(q-vec2f(.494,.661));
+  let distanceMoon = length(q-vec2f(.494,.464));
   let glow = exp(-distanceMoon*3.6);
   var color = mix(vec3f(.064,.156,.32),vec3f(.005,.01,.049),smoothstep(.0,.41,q.y));
   color += .011*air+glow*vec3f(.035,.086,.19);

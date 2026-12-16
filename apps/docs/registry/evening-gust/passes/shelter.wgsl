@@ -134,7 +134,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let q = (uv-.5)*vec2f(aspect,-1);
   let ray = vec3f(q*.9,-1);
   let camera = Ray(grid.position,.01,ray,30.);
-  let moon = q-vec2f(.494,.661);
+  let moon = q-vec2f(.494,.464);
   let disc = 1.-smoothstep(.031,.034,length(moon));
   let glow = vec3f(.47,.72,1.)*(4.*disc+.24*exp(-length(moon)*12.));
   let grass = textureLoad(field,vec2i(pixel.xy),0);
@@ -181,7 +181,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
       if(h.material==5u){wood=vec2f(p.y,p.x+p.z);}
       if(h.material==6u){wood=p.xz;}
       let grain = simplexNoise2(wood*vec2f(2.,64.),12u)+.37*simplexNoise2(wood*vec2f(6.,193.),52u);
-      let incidence = saturate(dot(n,normalize(vec3f(.445,.595,-1))));
+      let incidence = saturate(dot(n,normalize(vec3f(.445,.418,-1))));
       let sky = vec3f(.016,.019,.043)*(.65+.5*abs(n.x)+.21*n.y);
       rgb = (sky*ambient+vec3f(.093,.165,.34)*incidence*moonlight(pos,.001))*(1.+.24*grain);
       if(h.material==5u && pos.y<gustDeckHeight()+.11){rgb*=.46;}

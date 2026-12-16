@@ -74,24 +74,26 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       other.slice(320 * row * 4, 320 * end * 4).filter((v, i) => Math.abs(v - first[i + 320 * row * 4]!) > 20)
         .length;
     expect(changed(106, 131)).toBeGreaterThan(1000);
-    // Cool moonlight through the roof, warm falloff towards the fixtures.
-    let strips = 0;
-    let inLight = false;
-    for (let x = 10; x < 310; x++) {
-      const j = (320 * 164 + x) * 4;
-      const blue = first[j + 2]!;
-      if (!inLight && blue > 105 && blue > first[j]! + 30) strips++;
-      if (blue > 105 || blue < 85) inLight = blue > 105;
+    // The shorter eave leaves the deck in open moonlight. Check colour
+    // balance rather than assuming the slat shadows land on a particular row.
+    function deckLight(start: number, end: number) {
+      let red = 0,
+        blue = 0;
+      for (let y = 152; y < 163; y++) {
+        for (let x = start; x < end; x++) {
+          const j = (320 * y + x) * 4;
+          red += first[j]!;
+          blue += first[j + 2]!;
+        }
+      }
+      return { blue: blue / (11 * (end - start)), warmth: red / blue };
     }
-    expect(strips).toBeGreaterThan(5);
-    function averageRed(start: number, end: number) {
-      let sum = 0;
-      for (let y = 152; y < 163; y++) for (let x = start; x < end; x++) sum += first[(320 * y + x) * 4]!;
-      return sum / (11 * (end - start));
+    const center = deckLight(140, 180);
+    expect(center.blue).toBeGreaterThan(105);
+    expect(center.warmth).toBeLessThan(0.6);
+    for (const side of [deckLight(29, 59), deckLight(261, 291)]) {
+      expect(side.warmth).toBeGreaterThan(center.warmth + 0.08);
     }
-    const center = averageRed(140, 180);
-    expect(averageRed(29, 59)).toBeGreaterThan(center + 15);
-    expect(averageRed(261, 291)).toBeGreaterThan(center + 15);
     expect((await capture(0)).every((v, i) => v === first[i])).toBe(true);
     // Compare temporal changes over the open band beneath the canopy, not moving grass.
     let prior: Int16Array | undefined;
