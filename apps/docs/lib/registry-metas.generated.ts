@@ -106,6 +106,7 @@ import { meta as undertowMeta } from '../registry/undertow/meta';
 import { meta as varianceShadowMapsMeta } from '../registry/variance-shadow-maps/meta';
 import { meta as viewDependentToneRampMeta } from '../registry/view-dependent-tone-ramp/meta';
 import { meta as virtualPipeErosionMeta } from '../registry/virtual-pipe-erosion/meta';
+import { meta as warmCoolToneShadingMeta } from '../registry/warm-cool-tone-shading/meta';
 import { meta as wettingHistoryMeta } from '../registry/wetting-history/meta';
 import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 
@@ -195,6 +196,7 @@ export const registryPrimitiveMetas = {
   'variance-shadow-maps': varianceShadowMapsMeta,
   'view-dependent-tone-ramp': viewDependentToneRampMeta,
   'virtual-pipe-erosion': virtualPipeErosionMeta,
+  'warm-cool-tone-shading': warmCoolToneShadingMeta,
   'wetting-history': wettingHistoryMeta,
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 

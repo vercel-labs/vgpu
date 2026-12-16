@@ -88,6 +88,7 @@ export const registryPrimitiveSlugs = [
   'variance-shadow-maps',
   'view-dependent-tone-ramp',
   'virtual-pipe-erosion',
+  'warm-cool-tone-shading',
   'wetting-history',
 ] as const;
 
@@ -205,5 +206,6 @@ export const primitivePageLoaders = {
   'variance-shadow-maps': () => import('../registry/variance-shadow-maps/page'),
   'view-dependent-tone-ramp': () => import('../registry/view-dependent-tone-ramp/page'),
   'virtual-pipe-erosion': () => import('../registry/virtual-pipe-erosion/page'),
+  'warm-cool-tone-shading': () => import('../registry/warm-cool-tone-shading/page'),
   'wetting-history': () => import('../registry/wetting-history/page'),
 } satisfies Record<PrimitiveSlug, ExampleComponentLoader>;
