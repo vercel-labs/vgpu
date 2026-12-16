@@ -47,35 +47,33 @@ fn deck(p:vec2f, lit:f32) -> vec3f {
   return tone*(wood+.05+.34*step(.974,u))*smoothstep(.014,.053,nail);
 }
 
-// Local coordinates with +Y down, in lantern radii. Rounded paper between lacquered caps.
+// Oblate ends disappear inside the lacquered caps. Coordinates in shade radii.
 fn shadeDepth(p:vec2f) -> f32 {
-  let radius = sqrt(max(.001,1.-.44*p.y*p.y));
-  return select(8.,2.-.16*sqrt(max(0.,radius*radius-p.x*p.x)),abs(p.x)<radius && abs(p.y)<1.29);
+  let d = 1.-dot(p,p);
+  return select(8.,2.-.16*sqrt(max(0.,d)),d>0. && abs(p.y)<.91);
 }
 fn lantern(p:vec2f, pixel:f32) -> vec4f {
-  let ink = vec3f(.036,.014,.026);
-  if(abs(p.x)<.42 && abs(abs(p.y)-1.29)<.095){
-    return vec4f(ink+vec3f(.14,.046,.014)*smoothstep(.1,.38,p.x),1);
-  }
-  if(p.y>1.35 && p.y<2.36){
-    let width = select(.027,.086+.048*(p.y-1.7),p.y>1.65);
-    if(abs(p.x)<width || length(p-vec2f(0,1.64))<.106){
-      return vec4f(mix(vec3f(.28,.017,.025),vec3f(.98,.126,.042),smoothstep(-.06,.06,p.x)),1);
-    }
-  }
   let z = shadeDepth(p);
+  let brass = vec3f(.32,.092,.028);
+  let ink = vec3f(.032,.011,.018);
+  let cap = vec2f(p.x,abs(p.y)-.94+.042*p.x*p.x);
+  if(abs(cap.x)<.435 && abs(cap.y)<.089){
+    let rim = smoothstep(.034,.067,abs(cap.y));
+    let bounce = exp(-6.*p.x*p.x)*select(.15,1.,p.y>0.);
+    return vec4f(ink+brass*(rim+.48*bounce),1);
+  }
   if(z>3.){return vec4f(0);}
-  let radius = sqrt(1.-.44*p.y*p.y);
-  let n = normalize(vec3f(p.x,.44*p.y,(2.-z)/.16));
-  let level = bandedDiffuse(.5+.5*dot(n,normalize(vec3f(.78,.52,.4))),BandedDiffuseBands(vec3f(.31,.64,.87),vec4f(.06,.34,.71,1)),.035);
-  let paper = warmCoolTone(level*2.-1.,vec3f(1.,.48,.129),WarmCoolToneParams(.072,.09,.42,1.15));
-  let glow = exp(-dot(p-vec2f(-.19,.42),p-vec2f(-.19,.42)));
-  let rings = abs(fract(p.y*4.4-.32*n.z+.5)-.5);
-  let reed = abs(abs(p.x)-.68*radius);
-  let rib = min(smoothstep(.036,.105,rings),smoothstep(.009,.038,reed));
+  let n = normalize(vec3f(p,(2.-z)/.16));
+  let level = bandedDiffuse(.5+.5*dot(n,normalize(vec3f(.35,.2,.9))),BandedDiffuseBands(vec3f(.32,.64,.87),vec4f(.06,.34,.71,1)),.065);
+  let paper = warmCoolTone(level*2.-1.,vec3f(.94,.21,.061),WarmCoolToneParams(.042,.06,.38,1.));
+  // Bend the ribs with the paper. Average subpixel ribs instead of letting them flicker.
+  let phase = p.y*7.6-.48*n.z;
+  let ring = .5+.5*cos(6.283185*phase);
+  let rib = mix(ring*ring,.375,smoothstep(.28,.74,pixel*7.6));
+  let core = pow(n.z,1.6)*smoothstep(.0,.52,.96-abs(p.y));
+  let light = paper+mix(vec3f(1.3,.34,.056),vec3f(6.8,4.6,1.27),core);
   let edge = edgeLinesDepth(vec3f(shadeDepth(p-vec2f(pixel,0)),z,shadeDepth(p+vec2f(pixel,0))),.08);
-  let light = paper+glow*vec3f(1.74,1.27,.58);
-  return vec4f(edgeLinesTint(mix(ink,light,.38+.62*rib),edge,.95),1);
+  return vec4f(edgeLinesTint(light*(1.-.48*rib),edge,.39),1);
 }
 @fragment fn fs_main(@builtin(position) pixel:vec4f) -> @location(0) vec4f {
   let uv = pixel.xy/view.xy;
@@ -152,17 +150,31 @@ fn lantern(p:vec2f, pixel:f32) -> vec4f {
       }
     }
   }
-  for(var i=0u;i<3u;i++){
-    let x = span*array<f32,3>(-.65,-.31,.64)[i];
-    let radius = array<f32,3>(.065,.041,.052)[i]*min(1.,aspect*1.4);
-    let drop = array<f32,3>(.224,.13,.172)[i];
-    let angle = .095+.116*sin(view.z*1.7+f32(i)*1.45);
-    let v = vec2f(q.x-x,.315-q.y);
+  // Matching fixtures on one post keep the opening clear. The bracket and
+  // paper share a scale so both still fit between the braces on narrow crops.
+  let radius = min(.071,.102*aspect);
+  let mount = span-halfPost;
+  let reach = 1.94*radius;
+  var warmth = 0.;
+  for(var i=0u;i<2u;i++){
+    let y = .19-f32(i)*.216;
+    let x = mount-reach;
+    let v = vec2f(q.x-x,y-q.y);
+    let arm = v/radius;
+    let bracket = arm.x>-.19 && q.x<mount+.012 && abs(arm.y)<.07;
+    let plate = abs(q.x-mount)<.014 && abs(arm.y)<.27;
+    if(bracket || plate){
+      rgb = vec3f(.043,.015,.021)+vec3f(.24,.072,.016)*smoothstep(.016,.07,arm.y);
+      depth = 2.56;
+    }
+    let angle = .018*sin(view.z*1.24+f32(i)*.48);
     let local = vec2f(v.x*cos(angle)-v.y*sin(angle),dot(v,vec2f(sin(angle),cos(angle))));
-    if(abs(local.x)<.0018 && local.y>0. && local.y<drop){rgb=vec3f(.047,.014,.021);depth=2.5;}
-    let p = (local-vec2f(0,drop))/radius;
-    rgb += vec3f(.28,.136,.042)*exp(-.87*dot(p,p));
-    if(abs(p.x)<1.02 && abs(p.y)<2.4){
+    if(abs(local.x)<.002 && local.y>0. && local.y<radius*.45){rgb=vec3f(.035,.012,.016);depth=2.5;}
+    let p = local/radius-vec2f(0,1.34);
+    let falloff = exp(-.45*dot(p,p));
+    warmth += falloff;
+    if(upright && post<0.){rgb+=vec3f(1.3,.32,.039)*falloff;}
+    if(abs(p.x)<1.02 && abs(p.y)<1.06){
       let lamp = lantern(p,1.1/(view.y*radius));
       if(lamp.a>0.){rgb=lamp.rgb;depth=2.45;}
     }
@@ -185,5 +197,5 @@ fn lantern(p:vec2f, pixel:f32) -> vec4f {
   let local = fract(seed)-.18-.64*vec2f(gustHash(id),gustHash(id+614u));
   let dust = 1.-smoothstep(.002,.019,length(local*vec2f(.68,1.4)));
   rgb += dust*vec3f(2.8,1.58,.68)*smoothstep(.54,.98,gustHash(id+37u));
-  return vec4f(max(rgb,vec3f(0)),1);
+  return vec4f(max(rgb,vec3f(0)),saturate(1.75*warmth));
 }

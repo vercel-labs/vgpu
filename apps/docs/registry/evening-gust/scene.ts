@@ -77,7 +77,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       projection,
     },
   });
-  const bloom = createPyramidBloom(gpu, { size, intensity: 0.068 });
+  const bloom = createPyramidBloom(gpu, { size, intensity: 0.48, radius: 1.65 });
   const grade = effect(gpu, finish);
   return {
     encode(f: Frame, out: Target | Surface, time: number, stepped = true) {
@@ -121,7 +121,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       });
       f.pass(hdr, composite);
       bloom.encode(f, hdr, glow);
-      grade.set({ picture: glow });
+      grade.set({ picture: glow, original: hdr });
       f.pass(out, grade);
     },
     dispose() {
