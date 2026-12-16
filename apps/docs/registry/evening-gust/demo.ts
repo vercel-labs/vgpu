@@ -5,7 +5,12 @@ export function mount(canvas: HTMLCanvasElement) {
   let disposed = false,
     gpu: Gpu | undefined,
     panel: GUI | undefined;
-  const state = { paused: matchMedia('(prefers-reduced-motion: reduce)').matches, stepped: true, speed: 1 };
+  const state = {
+    paused: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    stepped: true,
+    ao: true,
+    speed: 1,
+  };
   async function start() {
     const device = await init();
     if (disposed) return device.dispose();
@@ -27,12 +32,13 @@ export function mount(canvas: HTMLCanvasElement) {
       previous = '';
     panel.add(state, 'speed', 0, 2, 0.05).name('Speed');
     panel.add(state, 'stepped').name('Stepped light');
+    panel.add(state, 'ao').name('Ambient occlusion');
     panel.add(state, 'paused').name('Pause');
     frameLoop(device, (f) => {
       if (disposed) return;
       if (!state.paused && previous) time += Math.min(ticks.deltaTime, 0.05) * state.speed;
-      const key = `${output.size}:${time}:${state.stepped}`;
-      if (key !== previous) scene.encode(f, output, time, state.stepped);
+      const key = `${output.size}:${time}:${state.stepped}:${state.ao}`;
+      if (key !== previous) scene.encode(f, output, time, state.stepped, 0, state.ao);
       previous = key;
     });
   }

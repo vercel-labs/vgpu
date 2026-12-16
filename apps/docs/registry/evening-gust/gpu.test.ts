@@ -9,14 +9,25 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
   try {
     const out = target(gpu, { size: [320, 180], format: 'rgba8unorm' });
     const scene = await createEveningGust(gpu, out);
-    async function capture(time: number, stepped = true, eyeX = 0) {
-      frame(gpu, (f) => scene.encode(f, out, time, stepped, eyeX));
+    async function capture(time: number, stepped = true, eyeX = 0, ao = true) {
+      frame(gpu, (f) => scene.encode(f, out, time, stepped, eyeX, ao));
       await gpu.settled();
       const data = new Uint8Array(await out.color.read({ mipLevel: 0, region: 'all' }));
       expect(new Set(data).size).toBeGreaterThan(120);
       return data;
     }
     const first = await capture(0);
+    const unoccluded = await capture(0, true, 0, false);
+    // The top beam and braces should gain contact shadows, not the open sky.
+    let darker = 0;
+    for (let y = 15; y < 65; y++)
+      for (let x = 0; x < 320; x++) {
+        const j = (320 * y + x) * 4 + 2;
+        if (unoccluded[j]! - first[j]! > 3) darker++;
+      }
+    expect(darker).toBeGreaterThan(60);
+    const sky = (320 * 80 + 160) * 4;
+    expect(Math.abs(first[sky + 2]! - unoccluded[sky + 2]!)).toBeLessThan(2);
     // A 16 cm translation shifts both fixtures by focal length * baseline / depth.
     const shifted = await capture(0, true, 0.16);
     function lampCenter(image: Uint8Array, start: number) {

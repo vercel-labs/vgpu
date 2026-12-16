@@ -20,6 +20,27 @@ import { steppedGradientFiltered } from "../../stepped-gradient/stepped-gradient
 
 @group(0) @binding(10) var<uniform> span:f32;
 
+@group(0) @binding(11) var visibility:texture_2d<f32>;
+@group(0) @binding(12) var<uniform> aoEnabled:f32;
+
+fn ambientScale(pixel:vec2f, depth:f32) -> f32 {
+  if(aoEnabled==0.){return 1.;}
+  let center = vec2f(textureDimensions(visibility))*.5;
+  let uv = center+(pixel-.5*view.xy)*.5-.5;
+  var sum = 0.;
+  var total = 0.;
+  // Depth-aware reconstruction keeps a far rafter from staining a near post.
+  for(var i=0u;i<4u;i++){
+    let tap = floor(uv)+vec2f(f32(i&1u),f32(i>>1u));
+    let sample = textureLoad(visibility,vec2i(tap),0).rg;
+    let w = 1.-abs(uv-tap);
+    let weight = w.x*w.y*(1.-smoothstep(.03,.12,abs(sample.y-depth)));
+    sum += weight*sample.x;
+    total += weight;
+  }
+  return mix(1.,sum/max(total,.0001),.91*smoothstep(0.,.2,total));
+}
+
 fn moonlight(p:vec3f,radius:f32)->f32 {
   let clip = projection*vec4f(p,1);
   let uv = .5+clip.xy*vec2f(.5,-.5);
@@ -31,7 +52,7 @@ fn moonlight(p:vec3f,radius:f32)->f32 {
   return sum*.2;
 }
 // Weathered planks run away from the camera. Stagger butt joints and paired nails.
-fn deck(p:vec2f, lit:f32) -> vec3f {
+fn deck(p:vec2f, lit:f32, ambient:f32) -> vec3f {
   let board = p.x/.186;
   let id = u32(512.+floor(board));
   let tint = gustHash(id);
@@ -46,7 +67,7 @@ fn deck(p:vec2f, lit:f32) -> vec3f {
   let nail = length(vec2f(abs(u-.5)-.29,(v-.03)*9.));
   let bevel = smoothstep(.009,.024,gap);
   let wood = (.78+.28*tint+.114*grain+.066*streak-.28*exp(-r*19.))*bevel;
-  let tone = mix(vec3f(.016,.018,.044),vec3f(.116,.23,.426),lit);
+  let tone = vec3f(.016,.018,.044)*ambient+vec3f(.1,.212,.382)*lit;
   return tone*(wood+.05+.34*step(.974,u))*smoothstep(.014,.053,nail);
 }
 
@@ -137,19 +158,19 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let visible = h.material!=0u && h.t<depth;
   if(visible){
     depth=h.t;
+    let ambient = ambientScale(pixel.xy,h.t);
     let p = h.local;
     let n = h.normal;
     if(h.material==3u){
-      let contact = vec2f(abs(pos.x)-span,pos.z+2.84);
-      rgb = deck(vec2f(pos.x,-pos.z),moonlight(pos,.00085));
-      rgb *= (1.-.7*exp(-dot(contact,contact)*48.))*(.16+.84*n.y);
+      rgb = deck(vec2f(pos.x,-pos.z),moonlight(pos,.00085),ambient);
+      rgb *= .16+.84*n.y;
     }else if(h.material==4u){
       rgb=vec3f(.012,.008,.015);
     }else if(h.material==8u){
       let radius = min(.191,.207*span);
       rgb = lantern(h.local,dot(n,-normalize(ray)),.9*h.t/(radius*view.y));
     }else if(h.material==7u){
-      rgb = vec3f(.018,.009,.012)+vec3f(.053,.024,.021)*abs(n.y);
+      rgb = vec3f(.018,.009,.012)*ambient+vec3f(.053,.024,.021)*abs(n.y);
     }else{
       var wood = p.xy;
       if(h.material==1u){wood=p.zx;}
@@ -157,9 +178,8 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
       if(h.material==6u){wood=p.xz;}
       let grain = simplexNoise2(wood*vec2f(2.,64.),12u)+.37*simplexNoise2(wood*vec2f(6.,193.),52u);
       let incidence = saturate(dot(n,normalize(vec3f(.445,.35,-1))));
-      let occlusion = .48+.52*smoothstep(.0,.29,abs(pos.y-.81));
       let sky = vec3f(.016,.019,.043)*(.65+.5*abs(n.x)+.21*n.y);
-      rgb = (sky*occlusion+vec3f(.093,.165,.34)*incidence*moonlight(pos,.001))*(1.+.24*grain);
+      rgb = (sky*ambient+vec3f(.093,.165,.34)*incidence*moonlight(pos,.001))*(1.+.24*grain);
       if(h.material==5u && pos.y<-.56){rgb*=.46;}
       if(h.material==2u && length(vec2f(abs(pos.x)-span,p.y))<.019){rgb=vec3f(.024,.013,.025);}
     }

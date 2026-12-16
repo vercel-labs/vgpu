@@ -14,19 +14,20 @@ The gallery command `npx vgpu examples pull evening-gust --out ./evening-gust` d
 | --- | --- |
 | Speed | Scale the scene clock from still to double speed. |
 | Stepped light | Compare soft bands in the shafts with continuous light. |
+| Ambient occlusion | Darken ambient light where the timbers meet. |
 | Pause | Hold the present frame. Reduced motion starts paused. |
 
 ## How it works
 
 - `passes/shadow.wgsl` projects the 3D shelter onto a depth map for the fog in `scene.ts`.
 - `passes/plate.wgsl` layers clouds over the sky and paints the ridges. Only this layer gets the brush filter.
-- `passes/field.wgsl` bends the grass at both distances and stores its depth alongside its colour.
+- `passes/field.wgsl` bends the grass at both distances and stores its depth alongside its colour. `passes/depth.wgsl` traces the shelter for ambient occlusion.
 - `passes/shelter.wgsl` traces solid planks, posts, braces and lanterns against the grass depth, then scatters moonlight and warm lantern light through the mist. Dust fades in and out as it crosses each pool of light.
 - `passes/finish.wgsl` concentrates bloom around the paper shades, compresses highlights and adds fine grain.
 
 ## Uses
 
-`ray-primitive-intersections`, `sky-view-lut`, `raymarched-cloud-layer`, `simplex-noise`, `anisotropic-kuwahara`, `card-grass`, `bezier-blade-grass`, `thickness-translucency`, `banded-diffuse-ramp`, `warm-cool-tone-shading`, `depth-normal-edge-lines`, `froxel-volumetric-fog`, `stepped-gradient`, `pyramid-bloom`, `brushed-grain`, `filmic-tone-curves`.
+`ray-primitive-intersections`, `scalable-ambient-obscurance`, `sky-view-lut`, `raymarched-cloud-layer`, `simplex-noise`, `anisotropic-kuwahara`, `card-grass`, `bezier-blade-grass`, `thickness-translucency`, `banded-diffuse-ramp`, `warm-cool-tone-shading`, `depth-normal-edge-lines`, `froxel-volumetric-fog`, `stepped-gradient`, `pyramid-bloom`, `brushed-grain`, `filmic-tone-curves`.
 
 ## Keep in mind
 

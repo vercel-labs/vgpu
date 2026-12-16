@@ -8,6 +8,8 @@ import {
 import { createRaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
 import { createAnisotropicKuwahara } from '../anisotropic-kuwahara/anisotropic-kuwahara';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
+import { createScalableAmbientObscurance } from '../scalable-ambient-obscurance/scalable-ambient-obscurance';
+import depthShader from './passes/depth.wgsl';
 import backdrop from './passes/plate.wgsl';
 import fieldShader from './passes/field.wgsl';
 import shelter from './passes/shelter.wgsl';
@@ -28,6 +30,14 @@ const sx = 0.445 / 0.35,
   sd = 1 / 0.35;
 const projection = [0.2, 0, 0, 0, -sx / 5, sd / 5, -0.1, 0, 0, 0.2, 0, 0, sx / 5, (3 - sd) / 5, 0.6, 1];
 const plateSize = ([w, h]: readonly number[]): [number, number] => [Math.ceil(w! / 2), Math.ceil(h! / 2)];
+const radius = 0.18;
+function aoView([width, height]: readonly [number, number]) {
+  // Half-resolution camera, with a guard band for the closest floor at 1.48 m.
+  const focal = height / 1.8;
+  const border = Math.ceil((radius * focal) / 1.4);
+  const size = [Math.ceil(width / 2) + 2 * border, Math.ceil(height / 2) + 2 * border] as const;
+  return { size, focal };
+}
 export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const size = output.size;
   const small = plateSize(size);
@@ -58,6 +68,9 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const field = target(gpu, { size, format: 'rgba16float', depth: true });
   const hdr = target(gpu, { size, format: 'rgba16float' });
   const glow = target(gpu, { size, format: 'rgba16float' });
+  const depth = target(gpu, { size: aoView(size).size, format: 'r32float' });
+  const trace = effect(gpu, depthShader);
+  const ao = createScalableAmbientObscurance(gpu, { ...aoView(size), radius, strength: 0.28, edge: 0.054 });
   const cast = effect(gpu, shadow);
   const horizon = effect(gpu, backdrop, {
     set: { sky: skyViewLutUniform(sky), skyView: sky.skyView, samp: sky.sampler },
@@ -80,13 +93,17 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const bloom = createPyramidBloom(gpu, { size, intensity: 0.48, radius: 1.65 });
   const grade = effect(gpu, finish);
   return {
-    encode(f: Frame, out: Target | Surface, time: number, stepped = true, eyeX = 0) {
+    encode(f: Frame, out: Target | Surface, time: number, stepped = true, eyeX = 0, occlusion = true) {
       const [w, h] = out.size;
       const aspect = w / h;
       if (hdr.size[0] !== w || hdr.size[1] !== h) {
         const next = plateSize(out.size);
         for (const t of [field, hdr, glow]) t.resize(out.size);
         for (const t of [plate, painted]) t.resize(next);
+        const view = aoView(out.size);
+        depth.resize(view.size);
+        ao.resize(view.size);
+        ao.set({ focal: view.focal });
         brush.resize(next);
         clouds.resize(next);
         bloom.resize(out.size);
@@ -116,7 +133,14 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         p.draw(cards);
         p.draw(blades);
       });
+      if (occlusion) {
+        trace.set({ camera: [...depth.size, h / 1.8, eyeX], span, time });
+        f.pass(depth, trace);
+        ao.encode(f, depth.color);
+      }
       composite.set({
+        visibility: ao.visibility,
+        aoEnabled: occlusion ? 1 : 0,
         view: [w, h, time, stepped ? 1 : 0],
         span,
         grid: froxelVolumetricFogUniform(fog),
@@ -129,9 +153,23 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       f.pass(out, grade);
     },
     dispose() {
-      for (const item of [grade, bloom, composite, blades, cards, brush, horizon, cast, fog, clouds, sky])
+      for (const item of [
+        grade,
+        bloom,
+        composite,
+        ao,
+        trace,
+        blades,
+        cards,
+        brush,
+        horizon,
+        cast,
+        fog,
+        clouds,
+        sky,
+      ])
         item.dispose();
-      for (const t of [map, plate, painted, field, hdr, glow])
+      for (const t of [map, plate, painted, field, hdr, glow, depth])
         (t as Target & { destroy?: () => void }).destroy?.();
     },
   };
