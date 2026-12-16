@@ -34,6 +34,7 @@ import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as filteredStripeMaskMeta } from '../registry/filtered-stripe-mask/meta';
 import { meta as fishTankMeta } from '../registry/fish-tank/meta';
+import { meta as flowXdogLinesMeta } from '../registry/flow-xdog-lines/meta';
 import { meta as froxelVolumetricFogMeta } from '../registry/froxel-volumetric-fog/meta';
 import { meta as geometryClipmapsMeta } from '../registry/geometry-clipmaps/meta';
 import { meta as gerstnerWavesMeta } from '../registry/gerstner-waves/meta';
@@ -137,6 +138,7 @@ export const registryPrimitiveMetas = {
   'fft-ocean': fftOceanMeta,
   'filmic-tone-curves': filmicToneCurvesMeta,
   'filtered-stripe-mask': filteredStripeMaskMeta,
+  'flow-xdog-lines': flowXdogLinesMeta,
   'froxel-volumetric-fog': froxelVolumetricFogMeta,
   'geometry-clipmaps': geometryClipmapsMeta,
   'gerstner-waves': gerstnerWavesMeta,
