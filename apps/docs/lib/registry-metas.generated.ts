@@ -100,6 +100,7 @@ import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reproje
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
 import { meta as thinFilmIridescenceMeta } from '../registry/thin-film-iridescence/meta';
 import { meta as tmaWaveSpectrumMeta } from '../registry/tma-wave-spectrum/meta';
+import { meta as tonalArtMapHatchingMeta } from '../registry/tonal-art-map-hatching/meta';
 import { meta as undertowMeta } from '../registry/undertow/meta';
 import { meta as varianceShadowMapsMeta } from '../registry/variance-shadow-maps/meta';
 import { meta as viewDependentToneRampMeta } from '../registry/view-dependent-tone-ramp/meta';
@@ -189,6 +190,7 @@ export const registryPrimitiveMetas = {
   'thickness-translucency': thicknessTranslucencyMeta,
   'thin-film-iridescence': thinFilmIridescenceMeta,
   'tma-wave-spectrum': tmaWaveSpectrumMeta,
+  'tonal-art-map-hatching': tonalArtMapHatchingMeta,
   'variance-shadow-maps': varianceShadowMapsMeta,
   'view-dependent-tone-ramp': viewDependentToneRampMeta,
   'virtual-pipe-erosion': virtualPipeErosionMeta,
