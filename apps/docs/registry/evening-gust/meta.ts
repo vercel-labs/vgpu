@@ -1,0 +1,40 @@
+import type { ExampleItemMeta } from '../../lib/item-meta';
+export const meta = {
+  slug: 'evening-gust',
+  title: 'Evening gust',
+  kind: 'example',
+  category: 'terrain',
+  description:
+    'A gust turns a hillside gold under the slats of an orchard shelter. Painted clouds, cel-shaded iron and two scales of grass share the same low light.',
+  uses: [
+    'sky-view-lut',
+    'raymarched-cloud-layer',
+    'simplex-noise',
+    'anisotropic-kuwahara',
+    'card-grass',
+    'bezier-blade-grass',
+    'thickness-translucency',
+    'banded-diffuse-ramp',
+    'warm-cool-tone-shading',
+    'depth-normal-edge-lines',
+    'froxel-volumetric-fog',
+    'stepped-gradient',
+    'pyramid-bloom',
+    'brushed-grain',
+    'filmic-tone-curves',
+  ],
+  dependencies: ['vgpu'],
+  files: {
+    wgsl: 'evening-gust.wgsl',
+    typescript: 'scene.ts',
+    passes: [
+      'passes/plate.wgsl',
+      'passes/field.wgsl',
+      'passes/shadow.wgsl',
+      'passes/shelter.wgsl',
+      'passes/finish.wgsl',
+    ],
+    page: ['page.tsx', 'demo.ts'],
+    tests: ['gpu.test.ts'],
+  },
+} as const satisfies ExampleItemMeta;

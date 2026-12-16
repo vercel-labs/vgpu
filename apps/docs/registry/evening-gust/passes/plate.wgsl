@@ -1,0 +1,34 @@
+import { SkyViewLut, skyViewLutLuminance } from "../../sky-view-lut/sky-view-lut.wgsl";
+import { raymarchedCloudLayerSample } from "../../raymarched-cloud-layer/raymarched-cloud-layer.wgsl";
+import { simplexNoise2 } from "../../simplex-noise/simplex-noise.wgsl";
+@group(0) @binding(0) var<uniform> view:vec4f;
+@group(0) @binding(1) var<uniform> sky:SkyViewLut;
+@group(0) @binding(2) var skyView:texture_2d<f32>;
+@group(0) @binding(3) var samp:sampler;
+@group(0) @binding(4) var clouds:texture_2d<f32>;
+@fragment fn fs_main(@builtin(position) p:vec4f) -> @location(0) vec4f {
+  let uv = p.xy/view.xy;
+  let q = (uv-.5)*vec2f(view.z,-1);
+  let dir = normalize(vec3f(q*.9,-1));
+  let air = skyViewLutLuminance(sky,skyView,samp,normalize(vec3f(dir.x,max(.01,dir.y),dir.z)));
+  let cloud = raymarchedCloudLayerSample(clouds,samp,uv);
+  let distanceSun = length(q-vec2f(.37,.274));
+  let glow = exp(-distanceSun*3.6);
+  var color = mix(vec3f(1,.59,.32),vec3f(.018,.245,.61),smoothstep(.0,.41,q.y));
+  color += .25*air+glow*vec3f(.8,.33,.12);
+  let edge = smoothstep(.0,.52,cloud.a);
+  let relief = simplexNoise2(q*vec2f(22,36),3u)*.054+simplexNoise2(q*vec2f(63,110),17u)*.028;
+  let cream = mix(vec3f(.28,.24,.4),vec3f(1,.79,.52),saturate(edge+cloud.r*2.1+glow*.64+relief+.09));
+  color = mix(color,cream,smoothstep(.01,.65,1.-cloud.a));
+  // Distant orchard ridges: soften the contours and fade the rows into haze.
+  for(var i=0;i<4;i++) {
+    let k = f32(i);
+    let x = q.x + 5.61*k;
+    let ridge = .054-.049*k+.059*sin(5.*x)+.029*simplexNoise2(vec2f(x*4.,1),7u)+.008*simplexNoise2(vec2f(x*29.,1),5u);
+    let d = ridge-q.y;
+    let rows = simplexNoise2(vec2f(x*14.,d*86.),9u);
+    let paint = mix(vec3f(.43,.36,.46),vec3f(.036,.16,.17),k/3.) + vec3f(.49,.22,.065)*glow + rows*.035;
+    color = mix(color,paint,smoothstep(-.002,.002,d));
+  }
+  return vec4f(saturate(color),1);
+}

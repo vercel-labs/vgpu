@@ -1,0 +1,48 @@
+import { gustHash } from "../evening-gust.wgsl";
+import { cardGrassVertex, cardGrassMask } from "../../card-grass/card-grass.wgsl";
+import { bezierBladePoint, bezierBladeTaper } from "../../bezier-blade-grass/bezier-blade-grass.wgsl";
+import { thicknessTranslucency, ThicknessTranslucencyParams } from "../../thickness-translucency/thickness-translucency.wgsl";
+@group(0) @binding(0) var<uniform> view:vec4f;
+struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) light:vec4f, @location(2) style:vec2f }
+@vertex fn vs_main(@builtin(vertex_index) i:u32,@builtin(instance_index) id:u32) -> V {
+  let card = view.w>0.;
+  let a = gustHash(id*3u);
+  let b = gustHash(id*3u+1u);
+  let c = gustHash(id*3u+2u);
+  let depth = select(1.15+4.55*b,5.18+12.*b,card);
+  let x = (a-.5)*(view.x*.94*depth+1.4);
+  let hill = -.98+.14*sin(x*.76+.31*depth)+.07*sin(x*1.3-depth*.6)-.026*x;
+  let root = vec3f(x,hill,-depth);
+  let phase = 1.2*x+.94*depth-1.65*view.y+.85*sin(.8*x-.41*depth)+.32*sin(4.*x+depth*2.);
+  let gust = smoothstep(.18,.98,sin(phase));
+  let h = .18+.23*c;
+  let wind = h*(.13+.57*gust+.12*sin(phase*4.+7.*c));
+  var pos:vec3f;
+  var uv:vec2f;
+  if(card){
+    let v = cardGrassVertex(i,root,vec2f(.38,h),a*28.,vec2f(wind,.04*gust));
+    pos=v.position;
+    uv=v.uv;
+  }else{
+    let j = (i/6u)*2u+array<u32,6>(0,1,2,2,1,3)[i%6u];
+    let t = f32(j/2u)/3.;
+    let side = f32(j%2u)-.5;
+    let tip = vec3f(wind+.22*(gustHash(id+71761u)-.5),h*(1.-.18*gust),0);
+    pos = root+bezierBladePoint(vec3f(0,h*.69,0),tip,t);
+    pos.x += side*(.009+.015*c)*bezierBladeTaper(t);
+    uv=vec2f(side+.5,t);
+  }
+  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.333,.247,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
+  let sun = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
+  return V(vec4f(pos.x/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,sun,c),vec2f(view.w,depth));
+}
+@fragment fn fs_main(v:V) -> @location(0) vec4f {
+  if(v.style.x>0. && cardGrassMask(v.uv,v.light.w)<0.){ discard; }
+  let t = v.uv.y;
+  let gold = v.light.x*.72+v.light.w*.18;
+  let teal = mix(vec3f(.009,.047,.078),vec3f(.054,.28,.114),v.light.z);
+  let lit = mix(teal,vec3f(.9,.61,.072),gold)*(.38+.62*v.light.z);
+  let rim = t*t*t*(.18+v.light.y)*(.06+gold)*vec3f(1.65,.85,.22);
+  let rgb = lit*(.18+1.04*t)+rim;
+  return vec4f(mix(rgb,vec3f(.59,.39,.26),.34*smoothstep(4.,18.,v.style.y)),v.style.y);
+}

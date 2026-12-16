@@ -1,0 +1,127 @@
+import { draw, effect, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
+import {
+  createFroxelVolumetricFog,
+  froxelVolumetricFogUniform,
+  type FroxelVolumetricFogCamera,
+} from '../froxel-volumetric-fog/froxel-volumetric-fog';
+import { createRaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
+import { createAnisotropicKuwahara } from '../anisotropic-kuwahara/anisotropic-kuwahara';
+import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
+import backdrop from './passes/plate.wgsl';
+import fieldShader from './passes/field.wgsl';
+import shelter from './passes/shelter.wgsl';
+import shadow from './passes/shadow.wgsl';
+import finish from './passes/finish.wgsl';
+
+function camera(aspect: number): FroxelVolumetricFogCamera {
+  return {
+    position: [0, 0, 0],
+    forward: [0, 0, -1],
+    up: [0, 1, 0],
+    verticalFov: 2 * Math.atan(0.45),
+    aspect,
+  };
+}
+// Project along the sunlight onto y=1. The map spans 10 metres around (0,1,-3).
+const sx = 0.333 / 0.247,
+  sd = 1 / 0.247;
+const projection = [0.2, 0, 0, 0, -sx / 5, sd / 5, -0.1, 0, 0, 0.2, 0, 0, sx / 5, (3 - sd) / 5, 0.6, 1];
+const plateSize = ([w, h]: readonly number[]): [number, number] => [Math.ceil(w! / 2), Math.ceil(h! / 2)];
+export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
+  const size = output.size;
+  const small = plateSize(size);
+  const length = Math.hypot(0.333, 0.247, 1);
+  const sky = await createSkyViewLut(gpu, {
+    sunDirection: [0.333 / length, 0.247 / length, -1 / length],
+    altitude: 2,
+  });
+  const clouds = await createRaymarchedCloudLayer(gpu, {
+    sky,
+    size: small,
+    coverage: 0.65,
+    type: 0.94,
+    seed: 3,
+    renderScale: 1,
+  });
+  const map = target(gpu, { size: [512, 512], format: 'r8unorm', depth: 'depth32float' });
+  const fog = await createFroxelVolumetricFog(gpu, {
+    sky,
+    camera: camera(size[0] / size[1]),
+    medium: { density: 0.078, baseHeight: 1, falloff: 10, anisotropy: 0.49, albedo: [0.98, 0.94, 0.91] },
+    shadow: { map, viewProjection: projection, bias: 0.0008 },
+    maxDistance: 6,
+    size: [128, 80, 48],
+  });
+  const plate = target(gpu, { size: small, format: 'rgba8unorm' });
+  const painted = target(gpu, { size: small, format: 'rgba8unorm' });
+  const field = target(gpu, { size, format: 'rgba16float', depth: true });
+  const hdr = target(gpu, { size, format: 'rgba16float' });
+  const glow = target(gpu, { size, format: 'rgba16float' });
+  const cast = effect(gpu, shadow);
+  const horizon = effect(gpu, backdrop, {
+    set: { sky: skyViewLutUniform(sky), skyView: sky.skyView, samp: sky.sampler },
+  });
+  const brush = createAnisotropicKuwahara(gpu, { radius: 3, sectors: 4 });
+  const vegetation = (instances: number) =>
+    draw(gpu, { shader: fieldShader, vertices: 18, instances, depth: { compare: 'less', write: true } });
+  const cards = vegetation(9700),
+    blades = vegetation(44000);
+  const composite = effect(gpu, shelter, {
+    set: { samp: sky.sampler, integrated: fog.integrated, fogSampler: fog.sampler },
+  });
+  const bloom = createPyramidBloom(gpu, { size, intensity: 0.068 });
+  const grade = effect(gpu, finish);
+  return {
+    encode(f: Frame, out: Target | Surface, time: number, stepped = true) {
+      const [w, h] = out.size;
+      const aspect = w / h;
+      if (hdr.size[0] !== w || hdr.size[1] !== h) {
+        const next = plateSize(out.size);
+        for (const t of [field, hdr, glow]) t.resize(out.size);
+        for (const t of [plate, painted]) t.resize(next);
+        brush.resize(next);
+        clouds.resize(next);
+        bloom.resize(out.size);
+        fog.set({ camera: camera(aspect) });
+      }
+      f.pass(map, cast);
+      sky.encode(f);
+      fog.encode(f);
+      clouds.encode(f, {
+        time: time * 2,
+        camera: {
+          position: [0, 2, 0],
+          rayForward: [0, 0, -1],
+          rayRight: [aspect * 0.45, 0, 0],
+          rayUp: [0, 0.45, 0],
+        },
+      });
+      horizon.set({ view: [...plate.size, aspect, time], clouds: clouds.view });
+      f.pass(plate, horizon);
+      brush.encode(f, plate, painted);
+      cards.set({ view: [aspect, time, 0, 1] });
+      blades.set({ view: [aspect, time, 0, 0] });
+      f.pass({ target: field, clear: [0, 0, 0, 0] }, (p) => {
+        p.draw(cards);
+        p.draw(blades);
+      });
+      composite.set({
+        view: [w, h, time, stepped ? 1 : 0],
+        grid: froxelVolumetricFogUniform(fog),
+        plate: painted,
+        field,
+      });
+      f.pass(hdr, composite);
+      bloom.encode(f, hdr, glow);
+      grade.set({ picture: glow });
+      f.pass(out, grade);
+    },
+    dispose() {
+      for (const item of [grade, bloom, composite, blades, cards, brush, horizon, cast, fog, clouds, sky])
+        item.dispose();
+      for (const t of [map, plate, painted, field, hdr, glow])
+        (t as Target & { destroy?: () => void }).destroy?.();
+    },
+  };
+}
