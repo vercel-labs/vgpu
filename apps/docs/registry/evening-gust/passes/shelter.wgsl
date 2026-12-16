@@ -247,7 +247,10 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
         let green = .1+.64*gustHash(17u*i+u32(node));
         rgb = mix(vec3f(.008,.02,.031),vec3f(.018,.054,.092),green*select(.47,1.,v<0.));
         rgb += vec3f(.085,.151,.199)*smoothstep(.7,1.,u);
-        if(source.w>0.){rgb=mix(rgb,vec3f(.045,.105,.026)*(.4+green),morning());}
+        // The low sun is behind the vine. Only sky fill reaches this face.
+        let backlit = 1.-smoothstep(.04,.38,source.y);
+        let foliage = mix(vec3f(.045,.105,.026),vec3f(.009,.006,.008),backlit);
+        rgb = mix(rgb,foliage*(.4+green),morning());
         depth = vineDepth;
       }
     }
