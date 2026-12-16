@@ -39,6 +39,39 @@ export fn gustLamp(side:f32, span:f32, time:f32) -> vec3f {
   return restingLamp(side,span)+(swing(side,time)*arm-arm);
 }
 
+// Both crossbeams span the roof. Their lower corners define the horizon
+// seen from a slat, including the part hidden from the camera.
+const frontBeam = vec3f(0,.9,-2.84);
+const frontHalf = vec3f(5,.1,.083);
+const farBeam = vec3f(0,.953,-7.48);
+const farHalf = vec3f(5,.047,.2);
+
+fn beamGap(z:f32, center:vec3f, halfSize:vec3f) -> f32 {
+  return max(0.,abs(z-center.z)-halfSize.z);
+}
+
+export fn gustRoofAmbient(z:f32) -> f32 {
+  // Cosine-weighted sky visibility beside a long vertical face of height h.
+  let gap = vec2f(beamGap(z,frontBeam,frontHalf),beamGap(z,farBeam,farHalf));
+  let height = 2.*vec2f(frontHalf.y,farHalf.y);
+  let open = gap / sqrt(gap*gap + height*height);
+  return .5*(open.x+open.y);
+}
+
+export fn gustRoofLight(pos:vec3f, lamp:vec3f, radius:f32) -> f32 {
+  // Both lamps hang between the beams. Outside that bay, project the
+  // lantern onto the normal of the plane grazing the beam's lower edge.
+  let front = pos.z>frontBeam.z;
+  if(!front && pos.z>=farBeam.z){return 1.;}
+  let center = select(farBeam,frontBeam,front);
+  let halfSize = select(farHalf,frontHalf,front);
+  let gap = beamGap(pos.z,center,halfSize);
+  let height = pos.y-(center.y-halfSize.y);
+  let normal = normalize(vec2f(-gap,select(-height,height,front)));
+  let clearance = dot(lamp.yz-pos.yz,normal);
+  return smoothstep(-radius,radius,clearance);
+}
+
 export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
   // Only the board at the slab entry and its neighbour can be visible through a gap.
@@ -50,8 +83,8 @@ export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
       h = timber(h,ray,vec3f(x,1.008,-4.64),vec3f(.093,.008,3.04),1u);
     }
   }
-  h = timber(h,ray,vec3f(0,.953,-7.48),vec3f(5,.047,.2),2u);
-  h = timber(h,ray,vec3f(0,.9,-2.84),vec3f(5,.1,.083),2u);
+  h = timber(h,ray,farBeam,farHalf,2u);
+  h = timber(h,ray,frontBeam,frontHalf,2u);
   let deck = rayAabb(ray,vec3f(-5,-.73,-2.98),vec3f(5,-.67,0));
   if(deck.x<=deck.y){
     let index = floor(rayAt(ray,deck.x).x/.186);

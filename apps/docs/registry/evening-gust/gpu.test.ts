@@ -28,6 +28,19 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
     expect(darker).toBeGreaterThan(60);
     const sky = (320 * 80 + 160) * 4;
     expect(Math.abs(first[sky + 2]! - unoccluded[sky + 2]!)).toBeLessThan(2);
+    // Follow the same two slats towards the camera-facing edge of the beam.
+    // The beam blocks direct lantern light even with ambient occlusion off.
+    function roofRed(image: Uint8Array, row: number, side: number) {
+      const x = Math.floor(160 + side * 1.65 * (90 - row - 0.5));
+      let sum = 0;
+      for (let i = x - 3; i <= x + 3; i++) sum += image[(320 * row + i) * 4]!;
+      return sum / 7;
+    }
+    for (const image of [first, unoccluded]) {
+      for (const side of [-1, 1]) {
+        expect(roofRed(image, 16, side)).toBeLessThan(roofRed(image, 11, side) - 10);
+      }
+    }
     // A 16 cm translation shifts both fixtures by focal length * baseline / depth.
     const shifted = await capture(0, true, 0.16);
     function lampCenter(image: Uint8Array, start: number) {

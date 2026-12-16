@@ -1,5 +1,5 @@
 import { Ray, rayAt } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-import { gustStructure, gustLamp, gustHash } from "../evening-gust.wgsl";
+import { gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
 import { bandedDiffuse, BandedDiffuseBands } from "../../banded-diffuse-ramp/banded-diffuse-ramp.wgsl";
 import { warmCoolTone, WarmCoolToneParams } from "../../warm-cool-tone-shading/warm-cool-tone-shading.wgsl";
 import { edgeLinesTint } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
@@ -158,7 +158,11 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let visible = h.material!=0u && h.t<depth;
   if(visible){
     depth=h.t;
-    let ambient = ambientScale(pixel.xy,h.t);
+    var ambient = ambientScale(pixel.xy,h.t);
+    if(h.material==1u && aoEnabled>0.){
+      // Cap rather than multiply: the depth pass already sees part of the beam.
+      ambient = min(ambient,gustRoofAmbient(pos.z));
+    }
     let p = h.local;
     let n = h.normal;
     if(h.material==3u){
@@ -232,7 +236,9 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
       let wood = .8+.2*simplexNoise2(vec2f(pos.x*84.+pos.z*25.,pos.y*4.+pos.z),27u);
       let falloff = exp(-.59*dist2)/(.16+dist2);
       let contact = 1.-.68*exp(-length(vec2f(abs(pos.x)-span,pos.z+2.84))*12.);
-      rgb += amber*(.34*wood*diffuse+.21*gloss*spec+.018)*falloff*contact;
+      var lit = 1.;
+      if(h.material==1u){lit = gustRoofLight(pos,camera.origin+toLamp,radius);}
+      rgb += amber*(.34*wood*diffuse+.21*gloss*spec+.018)*falloff*contact*lit;
     }else if(!visible && grass.a>0.){
       let delta = toLamp-ray*depth;
       rgb += amber*.135*exp(-dot(delta,delta)*1.9)*(.14+grass.g*3.);
