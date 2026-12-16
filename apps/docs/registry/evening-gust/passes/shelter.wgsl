@@ -101,8 +101,11 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   let phase = n.y*7.6;
   let ring = .5+.5*cos(6.283185*phase);
   let rib = mix(ring*ring,.375,smoothstep(.28,.74,pixel*7.6));
-  let shade = .52+.46*dot(n,normalize(source.xyz));
-  let unlit = vec3f(.97,.47,.245)*shade*(1.-.32*rib);
+  // Paint the unlit paper in broad tones rather than shading it like a sphere.
+  // Keep a shallow shadow at the hem and a sun-facing strip along the edge.
+  let hem = smoothstep(-.65,-.48,n.y);
+  let rim = smoothstep(.32,.55,n.y*.48+n.x*source.x);
+  let unlit = (vec3f(.31,.126,.06)+vec3f(.066,.039,.016)*hem+vec3f(.105,.073,.037)*rim)*(1.-.19*rib);
   let core = pow(saturate(facing),1.6)*smoothstep(.0,.52,.96-abs(n.y));
   let light = paper+mix(vec3f(1.3,.34,.056),vec3f(6.8,4.6,1.27),core);
   let edge = 1.-smoothstep(.0,sqrt(pixel),facing);
