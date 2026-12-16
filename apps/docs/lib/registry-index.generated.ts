@@ -6,6 +6,7 @@ import type { ExampleComponentLoader } from './example-components';
 export const registryPrimitiveSlugs = [
   'adaptive-cloud-layer',
   'aerial-perspective-volume',
+  'anisotropic-kuwahara',
   'banded-diffuse-ramp',
   'bezier-blade-grass',
   'bitonic-sort',
@@ -123,6 +124,7 @@ export type RegistryExampleSlug = (typeof registryExampleSlugs)[number];
 export const primitivePageLoaders = {
   'adaptive-cloud-layer': () => import('../registry/adaptive-cloud-layer/page'),
   'aerial-perspective-volume': () => import('../registry/aerial-perspective-volume/page'),
+  'anisotropic-kuwahara': () => import('../registry/anisotropic-kuwahara/page'),
   'banded-diffuse-ramp': () => import('../registry/banded-diffuse-ramp/page'),
   'bezier-blade-grass': () => import('../registry/bezier-blade-grass/page'),
   'bitonic-sort': () => import('../registry/bitonic-sort/page'),

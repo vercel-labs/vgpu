@@ -6,6 +6,7 @@ import type { PrimitiveSlug } from './registry-index.generated';
 import { meta as adaptiveCloudLayerMeta } from '../registry/adaptive-cloud-layer/meta';
 import { meta as aerialPerspectiveVolumeMeta } from '../registry/aerial-perspective-volume/meta';
 import { meta as afterRainMeta } from '../registry/after-rain/meta';
+import { meta as anisotropicKuwaharaMeta } from '../registry/anisotropic-kuwahara/meta';
 import { meta as bandedDiffuseRampMeta } from '../registry/banded-diffuse-ramp/meta';
 import { meta as bezierBladeGrassMeta } from '../registry/bezier-blade-grass/meta';
 import { meta as bitonicSortMeta } from '../registry/bitonic-sort/meta';
@@ -113,6 +114,7 @@ import { meta as windMeadowMeta } from '../registry/wind-meadow/meta';
 export const registryPrimitiveMetas = {
   'adaptive-cloud-layer': adaptiveCloudLayerMeta,
   'aerial-perspective-volume': aerialPerspectiveVolumeMeta,
+  'anisotropic-kuwahara': anisotropicKuwaharaMeta,
   'banded-diffuse-ramp': bandedDiffuseRampMeta,
   'bezier-blade-grass': bezierBladeGrassMeta,
   'bitonic-sort': bitonicSortMeta,
