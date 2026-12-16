@@ -62,6 +62,51 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   let edge = 1.-smoothstep(.0,sqrt(pixel),facing);
   return edgeLinesTint(light*(1.-.48*rib),edge,.39);
 }
+// Advect three layers in world space. Each mote stays inside its moving cell,
+// so the identity never jumps at a boundary, even when the camera shifts.
+fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
+  var result = vec3f(0);
+  for(var layer=0u;layer<3u;layer++){
+    let z = array<f32,3>(2.45,3.17,4.56)[layer];
+    if(surfaceDepth<=z){continue;}
+    let size = .29+.028*f32(layer);
+    let wind = vec2f(.083+.016*f32(layer),.018)*view.z;
+    let point = rayAt(camera,z);
+    let cell = (point.xy-wind)/size;
+    let id = bitcast<u32>(i32(floor(cell.x))+971*i32(floor(cell.y)))+layer*7321u;
+    let phase = gustHash(id+137u);
+    let age = fract(phase+view.z*(.112+.081*gustHash(id+908u)));
+    let fade = smoothstep(0.,.32,age)*(1.-smoothstep(.58,1.,age));
+    let sway = view.z*(.61+.47*phase)+phase*6.283185;
+    let center = .17+.66*vec2f(gustHash(id),gustHash(id+614u))+.09*vec2f(sin(sway),cos(1.3*sway));
+    let offset = (fract(cell)-center)*size;
+    let px = .9*z/view.y;
+    let radius = mix(.0016,.0061,gustHash(id+37u));
+    let width = sqrt(radius*radius+.42*px*px);
+    if(dot(offset,offset)>9.*width*width){continue;}
+    let pos = point-vec3f(offset,0);
+    let uv = .5+(pos.xy-camera.origin.xy)*vec2f(view.y/view.x,-1.)/(.9*z);
+    let fog = froxelVolumetricFogSample(grid,integrated,fogSampler,uv,distance(pos,camera.origin));
+    // Spread the shadow edge across the mote’s path, rather than switching
+    // its light on a single shadow-map texel as it drifts between slats.
+    var beam = 0.;
+    for(var tap=-2;tap<=2;tap++){
+      beam += (3.-abs(f32(tap)))*moonlight(pos+vec3f(.0195*f32(tap),0,0),.00195);
+    }
+    let shaft = (beam/9.)*smoothstep(.002,.042,fog.inscatter.g);
+    var light = vec3f(.225,.24,.26)*shaft;
+    for(var i=0u;i<2u;i++){
+      let delta = pos-gustLamp(select(-1.,1.,i==1),span,view.z);
+      let d2 = dot(delta,delta);
+      light += vec3f(.38,.19,.064)*exp(-2.4*d2)/(.14+d2);
+    }
+    let visibility = smoothstep(0.,.21,surfaceDepth-z)*(1.-smoothstep(.46,.83,abs(pos.y)));
+    let footprint = exp(-dot(offset,offset)/(width*width))*radius*radius/(width*width);
+    result += light*visibility*fade*footprint*fog.transmittance;
+  }
+  return result;
+}
+
 @fragment fn fs_main(@builtin(position) pixel:vec4f) -> @location(0) vec4f {
   let uv = pixel.xy/view.xy;
   let aspect = view.x/view.y;
@@ -185,13 +230,6 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   let mist = select(moonlight(rayAt(camera,1.82),.002),0.,visible);
   let weight = smoothstep(.51,.68,q.x+1.-q.y)*smoothstep(-.55,.09,q.y)*(1.-smoothstep(.12,.4,q.y));
   rgb += vec3f(.037,.093,.166)*mist*weight*smoothstep(2.4,3.4,depth);
-  // Drifting seed hulls. Each cell carries a jittered speck on a shared breeze.
-  let seed = q*vec2f(9,10)-vec2f(.48*view.z,.16*sin(view.z+q.x*4.));
-  let id = bitcast<u32>(i32(floor(seed.x))+97*i32(floor(seed.y)));
-  let local = fract(seed)-.18-.64*vec2f(gustHash(id),gustHash(id+614u));
-  let dust = 1.-smoothstep(.002,.019,length(local*vec2f(.68,1.4)));
-  if(!visible && q.y<.15){
-    rgb += dust*vec3f(2.8,1.58,.68)*smoothstep(.54,.98,gustHash(id+37u));
-  }
+  rgb += motes(camera,depth);
   return vec4f(max(rgb,vec3f(0)),saturate(1.75*warmth));
 }

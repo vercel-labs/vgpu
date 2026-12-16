@@ -21,7 +21,7 @@ The gallery command `npx vgpu examples pull evening-gust --out ./evening-gust` d
 - `passes/shadow.wgsl` projects the 3D shelter onto a depth map for the fog in `scene.ts`.
 - `passes/plate.wgsl` layers clouds over the sky and paints the ridges. Only this layer gets the brush filter.
 - `passes/field.wgsl` bends the grass at both distances and stores its depth alongside its colour.
-- `passes/shelter.wgsl` traces solid planks, posts, braces and lanterns against the grass depth, then scatters moonlight and warm lantern light through the mist.
+- `passes/shelter.wgsl` traces solid planks, posts, braces and lanterns against the grass depth, then scatters moonlight and warm lantern light through the mist. Dust fades in and out as it crosses each pool of light.
 - `passes/finish.wgsl` concentrates bloom around the paper shades, compresses highlights and adds fine grain.
 
 ## Uses
