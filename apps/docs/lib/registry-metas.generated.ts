@@ -31,6 +31,7 @@ import { meta as distanceFieldGardenMeta } from '../registry/distance-field-gard
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
 import { meta as edgeAdaptiveUpscaleMeta } from '../registry/edge-adaptive-upscale/meta';
 import { meta as erodedIslandMeta } from '../registry/eroded-island/meta';
+import { meta as eveningGustMeta } from '../registry/evening-gust/meta';
 import { meta as fftOceanMeta } from '../registry/fft-ocean/meta';
 import { meta as filmicToneCurvesMeta } from '../registry/filmic-tone-curves/meta';
 import { meta as filteredStripeMaskMeta } from '../registry/filtered-stripe-mask/meta';
@@ -209,4 +210,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, fishTankMeta, glowingTypeMeta, goldenHourValleyMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, eveningGustMeta, fishTankMeta, glowingTypeMeta, goldenHourValleyMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
