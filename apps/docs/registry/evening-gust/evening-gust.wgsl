@@ -80,6 +80,22 @@ export fn gustRoofLight(pos:vec3f, lamp:vec3f, radius:f32) -> f32 {
   return smoothstep(-radius,radius,clearance);
 }
 
+fn postWidth(span:f32) -> f32 { return min(.062,.081*span); }
+
+// Project each square footprint away from the moon. The two axis-aligned
+// edges and the strip between the tangent corners bound the swept square.
+export fn gustPostLight(p:vec3f, span:f32, pixel:f32) -> f32 {
+  let width = postWidth(span);
+  var light = 1.;
+  for(var i=0;i<2;i++){
+    let d = p.xz-vec2f(select(-span,span,i==1),-2.84);
+    let edge = max(max(d.x,-d.y)-width,abs(d.x+.445*d.y)-1.445*width);
+    let blur = max(pixel,.003+.02*max(0.,d.y));
+    light = min(light,smoothstep(-blur,blur,edge));
+  }
+  return light;
+}
+
 export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
   // Only the board at the slab entry and its neighbour can be visible through a gap.
@@ -111,7 +127,7 @@ export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   for(var i=0;i<2;i++){
     let side = select(-1.,1.,i==1);
     let x = side*span;
-    let width = min(.062,.081*span);
+    let width = postWidth(span);
     h = timber(h,ray,vec3f(x,(.82+floorY)*.5,-2.84),vec3f(width,(.82-floorY)*.5,width),5u);
     // Extend into the beam and post so neither square end is exposed.
     let run = min(.39,.44*span);

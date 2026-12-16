@@ -2,6 +2,8 @@ import { gustHash, gustDeckHeight } from "../evening-gust.wgsl";
 import { cardGrassVertex, cardGrassMask } from "../../card-grass/card-grass.wgsl";
 import { bezierBladePoint, bezierBladeTaper } from "../../bezier-blade-grass/bezier-blade-grass.wgsl";
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "../../thickness-translucency/thickness-translucency.wgsl";
+import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
+@group(0) @binding(1) var<uniform> grid:FroxelVolumetricFogGrid;
 @group(0) @binding(0) var<uniform> view:vec4f;
 struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) light:vec4f, @location(2) style:vec2f }
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@builtin(instance_index) id:u32) -> V {
@@ -32,9 +34,12 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
     pos.x += side*(.009+.015*c)*bezierBladeTaper(t);
     uv=vec2f(side+.5,t);
   }
-  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.418,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
+  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.418,-1)),normalize(grid.position-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
   let exposure = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
-  return V(vec4f((pos.x-view.z)/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,exposure,c),vec2f(view.w,depth));
+  let delta = pos-grid.position;
+  let axial = dot(delta,grid.forward);
+  let xy = vec2f(dot(delta,grid.right)/grid.aspect,dot(delta,grid.up))/grid.tanHalfFov;
+  return V(vec4f(xy,axial-.1,axial),uv,vec4f(gust,through,exposure,c),vec2f(view.w,axial));
 }
 @fragment fn fs_main(v:V) -> @location(0) vec4f {
   if(v.style.x>0. && cardGrassMask(v.uv,v.light.w)<0.){ discard; }

@@ -11,6 +11,7 @@ export function mount(canvas: HTMLCanvasElement) {
     ao: true,
     speed: 1,
   };
+  const events = new AbortController();
   async function start() {
     const device = await init();
     if (disposed) return device.dispose();
@@ -34,11 +35,33 @@ export function mount(canvas: HTMLCanvasElement) {
     panel.add(state, 'stepped').name('Stepped light');
     panel.add(state, 'ao').name('Ambient occlusion');
     panel.add(state, 'paused').name('Pause');
+    let x = 0,
+      y = 0,
+      goalX = 0,
+      goalY = 0;
+    const center = () => {
+      goalX = goalY = 0;
+    };
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const rect = canvas.getBoundingClientRect();
+        goalX = (2 * (e.clientX - rect.left)) / rect.width - 1;
+        goalY = 1 - (2 * (e.clientY - rect.top)) / rect.height;
+      },
+      { signal: events.signal },
+    );
+    canvas.addEventListener('pointerleave', center, { signal: events.signal });
+    window.addEventListener('blur', center, { signal: events.signal });
     frameLoop(device, (f) => {
       if (disposed) return;
       if (!state.paused && previous) time += Math.min(ticks.deltaTime, 0.05) * state.speed;
-      const key = `${output.size}:${time}:${state.stepped}:${state.ao}`;
-      if (key !== previous) scene.encode(f, output, time, state.stepped, 0, state.ao);
+      const follow = state.paused ? 1 : 1 - Math.exp(-12 * ticks.deltaTime);
+      x = Math.abs(goalX - x) < 0.0005 ? goalX : x + (goalX - x) * follow;
+      y = Math.abs(goalY - y) < 0.0005 ? goalY : y + (goalY - y) * follow;
+      const key = `${output.size}:${time}:${state.stepped}:${state.ao}:${x}:${y}`;
+      if (key !== previous) scene.encode(f, output, time, state.stepped, [x, y], state.ao);
       previous = key;
     });
   }
@@ -47,6 +70,7 @@ export function mount(canvas: HTMLCanvasElement) {
   });
   return () => {
     disposed = true;
+    events.abort();
     panel?.destroy();
     gpu?.dispose();
   };

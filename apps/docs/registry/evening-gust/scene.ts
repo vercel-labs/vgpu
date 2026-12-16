@@ -16,10 +16,16 @@ import shelter from './passes/shelter.wgsl';
 import shadow from './passes/shadow.wgsl';
 import finish from './passes/finish.wgsl';
 
-function camera(aspect: number): FroxelVolumetricFogCamera {
+export function camera(aspect: number, x = 0, y = 0): FroxelVolumetricFogCamera {
+  // Orbit the point four metres into the original view. Narrow screens need less lateral travel.
+  const yaw = Math.max(-1, Math.min(1, x)) * 0.05 * Math.min(1, aspect);
+  const pitch = Math.max(-1, Math.min(1, y)) * 0.022;
+  const dx = Math.sin(yaw) * Math.cos(pitch),
+    dy = Math.sin(pitch),
+    dz = Math.cos(yaw) * Math.cos(pitch);
   return {
-    position: [0, 0, 0],
-    forward: [0, 0, -1],
+    position: [4 * dx, 4 * dy, 4 * (dz - 1)],
+    forward: [-dx, -dy, -dz],
     up: [0, 1, 0],
     verticalFov: 2 * Math.atan(0.45),
     aspect,
@@ -93,7 +99,14 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const bloom = createPyramidBloom(gpu, { size, intensity: 0.48, radius: 1.65 });
   const grade = effect(gpu, finish);
   return {
-    encode(f: Frame, out: Target | Surface, time: number, stepped = true, eyeX = 0, occlusion = true) {
+    encode(
+      f: Frame,
+      out: Target | Surface,
+      time: number,
+      stepped = true,
+      [orbitX, orbitY]: readonly [number, number] = [0, 0],
+      occlusion = true,
+    ) {
       const [w, h] = out.size;
       const aspect = w / h;
       if (hdr.size[0] !== w || hdr.size[1] !== h) {
@@ -110,31 +123,38 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       }
       const span = Math.min(1.91, 1.04 * aspect);
       cast.set({ span, time });
-      fog.set({ camera: { ...camera(aspect), position: [eyeX, 0, 0] } });
+      fog.set({ camera: camera(aspect, orbitX, orbitY) });
+      const grid = froxelVolumetricFogUniform(fog);
+      const [x, y, z] = grid.position;
+      const scale = (v: readonly number[], k: number): [number, number, number] => [
+        v[0]! * k,
+        v[1]! * k,
+        v[2]! * k,
+      ];
       f.pass(map, cast);
       sky.encode(f);
       fog.encode(f);
       clouds.encode(f, {
         time: time * 2,
         camera: {
-          position: [eyeX, 2, 0],
-          rayForward: [0, 0, -1],
-          rayRight: [aspect * 0.45, 0, 0],
-          rayUp: [0, 0.45, 0],
+          position: [x, y + 2, z],
+          rayForward: [...grid.forward],
+          rayRight: scale(grid.right, aspect * grid.tanHalfFov),
+          rayUp: scale(grid.up, grid.tanHalfFov),
         },
       });
-      horizon.set({ view: [...plate.size, aspect, time], clouds: clouds.view });
+      horizon.set({ grid, view: [...plate.size, aspect, time], clouds: clouds.view });
       f.pass(plate, horizon);
       brush.encode(f, plate, painted);
       const grassTime = time * 0.5;
-      cards.set({ view: [aspect, grassTime, eyeX, 1] });
-      blades.set({ view: [aspect, grassTime, eyeX, 0] });
+      cards.set({ grid, view: [aspect, grassTime, 0, 1] });
+      blades.set({ grid, view: [aspect, grassTime, 0, 0] });
       f.pass({ target: field, clear: [0, 0, 0, 0] }, (p) => {
         p.draw(cards);
         p.draw(blades);
       });
       if (occlusion) {
-        trace.set({ camera: [...depth.size, h / 1.8, eyeX], span, time });
+        trace.set({ grid, camera: [...depth.size, h / 1.8, 0], span, time });
         f.pass(depth, trace);
         ao.encode(f, depth.color);
       }
@@ -143,7 +163,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         aoEnabled: occlusion ? 1 : 0,
         view: [w, h, time, stepped ? 1 : 0],
         span,
-        grid: froxelVolumetricFogUniform(fog),
+        grid,
         plate: painted,
         field,
       });

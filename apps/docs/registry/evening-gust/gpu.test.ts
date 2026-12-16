@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import { init, frame, target } from 'vgpu/node';
-import { createEveningGust } from './scene';
+import { camera, createEveningGust } from './scene';
+it('keeps the four-metre pivot centered and clamps both axes', () => {
+  for (const aspect of [16 / 9, 390 / 740])
+    for (const x of [-1, 1])
+      for (const y of [-1, 1]) {
+        const c = camera(aspect, x, y);
+        expect(camera(aspect, 2 * x, 2 * y)).toEqual(c);
+        for (const [i, v] of c.forward.entries())
+          expect(c.position[i]! + 4 * v).toBeCloseTo(i === 2 ? -4 : 0, 6);
+        expect(Math.hypot(...c.forward)).toBeCloseTo(1, 6);
+      }
+});
 it('moves the grass, restores the card pose and redraws portrait after resize', async (ctx) => {
   const gpu = await init().catch((e) => {
     if (process.env.VGPU_VALIDATE === 'require' || process.env.VGPU_DOCKER_TEST) throw e;
@@ -9,8 +20,8 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
   try {
     const out = target(gpu, { size: [320, 180], format: 'rgba8unorm' });
     const scene = await createEveningGust(gpu, out);
-    async function capture(time: number, stepped = true, eyeX = 0, ao = true) {
-      frame(gpu, (f) => scene.encode(f, out, time, stepped, eyeX, ao));
+    async function capture(time: number, stepped = true, x = 0, ao = true, y = 0) {
+      frame(gpu, (f) => scene.encode(f, out, time, stepped, [x, y], ao));
       await gpu.settled();
       const data = new Uint8Array(await out.color.read({ mipLevel: 0, region: 'all' }));
       expect(new Set(data).size).toBeGreaterThan(120);
@@ -41,16 +52,17 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
         expect(roofRed(image, 16, side)).toBeLessThan(roofRed(image, 11, side) - 10);
       }
     }
-    // A 16 cm translation shifts both fixtures by focal length * baseline / depth.
-    const shifted = await capture(0, true, 0.16);
-    function lampCenter(image: Uint8Array, start: number) {
+    // Pitch about the pivot moves the near lanterns down relative to the horizon.
+    const high = await capture(0, true, 0, true, 1);
+    const low = await capture(0, true, 0, true, -1);
+    function lampCenter(image: Uint8Array, start: number, vertical = false) {
       let sum = 0,
         count = 0;
       for (let y = 60; y < 100; y++)
         for (let x = start; x < start + 97; x++) {
           const j = (y * 320 + x) * 4;
           if (image[j]! > 240 && image[j + 1]! > 181 && image[j + 2]! < 210) {
-            sum += x;
+            sum += vertical ? y : x;
             count++;
           }
         }
@@ -58,10 +70,9 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       return sum / count;
     }
     for (const x of [0, 223]) {
-      const shift = lampCenter(first, x) - lampCenter(shifted, x);
-      const expectedShift = ((180 / 0.9) * 0.16) / 3.28;
-      console.info({ x, shift, expectedShift });
-      expect(Math.abs(shift - expectedShift)).toBeLessThan(1);
+      const shift = lampCenter(high, x, true) - lampCenter(low, x, true);
+      const expectedShift = (2 * (180 / 0.9) * 0.022 * (4 - 3.28)) / 3.28;
+      expect(Math.abs(shift - expectedShift)).toBeLessThan(0.8);
     }
     const other = await capture(1);
     for (const x of [0, 223]) {

@@ -1,6 +1,8 @@
 import { SkyViewLut, skyViewLutLuminance } from "../../sky-view-lut/sky-view-lut.wgsl";
 import { raymarchedCloudLayerSample } from "../../raymarched-cloud-layer/raymarched-cloud-layer.wgsl";
 import { simplexNoise2 } from "../../simplex-noise/simplex-noise.wgsl";
+import { FroxelVolumetricFogGrid } from "../../froxel-volumetric-fog/froxel-volumetric-fog.wgsl";
+@group(0) @binding(5) var<uniform> grid:FroxelVolumetricFogGrid;
 @group(0) @binding(0) var<uniform> view:vec4f;
 @group(0) @binding(1) var<uniform> sky:SkyViewLut;
 @group(0) @binding(2) var skyView:texture_2d<f32>;
@@ -8,8 +10,10 @@ import { simplexNoise2 } from "../../simplex-noise/simplex-noise.wgsl";
 @group(0) @binding(4) var clouds:texture_2d<f32>;
 @fragment fn fs_main(@builtin(position) p:vec4f) -> @location(0) vec4f {
   let uv = p.xy/view.xy;
-  let q = (uv-.5)*vec2f(view.z,-1);
-  let dir = normalize(vec3f(q*.9,-1));
+  let xy = (uv-.5)*vec2f(grid.aspect,-1)*.9;
+  let ray = grid.forward+grid.right*xy.x+grid.up*xy.y;
+  let q = ray.xy/(-.9*ray.z);
+  let dir = normalize(ray);
   let air = skyViewLutLuminance(sky,skyView,samp,normalize(vec3f(dir.x,max(.01,dir.y),dir.z)));
   let cloud = raymarchedCloudLayerSample(clouds,samp,uv);
   let distanceMoon = length(q-vec2f(.494,.464));

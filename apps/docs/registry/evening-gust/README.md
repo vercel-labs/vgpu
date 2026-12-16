@@ -31,7 +31,7 @@ The gallery command `npx vgpu examples pull evening-gust --out ./evening-gust` d
 
 ## Keep in mind
 
-The live shot has a fixed camera. The hills are painted and the vines are cutouts. The backdrop runs at half resolution, while the 44,000 blades and 9,700 tufts draw at one pixel per CSS pixel.
+Move the mouse to orbit a point four metres ahead. Leave the canvas to recenter. The hills are painted and the vines are cutouts. The backdrop runs at half resolution, while the 44,000 blades and 9,700 tufts draw at one pixel per CSS pixel.
 
 ## Check
 
