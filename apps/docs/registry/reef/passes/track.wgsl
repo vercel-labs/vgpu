@@ -21,6 +21,8 @@ fn cs_main(@builtin(local_invocation_index) lane:u32) {
     let shift=(centre-vec3f(15,6,14))*vec3f(follow,0.68,0.42);
     var v=camera;
     v.eye+=shift;
+    // Following the school must not take the eye under the sand.
+    v.eye.y=max(v.eye.y,0.8);
     v.focus+=shift;
     small=v;
     v.large=1u;

@@ -84,7 +84,8 @@ export async function createReef(gpu:Gpu,size:readonly [number,number]) {
   return {scene,
     encode(frame:Frame,time:number,dt:number,camera=reefCamera) {
       const {yaw,distance,pitch,light}=camera;
-      const eye=[15+distance*Math.sin(yaw),5.35+distance*Math.sin(pitch),14+distance*Math.cos(yaw)];
+      // Keep the eye above the sand: a long distance with a low pitch would otherwise put it under the bed.
+      const eye=[15+distance*Math.sin(yaw),Math.max(0.8,5.35+distance*Math.sin(pitch)),14+distance*Math.cos(yaw)];
       const predator:[number,number,number,number]=[15+6*Math.cos(0.21*time+1),4.05+0.42*Math.sin(time*0.7),14+4*Math.sin(0.21*time+1),1.65];
       school.set({goal:[15+8*Math.sin(time*0.37+1.45),6.2+Math.sin(time*0.48),14+5*Math.cos(time*0.37+1.45)],obstacle:predator});
       if (dt>0) {

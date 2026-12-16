@@ -23,7 +23,7 @@ fn sandHeight(x: vec2f) -> f32 {
 }
 @fragment fn fs_main(@builtin(position) frag:vec4f) -> @location(0) vec4f {
   let d = reefRay(view,frag.xy);
-  if (d.y < -0.002) {
+  if (d.y < -0.002 && view.eye.y > 0.) {
     let t = -view.eye.y/d.y;
     let p = view.eye+d*t;
     let e = 0.02;

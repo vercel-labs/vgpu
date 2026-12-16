@@ -33,7 +33,8 @@ fn phase(c: f32) -> f32 {
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let texel = textureLoad(surfaces,vec2i(frag.xy),0);
   let d = reefRay(view,frag.xy);
-  let dist = texel.a;
+  // A negative distance would turn extinction into gain; nothing sits behind the eye.
+  let dist = max(texel.a,0.);
   let surface = texel.rgb;
   let trans = exp(-REEF_EXTINCTION*dist);
   // Open-water radiance seen along the ray; converge to it with distance.
