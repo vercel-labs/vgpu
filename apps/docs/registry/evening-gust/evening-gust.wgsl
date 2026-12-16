@@ -82,20 +82,17 @@ export fn gustRoofLight(pos:vec3f, lamp:vec3f, radius:f32) -> f32 {
 
 fn postWidth(span:f32) -> f32 { return min(.062,.081*span); }
 
-// Project each square footprint away from the light. The two axis-aligned
-// edges and the strip between the tangent corners bound the swept square.
-export fn gustPostLight(p:vec3f, span:f32, pixel:f32, slope:f32) -> f32 {
-  let width = postWidth(span);
-  var light = 1.;
-  for(var i=0;i<2;i++){
-    let d = p.xz-vec2f(select(-span,span,i==1),-2.84);
-    let edge = max(max(sign(slope)*d.x,-d.y)-width,abs(d.x+slope*d.y)-(1.+abs(slope))*width);
-    let blur = max(pixel,.003+.02*max(0.,d.y));
-    light = min(light,smoothstep(-blur,blur,edge));
-  }
-  return light;
+// A box projected onto the deck sweeps a rectangle along the light slope.
+// Clip against its bounds and both tangent edges, even for rear moonlight.
+fn boxLight(p:vec3f, slope:vec2f, center:vec3f, halfSize:vec3f, blur:f32) -> f32 {
+  let d = p.xz+(center.y-p.y)*slope-center.xz;
+  let bounds = abs(d)-halfSize.xz-halfSize.y*abs(slope);
+  let tangent = vec2f(-slope.y,slope.x)/max(.0001,length(slope));
+  let side = abs(dot(d,tangent))-dot(halfSize.xz,abs(tangent));
+  return smoothstep(-blur,blur,max(side,max(bounds.x,bounds.y)));
 }
 
+const roofStart = -1.6;
 const slatPitch = .236;
 const slatHalf = vec2f(.093,.008);
 const firstSlat = vec2f(.003,1.008);
@@ -111,11 +108,38 @@ export fn gustSlatLight(pos:vec3f, sun:vec3f, pixel:f32) -> f32 {
   return smoothstep(-blur,blur,edge);
 }
 
+// Evaluate the same silhouettes at every pixel, independent of the preset.
+export fn gustDeckLight(p:vec3f, light:vec3f, span:f32, time:f32, pixel:f32) -> f32 {
+  if(light.y<=0.){return 0.;}
+  let slope = light.xz/light.y;
+  let blur = max(.014,pixel);
+  let roof = p.xz+(firstSlat.y-p.y)*slope;
+  let margin = min(5.-abs(roof.x),min(roofStart-roof.y,roof.y-farBeam.z+farHalf.z));
+  let cover = smoothstep(-blur,blur,margin);
+  var lit = mix(1.,gustSlatLight(p,light,pixel),cover);
+  lit *= boxLight(p,slope,frontBeam,frontHalf,blur)*boxLight(p,slope,farBeam,farHalf,blur);
+  let width = postWidth(span);
+  let height = (.82-gustDeckHeight())*.5;
+  let radius = min(.191,.207*span);
+  let sun = normalize(light);
+  for(var i=0;i<2;i++){
+    let side = select(-1.,1.,i==1);
+    let post = vec3f(side*span,.82-height,-2.84);
+    let penumbra = max(pixel,.003+.02*abs(p.z-post.z));
+    lit *= boxLight(p,slope,post,vec3f(width,height,width),penumbra);
+    let lamp = gustLamp(side,span,time)-p;
+    if(dot(lamp,sun)>0.){
+      lit *= smoothstep(radius-blur,radius+blur,length(cross(lamp,sun)));
+    }
+  }
+  return lit*smoothstep(0.,.025,light.y);
+}
+
 export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   var h = GustHit(ray.tMax,0u,vec3f(0),vec3f(0));
   // Only the board at the slab entry and its neighbour can be visible through a gap.
   let end = farBeam.z-farHalf.z;
-  let start = -1.6;
+  let start = roofStart;
   let roof = rayAabb(ray,vec3f(-5,1,end),vec3f(5,1.016,start));
   if(roof.x<=roof.y){
     let index = floor((rayAt(ray,roof.x).x+slatHalf.x-firstSlat.x)/slatPitch);

@@ -1,5 +1,5 @@
 import { Ray, rayAt } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-import { gustSlatLight, gustPostLight, gustPlankWidth, gustVineAnchor, gustDeckHeight, gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
+import { gustSlatLight, gustDeckLight, gustPlankWidth, gustVineAnchor, gustDeckHeight, gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
 import { bandedDiffuse, BandedDiffuseBands } from "../../banded-diffuse-ramp/banded-diffuse-ramp.wgsl";
 import { warmCoolTone, WarmCoolToneParams } from "../../warm-cool-tone-shading/warm-cool-tone-shading.wgsl";
 import { edgeLinesTint } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
@@ -195,26 +195,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
     let p = h.local;
     let n = h.normal;
     if(h.material==3u){
-      // Skip the post in the depth map, then filter its exact footprint separately.
-      let advance = 1.4/max(.5,-source.z);
-      let posts = gustPostLight(pos,span,.9*h.t/view.y,source.x/max(.5,-source.z));
-      let farLight = directLight(pos+advance*source.xyz,.00085)*posts;
-      // Once overhead, the ray can hit a slat before it clears the posts.
-      let overhead = smoothstep(.65,1.15,advance*source.y);
-      var lit = mix(farLight,directLight(pos,.00085),overhead);
-      // At high sun the visible deck projects between the two beams.
-      // Preserve post and hanging shade silhouettes inside each light strip.
-      if(source.w>1.7){
-        var strips = gustSlatLight(pos,source.xyz,.9*h.t/view.y)*posts;
-        let sun = normalize(source.xyz);
-        let radius = min(.191,.207*span);
-        for(var i=0;i<2;i++){
-          let lamp = gustLamp(select(-1.,1.,i==1),span,view.z)-pos;
-          let d = length(cross(lamp,sun));
-          strips *= smoothstep(radius-.012,radius+.012,d);
-        }
-        lit = mix(lit,strips,smoothstep(.61,.7,source.y));
-      }
+      let lit = power*gustDeckLight(pos,source.xyz,span,view.z,.9*h.t/view.y);
       rgb = deck(vec2f(pos.x,-pos.z),lit,ambient);
       rgb *= .16+.84*n.y;
     }else if(h.material==4u){
