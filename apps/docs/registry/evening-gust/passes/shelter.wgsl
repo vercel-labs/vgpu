@@ -1,5 +1,5 @@
 import { Ray, rayAt } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-import { gustVineAnchor, gustDeckHeight, gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
+import { gustPlankWidth, gustVineAnchor, gustDeckHeight, gustStructure, gustLamp, gustHash, gustRoofLight, gustRoofAmbient } from "../evening-gust.wgsl";
 import { bandedDiffuse, BandedDiffuseBands } from "../../banded-diffuse-ramp/banded-diffuse-ramp.wgsl";
 import { warmCoolTone, WarmCoolToneParams } from "../../warm-cool-tone-shading/warm-cool-tone-shading.wgsl";
 import { edgeLinesTint } from "../../depth-normal-edge-lines/depth-normal-edge-lines.wgsl";
@@ -53,16 +53,17 @@ fn moonlight(p:vec3f,radius:f32)->f32 {
 }
 // Weathered planks run away from the camera. Stagger butt joints and paired nails.
 fn deck(p:vec2f, lit:f32, ambient:f32) -> vec3f {
-  let board = p.x/.186;
+  let plank = p/gustPlankWidth();
+  let board = plank.x;
   let id = u32(512.+floor(board));
   let tint = gustHash(id);
   let u = fract(board);
-  let v = fract(p.y/1.67+tint);
+  let v = fract(plank.y/9.+tint);
   let knot = vec2f(u-.25-.5*gustHash(id+73u),(v-.5)*3.);
   let r = length(knot);
   let bend = .09*exp(-r*6.)*sin(r*23.);
-  let grain = simplexNoise2(vec2f(board*7.+bend,p.y*1.7),21u);
-  let streak = simplexNoise2(vec2f(board*33.+bend*4.+grain*.5,p.y*3.),5u);
+  let grain = simplexNoise2(vec2f(board*7.+bend,plank.y*.316),21u);
+  let streak = simplexNoise2(vec2f(board*33.+bend*4.+grain*.5,plank.y*.56),5u);
   let gap = min(min(u,1.-u),min(v,1.-v)*9.);
   let nail = length(vec2f(abs(u-.5)-.29,(v-.03)*9.));
   let bevel = smoothstep(.009,.024,gap);

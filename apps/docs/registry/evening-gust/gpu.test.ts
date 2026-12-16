@@ -74,8 +74,20 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       other.slice(320 * row * 4, 320 * end * 4).filter((v, i) => Math.abs(v - first[i + 320 * row * 4]!) > 20)
         .length;
     expect(changed(106, 131)).toBeGreaterThan(1000);
-    // The shorter eave leaves the deck in open moonlight. Check colour
-    // balance rather than assuming the slat shadows land on a particular row.
+    // The deck fills rows 150–179. Its middle should be where the eave
+    // cuts off the moonlight, with the far boards still in the light.
+    let firstShadow = 180;
+    for (let y = 152; y < 180; y++) {
+      let blue = 0;
+      for (let x = 120; x < 200; x++) blue += first[(320 * y + x) * 4 + 2]!;
+      if (blue / 80 < 90) {
+        firstShadow = y;
+        break;
+      }
+    }
+    expect(firstShadow).toBeGreaterThanOrEqual(163);
+    expect(firstShadow).toBeLessThanOrEqual(167);
+
     function deckLight(start: number, end: number) {
       let red = 0,
         blue = 0;

@@ -3,6 +3,7 @@ import { Ray, rayAabb, rayAt, raySphere } from "../ray-primitive-intersections/r
 // World metres, +Y up, -Z into the orchard. Local coordinates follow the grain.
 // Keep the roof one metre above the lens. Raising both 23 cm above the
 // meadow moves the ground down by the same amount in camera-relative metres.
+export fn gustPlankWidth() -> f32 { return .125; }
 export fn gustDeckHeight() -> f32 { return -.90; }
 export struct GustHit { t:f32, material:u32, local:vec3f, normal:vec3f }
 
@@ -46,7 +47,7 @@ export fn gustLamp(side:f32, span:f32, time:f32) -> vec3f {
 // seen from a slat, including the part hidden from the camera.
 const frontBeam = vec3f(0,.9,-2.84);
 const frontHalf = vec3f(5,.1,.083);
-const farBeam = vec3f(0,.953,-6.12);
+const farBeam = vec3f(0,.953,-6.52);
 const farHalf = vec3f(5,.047,.2);
 
 export fn gustVineAnchor() -> vec2f {
@@ -97,10 +98,11 @@ export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   let floorY = gustDeckHeight();
   let deck = rayAabb(ray,vec3f(-5,floorY-.06,-2.98),vec3f(5,floorY,0));
   if(deck.x<=deck.y){
-    let index = floor(rayAt(ray,deck.x).x/.186);
+    let pitch = gustPlankWidth();
+    let index = floor(rayAt(ray,deck.x).x/pitch);
     for(var k=0;k<2;k++){
-      let x = (index+.5+f32(k)*sign(ray.direction.x))*.186;
-      h = timber(h,ray,vec3f(x,floorY-.03,-1.49),vec3f(.091,.03,1.49),3u);
+      let x = (index+.5+f32(k)*sign(ray.direction.x))*pitch;
+      h = timber(h,ray,vec3f(x,floorY-.03,-1.49),vec3f(.49*pitch,.03,1.49),3u);
     }
     h = timber(h,ray,vec3f(0,floorY-.08,-1.49),vec3f(5,.02,1.49),4u);
     // Solid end joist closes the sight line through the plank seams.
