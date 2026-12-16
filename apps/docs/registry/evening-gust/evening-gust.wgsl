@@ -1,6 +1,9 @@
 import { Ray, rayAabb, rayAt, raySphere } from "../ray-primitive-intersections/ray-primitive-intersections.wgsl";
 
 // World metres, +Y up, -Z into the orchard. Local coordinates follow the grain.
+// Keep the roof one metre above the lens. Raising both 23 cm above the
+// meadow moves the ground down by the same amount in camera-relative metres.
+export fn gustDeckHeight() -> f32 { return -.90; }
 export struct GustHit { t:f32, material:u32, local:vec3f, normal:vec3f }
 
 fn timber(hit:GustHit, ray:Ray, center:vec3f, halfSize:vec3f, material:u32) -> GustHit {
@@ -85,22 +88,23 @@ export fn gustStructure(ray:Ray, span:f32, time:f32) -> GustHit {
   }
   h = timber(h,ray,farBeam,farHalf,2u);
   h = timber(h,ray,frontBeam,frontHalf,2u);
-  let deck = rayAabb(ray,vec3f(-5,-.73,-2.98),vec3f(5,-.67,0));
+  let floorY = gustDeckHeight();
+  let deck = rayAabb(ray,vec3f(-5,floorY-.06,-2.98),vec3f(5,floorY,0));
   if(deck.x<=deck.y){
     let index = floor(rayAt(ray,deck.x).x/.186);
     for(var k=0;k<2;k++){
       let x = (index+.5+f32(k)*sign(ray.direction.x))*.186;
-      h = timber(h,ray,vec3f(x,-.7,-1.49),vec3f(.091,.03,1.49),3u);
+      h = timber(h,ray,vec3f(x,floorY-.03,-1.49),vec3f(.091,.03,1.49),3u);
     }
-    h = timber(h,ray,vec3f(0,-.75,-1.49),vec3f(5,.02,1.49),4u);
+    h = timber(h,ray,vec3f(0,floorY-.08,-1.49),vec3f(5,.02,1.49),4u);
     // Solid end joist closes the sight line through the plank seams.
-    h = timber(h,ray,vec3f(0,-.712,-2.964),vec3f(5,.04,.016),4u);
+    h = timber(h,ray,vec3f(0,floorY-.042,-2.964),vec3f(5,.04,.016),4u);
   }
   for(var i=0;i<2;i++){
     let side = select(-1.,1.,i==1);
     let x = side*span;
     let width = min(.062,.081*span);
-    h = timber(h,ray,vec3f(x,.075,-2.84),vec3f(width,.745,width),5u);
+    h = timber(h,ray,vec3f(x,(.82+floorY)*.5,-2.84),vec3f(width,(.82-floorY)*.5,width),5u);
     // Extend into the beam and post so neither square end is exposed.
     let run = min(.39,.44*span);
     h = oriented(h,ray,vec3f(x,.8-run,-2.84),vec3f(x-side*(run+.046),.846,-2.84),vec3f(0,0,1),vec2f(width*.79,.034),6u);

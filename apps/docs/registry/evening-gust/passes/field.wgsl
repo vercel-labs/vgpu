@@ -1,4 +1,4 @@
-import { gustHash } from "../evening-gust.wgsl";
+import { gustHash, gustDeckHeight } from "../evening-gust.wgsl";
 import { cardGrassVertex, cardGrassMask } from "../../card-grass/card-grass.wgsl";
 import { bezierBladePoint, bezierBladeTaper } from "../../bezier-blade-grass/bezier-blade-grass.wgsl";
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "../../thickness-translucency/thickness-translucency.wgsl";
@@ -11,7 +11,7 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
   let c = gustHash(id*3u+2u);
   let depth = select(2.98+2.72*b,5.18+12.*b,card);
   let x = (a-.5)*(view.x*.94*depth+1.4);
-  let hill = -.98+.14*sin(x*.76+.31*depth)+.07*sin(x*1.3-depth*.6)-.026*x;
+  let hill = gustDeckHeight()-.31+.14*sin(x*.76+.31*depth)+.07*sin(x*1.3-depth*.6)-.026*x;
   let root = vec3f(x,hill,-depth);
   let phase = 1.2*x+.94*depth-1.65*view.y+.85*sin(.8*x-.41*depth)+.32*sin(4.*x+depth*2.);
   let gust = smoothstep(.18,.98,sin(phase));
@@ -32,7 +32,7 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
     pos.x += side*(.009+.015*c)*bezierBladeTaper(t);
     uv=vec2f(side+.5,t);
   }
-  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.35,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
+  let through = thicknessTranslucency(vec3f(0,1,0),normalize(vec3f(.445,.418,-1)),normalize(-root),.7,ThicknessTranslucencyParams(.09,6,1.,.06));
   let exposure = smoothstep(-.66,.39,x/depth+.28*sin(depth*.67)+.22);
   return V(vec4f((pos.x-view.z)/(.45*view.x),pos.y/.45,-pos.z-.1,-pos.z),uv,vec4f(gust,through,exposure,c),vec2f(view.w,depth));
 }

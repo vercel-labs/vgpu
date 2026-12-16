@@ -86,7 +86,7 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
     expect(strips).toBeGreaterThan(5);
     function averageRed(start: number, end: number) {
       let sum = 0;
-      for (let y = 140; y < 151; y++) for (let x = start; x < end; x++) sum += first[(320 * y + x) * 4]!;
+      for (let y = 152; y < 163; y++) for (let x = start; x < end; x++) sum += first[(320 * y + x) * 4]!;
       return sum / (11 * (end - start));
     }
     const center = averageRed(140, 180);
