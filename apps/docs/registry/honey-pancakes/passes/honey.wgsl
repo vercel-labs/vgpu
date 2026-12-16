@@ -1,4 +1,4 @@
-import { View, eye, up } from "../breakfast.wgsl";
+import { View, eye, up, spacing } from "../breakfast.wgsl";
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "../../thickness-translucency/thickness-translucency.wgsl";
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<storage,read> vertices: array<vec4f>;
@@ -17,11 +17,10 @@ fn outward(q: vec3i) -> vec3f {
 struct Vertex { @builtin(position) clip: vec4f, @location(0) n: vec3f, @location(1) t: f32 }
 @vertex fn vs_main(@builtin(vertex_index) i: u32) -> Vertex {
   let q = vertices[i].xyz;
-  // Stretch only the straight column above the coil to reach beyond portrait crops.
-  let p = vec3f(0, max(q.y-46,0.0)*2.5,0)+0.25*q-vec3f(12,5.65,12);
+  let p = q*spacing()-vec3f(14,5.65,14);
   let n = mix(outward(vec3i(q)),outward(vec3i(ceil(q))),dot(fract(q),vec3f(1)));
   let t = dot(p,eye());
-  return Vertex(vec4f(2*view.scale*vec2f(p.x,dot(p,up()))/view.size,0.5-0.025*t,1),n,t);
+  return Vertex(vec4f(2*view.scale*vec2f(p.x,dot(p,up()))/view.size,0.5-0.025*t,1),n/spacing(),t);
 }
 @fragment fn fs_main(v: Vertex) -> @location(0) vec4f {
   let pixel = vec2i(v.clip.xy);

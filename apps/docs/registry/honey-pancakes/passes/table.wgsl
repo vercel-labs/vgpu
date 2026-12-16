@@ -1,4 +1,4 @@
-import { View, eye, up } from "../breakfast.wgsl";
+import { View, eye, up, crust, butter, stackDistance } from "../breakfast.wgsl";
 @group(0) @binding(0) var<uniform> view: View;
 fn hash(p: vec2f) -> f32 {
   var h = fract(p.xyx*vec3f(0.1031,0.1030,0.0973));
@@ -10,21 +10,7 @@ fn noise(p: vec2f) -> f32 {
   let t = smoothstep(vec2f(0),vec2f(1),fract(p));
   return mix(mix(hash(a),hash(a+vec2f(1,0)),t.x),mix(hash(a+vec2f(0,1)),hash(a+1),t.x),t.y);
 }
-fn crust(p: vec3f) -> vec3f {
-  let layer = clamp(floor((p.y+0.045*p.z+0.063*sin(1.8*p.x)*sin(p.z))/1.6),0,3);
-  let q = p.xz+0.32*sin(layer*3.93+vec2f(1,3));
-  let h = p.y+0.045*p.z-0.8-layer*1.6+0.063*sin(p.x*1.8)*sin(p.z);
-  let r = length(q)-8.94+0.15*sin(1.25*q.x+layer)*cos(q.y)+0.14*cos(0.7*q.y+layer);
-  let d = vec2f(r,abs(h)-0.775)+0.49;
-  return vec3f(length(max(d,vec2f(0)))+min(max(d.x,d.y),0)-0.49,h,layer);
-}
-fn butter(p: vec3f) -> f32 {
-  let q = p.xz-vec2f(-3.7,-3.1);
-  let radius = 0.32+0.18*view.melt;
-  let d = abs(vec3f(dot(q,vec2f(0.93,0.37)),p.y+0.045*p.z-6.63+0.16*view.melt,dot(q,vec2f(-0.37,0.93))))-vec3f(1.53,0.19,1.22)-vec3f(0.38,0.33,0.38)*view.melt;
-  return length(max(d,vec3f(0)))+min(max(d.x,max(d.y,d.z)),0)-radius;
-}
-fn map(p: vec3f) -> f32 { return min(crust(p).x,butter(p)); }
+fn map(p: vec3f) -> f32 { return stackDistance(p,view.melt); }
 fn studio(xy: vec2f, p: vec3f) -> vec3f {
   let r = length(p.xz);
   let day = smoothstep(-9,12,-xy.x+0.38*xy.y);
@@ -77,11 +63,11 @@ fn studio(xy: vec2f, p: vec3f) -> vec3f {
   color *= 1-0.16*smoothstep(0.78,0.97,fine+0.12*spots);
   color *= 0.48+0.51*light+0.16*n.y+0.22*smoothstep(-5,8,-p.x);
   color *= 1-0.46*smoothstep(0.27,0.78,-detail.y);
-  color *= 0.62+0.38*smoothstep(0,1.05,butter(p+0.4*l));
-  let melt = butter(p)-view.melt*0.84-noise(p.xz*1.85)*0.42;
+  color *= 0.62+0.38*smoothstep(0,1.05,butter(p+0.4*l,view.melt));
+  let melt = butter(p,view.melt)-view.melt*0.84-noise(p.xz*1.85)*0.42;
   color = mix(color,vec3f(1,0.82,0.33)+0.17*light,0.64*(1-smoothstep(0.27,0.43,melt)));
   color += vec3f(0.4,0.33,0.21)*exp(-850*(melt-0.21)*(melt-0.21));
-  if (butter(p)<0.005) {
+  if (butter(p,view.melt)<0.005) {
     color = vec3f(1.0,0.84,0.42)*(0.8+0.47*light)+vec3f(0.14,0.11,0.1)*n.y+0.72*pow(saturate(dot(n,normalize(eye()+l))),15.0);
   }
   return vec4f(color,t);

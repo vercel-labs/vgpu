@@ -1,17 +1,20 @@
 export struct View { size: vec2f, scale: f32, melt: f32 }
 export fn eye() -> vec3f { return vec3f(0,0.395,0.9186811); }
 export fn up() -> vec3f { return vec3f(0,0.9186811,-0.395); }
-export fn coil(x: f32, angle: f32, t: f32) -> vec3f {
-  // A turn moves down towards the handoff at t=0. Each older loop
-  // widens as its weight settles, with a slight eccentricity at the fold.
-  let a = angle + t*6.283185;
-  let radius = (1.79-0.18*t+0.17*sin(2*a+t+angle))*(1-smoothstep(3.55,4.15,t));
-  let y = 7.06+0.77*t+0.055*sin(a+1.3*t);
-  let sway = 0.22*sin(1.8*t+angle)*smoothstep(0.0,1.0,t)*(1-smoothstep(3.6,4.4,t));
-  return vec3f(x+radius*cos(a)+sway, y, 2.9+radius*sin(a));
+// The simulation and mesh cover the full plate and spout with the same cell budget.
+export fn spacing() -> vec3f { return vec3f(28.0/96,24.0/56,28.0/96); }
+export fn crust(p: vec3f) -> vec3f {
+  let layer = clamp(floor((p.y+0.045*p.z+0.063*sin(1.8*p.x)*sin(p.z))/1.6),0,3);
+  let q = p.xz+0.32*sin(layer*3.93+vec2f(1,3));
+  let h = p.y+0.045*p.z-0.8-layer*1.6+0.063*sin(p.x*1.8)*sin(p.z);
+  let r = length(q)-8.94+0.15*sin(1.25*q.x+layer)*cos(q.y)+0.14*cos(0.7*q.y+layer);
+  let d = vec2f(r,abs(h)-0.775)+0.49;
+  return vec3f(length(max(d,vec2f(0)))+min(max(d.x,d.y),0)-0.49,h,layer);
 }
-
-export fn spillAngle(theta: f32, fourth: bool) -> f32 {
-  if (fourth && theta > -0.37 && theta < 0.01) { return -0.17; }
-  return select(select(-0.57,0.19,theta > -0.19),0.83,theta > 0.51);
+export fn butter(p: vec3f, melt: f32) -> f32 {
+  let q = p.xz-vec2f(-3.7,-3.1);
+  let radius = 0.32+0.18*melt;
+  let d = abs(vec3f(dot(q,vec2f(0.93,0.37)),p.y+0.045*p.z-6.63+0.16*melt,dot(q,vec2f(-0.37,0.93))))-vec3f(1.53,0.19,1.22)-vec3f(0.38,0.33,0.38)*melt;
+  return length(max(d,vec3f(0)))+min(max(d.x,max(d.y,d.z)),0)-radius;
 }
+export fn stackDistance(p: vec3f, melt: f32) -> f32 { return min(crust(p).x,butter(p,melt)); }

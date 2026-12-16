@@ -5,8 +5,7 @@ export const meta = {
   title: 'Honey pancakes',
   kind: 'example',
   category: 'simulation',
-  description:
-    'Steer a ribbon of honey as it coils on hot pancakes, spreads into a golden pool and slips over the edge.',
+  description: 'Steer a ribbon of honey as it falls onto hot pancakes, pools and slips over the edge.',
   uses: ['sph-fluid', 'marching-cubes', 'thickness-translucency'],
   dependencies: ['vgpu'],
   files: {
