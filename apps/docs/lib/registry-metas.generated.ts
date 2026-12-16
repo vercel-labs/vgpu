@@ -98,6 +98,7 @@ import { meta as strandAnisotropicHighlightsMeta } from '../registry/strand-anis
 import { meta as studioTurntableMeta } from '../registry/studio-turntable/meta';
 import { meta as stylisedHighlightShapesMeta } from '../registry/stylised-highlight-shapes/meta';
 import { meta as subpixelMorphologicalAaMeta } from '../registry/subpixel-morphological-aa/meta';
+import { meta as suggestiveContoursMeta } from '../registry/suggestive-contours/meta';
 import { meta as surfaceNetsMeta } from '../registry/surface-nets/meta';
 import { meta as temporalReprojectionAaMeta } from '../registry/temporal-reprojection-aa/meta';
 import { meta as thicknessTranslucencyMeta } from '../registry/thickness-translucency/meta';
@@ -191,6 +192,7 @@ export const registryPrimitiveMetas = {
   'strand-anisotropic-highlights': strandAnisotropicHighlightsMeta,
   'stylised-highlight-shapes': stylisedHighlightShapesMeta,
   'subpixel-morphological-aa': subpixelMorphologicalAaMeta,
+  'suggestive-contours': suggestiveContoursMeta,
   'surface-nets': surfaceNetsMeta,
   'temporal-reprojection-aa': temporalReprojectionAaMeta,
   'thickness-translucency': thicknessTranslucencyMeta,
