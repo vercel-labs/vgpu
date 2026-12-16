@@ -26,7 +26,7 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       x = 0,
       ao = true,
       y = 0,
-      lighting: Lighting = 'Night',
+      lighting: Lighting | number = 'Night',
     ) {
       frame(gpu, (f) => scene.encode(f, out, time, stepped, [x, y], ao, lighting));
       await gpu.settled();
@@ -35,6 +35,16 @@ it('moves the grass, restores the card pose and redraws portrait after resize', 
       return data;
     }
     const first = await capture(0);
+    // Follow the disc across the sky opening, not just the endpoint palettes.
+    for (const [phase, x, y] of [
+      [0.55, 205, 68],
+      [1.3, 145, 70],
+    ] as const) {
+      const image = await capture(0, true, 0, true, 0, phase);
+      const disc = (y * 320 + x) * 4;
+      const away = await capture(0, true, 0, true, 0, phase + .25);
+      expect(image[disc + 1]!).toBeGreaterThan(away[disc + 1]! + 15);
+    }
     const sunrise = await capture(0, true, 0, true, 0, 'Sunrise');
     const day = await capture(0, true, 0, true, 0, 'Day');
     // The lantern cores stop emitting, while the ridge changes from amber to blue.

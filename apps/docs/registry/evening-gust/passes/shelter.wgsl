@@ -42,24 +42,31 @@ fn ambientScale(pixel:vec2f, depth:f32) -> f32 {
   return mix(1.,sum/max(total,.0001),.91*smoothstep(0.,.2,total));
 }
 
+fn morning()->f32 {return smoothstep(.45,1.,source.w);}
+fn dawn()->f32 {return 1.-saturate(source.w-1.);}
+fn lamps()->f32 {return 1.-smoothstep(.35,.92,source.w);}
+
 fn directLight(p:vec3f,radius:f32)->f32 {
   let clip = projection*vec4f(p,1);
   let uv = .5+clip.xy*vec2f(.5,-.5);
   if(any(abs(clip.xy)>vec2f(1))){return 1.;}
   var sum=0.;
-  if(source.w==2. && p.y<.3){
-    // The high sun reveals fine slat shadows. Filter across both map axes.
+  let blend = smoothstep(1.35,1.65,source.w)*select(0.,1.,p.y<.3);
+  if(blend>0.){
+    // Blend into a wider filter as the rising sun casts fine slat shadows.
     for(var y=-1;y<=1;y++){
       for(var x=-1;x<=1;x++){
         sum += textureSampleCompareLevel(shadowMap,compareSun,uv+vec2f(f32(x),f32(y))*.0018,clip.z-.001);
       }
     }
-    return sum/9.;
+    if(blend==1.){return sum/9.;}
   }
+  let filtered=sum/9.;
+  sum=0.;
   for(var i=-2;i<=2;i++){
     sum += textureSampleCompareLevel(shadowMap,compareSun,uv+vec2f(f32(i),.27*f32(i))*radius,clip.z-.001);
   }
-  return sum*.2;
+  return mix(sum*.2,filtered,blend);
 }
 // Weathered planks run away from the camera. Stagger butt joints and paired nails.
 fn deck(p:vec2f, lit:f32, ambient:f32) -> vec3f {
@@ -80,7 +87,7 @@ fn deck(p:vec2f, lit:f32, ambient:f32) -> vec3f {
   let wood = (.78+.28*tint+.114*grain+.066*streak-.28*exp(-r*19.))*bevel;
   var tone = vec3f(.016,.018,.044)*ambient+vec3f(.1,.212,.382)*lit;
   if(source.w>0.){
-    tone = vec3f(.18,.105,.082)*ambient+select(vec3f(1.17,.76,.39),vec3f(1.08,.38,.09),source.w==1.)*lit;
+    tone = mix(tone,vec3f(.18,.105,.082)*ambient+mix(vec3f(1.17,.76,.39),vec3f(1.08,.38,.09),dawn())*lit,morning());
   }
   return tone*(wood+.05+.34*step(.974,u))*smoothstep(.014,.053,nail);
 }
@@ -92,14 +99,12 @@ fn lantern(n:vec3f, facing:f32, pixel:f32) -> vec3f {
   let phase = n.y*7.6;
   let ring = .5+.5*cos(6.283185*phase);
   let rib = mix(ring*ring,.375,smoothstep(.28,.74,pixel*7.6));
-  if(source.w>0.){
-    let shade = .52+.46*dot(n,normalize(source.xyz));
-    return vec3f(.97,.47,.245)*shade*(1.-.32*rib);
-  }
+  let shade = .52+.46*dot(n,normalize(source.xyz));
+  let unlit = vec3f(.97,.47,.245)*shade*(1.-.32*rib);
   let core = pow(saturate(facing),1.6)*smoothstep(.0,.52,.96-abs(n.y));
   let light = paper+mix(vec3f(1.3,.34,.056),vec3f(6.8,4.6,1.27),core);
   let edge = 1.-smoothstep(.0,sqrt(pixel),facing);
-  return edgeLinesTint(light*(1.-.48*rib),edge,.39);
+  return mix(unlit,edgeLinesTint(light*(1.-.48*rib),edge,.39),lamps());
 }
 // Advect three layers in world space. Each mote stays inside its moving cell,
 // so the identity never jumps at a boundary, even when the camera shifts.
@@ -135,10 +140,10 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
     }
     let shaft = (beam/9.)*smoothstep(.002,.042,fog.inscatter.g);
     var light = vec3f(.225,.24,.26)*shaft;
-    for(var i=0u;i<2u && source.w==0.;i++){
+    for(var i=0u;i<2u && lamps()>0.;i++){
       let delta = pos-gustLamp(select(-1.,1.,i==1),span,view.z);
       let d2 = dot(delta,delta);
-      light += vec3f(.38,.19,.064)*exp(-2.4*d2)/(.14+d2);
+      light += lamps()*vec3f(.38,.19,.064)*exp(-2.4*d2)/(.14+d2);
     }
     let visibility = smoothstep(0.,.21,surfaceDepth-z)*(1.-smoothstep(.46,.83,abs(pos.y)));
     let footprint = exp(-dot(offset,offset)/(width*width))*radius*radius/(width*width);
@@ -153,25 +158,23 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let ray = grid.forward+grid.right*xy.x+grid.up*xy.y;
   let q = ray.xy/(-.9*ray.z);
   let camera = Ray(grid.position,.01,ray,30.);
-  let moon = q-vec2f(.494,.464);
-  let disc = 1.-smoothstep(.031,.034,length(moon));
-  let glow = vec3f(.47,.72,1.)*(4.*disc+.24*exp(-length(moon)*12.));
+  let glow = vec3f(.47,.72,1.)*.24*exp(-length(q-source.xy/.9)*12.);
   let grass = textureLoad(field,vec2i(pixel.xy),0);
-  var rgb = textureSampleLevel(plate,samp,uv,0).rgb+select(vec3f(0),glow,source.w==0.);
+  var rgb = textureSampleLevel(plate,samp,uv,0).rgb+glow*(1.-morning());
   var depth = 30.;
   if(grass.a>0.) {
     depth=grass.a;
     let moonlit = directLight(rayAt(camera,depth),.0028);
     rgb = mix(grass.rgb*vec3f(.16,.24,.45)+vec3f(.008,.011,.026),grass.rgb,moonlit);
-    if(source.w>0.){rgb=grass.rgb*mix(vec3f(.37,.44,.58),vec3f(1),moonlit);}
+    if(source.w>0.){rgb=mix(rgb,grass.rgb*mix(vec3f(.37,.44,.58),vec3f(1),moonlit),morning());}
   }
   // Stars are behind the roofs and distant ridge, not an overlay on the timbers.
-  if(source.w==0. && depth==30. && q.y>.084){
+  if(source.w<1. && depth==30. && q.y>.084){
     let cell = q*37.;
     let star = bitcast<u32>(i32(floor(cell.x))+137*i32(floor(cell.y)));
     let offset = fract(cell)-.15-.7*vec2f(gustHash(star),gustHash(star+81u));
     let flux = pow(gustHash(star+9u),9.);
-    rgb += vec3f(.49,.73,1.)*flux*exp(-dot(offset,offset)*460.);
+    rgb += (1.-morning())*vec3f(.49,.73,1.)*flux*exp(-dot(offset,offset)*460.);
   }
   let h = gustStructure(camera,span,view.z);
   let pos = rayAt(camera,h.t);
@@ -208,9 +211,9 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
       let sky = vec3f(.016,.019,.043)*(.65+.5*abs(n.x)+.21*n.y);
       rgb = (sky*ambient+vec3f(.093,.165,.34)*incidence*directLight(pos,.001))*(1.+.24*grain);
       if(source.w>0.){
-        let bounce = select(vec3f(.195,.106,.062),vec3f(.104,.046,.046),source.w==1.);
-        let sun = select(vec3f(1.,.58,.31),vec3f(1.,.35,.1),source.w==1.);
-        rgb=(bounce*ambient*(.62+.65*abs(n.x)+.31*n.y)+sun*incidence*directLight(pos,.001))*(1.+.3*grain);
+        let bounce = mix(vec3f(.195,.106,.062),vec3f(.104,.046,.046),dawn());
+        let sun = mix(vec3f(1.,.58,.31),vec3f(1.,.35,.1),dawn());
+        rgb=mix(rgb,(bounce*ambient*(.62+.65*abs(n.x)+.31*n.y)+sun*incidence*directLight(pos,.001))*(1.+.3*grain),morning());
       }
       if(h.material==5u && pos.y<gustDeckHeight()+.11){rgb*=.46;}
       if(h.material==2u && length(vec2f(abs(pos.x)-span,p.y))<.019){rgb=vec3f(.024,.013,.025);}
@@ -235,7 +238,7 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
         let green = .1+.64*gustHash(17u*i+u32(node));
         rgb = mix(vec3f(.008,.02,.031),vec3f(.018,.054,.092),green*select(.47,1.,v<0.));
         rgb += vec3f(.085,.151,.199)*smoothstep(.7,1.,u);
-        if(source.w>0.){rgb=vec3f(.045,.105,.026)*(.4+green);}
+        if(source.w>0.){rgb=mix(rgb,vec3f(.045,.105,.026)*(.4+green),morning());}
         depth = vineDepth;
       }
     }
@@ -244,14 +247,14 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let path = min(depth*length(ray),7.);
   var warmth = 0.;
   var scatter = vec3f(0);
-  let amber = vec3f(1.,.312,.074);
-  for(var i=0u;i<2u && source.w==0.;i++){
+  let amber = lamps()*vec3f(1.,.312,.074);
+  for(var i=0u;i<2u && lamps()>0.;i++){
     let toLamp = gustLamp(select(-1.,1.,i==1),span,view.z)-camera.origin;
     let along = dot(toLamp,direction);
     let closest = direction*along-toLamp;
     let radius = min(.191,.207*span);
     let radial2 = dot(closest,closest);
-    warmth += exp(-.45*radial2/(radius*radius));
+    warmth += lamps()*exp(-.45*radial2/(radius*radius));
     // Integrate inverse-square scattering in a uniform mist, softened by
     // the paper globe radius. Never integrate through the first surface.
     let d = sqrt(radial2+radius*radius);
@@ -279,22 +282,18 @@ fn motes(camera:Ray, surfaceDepth:f32) -> vec3f {
   let light = dot(fog.inscatter,vec3f(.33));
   let band = steppedGradientFiltered(saturate(light*4.),.055,9u)*.25;
   let delta = (band-min(.25,light))*view.w;
-  if(source.w>0.){
-    let tint = select(vec3f(.64,.64,.56),vec3f(1.2,.58,.27),source.w==1.);
-    let sun = length(q-source.xy/.9);
-    // Aerial glow stops at the first foreground surface.
-    let halo = vec3f(1.,.48,.14)*exp(-sun*9.)*smoothstep(3.,12.,depth);
-    rgb = rgb*fog.transmittance+(fog.inscatter+delta)*tint+halo+motes(camera,depth);
-    return vec4f(max(rgb,vec3f(0)),0.);
-  }
-  rgb = rgb*fog.transmittance + (fog.inscatter+delta)*vec3f(.082,.205,.513)+scatter;
+  let solarTint = mix(vec3f(.64,.64,.56),vec3f(1.2,.58,.27),dawn());
+  let tint = mix(vec3f(.082,.205,.513),solarTint,morning());
+  let sun = length(q-source.xy/.9);
+  let halo = vec3f(1.,.48,.14)*exp(-sun*9.)*smoothstep(3.,12.,depth);
+  rgb = rgb*fog.transmittance + (fog.inscatter+delta)*tint+scatter+halo*morning();
   // Shape only the moonlit component, leaving the blue ambient floor continuous.
   let shaft = smoothstep(.008,.075,light);
-  rgb += vec3f(.004,.012,.032)*shaft*(1.-smoothstep(.08,.42,q.y));
+  rgb += (1.-morning())*vec3f(.004,.012,.032)*shaft*(1.-smoothstep(.08,.42,q.y));
   // A thin veil of pollen hanging just inside the shelter catches the same light.
   let mist = select(directLight(rayAt(camera,(-1.82-camera.origin.z)/ray.z),.002),0.,visible);
   let weight = smoothstep(.51,.68,q.x+1.-q.y)*smoothstep(-.55,.09,q.y)*(1.-smoothstep(.12,.4,q.y));
-  rgb += vec3f(.037,.093,.166)*mist*weight*smoothstep(2.4,3.4,depth);
+  rgb += (1.-morning())*vec3f(.037,.093,.166)*mist*weight*smoothstep(2.4,3.4,depth);
   rgb += motes(camera,depth);
   return vec4f(max(rgb,vec3f(0)),saturate(1.75*warmth));
 }

@@ -51,12 +51,13 @@ struct V { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) li
   let rim = t*t*t*(.18+v.light.y)*(.06+silver)*vec3f(.2,.64,.97);
   let rgb = lit*(.18+1.04*t)+rim;
   if(light.w>0.){
-    let dawn = light.w<1.5;
-    let base = select(vec3f(.043,.128,.054),vec3f(.043,.032,.043),dawn);
-    let tip = select(vec3f(.69,1.04,.217),vec3f(1.05,.49,.075),dawn);
+    let dawn = 1.-saturate(light.w-1.);
+    let base = mix(vec3f(.043,.128,.054),vec3f(.043,.032,.043),dawn);
+    let tip = mix(vec3f(.69,1.04,.217),vec3f(1.05,.49,.075),dawn);
     let sunlit = mix(base,tip,(.18+.82*silver)*t)*(.45+.78*v.light.z);
-    let haze = select(vec3f(.42,.68,.75),vec3f(.86,.38,.19),dawn);
-    return vec4f(mix(sunlit,haze,.47*smoothstep(4.,18.,v.style.y)),v.style.y);
+    let haze = mix(vec3f(.42,.68,.75),vec3f(.86,.38,.19),dawn);
+    let night = mix(rgb,vec3f(.042,.096,.18),.34*smoothstep(4.,18.,v.style.y));
+    return vec4f(mix(night,mix(sunlit,haze,.47*smoothstep(4.,18.,v.style.y)),smoothstep(.45,1.,light.w)),v.style.y);
   }
   return vec4f(mix(rgb,vec3f(.042,.096,.18),.34*smoothstep(4.,18.,v.style.y)),v.style.y);
 }

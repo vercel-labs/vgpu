@@ -31,18 +31,23 @@ export function camera(aspect: number, x = 0, y = 0): FroxelVolumetricFogCamera 
     aspect,
   };
 }
-// Use the sky LUT’s directional source as the moon. Project along its light onto y=1. The map spans 10 metres around (0,1,-3).
-const sx = 0.445 / 0.418,
-  sd = 1 / 0.418;
-const projection = [0.2, 0, 0, 0, -sx / 5, sd / 5, -0.1, 0, 0, 0.2, 0, 0, sx / 5, (3 - sd) / 5, 0.6, 1];
-// Sun views project onto z=-3 instead of y=1 so a grazing sunrise
-// retains shadow precision. light.xy are slopes per metre toward -Z.
-const sources = {
-  Night: [0.445, 0.418, -1, 0],
-  Sunrise: [0.042, 0.028, -1, 1],
-  Day: [-0.34, 0.82, -1, 2],
-} as const;
-export type Lighting = keyof typeof sources;
+export const phases = { Night: 0, Sunrise: 1, Day: 2 } as const;
+export type Lighting = keyof typeof phases;
+
+// Travel through dawn even when jumping directly from night to day. Ease
+// the height near the ridge so the disc spends time in the narrow opening.
+export function lightAt(phase: number): [number, number, number, number] {
+  const t = Math.max(0, Math.min(2, phase));
+  if (t < 1) {
+    const set = 1 - t;
+    // Hide the hand-off from moon to sun behind the ridge, not in open sky.
+    const dip = Math.max(0, 1 - Math.abs(t - 0.78) / 0.22);
+    return [0.042 + 0.403 * set, 0.028 + 0.39 * set * set - 0.041 * dip * dip, -1, t];
+  }
+  const rise = t - 1;
+  return [0.042 - 0.382 * rise, 0.028 + 0.792 * rise * rise, -1, t];
+}
+// Project onto z=-3 to retain shadow precision at grazing angles.
 function solarProjection(x: number, y: number) {
   return [0.2, 0, 0, 0, 0, 0.2, 0, 0, x / 5, y / 5, 0.1, 0, (3 * x) / 5, (3 * y) / 5, 0.8, 1];
 }
@@ -58,9 +63,9 @@ function aoView([width, height]: readonly [number, number]) {
 export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const size = output.size;
   const small = plateSize(size);
-  const length = Math.hypot(0.445, 0.418, 1);
+  const projection = solarProjection(0.445, 0.418);
   const sky = await createSkyViewLut(gpu, {
-    sunDirection: [0.445 / length, 0.418 / length, -1 / length],
+    sunDirection: [0.445, 0.418, -1],
     altitude: 2,
   });
   const clouds = await createRaymarchedCloudLayer(gpu, {
@@ -117,7 +122,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       stepped = true,
       [orbitX, orbitY]: readonly [number, number] = [0, 0],
       occlusion = true,
-      lighting: Lighting = 'Night',
+      lighting: Lighting | number = 'Night',
     ) {
       const [w, h] = out.size;
       const aspect = w / h;
@@ -134,13 +139,14 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
         bloom.resize(out.size);
       }
       const span = Math.min(1.91, 1.04 * aspect);
-      const light = sources[lighting];
-      const matrix = lighting === 'Night' ? projection : solarProjection(light[0], light[1]);
+      const light = lightAt(typeof lighting === 'number' ? lighting : phases[lighting]);
+      const day = Math.max(0, light[3] - 1);
+      const matrix = solarProjection(light[0], light[1]);
       sky.set({ sunDirection: [light[0], light[1], -1] });
       cast.set({ span, time, light });
       fog.set({
         camera: camera(aspect, orbitX, orbitY),
-        medium: { sun: lighting === 'Day' ? 4 : 1 },
+        medium: { sun: 1 + 3 * day },
         shadow: { map, viewProjection: matrix, bias: 0.0008 },
       });
       const grid = froxelVolumetricFogUniform(fog);
@@ -197,7 +203,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
       f.pass(hdr, composite);
       bloom.encode(f, hdr, glow);
       grade.set({
-        exposure: lighting === 'Night' ? 1 : lighting === 'Sunrise' ? 0.87 : 0.72,
+        exposure: 1 - 0.13 * light[3] - 0.02 * day,
         picture: glow,
         original: hdr,
       });

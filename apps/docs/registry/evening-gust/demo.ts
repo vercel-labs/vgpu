@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
 import { init, surface, clock, frameLoop, type Gpu } from 'vgpu';
-import { createEveningGust, type Lighting } from './scene';
+import { createEveningGust, phases, type Lighting } from './scene';
 const icons = {
   Night: 'M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z',
   Sunrise: 'M2 18h20M5 21h14M6 18a6 6 0 0 1 12 0M12 9V2m-3 3 3-3 3 3M3 10l2 2m16-2-2 2',
@@ -39,12 +39,21 @@ export function mount(canvas: HTMLCanvasElement) {
   let disposed = false,
     gpu: Gpu | undefined,
     panel: GUI | undefined;
-  let lighting: Lighting = 'Night';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let lighting = 0,
+    from = 0,
+    targetPhase = 0,
+    elapsed = 0,
+    duration = 0;
   const picker = lightingPicker((name) => {
-    lighting = name;
+    if (targetPhase === phases[name]) return;
+    from = lighting;
+    targetPhase = phases[name];
+    elapsed = 0;
+    duration = Math.max(0.5, 4 * Math.abs(targetPhase - from));
   });
   const state = {
-    paused: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    paused: reduced.matches,
     stepped: true,
     ao: true,
     speed: 1,
@@ -106,6 +115,11 @@ export function mount(canvas: HTMLCanvasElement) {
       const follow = 1 - Math.exp(-1.65 * Math.min(ticks.deltaTime, 0.05));
       x = Math.abs(goalX - x) < 0.0005 ? goalX : x + (goalX - x) * follow;
       y = Math.abs(goalY - y) < 0.0005 ? goalY : y + (goalY - y) * follow;
+      if (lighting !== targetPhase) {
+        elapsed += Math.min(0.1, ticks.deltaTime);
+        const u = reduced.matches ? 1 : Math.min(1, elapsed / duration);
+        lighting = u === 1 ? targetPhase : from + (targetPhase - from) * u * u * (3 - 2 * u);
+      }
       const key = `${output.size}:${time}:${state.stepped}:${state.ao}:${x}:${y}:${lighting}`;
       if (key !== previous) scene.encode(f, output, time, state.stepped, [x, y], state.ao, lighting);
       previous = key;
