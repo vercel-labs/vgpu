@@ -6,7 +6,7 @@ on the technique, licences of anything an implementation would copy, and names i
 primitive is implemented here.
 
 The registry holds at most 150 primitives (the maintainer raised the cap from 100 on 2026-12-13).
-With `implicit-viscosity` on 2026-12-17, the registry has 90 primitives, leaving room for 60 (see [Built so far](#built-so-far)).
+As of 2026-12-17, the registry has 92 primitives, leaving room for 58 (see [Built so far](#built-so-far)).
 A primitive follows a paper where one exists. Where an example needs
 something no candidate here gives, it builds an original primitive, with no paper: designed for
 many projects, and shipping everything a paper-based primitive ships (see
@@ -62,21 +62,19 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The sty
 ### Built so far
 
 Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples. On
-2026-12-16 six additions in [stylised rendering](#stylised-rendering) brought `canary` from 83 to 89.
+2026-12-17 `card-grass` and [`stochastic-density-lod`](./stochastic-density-lod/) brought [vegetation](#vegetation) to four primitives.
 
-| Group | Before this round | Added | On `canary` |
+| Group | Before this round | Net change | On `canary` |
 | --- | --- | --- | --- |
 | Primitives that predate this roadmap | 7 | 0 | 7 |
-| Cleared candidates | 66 | 6 | 72 |
+| Cleared candidates | 72 | 1 | 73 |
 | Binary `surface-nets` (narrower than the original proposal) | 1 | 0 | 1 |
 | Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
-| [Original primitives](#original-primitives) | 7 | 0 | 7 |
-| Later primitives from a paper (`interior-mapping`) | 1 | 0 | 1 |
-| **Built** | **83** | **6** | **89 of 150** |
+| [Original primitives](#original-primitives) | 7 | 1 | 8 |
+| Later primitives from papers (`interior-mapping`, `implicit-viscosity`) | 1 | 1 | 2 |
+| **Built** | **89** | **3** | **92 of 150** |
 
-On 2026-12-17, `implicit-viscosity` adds a second later primitive from a paper, for 90 total.
-
-Five cleared candidates remain unbuilt, all in [vegetation](#vegetation).
+Three cleared candidates remain in [vegetation](#vegetation).
 On 2026-12-17 `scalable-ambient-obscurance` (a cleared candidate) was removed and `depth-point-obscurance`
 (an original primitive) added, which leaves the total unchanged; see
 [Built items awaiting review](#built-items-awaiting-review).
@@ -275,7 +273,7 @@ The four water primitives on `canary` cover the rest of this family.
 | Slug | Gives | Source | Exports | Uses | Size | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | `bezier-blade-grass` | Every blade of grass as its own curved geometry, placed on any mesh or height field by a compute pass, bent by gravity, wind and spheres that push it, culled by orientation, frustum and distance, and drawn indirectly. | Jahrmann, Wimmer, [Responsive Real-Time Grass Rendering for General 3D Scenes](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/JAHRMANN-2017-RRTG-draft.pdf), I3D 2017 | WGSL `bezierBladePoint`, `bezierBladeTangent`, `bezierBladeValidate` (above ground, middle point from the tip, length kept), `bezierBladeForces`, `bezierBladeShadingNormal`, `bezierBladeRootOcclusion`; passes: place, simulate, cull into indirect arguments; TS `createBezierBladeGrass(gpu, { maxBlades, surface })` | `pcg-hash`, `improved-perlin-noise` | L | clear |
-| `stochastic-density-lod` | Fewer instances with distance without popping: each instance gets a hashed threshold and is kept, faded or dropped by comparing it with the distance. | Santodomingo, Waskey, Dent (Microsoft), [US7158135B2](https://patents.google.com/patent/US20050156928A1/en), "Efficient scenery object rendering", priority 2002; the distance test of Jahrmann, Wimmer 2017 (above) | WGSL `stochasticDensityKeep(id, distance, near, far) -> f32` (0 dropped, 1 kept, fade between) | `pcg-hash` | S | clear |
+| `stochastic-density-lod` | Fewer instances with distance without popping: each instance gets a hashed threshold and is kept, faded or dropped by comparing it with the distance. | Santodomingo, Waskey, Dent (Microsoft), [US7158135B2](https://patents.google.com/patent/US7158135B2/en), "Efficient scenery object rendering", priority 2002; the distance test of Jahrmann, Wimmer 2017 (above) | WGSL `stochasticDensityKeep(id, distance, near, far) -> f32` (0 dropped, 1 kept, fade between) | `pcg-hash` | S | clear |
 | `tiled-blade-lod` | Grass over a whole terrain in square tiles around the camera; farther rings are twice as large with the same number of blades, and near tiles thin out at the seam. **(source not opened)** | Wohllaib, talk on procedural grass, GDC 2021 Advanced Graphics Summit, [GDC Vault](https://gdcvault.com/play/1027033/Advanced-Graphics-Summit-Procedural-Grass) (abstract read; the video was not watched) | TS tile ring selection; passes: per-tile blade generation into `bezier-blade-grass` buffers | `bezier-blade-grass`, `stochastic-density-lod` | M | clear |
 | `length-preserving-wind-bend` | Wind on any plant mesh in the vertex shader: a whole-plant bend along the wind that keeps each vertex's distance from the root, plus small leaf and edge flutter from summed triangle waves. | Sousa, Vegetation procedural animation and shading, [GPU Gems 3, chapter 16](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis), 2008 | WGSL `windBendMain(position, wind, bendScale) -> vec3f`, `windDetailFlutter(...)`, `windTriangleWave`, `windSmoothCurve` | `improved-perlin-noise` (an optional wind field) | S | clear |
 | `thickness-translucency` | Light through thin leaves, blades, ears and wax from behind, from a local thickness value and four parameters (distortion, power, scale, ambient). | Barré-Brisebois, Bouchard, [Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look](https://colinbarrebrisebois.com/wp-content/uploads/2022/06/gdc2011-approximatingtranslucency-1.pdf), GDC 2011 | WGSL `thicknessTranslucency(normal, toLight, toEye, thickness, params) -> f32`, struct `ThicknessTranslucencyParams` | none | S | clear |
@@ -455,7 +453,7 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `quadratic-glyph-coverage` | US10373352 (Terathon; Lengyel): its author dedicated it to the public domain on 2026-03-17 by filing a terminal disclaimer (form SB/43), [author's note](https://terathon.com/blog/decade-slug.html). | Reference shaders MIT (same note): keep the notice if copied. | Not named after the author's commercial library. | clear |
 | `loop-blinn-curves` | [US7564459B2](https://patents.google.com/patent/US7564459B2/en) (Microsoft; Loop, Blinn), expired 2026-03-25 (seen through search); the surface patent US7466314B2 expired in 2025. | None. | none | clear |
 | `bezier-blade-grass` | None found (Jahrmann, Wimmer, TU Wien, grass blades as Bézier curves, compute shader, indirect draw; and grass-blade rendering patents of Sony Interactive Entertainment, Nvidia, Unity, Epic and Microsoft). Tencent's [US10839587B2](https://patents.google.com/patent/US10839587B2/en) moves grass along a ripple animation image (see `ripple-image-grass-interaction`); this item's sphere displacement and force map are the paper's own and use no ripple image. | None if written from the paper. The authors' demo is BSD-3-Clause ([repository](https://github.com/klejah/ResponsiveGrassDemo)): keep its notice if any of its code (the length correction, for example) is ported. | none | clear (no ripple-image interaction) |
-| `stochastic-density-lod` | [US7158135B2](https://patents.google.com/patent/US20050156928A1/en) (Microsoft; pseudo-random per-object LOD thresholds compared with a tile's distance, fading by opacity), expired 2022-07-23 (fee related). | None. | none | clear |
+| `stochastic-density-lod` | [US7158135B2](https://patents.google.com/patent/US7158135B2/en) (Microsoft; pseudo-random per-object LOD thresholds compared with a tile's distance, fading by opacity), lapsed for nonpayment effective 2015-01-02; adjusted expiration 2022-07-23. | None. | none | clear |
 | `tiled-blade-lod` | None found (Wohllaib, Sucker Punch Productions, Sony Interactive Entertainment, procedural grass blades, tiles). Distance thinning by threshold is the expired US7158135B2 above. | None; the talk's slides were not read and nothing is copied from it. | Not named after the game the talk is about. | clear |
 | `length-preserving-wind-bend` | None found (Sousa, Crytek, vegetation bending, wind). | None; the chapter's listings carry no licence, so the item is written from the formulas. | Not named after the game the chapter is about. | clear |
 | `thickness-translucency` | None found on local-thickness translucency (Barré-Brisebois, Bouchard, Electronic Arts, inverted-normal ambient occlusion as thickness). Barré-Brisebois's later patents (US10970913, US11620786) claim texture-space ray tracing of translucent objects, a different method. | None; the thickness is baked by the user or computed by the item. | none | clear |
@@ -718,8 +716,8 @@ Why these two: `bezier-blade-grass` is the technique the brief asked about end t
 placement, wind, culling, level of detail by distance), its source is open and fully read, and it
 gives the registry its first compute-to-indirect-draw primitive. `thickness-translucency` is what
 makes grass read as grass when the sun is behind it, costs a few lines of WGSL, and serves leaves,
-ears and wax as well. `stochastic-density-lod` (S) can join them if the distance test of
-`bezier-blade-grass` should be shared with other instanced items; `tiled-blade-lod` waits until its
+ears and wax as well. `stochastic-density-lod` now supplies a reusable fade for instanced items;
+`tiled-blade-lod` waits until its
 talk has been watched.
 
 Example:
