@@ -2,13 +2,13 @@
 import GUI from 'lil-gui';
 import { useEffect, useRef } from 'react';
 import { createPageRenderer } from '../page-support/renderer';
-import { createPicture } from './demo/picture';
+import { createPicture, initialTurn } from './demo/picture';
 
 export function Example() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
-    const controls = { layers: 32, turn: -24, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+    const controls = { layers: 32, turn: initialTurn, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches };
     const renderer = createPageRenderer(canvas, 'concentric-shells', (gpu, out) => createPicture(gpu, out, controls));
     void renderer.ready;
     const gui = new GUI({ container: canvas.parentElement!, title: 'Fur', width: 196 });

@@ -28,6 +28,7 @@ coat.set({ layers: 16 }); // draw coat.layers instances, no new bake
 
 ## Keep in mind
 
+- Rebuild the demo mesh and its baked shadows with Blender 5.2.3 using the command in `demo/model.py`.
 - Blend from the base outwards on front faces and leave depth writes off for the coat.
 - The repeating 128 × 128 × 32 texture takes 2 MiB and needs no screen resize.
 - Invalid counts throw a RangeError without changing the previous count.

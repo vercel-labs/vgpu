@@ -12,8 +12,9 @@ export const meta = {
     wgsl: 'concentric-shells.wgsl',
     typescript: 'concentric-shells.ts',
     passes: ['passes/bake.wgsl'],
-    page: ['page.tsx', 'demo/picture.ts', 'demo/bee.wgsl'],
-    tests: ['gpu.test.ts', 'probe.wgsl'],
+    page: ['page.tsx', 'demo/picture.ts', 'demo/bee.wgsl', 'demo/garden.wgsl', 'demo/bee.json'],
+    demo: ['demo/model.py'],
+    tests: ['gpu.test.ts', 'model.test.ts', 'probe.wgsl'],
   },
   sources: [
     {
@@ -31,7 +32,7 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Original implementation of the 2001 shell construction with straight strands, a PCG bake and an analytic ellipsoid preview. No fins or borrowed assets.',
+    'Original implementation of the 2001 shell construction with straight strands, a PCG bake and an original Blender mesh with baked vertex occlusion. No fins or borrowed assets.',
   screening: {
     verdict: 'clear',
     checked: '2026-12-17',
@@ -44,5 +45,5 @@ export const meta = {
     copied: [],
   },
   // Apple M5 Max, 2026-12-17, 1280×720, 32 shells. Median frame through settled, 60 samples after 10 warmups.
-  frameMs: 0.733,
+  frameMs: 1.01,
 } as const satisfies PrimitiveItemMeta;
