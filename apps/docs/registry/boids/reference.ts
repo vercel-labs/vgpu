@@ -29,12 +29,13 @@ export function boidsReference(p: Float32Array, v: Float32Array, box: readonly n
     });
     for (const k of axes) {
       const u = next[k]! / Math.max(1,Math.hypot(...next)/speed);
-      // From outside, even an inward velocity may not reach the near wall.
+      const reach = Math.min(dt * speed, box[k]! / 4);
       const x = p[i+k]!;
-      const lower = u <= -x / dt;
-      const upper = u >= (box[k]! - x) / dt;
-      velocities[i+k] = lower || upper ? -u : u;
-      positions[i+k] = lower ? 0 : upper ? box[k]! : x + dt*u;
+      const clearance = u < 0 ? x : box[k]! - x;
+      const magnitude = Math.min(Math.abs(u), reach / dt);
+      const sign = clearance <= reach * 1.000001 ? -Math.sign(u) : Math.sign(u);
+      velocities[i+k] = sign * magnitude;
+      positions[i+k] = x + dt * velocities[i+k]!;
     }
   }
   return {positions, velocities};

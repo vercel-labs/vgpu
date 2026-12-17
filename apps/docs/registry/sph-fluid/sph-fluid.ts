@@ -175,7 +175,7 @@ export async function createSphFluid(gpu: Gpu, options: SphFluidOptions): Promis
         if (!positive(dt)) throw new RangeError('dt must be positive seconds');
         const { gravity, restitution, viscosity, stiffness } = params;
         forces.set({ material: { mass, restDensity, viscosity: solver ? 0 : viscosity, stiffness } });
-        integrate.set({ stepData: { gravity: solver ? [0, 0, 0] : gravity, restitution, size, dt } });
+        integrate.set({ stepData: { gravity: solver ? [0, 0, 0] : gravity, restitution, size, dt, radius } });
         grid.encode(frame, positions);
         frame.computePass({ label: 'sph-fluid' }, (pass) => {
           pass.dispatch(density, Math.ceil(count / 128));
