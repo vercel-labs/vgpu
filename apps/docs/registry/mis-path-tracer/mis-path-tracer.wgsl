@@ -1,5 +1,5 @@
 import { Ray, rayAt } from "../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-import { sobolOwen2d, sobolOwen4d, sobolOwenHashCombine } from "../owen-scrambled-sobol/owen-scrambled-sobol.wgsl";
+import { sobolOwen, sobolOwenGroup } from "../owen-scrambled-sobol/owen-scrambled-sobol.wgsl";
 import { SahBvhTriangle, SahBvhHit } from "../sah-bvh/types.wgsl";
 import { ggxSpecular, ggxAlphaFromRoughness } from "../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { ggxSampleReflection, ggxReflectionPdf } from "../ggx-vndf-sampling/ggx-vndf-sampling.wgsl";
@@ -122,8 +122,7 @@ export fn misPathTracerStep(state: MisPathTracerState, hit: SahBvhHit) -> MisPat
   }
   s.hit = hit;
   if (hit.id >= s.options.lights) {
-    let key = sobolOwenHashCombine(s.seed,s.depth*2u+1u);
-    s.random = sobolOwen4d(s.index,key);
+    s.random = sobolOwenGroup(s.index, s.depth * 2u + 1u, s.seed);
     if (s.options.lights > 0u && s.options.mode != 2u) {
       s.lightId = misLightIndex(s.options.lights,s.random.x);
     }
@@ -173,7 +172,8 @@ export fn misPathTracerShade(state: MisPathTracerState, tri: SahBvhTriangle, m: 
   }
   s.terminate = opt.mode == 1u && s.depth+1u == opt.depth;
   if (!s.terminate) {
-    let xi = sobolOwen2d(s.index,sobolOwenHashCombine(s.seed,s.depth*2u+2u));
+    let dim = 8u * (s.depth + 1u);
+    let xi = vec2f(sobolOwen(s.index, dim, s.seed), sobolOwen(s.index, dim + 1u, s.seed));
     let next = misPathTracerBounce(v,m.colour,m.roughness,xi);
     let outgoing = frame*next.direction;
     s.lastPdf = next.pdf;

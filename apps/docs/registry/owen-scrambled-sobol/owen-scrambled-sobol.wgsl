@@ -1,12 +1,5 @@
-// Owen-scrambled Sobol sequences: low-discrepancy sample points in up to four dimensions per seed that
-// converge faster than random numbers (path tracing, prefiltering, ambient occlusion), each seed giving
-// an independent randomization. From Burley, "Practical Hash-based Owen Scrambling" (JCGT 9(4), 2020):
-// Listing 1 (the Laine-Karras permutation), Listing 2 (nested uniform scrambling: the permutation applied
-// to the reversed bits) and Listing 3 (shuffle the index, take the Sobol point, scramble each dimension
-// with its own seed). Integer only, so every GPU gives the same points. Pure module: no bindings.
-//
-// Sample counts that are powers of two make complete nets: use 1, 2, 4, 8 ... samples per pixel for the
-// full benefit. Dimensions beyond four take a new seed per group of four, as the paper advises.
+// Pixel keys affect coordinate values only. Use the same sample counter and dimension
+// layout at every pixel; reserve a different group of four dimensions for each path decision.
 //
 // The direction numbers below are rows d = 2, 3, 4 of new-joe-kuo-6.21201 by S. Joe and F. Y. Kuo,
 // expanded to 32 bits with their recurrence; dimension 0 is the radical inverse (reverseBits).
@@ -50,19 +43,16 @@ var<private> SOBOL_OWEN_DIRECTIONS: array<u32, 96> = array<u32, 96>(
   0x58800080u, 0xe54000c0u, 0x79e00020u, 0xb6d00050u, 0x800800f8u, 0xc00c0074u, 0x200200a2u, 0x50050093u,
 );
 
-// Listing 1: the Laine-Karras permutation. Each output bit depends only on the input bits at and below it.
-export fn sobolOwenLaineKarras(value: u32, seed: u32) -> u32 {
-  var x = value + seed;
-  x ^= x * 0x6c50b47cu;
-  x ^= x * 0xb82f1e52u;
-  x ^= x * 0xc7afe638u;
-  x ^= x * 0x8d22f6e6u;
-  return x;
-}
-
-// Listing 2: nested uniform (Owen) scrambling in base two; applied to an index, a nested uniform shuffle.
-export fn sobolOwenScramble(value: u32, seed: u32) -> u32 {
-  return reverseBits(sobolOwenLaineKarras(reverseBits(value), seed));
+// Binary Owen tree. Node 1 is the root. A node swaps its two children according to
+// one hash bit; the input digit (not the swapped digit) selects the next node.
+export fn sobolOwenScramble(value: u32, key: u32) -> u32 {
+  var node = 1u;
+  var result = value;
+  for (var bit = 0x80000000u; bit != 0u; bit >>= 1u) {
+    if ((pcgHash(key ^ node) >> 31u) != 0u) { result ^= bit; }
+    node = 2u * node + select(0u, 1u, (value & bit) != 0u);
+  }
+  return result;
 }
 
 // The unscrambled Sobol value of `index` in dimension 0..3, as 32 bits (natural order, not Gray code).
@@ -84,42 +74,49 @@ export fn sobolOwenSobol(index: u32, dimension: u32) -> u32 {
   return x;
 }
 
-// The seed of a dimension (the paper's hash_combine, which it leaves open): pcgHash(seed ^ pcgHash(value)).
 export fn sobolOwenHashCombine(seed: u32, value: u32) -> u32 {
   return pcgHash(seed ^ pcgHash(value));
 }
 
-// Listing 3 for one dimension of a group of four: shuffle the index by `seed`, take the Sobol value of
-// dimension `dimension % 4`, scramble it by hash_combine(seed, dimension % 4), as 32 bits. Dimension
-// 4k + d uses the seed hash_combine(seed, 0x80000000 | k) in place of `seed` when k > 0.
-export fn sobolOwenBits(index: u32, dimension: u32, seed: u32) -> u32 {
-  let group = dimension >> 2u;
-  let d = dimension & 3u;
-  let groupSeed = select(seed, sobolOwenHashCombine(seed, 0x80000000u | group), group > 0u);
-  let shuffled = sobolOwenScramble(index, groupSeed);
-  return sobolOwenScramble(sobolOwenSobol(shuffled, d), sobolOwenHashCombine(groupSeed, d));
+// Each group after the first uses a fixed change of basis shared by all pixels.
+// Column j gains a subset of earlier columns. The diagonal stays one, so this
+// preserves every power-of-two net. Accumulate column selectors before lookup.
+fn sobolBasis(index: u32, group: u32) -> u32 {
+  if (group == 0u) { return index; }
+  // Odd stride chosen for pairwise projection ranks in the first ten dimensions.
+  let tag = pcgHash(group * 8091u);
+  var selector = index;
+  for (var bits = index; bits != 0u; bits &= bits - 1u) {
+    let j = countTrailingZeros(bits);
+    selector ^= pcgHash(tag ^ j) & ((1u << j) - 1u);
+  }
+  return selector;
 }
 
-// Sample `index` of the sequence `seed`, dimension `dimension`, as a float in [0, 1) (its top 24 bits).
+export fn sobolOwenBits(index: u32, dimension: u32, seed: u32) -> u32 {
+  let coordinate = sobolOwenSobol(sobolBasis(index, dimension >> 2u), dimension & 3u);
+  return sobolOwenScramble(coordinate, sobolOwenHashCombine(seed, dimension));
+}
+
 export fn sobolOwen(index: u32, dimension: u32, seed: u32) -> f32 {
   return pcgHashToUnit(sobolOwenBits(index, dimension, seed));
 }
 
-// Dimensions 0 and 1 of sample `index` (one shuffle shared, as in Listing 3).
 export fn sobolOwen2d(index: u32, seed: u32) -> vec2f {
-  let shuffled = sobolOwenScramble(index, seed);
-  return vec2f(
-    pcgHashToUnit(sobolOwenScramble(sobolOwenSobol(shuffled, 0u), sobolOwenHashCombine(seed, 0u))),
-    pcgHashToUnit(sobolOwenScramble(sobolOwenSobol(shuffled, 1u), sobolOwenHashCombine(seed, 1u))),
-  );
+  return vec2f(sobolOwen(index, 0u, seed), sobolOwen(index, 1u, seed));
 }
 
-// Dimensions 0 to 3 of sample `index`: Listing 3.
-export fn sobolOwen4d(index: u32, seed: u32) -> vec4f {
-  let shuffled = sobolOwenScramble(index, seed);
-  var result = vec4f(0.0);
-  for (var d = 0u; d < 4u; d += 1u) {
-    result[d] = pcgHashToUnit(sobolOwenScramble(sobolOwenSobol(shuffled, d), sobolOwenHashCombine(seed, d)));
+// group is a path dimension (0 = camera), never a pixel key.
+export fn sobolOwenGroup(index: u32, group: u32, seed: u32) -> vec4f {
+  let selector = sobolBasis(index, group);
+  var point: vec4f;
+  for (var d = 0u; d < 4u; d++) {
+    let key = sobolOwenHashCombine(seed, 4u * group + d);
+    point[d] = pcgHashToUnit(sobolOwenScramble(sobolOwenSobol(selector, d), key));
   }
-  return result;
+  return point;
+}
+
+export fn sobolOwen4d(index: u32, seed: u32) -> vec4f {
+  return sobolOwenGroup(index, 0u, seed);
 }
