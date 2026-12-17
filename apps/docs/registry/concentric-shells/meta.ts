@@ -31,7 +31,7 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Original implementation of the 2001 shell construction with straight strands, a PCG bake and an analytic sphere preview. No fins or borrowed assets.',
+    'Original implementation of the 2001 shell construction with straight strands, a PCG bake and an analytic ellipsoid preview. No fins or borrowed assets.',
   screening: {
     verdict: 'clear',
     checked: '2026-12-17',
@@ -44,5 +44,5 @@ export const meta = {
     copied: [],
   },
   // Apple M5 Max, 2026-12-17, 1280×720, 32 shells. Median frame through settled, 60 samples after 10 warmups.
-  frameMs: 1.093,
+  frameMs: 0.733,
 } as const satisfies PrimitiveItemMeta;

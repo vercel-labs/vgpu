@@ -5,7 +5,7 @@ import shader from './bee.wgsl';
 export async function createPicture(
   gpu: Gpu,
   _output: Target | Surface,
-  controls = { layers: 32, turn: -36, motion: true }
+  controls = { layers: 32, turn: -24, motion: true }
 ) {
   const coat = await createConcentricShells(gpu);
   const bee = effect(gpu, shader, { set: { strands: coat.volume, linearSampler: coat.sampler } });
