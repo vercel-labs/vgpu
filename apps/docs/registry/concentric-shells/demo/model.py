@@ -123,7 +123,7 @@ for s in [-1,1]:
 smile = []
 for i in range(25):
     t = pi*(i/24-.5)
-    x, y = .095*sin(t), -.047-.073*cos(t)
+    x, y = .095*sin(t), -.105-.073*cos(t)
     z = .69*sqrt(1-(x/.75)**2-(y/.70)**2)+.019
     smile.append(on_face(x,y,z))
 tube('Smile', MOUTH, smile, [.009]*len(smile))
