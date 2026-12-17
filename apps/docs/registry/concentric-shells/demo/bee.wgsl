@@ -15,8 +15,9 @@ struct Vertex {
   @location(1) root: vec3f,
   @location(2) uv: vec2f,
   @location(3) ao: f32,
-  @location(4) @interpolate(flat) kind: i32,
-  @location(5) @interpolate(flat) layer: u32,
+  // Both values are constant across a triangle; compatibility adapters require either.
+  @location(4) @interpolate(flat, either) kind: i32,
+  @location(5) @interpolate(flat, either) layer: u32,
 }
 
 fn faceSpace(p:vec3f) -> vec3f {
