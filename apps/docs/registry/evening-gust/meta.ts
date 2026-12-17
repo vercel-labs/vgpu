@@ -8,7 +8,7 @@ export const meta = {
     'Watch a gust cross a moonlit meadow. Light from paper lanterns falls across a wooden deck and scatters in the mist.',
   uses: [
     'ray-primitive-intersections',
-    'scalable-ambient-obscurance',
+    'depth-point-obscurance',
     'sky-view-lut',
     'raymarched-cloud-layer',
     'simplex-noise',

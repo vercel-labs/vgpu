@@ -15,7 +15,7 @@ import { createDepthPyramid } from '../depth-pyramid-culling/depth-pyramid-culli
 import { createVarianceShadowMaps } from '../variance-shadow-maps/variance-shadow-maps';
 import { parallelSplitShadowSplits } from '../parallel-split-shadow-maps/parallel-split-shadow-maps';
 import { createMotionBlurReconstruction } from '../motion-blur-reconstruction/motion-blur-reconstruction';
-import { createScalableAmbientObscurance } from '../scalable-ambient-obscurance/scalable-ambient-obscurance';
+import { createDepthPointObscurance } from '../depth-point-obscurance/depth-point-obscurance';
 import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
 import {
   createAerialPerspectiveVolume,
@@ -45,7 +45,7 @@ export async function createCity(gpu: Gpu, output: Target | Surface) {
   });
   const occluderSize = [320, 180] as const;
   const cull = await createDepthPyramid(gpu, { size: occluderSize, maxCount: count });
-  const ao = createScalableAmbientObscurance(gpu, { size, radius: 4, strength: 1.2, edge: 1 });
+  const ao = createDepthPointObscurance(gpu, { size, radius: 4, strength: 1.7, edge: 1 });
   const motion = createMotionBlurReconstruction(gpu, { size });
   const bloom = createPyramidBloom(gpu, { size, intensity: 0.12 });
   const resolution = 768;

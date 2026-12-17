@@ -90,7 +90,12 @@ export interface ItemFileRoles {
  * installed files and its licence, and names it must not use (see `registry/ROADMAP.md`).
  */
 export interface ItemScreening {
-  readonly verdict: 'clear' | 'clear with attribution';
+  /**
+   * `unsure` marks an item that is on `canary` and waits for a person with legal training: an active
+   * patent in its area was told apart from the item only by an engineering reading, or the search was
+   * too narrow to rely on. It is not a finding about the item either way.
+   */
+  readonly verdict: 'clear' | 'clear with attribution' | 'unsure';
   /** The day the searches were run, YYYY-MM-DD. */
   readonly checked: string;
   /** Each search and what it found: "none found", or a number with its status and expiry. */

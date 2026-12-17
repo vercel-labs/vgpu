@@ -1,19 +1,19 @@
 /**
  * Importance sampling of the GGX visible normals on the CPU: the TypeScript twins of
- * `ggx-vndf-sampling.wgsl`, written from the contract, not from the shader. Doubles. The sampler is
- * adapted from listing 1 of E. Heitz, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4),
- * 2018, https://jcgt.org/published/0007/04/01/, CC BY-ND 3.0.
+ * `ggx-vndf-sampling.wgsl`, written from the contract, not from the shader. Doubles. The method is
+ * that of E. Heitz, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4), 2018,
+ * https://jcgt.org/published/0007/04/01/; the sampler is written from its geometry.
  *
  * Every vector is in the local frame (tangent, bitangent, normal): the surface normal is (0, 0, 1).
  * `view` points away from the surface with z > 0; `alpha` = (alpha_x, alpha_y), the GGX widths along
  * the tangent and the bitangent (alpha = roughness^2, as in ggx-microfacet-brdf); `u` two uniform
  * numbers in [0, 1).
  *
- *   Vh = normalize(ax vx, ay vy, vz)                              stretch the view
- *   T1 = (-Vh.y, Vh.x, 0) / |Vh.xy|, or (1, 0, 0) when Vh.xy = 0; T2 = Vh x T1
- *   r = sqrt(u1), phi = 2 pi u2, t1 = r cos phi, t2 = r sin phi
- *   s = (1 + Vh.z) / 2, t2 = (1 - s) sqrt(1 - t1^2) + s t2         warp the disc to the visible half
- *   Nh = t1 T1 + t2 T2 + sqrt(max(0, 1 - t1^2 - t2^2)) Vh
+ *   Vh = normalize(ax vx, ay vy, vz)                              stretch: the surface becomes a unit hemisphere
+ *   l = |Vh.xy|; E1 = (-Vh.y, Vh.x, 0) / l, E2 = (-Vh.z Vh.xy / l, l); E1 = x, E2 = y when l = 0
+ *   (a, y) = sqrt(u1) (cos 2 pi u2, sin 2 pi u2), c = sqrt(1 - a^2)   a point of the unit disc and its half chord
+ *   b = ((1 + Vh.z) y + (1 - Vh.z) c) / 2                          the chord from -Vh.z c to c: what the view sees
+ *   Nh = a E1 + b E2 + sqrt(max(0, 1 - a^2 - b^2)) Vh              back onto the hemisphere
  *   Ne = normalize(ax Nh.x, ay Nh.y, max(0, Nh.z))                 unstretch
  *   G1(v) = 2 vz / (vz + |(ax vx, ay vy, vz)|)
  *   pdf(Ne) = G1(V) max(0, V.Ne) D(Ne) / vz                        (density over normals, per sr)
@@ -62,17 +62,18 @@ export function ggxSampleVisibleNormalCpu(view: Vec3, alpha: Vec2, u: Vec2): Vec
     if (x < 0 || x >= 1) throw new RangeError(`${fn}: u[${i}] must be in [0, 1), got ${x}.`);
   });
   const vh = normalize([a[0] * v[0], a[1] * v[1], v[2]]);
-  const lensq = vh[0] * vh[0] + vh[1] * vh[1];
-  const t1v: Vec3 = lensq > 0 ? [-vh[1] / Math.sqrt(lensq), vh[0] / Math.sqrt(lensq), 0] : [1, 0, 0];
-  const t2v: Vec3 = [vh[1] * t1v[2] - vh[2] * t1v[1], vh[2] * t1v[0] - vh[0] * t1v[2], vh[0] * t1v[1] - vh[1] * t1v[0]];
-  const r = Math.sqrt(uu[0]!);
-  const phi = 2 * Math.PI * uu[1]!;
-  const t1 = r * Math.cos(phi);
-  let t2 = r * Math.sin(phi);
-  const s = 0.5 * (1 + vh[2]);
-  t2 = (1 - s) * Math.sqrt(1 - t1 * t1) + s * t2;
-  const z = Math.sqrt(Math.max(0, 1 - t1 * t1 - t2 * t2));
-  const nh: Vec3 = [t1 * t1v[0] + t2 * t2v[0] + z * vh[0], t1 * t1v[1] + t2 * t2v[1] + z * vh[1], t1 * t1v[2] + t2 * t2v[2] + z * vh[2]];
+  // Two axes across the stretched view: e1 level with the surface, e2 the one that climbs.
+  const l = Math.hypot(vh[0], vh[1]);
+  const e1: Vec3 = l > 0 ? [-vh[1] / l, vh[0] / l, 0] : [1, 0, 0];
+  const e2: Vec3 = l > 0 ? [(-vh[2] * vh[0]) / l, (-vh[2] * vh[1]) / l, l] : [0, 1, 0];
+  // A point of the unit disc, then its second coordinate moved onto the visible part of its chord.
+  const radius = Math.sqrt(uu[0]!);
+  const angle = 2 * Math.PI * uu[1]!;
+  const x = radius * Math.cos(angle);
+  const chord = Math.sqrt(1 - x * x);
+  const b = 0.5 * ((1 + vh[2]) * radius * Math.sin(angle) + (1 - vh[2]) * chord);
+  const height = Math.sqrt(Math.max(0, 1 - x * x - b * b));
+  const nh = [0, 1, 2].map((i) => x * e1[i]! + b * e2[i]! + height * vh[i]!) as unknown as Vec3;
   return normalize([a[0] * nh[0], a[1] * nh[1], Math.max(0, nh[2])]);
 }
 

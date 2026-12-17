@@ -36,7 +36,7 @@ export const meta = {
   provenance: 'Written from the paper; no sample source, tables or assets copied.',
   screening: {
     checked: '2026-12-15',
-    verdict: 'clear',
+    verdict: 'unsure',
     copied: [],
     patents: [
       {
