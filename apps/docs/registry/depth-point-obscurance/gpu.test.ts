@@ -8,6 +8,7 @@
  * estimate: tap pixel without the half-pixel centre | fixture mean error 0.0010
  * normal: always the following neighbour           | fixture mean error 0.0016
  * estimate: sky taps counted at depth zero         | fixture mean error 0.0026
+ * estimate: taps option ignored                    | checker mean error 0.032 instead of below 0.0001
  * blur: five equal weights                         | fixture mean error 0.00052
  * blur: depth differences ignored                  | fixture mean error 0.0025
  * Unchanged, the fixture's mean error is 3.4e-8 and its largest 1.8e-7.
@@ -65,7 +66,7 @@ it('matches the reference on contacts, a tilted plane, silhouettes and sky', asy
   }
 });
 
-it('reads full-resolution depth for taps more than 64 pixels away', async (ctx) => {
+it('reads full-resolution depth for 32 taps more than 64 pixels away', async (ctx) => {
   const gpu = await init().catch((err) => {
     if (process.env.VGPU_DOCKER_TEST) throw err;
     return ctx.skip(String(err));
@@ -74,7 +75,7 @@ it('reads full-resolution depth for taps more than 64 pixels away', async (ctx) 
     const size = [161, 145] as const;
     const depth = target(gpu, { size, format: 'r32float' });
     const cast = effect(gpu, checker);
-    const options = { radius: 1.15, focal: 90, contrast: 1.4, strength: 1.3 };
+    const options = { radius: 1.15, focal: 90, contrast: 1.4, strength: 1.3, taps: 32 };
     const ao = createDepthPointObscurance(gpu, { size, ...options });
     frame(gpu, (f) => {
       f.pass(depth, cast);

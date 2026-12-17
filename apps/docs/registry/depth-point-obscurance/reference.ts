@@ -16,15 +16,15 @@ export interface DepthPointObscuranceOptions {
   focal?: number;
   /** Exponent applied to the visibility. */
   contrast: number;
+  /** Points read per pixel, 1 to 64. More is smoother and costs in proportion. */
+  taps: number;
 }
-
-export const DEPTH_POINT_OBSCURANCE_TAPS = 12;
 
 /** Validated settings for a depth image of `size`, with the focal length in pixels. */
 export function depthPointObscuranceUniform(size: Pair, input: Partial<DepthPointObscuranceOptions> = {}) {
   if (size.length !== 2 || size.some((x) => !Number.isSafeInteger(x) || x < 1))
     throw new RangeError('size must be two positive integers');
-  const settings = { contrast: 1, radius: 0.5, strength: 1, bias: 0.001, edge: 0.1, fovY: Math.PI / 3, ...input };
+  const settings = { contrast: 1, radius: 0.5, strength: 1, bias: 0.001, edge: 0.1, fovY: Math.PI / 3, taps: 12, ...input };
   const positive = new Set(['contrast', 'edge', 'radius', 'fovY']);
   for (const key of ['radius', 'strength', 'bias', 'edge', 'fovY', 'contrast'] as const) {
     const value = settings[key];
@@ -32,11 +32,12 @@ export function depthPointObscuranceUniform(size: Pair, input: Partial<DepthPoin
     if (!Number.isFinite(single) || value < 0 || (positive.has(key) && single === 0) || (key === 'fovY' && value >= Math.PI))
       throw new RangeError(`invalid ${key}`);
   }
+  if (!Number.isInteger(settings.taps) || settings.taps < 1 || settings.taps > 64) throw new RangeError('invalid taps');
   if (input.focal !== undefined && input.fovY !== undefined) throw new RangeError('supply focal or fovY, not both');
   const focal = input.focal ?? size[1] / (2 * Math.tan(settings.fovY / 2));
   if (!(Math.fround(focal) > 0) || !Number.isFinite(Math.fround(focal))) throw new RangeError('invalid focal');
-  const { radius, strength, bias, edge, contrast } = settings;
-  return { radius, strength, bias, edge, focal, contrast };
+  const { radius, strength, bias, edge, contrast, taps } = settings;
+  return { radius, strength, bias, edge, focal, contrast, taps };
 }
 
 export function depthPointObscurancePositionCpu([x, y]: Pair, [w, h]: Pair, d: number, focal: number): Vector {
@@ -59,9 +60,9 @@ export function depthPointObscurancePhaseCpu([x, y]: Pair): Pair {
   return [(index + 0.5) / 16, (((7 * index + 3) % 16) + 0.5) / 16];
 }
 
-export function depthPointObscuranceTapCpu(i: number, phase: Pair): Pair {
+export function depthPointObscuranceTapCpu(i: number, taps: number, phase: Pair): Pair {
   const angle = 2 * Math.PI * phase[0] + Math.PI * (3 - Math.sqrt(5)) * i;
-  const r = (i + phase[1]) / DEPTH_POINT_OBSCURANCE_TAPS;
+  const r = (i + phase[1]) / taps;
   return [r * Math.cos(angle), r * Math.sin(angle)];
 }
 
@@ -71,7 +72,7 @@ export function depthPointObscuranceWeightCpu(delta: number, edge: number) {
 
 /** The unfiltered visibility of every pixel, in doubles. Units are metres; zero depth is sky. */
 export function depthPointObscuranceRawCpu(depth: ArrayLike<number>, size: Pair, input: Partial<DepthPointObscuranceOptions> = {}) {
-  const { radius, strength, bias, focal, contrast } = depthPointObscuranceUniform(size, input);
+  const { radius, strength, bias, focal, contrast, taps } = depthPointObscuranceUniform(size, input);
   const [w, h] = size;
   if (depth.length !== w * h || Array.from(depth).some((z) => !Number.isFinite(z) || z < 0)) throw new RangeError('invalid depth');
   const at = (x: number, y: number) => depth[y * w + x]!;
@@ -100,15 +101,15 @@ export function depthPointObscuranceRawCpu(depth: ArrayLike<number>, size: Pair,
     const reach = (radius * focal) / d;
     const phase = depthPointObscurancePhaseCpu([x, y]);
     let sum = 0;
-    for (let i = 0; i < DEPTH_POINT_OBSCURANCE_TAPS; i++) {
-      const tap = depthPointObscuranceTapCpu(i, phase);
+    for (let i = 0; i < taps; i++) {
+      const tap = depthPointObscuranceTapCpu(i, taps, phase);
       const u = Math.floor(x + 0.5 + reach * tap[0]);
       const v = Math.floor(y + 0.5 + reach * tap[1]);
       if (u < 0 || u >= w || v < 0 || v >= h) continue;
       const z = at(u, v);
       if (z > 0) sum += depthPointObscuranceTermCpu(sub(position(u, v, z), centre), n, d, radius, bias);
     }
-    return Math.max(0, 1 - (strength * sum) / DEPTH_POINT_OBSCURANCE_TAPS) ** contrast;
+    return Math.max(0, 1 - (strength * sum) / taps) ** contrast;
   });
 }
 

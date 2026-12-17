@@ -7,16 +7,15 @@
 //   P        = ((pixel + 0.5 - size / 2) (1, -1) d / focal, -d)
 //   n        = normalize(dP/dy x dP/dx), each difference taken towards the neighbour nearer in depth
 //   phase    = ((o + 0.5) / 16, ((7 o + 3) mod 16 + 0.5) / 16), o the 4 x 4 ordered index of the pixel
-//   tap i    = (i + phase.y) / 12 (cos a, sin a), a = 2 pi phase.x + 2.399963 i     (unit disc)
+//   tap i    = (i + phase.y) / taps (cos a, sin a), a = 2 pi phase.x + 2.399963 i   (unit disc)
 //   pixel i  = floor(pixel + 0.5 + (radius focal / d) tap i), read at full resolution
 //   term(v)  = max(0, v.n - bias d) / |v| (15 / 8) (1 - |v|^2 / radius^2)^2 for 0 < |v| < radius, v = Q - P
-//   A        = max(0, 1 - strength sum(term) / 12)^contrast
+//   A        = max(0, 1 - strength sum(term) / taps)^contrast
 //
 // Every tap reads the depth image the caller supplies; nothing here builds or reads reduced copies of it.
 
-export const DEPTH_POINT_OBSCURANCE_TAPS: i32 = 12;
-
-export struct DepthPointObscuranceSettings { focal: f32, radius: f32, bias: f32, strength: f32, contrast: f32 }
+// `taps` is the number of points read per pixel: 12 by default, more for a smoother result.
+export struct DepthPointObscuranceSettings { focal: f32, radius: f32, bias: f32, strength: f32, contrast: f32, taps: u32 }
 
 // Camera-space position of a pixel at positive axial depth d.
 export fn depthPointObscurancePosition(pixel: vec2f, size: vec2f, d: f32, focal: f32) -> vec3f {
@@ -43,11 +42,11 @@ export fn depthPointObscurancePhase(pixel: vec2i) -> vec2f {
   return (vec2f(f32(index), f32((7 * index + 3) & 15)) + 0.5) / 16.0;
 }
 
-// Tap i of 12 on the unit disc: radii in equal steps, so near points are sampled more densely, and
+// Tap i of `taps` on the unit disc: radii in equal steps, so near points are sampled more densely, and
 // golden-angle steps, turned and shifted by the pixel's phase.
-export fn depthPointObscuranceTap(i: i32, phase: vec2f) -> vec2f {
+export fn depthPointObscuranceTap(i: i32, taps: i32, phase: vec2f) -> vec2f {
   let angle = 6.283185307179586 * phase.x + 2.399963229728653 * f32(i);
-  return (f32(i) + phase.y) / f32(DEPTH_POINT_OBSCURANCE_TAPS) * vec2f(cos(angle), sin(angle));
+  return (f32(i) + phase.y) / f32(taps) * vec2f(cos(angle), sin(angle));
 }
 
 // Weight of a neighbour whose depth differs by delta, for filters that must not cross depth edges.
@@ -87,9 +86,10 @@ export fn depthPointObscuranceEstimate(p: vec2i, settings: DepthPointObscuranceS
   let n = depthPointObscuranceNormal(depths, p, centre, settings.focal);
   let reach = settings.radius * settings.focal / d;
   let phase = depthPointObscurancePhase(p);
+  let taps = i32(settings.taps);
   var sum = 0.0;
-  for (var i = 0; i < DEPTH_POINT_OBSCURANCE_TAPS; i++) {
-    let q = vec2i(floor(vec2f(p) + 0.5 + reach * depthPointObscuranceTap(i, phase)));
+  for (var i = 0; i < taps; i++) {
+    let q = vec2i(floor(vec2f(p) + 0.5 + reach * depthPointObscuranceTap(i, taps, phase)));
     if (any(q < vec2i(0)) || any(q >= size)) { continue; }
     let z = textureLoad(depths, q, 0).r;
     if (z > 0.0) {
@@ -97,6 +97,6 @@ export fn depthPointObscuranceEstimate(p: vec2i, settings: DepthPointObscuranceS
       sum += depthPointObscuranceTerm(point - centre, n, d, settings.radius, settings.bias);
     }
   }
-  let visibility = saturate(1.0 - settings.strength * sum / f32(DEPTH_POINT_OBSCURANCE_TAPS));
+  let visibility = saturate(1.0 - settings.strength * sum / f32(taps));
   return vec2f(pow(visibility, settings.contrast), d);
 }

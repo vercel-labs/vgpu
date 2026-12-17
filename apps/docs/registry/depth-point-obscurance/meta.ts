@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Ground objects with twelve surface points read around each pixel of a full-resolution depth image. The result attenuates ambient light, not direct illumination.',
+    'Ground objects with surface points read around each pixel of a full-resolution depth image, twelve by default. The result attenuates ambient light, not direct illumination.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'depth-point-obscurance.wgsl',
@@ -29,8 +29,8 @@ export const meta = {
   derivation: {
     equations: [
       'For positive axial depth d, P = ((pixel + 0.5 - size/2) (1,-1) d / focal, -d); n = normalize(dP/dy × dP/dx), each difference towards the neighbour nearer in depth.',
-      'Twelve taps on the disc of radius · focal / d pixels: tap i = (i+s)/12 (cos a, sin a), a = 2π t + 2.399963 i, with turn t = (o+0.5)/16 and shift s = ((7o+3) mod 16 + 0.5)/16 from the 4×4 ordered index o of the pixel. Each tap reads the full-resolution depth.',
-      'With v = Q - P and 0 < |v| < radius: term = max(0, v·n - d bias)/|v| · (15/8)(1 - |v|²/radius²)². A = max(0, 1 - strength Σ term / 12)^contrast.',
+      'N taps (12 by default, up to 64) on the disc of radius · focal / d pixels: tap i = (i+s)/N (cos a, sin a), a = 2π t + 2.399963 i, with turn t = (o+0.5)/16 and shift s = ((7o+3) mod 16 + 0.5)/16 from the 4×4 ordered index o of the pixel. Each tap reads the full-resolution depth.',
+      'With v = Q - P and 0 < |v| < radius: term = max(0, v·n - d bias)/|v| · (15/8)(1 - |v|²/radius²)². A = max(0, 1 - strength Σ term / N)^contrast.',
       'Two five-tap filters, along x then y, with weights (1,2,2,2,1) max(0, 1 - |Δd|/edge): a four-pixel box, which averages the sixteen turns and shifts where depth is smooth.',
     ],
     note: 'v·n/|v| is the cosine between the direction to a visible surface point and the normal. The window (15/8)(1 - t²)² has mean one over radii in equal steps, so strength 1 darkens by the mean cosine of the surrounding points, the near ones sampled more densely.',

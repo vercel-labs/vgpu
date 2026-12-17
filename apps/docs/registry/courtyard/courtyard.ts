@@ -20,7 +20,7 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
     depth: true,
     label: 'courtyard-surfaces',
   });
-  const ao = createDepthPointObscurance(gpu, { size: output.size, radius: 0.6, strength: 5.5 });
+  const ao = createDepthPointObscurance(gpu, { size: output.size, radius: 0.6, strength: 5.5, taps: 32 });
   const moments = createMomentShadowMap(gpu, { size });
   const { vertices, indices } = patioMesh();
   const mesh = geometry(gpu, {

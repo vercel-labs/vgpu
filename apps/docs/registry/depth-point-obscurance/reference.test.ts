@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import {
-  DEPTH_POINT_OBSCURANCE_TAPS,
   depthPointObscuranceCpu,
   depthPointObscuranceFilterCpu,
   depthPointObscurancePhaseCpu,
@@ -23,7 +22,7 @@ it('reconstructs the centre, weighs one point by hand and leaves planes and sky 
 });
 
 it('rejects settings a shader cannot use and one projection convention at a time', () => {
-  for (const [key, v] of Object.entries({ strength: -1, bias: NaN, radius: 0, edge: Infinity, fovY: Math.PI, contrast: 0 }))
+  for (const [key, v] of Object.entries({ strength: -1, bias: NaN, radius: 0, edge: Infinity, fovY: Math.PI, contrast: 0, taps: 0 }))
     expect(() => depthPointObscuranceUniform([3, 3], { [key]: v })).toThrow(key);
   expect(depthPointObscuranceUniform([64, 32], { focal: 80 }).focal).toBe(80);
   expect(depthPointObscuranceUniform([64, 32]).focal).toBeCloseTo(16 / Math.tan(Math.PI / 6), 12);
@@ -41,9 +40,13 @@ it('gives every 4 x 4 block sixteen turns and sixteen shifts once each, and step
     }
   }
   expect(depthPointObscurancePhaseCpu([1, 0])).toEqual([8.5 / 16, 11.5 / 16]);
-  const radii = Array.from({ length: DEPTH_POINT_OBSCURANCE_TAPS }, (_, i) => Math.hypot(...depthPointObscuranceTapCpu(i, [0.3, 0.25])));
-  radii.forEach((r, i) => expect(r).toBeCloseTo((i + 0.25) / DEPTH_POINT_OBSCURANCE_TAPS, 12));
-  const [x, y] = depthPointObscuranceTapCpu(0, [0.25, 0.5]);
+  for (const taps of [12, 32]) {
+    const radii = Array.from({ length: taps }, (_, i) => Math.hypot(...depthPointObscuranceTapCpu(i, taps, [0.3, 0.25])));
+    radii.forEach((r, i) => expect(r).toBeCloseTo((i + 0.25) / taps, 12));
+  }
+  for (const taps of [1.5, 65]) expect(() => depthPointObscuranceUniform([3, 3], { taps })).toThrow('taps');
+  expect(depthPointObscuranceUniform([3, 3]).taps).toBe(12);
+  const [x, y] = depthPointObscuranceTapCpu(0, 12, [0.25, 0.5]);
   expect(x).toBeCloseTo(0, 12);
   expect(y).toBeCloseTo(1 / 24, 12);
 });
