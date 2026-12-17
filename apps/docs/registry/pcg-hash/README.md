@@ -27,7 +27,7 @@ const [r] = pcgHash3dCpu([x, y, frameIndex]); // the same bits the shader got
 - A hash is not a counter. For several numbers, use the components of one call (`pcgHash4d` gives four), or hash again (`pcgHash(h.x)`); adding 1 to the input does not give an independent stream in `pcgHash3d`.
 - `pcgHash3d(vec3u(0u))` is not zero; no input is special. The paper counts about 1, 0 and 30 failed BigCrush results for `pcgHash3d`, `pcgHash4d` and `pcgHash`: use the wider ones where quality matters.
 - Do not seed by adding the seed to a coordinate (`pcgHash(cell.x + seed)`): the paper (section 5) shows it only translates the input, so seed 1 is seed 0 moved by one cell. Hash the seed first: `pcgHash(cell.x + pcgHash(seed))`.
-- The TypeScript twins throw a `RangeError` naming the argument on a negative, fractional or too large number.
+- The TypeScript twins throw a `RangeError` naming the argument on a negative, fractional or too large number. Keep the MIT notices at the top of `pcg-hash.wgsl` and `pcg-hash.ts`.
 - Cost: `pcgHash` is 2 multiplies, `pcgHash3d` 9, `pcgHash4d` 12, plus adds, shifts and xors; no memory.
 ## Check
 ```sh

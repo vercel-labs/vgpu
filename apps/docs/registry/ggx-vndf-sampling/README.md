@@ -23,7 +23,7 @@ const light = ggxSampleReflectionCpu([0.6, 0, 0.8], [0.25, 0.25], [Math.random()
 - Everything is in the tangent frame: transform view and light with your tangent, bitangent and normal first.
 - A sampled direction can point below the surface; give it no light and keep it in the average.
 - Alpha is roughness squared, the same convention as ggx-microfacet-brdf; keep it above about 0.002.
-- The sampler is adapted from the paper's listing 1 (CC BY-ND 3.0): keep the notice at the top of the WGSL.
+- The sampler follows the paper's geometry: a point spread over what the stretched view sees of a hemisphere.
 - For an environment map, use `ggxSampleVisibleNormal` and `ggxVisibleNormalPdf` to prefilter by normals.
 - One sample costs two square roots, a sine, a cosine and two normalizations.
 ## Check
