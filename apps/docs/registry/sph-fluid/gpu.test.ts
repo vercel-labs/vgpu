@@ -113,3 +113,32 @@ it('reflects at exact contact and limits multi-box travel independently per axis
     gpu.dispose();
   }
 });
+
+it('handles inward motion from outside both walls and allows re-entry', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST || process.env.VGPU_VALIDATE === 'require') throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const dt = 1 / 16;
+    const size = [5, 5, 5] as const;
+    const gravity = [0, 0, 0] as const;
+    const expected = { positions: [-1, 6, -1 / 32, 0], velocities: [1, -1, 1, 0] };
+    const sim = await createSphFluid(gpu, {
+      positions: new Float32Array(expected.positions),
+      velocities: new Float32Array(expected.velocities),
+      size, gravity, restitution: 0.4,
+    });
+    sphReference(expected.positions, expected.velocities, dt, gravity);
+    frame(gpu, (f) => sim.encode(f, dt));
+    // Only z travels far enough to enter the box this step.
+    expect([...expected.positions]).toEqual([0, 5, 1 / 32, 0]);
+    for (const key of ['positions', 'velocities'] as const) {
+      const actual = new Float32Array(await sim[key].read());
+      expect(actual).toEqual(new Float32Array(expected[key]));
+    }
+    sim.dispose();
+  } finally {
+    gpu.dispose();
+  }
+});

@@ -29,10 +29,12 @@ export function boidsReference(p: Float32Array, v: Float32Array, box: readonly n
     });
     for (const k of axes) {
       const u = next[k]! / Math.max(1,Math.hypot(...next)/speed);
-      const wall = u < 0 ? 0 : box[k]!;
-      const hit = u !== 0 && (wall - p[i+k]!) / u <= dt;
-      velocities[i+k] = hit ? -u : u;
-      positions[i+k] = hit ? wall : p[i+k]! + dt*u;
+      // From outside, even an inward velocity may not reach the near wall.
+      const x = p[i+k]!;
+      const lower = u <= -x / dt;
+      const upper = u >= (box[k]! - x) / dt;
+      velocities[i+k] = lower || upper ? -u : u;
+      positions[i+k] = lower ? 0 : upper ? box[k]! : x + dt*u;
     }
   }
   return {positions, velocities};
