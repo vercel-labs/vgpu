@@ -646,9 +646,6 @@ and `tma-wave-spectrum`.
 - **Eroded island**: `virtual-pipe-erosion` running on terrain drawn by `geometry-clipmaps`, an ocean
   from `fft-ocean` with `tma-wave-spectrum`, clouds shaped by `perlin-worley-cloud-noise` in
   `raymarched-cloud-layer`. No model.
-- **[Fish tank](https://github.com/vercel-labs/vgpu/pull/674)**: `boids` drives the school,
-  `sph-fluid` simulates the inlet and `marching-cubes` surfaces it. The fish and fluid do not
-  interact. This is an example, not another primitive.
 
 ### Wave 6: sorting, visibility, shading and geometry
 

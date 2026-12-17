@@ -12,7 +12,6 @@ export const registryExamplePageLoaders = {
   'distance-field-garden': () => import('../registry/distance-field-garden/page'),
   'eroded-island': () => import('../registry/eroded-island/page'),
   'evening-gust': () => import('../registry/evening-gust/page'),
-  'fish-tank': () => import('../registry/fish-tank/page'),
   'glowing-type': () => import('../registry/glowing-type/page'),
   'golden-hour-valley': () => import('../registry/golden-hour-valley/page'),
   'honey-pancakes': () => import('../registry/honey-pancakes/page'),

@@ -106,7 +106,6 @@ export const registryExampleSlugs = [
   'distance-field-garden',
   'eroded-island',
   'evening-gust',
-  'fish-tank',
   'glowing-type',
   'golden-hour-valley',
   'honey-pancakes',
