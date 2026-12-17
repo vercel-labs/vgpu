@@ -1,6 +1,6 @@
 import { mountScene } from '../../lib/live-scene';
 import { meta } from './meta';
-import { createSlimeCreature, scale } from './scene';
+import { createSlimeCreature, scale, previewGoal } from './scene';
 
 export function mount(canvas: HTMLCanvasElement) {
   const events = new AbortController();
@@ -19,12 +19,16 @@ export function mount(canvas: HTMLCanvasElement) {
         return () => {};
       }
       release = scene.dispose;
+      let touring = !state.paused;
+      let elapsed = 0;
       const actions = {
         slice() {
+          touring = false;
           s.slice();
           state.paused = false;
         },
         reset() {
+          touring = false;
           scene.reset();
         },
       };
@@ -32,6 +36,7 @@ export function mount(canvas: HTMLCanvasElement) {
       panel.add(state, 'paused').name('Pause').listen();
       panel.add(actions, 'reset').name('Reset');
       function steer(x: number, z: number) {
+        touring = false;
         s.x = Math.max(-5.3, Math.min(5.3, x));
         s.z = Math.max(-3.6, Math.min(3.6, z));
       }
@@ -45,7 +50,10 @@ export function mount(canvas: HTMLCanvasElement) {
       canvas.addEventListener(
         'pointerdown',
         (e) => {
-          if (e.isPrimary) start = point(e);
+          if (e.isPrimary) {
+            touring = false;
+            start = point(e);
+          }
         },
         { signal },
       );
@@ -109,7 +117,14 @@ export function mount(canvas: HTMLCanvasElement) {
         },
         { signal },
       );
-      return (f, dt) => scene.encode(f, output, state.paused ? 0 : dt);
+      return (f, dt) => {
+        const step = state.paused ? 0 : Math.min(0.05, dt);
+        if (touring) {
+          previewGoal(s, elapsed);
+          elapsed += step;
+        }
+        scene.encode(f, output, step);
+      };
     },
     meta.thumb.requiredLimits,
   );

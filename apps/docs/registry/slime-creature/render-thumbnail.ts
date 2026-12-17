@@ -1,10 +1,13 @@
 import { frame, type Gpu, type Target } from 'vgpu';
-import { createSlimeCreature } from './scene';
+import { createSlimeCreature, previewGoal } from './scene';
 export async function renderThumbnail(gpu: Gpu, output: Target) {
   const scene = await createSlimeCreature(gpu, output);
   try {
-    scene.slime.x = -1.2;
-    for (let i = 0; i < 30; i++) scene.slime.advance(1 / 30);
+    // The body is still wrapped around the red peg on the far side.
+    for (let i = 0; i <= 213; i++) {
+      previewGoal(scene.slime, i / 30);
+      scene.slime.advance(1 / 30);
+    }
     frame(gpu, (f) => scene.encode(f, output, 0));
     await gpu.settled();
   } finally {

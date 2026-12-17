@@ -12,7 +12,7 @@ fn caustic(p:vec2f)->f32 {
   return mix(a,b,f.y)/5000.;
 }
 fn peg(i:i32)->vec3f {
-  return array<vec3f,3>(vec3f(3.35,2.1,-1.65),vec3f(2.65,.85,1.65),vec3f(-4,2.1,-2.4))[i];
+  return array<vec3f,3>(vec3f(2.9,2.1,0),vec3f(-3.45,.85,.25),vec3f(-4.8,2.1,-2.6))[i];
 }
 fn ao(i:i32,row:i32,u:f32)->f32 {
   let x=clamp(u*128.-.5,0.,126.999);

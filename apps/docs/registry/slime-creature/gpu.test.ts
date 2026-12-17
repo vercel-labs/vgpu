@@ -40,11 +40,13 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
     const settled = await render();
     expect(green(settled, 160)).toBeGreaterThan(20);
     s.slice();
-    for (let i = 0; i < 32; i++) s.advance(1 / 30);
+    for (let i = 0; i < 120 && s.drive.phase !== 'wait'; i++) s.advance(1 / 30);
     const cut = await render();
     expect(green(cut, 160)).toBeLessThan(5);
-    expect(green(cut, 105)).toBeGreaterThan(15);
-    expect(green(cut, 210)).toBeGreaterThan(10);
+    // Peg occlusion may hide the exact center of either lobe.
+    const band = (x: number) => Math.max(...Array.from({ length: 55 }, (_, i) => green(cut, x + i)));
+    expect(band(85)).toBeGreaterThan(15);
+    expect(band(180)).toBeGreaterThan(15);
     scene.reset();
     expect((await render()).every((v, i) => v === start[i])).toBe(true);
     scene.dispose();

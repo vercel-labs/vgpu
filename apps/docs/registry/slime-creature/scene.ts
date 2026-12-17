@@ -42,6 +42,13 @@ function deposit(s: Slime, data: Float32Array) {
       }
   }
 }
+// The unattended preview changes only the pointer goal. Live input takes
+// ownership on the first interaction; the feet still have to find purchase.
+export function previewGoal(s: Slime, seconds: number) {
+  const tick = Math.round(seconds * 30) % 360;
+  s.x = tick < 15 ? 0 : tick < 100 ? -5 : tick < 254 ? 5.3 : -0.55;
+  s.z = tick < 254 ? 0 : 1.45;
+}
 export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
   const slime = new Slime();
   // Settle the same lattice for the live view, reset and both previews.

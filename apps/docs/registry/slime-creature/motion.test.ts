@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { previewGoal } from './scene';
 import { Slime, posts } from './motion';
 it('parts across the cut, conserves the particles and fuses on contact', () => {
   const s = new Slime();
@@ -12,19 +13,42 @@ it('parts across the cut, conserves the particles and fuses on contact', () => {
   expect(s.centers()).toHaveLength(1);
   expect(s.drops).toHaveLength(n);
 });
-it('passes through the slot without entering the posts', () => {
+it('hops over the low peg, streams around both sides of the tall one and emerges together', () => {
   const s = new Slime();
-  s.x = 5;
-  let passed = 0;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 30; i++) s.advance(1 / 30);
+  let above = 0,
+    streams = 0,
+    airborne = false,
+    hops = 0,
+    penetrations = 0;
+  for (let i = 0; i < 254; i++) {
+    previewGoal(s, i / 30);
     s.advance(1 / 30);
-    for (const p of s.drops)
+    let over = 0,
+      near = 0,
+      far = 0;
+    for (const p of s.drops) {
       for (const [x, z, height] of posts)
-        if (p.y < height + 0.239 && Math.hypot(x - p.x, z - p.z) < 1.09) passed++;
+        if (p.y < height + 0.239 && Math.hypot(x - p.x, z - p.z) < 1.09) penetrations++;
+      if (Math.hypot(p.x - posts[1][0], p.z - posts[1][1]) < 0.84 && p.y >= 1.09) over++;
+      if (Math.abs(p.x - posts[0][0]) < 0.45 && p.y < posts[0][2]) {
+        if (p.z > posts[0][1]) near++;
+        else far++;
+      }
+    }
+    above = Math.max(above, over);
+    streams = Math.max(streams, Math.min(near, far));
+    const soaring = s.drops.every((p) => p.y > 0.31);
+    if (soaring && !airborne) hops++;
+    airborne = soaring;
   }
-  expect(passed).toBe(0);
-  expect(s.centers()[0]!.x).toBeGreaterThan(3.9);
-});
+  expect(penetrations).toBe(0);
+  expect(above).toBeGreaterThan(15);
+  expect(streams).toBeGreaterThan(15);
+  expect(hops).toBeGreaterThanOrEqual(3);
+  expect(s.creatures()).toHaveLength(1);
+  expect(s.centers()[0]!.x).toBeGreaterThan(4);
+}, 15000);
 it('cuts only intersected bonds without adding a velocity impulse', () => {
   const s = new Slime();
   const start = s.bonds.slice();
@@ -72,16 +96,17 @@ it('keeps a detached speck passive while the creature follows the pointer', () =
   const s = new Slime();
   const p = s.drops[0]!;
   p.x = -6;
-  s.x = 3;
-  for (let i = 0; i < 15; i++) s.advance(1 / 30);
+  s.z = 3;
+  for (let i = 0; i < 55; i++) s.advance(1 / 30);
   expect(s.creatures()).toHaveLength(1);
-  expect(s.creatures()[0]!.x).toBeGreaterThan(1);
+  expect(s.creatures()[0]!.z).toBeGreaterThan(1);
   expect(p.x).toBe(-6);
   s.slice();
   expect(s.creatures()).toHaveLength(2);
 });
 it('recovers a round footprint after stretching past a peg', () => {
   const s = new Slime();
+  for (let i = 0; i < 30; i++) s.advance(1 / 30);
   let peak = 0;
   function aspect() {
     const c = s.centers()[0]!;
@@ -100,15 +125,9 @@ it('recovers a round footprint after stretching past a peg', () => {
     return Math.sqrt((xx + zz + diff) / (xx + zz - diff));
   }
   for (let i = 0; i < 360; i++) {
-    if (i === 14) s.x = -1.5;
-    if (i === 52) s.slice([-1.85, -4], [-1.4, 4]);
-    if (i === 170) s.x = 4.25;
-    if (i === 243) {
-      s.x = -1.25;
-      s.z = 0.55;
-    }
+    previewGoal(s, i / 30);
     s.advance(1 / 30);
-    if (i > 185) peak = Math.max(peak, aspect());
+    if (i > 130) peak = Math.max(peak, aspect());
   }
   expect(peak).toBeGreaterThan(1.45);
   expect(aspect()).toBeLessThan(1.3);
@@ -123,36 +142,38 @@ it('looks and loads against the floor before launching from rest', () => {
   expect(s.drive.lookX).toBeLessThan(-0.6);
   expect(load.x).toBeGreaterThan(before.x + 0.04);
   expect(load.y).toBeLessThan(before.y - 0.04);
-  for (let i = 0; i < 18; i++) s.advance(1 / 30);
-  // Still in transit after 0.77 s, not parked after one lunge.
-  const cruise = s.centers()[0]!.x;
-  expect(cruise).toBeLessThan(-1);
-  expect(cruise).toBeGreaterThan(-2.5);
-  const speed = () => Math.abs(s.drops.reduce((v, p) => v + p.vx, 0) / s.drops.length);
-  const moving = speed();
-  expect(moving).toBeGreaterThan(3);
-  for (let i = 0; i < 22; i++) s.advance(1 / 30);
-  expect(s.centers()[0]!.x).toBeCloseTo(-4, 0);
-  expect(speed()).toBeLessThan(moving * 0.25);
+  let peak = 0;
+  for (let i = 0; i < 30; i++) {
+    s.advance(1 / 30);
+    peak = Math.max(peak, s.creatures()[0]!.y);
+  }
+  expect(peak).toBeGreaterThan(load.y + 0.25);
+  expect(s.centers()[0]!.x).toBeLessThan(-1);
 });
-
-it('holds the initial flinch before steering apart and winds up before seeking', () => {
+it('flinches, springs apart and leaves the floor on the return hop', () => {
   const s = new Slime();
   for (let i = 0; i < 30; i++) s.advance(1 / 30);
   s.slice();
   s.advance(1 / 30);
-  expect(Math.abs(s.drive.flee)).toBe(0);
+  expect(s.drive.phase).toBe('shock');
   expect(s.drive.squeeze).toBeLessThan(0);
-  let fleeing = false,
+  let waited = false,
     loaded = false,
-    launched = false;
-  for (let i = 0; i < 120; i++) {
+    returnFlight = false;
+  for (let i = 0; i < 180; i++) {
     s.advance(1 / 30);
-    if (s.drive.flee < 0) fleeing = true;
-    if (fleeing && s.drive.seek < 0) loaded = true;
-    if (loaded && s.drive.seek > 0) launched = true;
+    if (s.drive.phase === 'wait') waited = true;
+    if (waited && s.drive.phase === 'load') loaded = true;
+    if (
+      loaded &&
+      s.drive.phase === 'flight' &&
+      s.creatures().length === 2 &&
+      s.creatures().every((c) => c.y > 0.95)
+    )
+      returnFlight = true;
   }
-  expect(launched).toBe(true);
+  expect(returnFlight).toBe(true);
+  expect(s.creatures()).toHaveLength(1);
 });
 
 it('breathes while idle and blinks independently with repeatable reset', () => {
@@ -174,4 +195,17 @@ it('breathes while idle and blinks independently with repeatable reset', () => {
   s.reset();
   s.drive.step(1 / 30, 0, 0, 0, 0, false);
   expect(s.drive.rest).toBe(rest[0]);
+});
+it('cannot change horizontal momentum by steering in free flight', () => {
+  const s = new Slime();
+  for (const p of s.drops) {
+    p.y += 2;
+    p.vx = 2;
+    p.vz = -1;
+  }
+  s.x = -4;
+  s.z = 3;
+  for (let i = 0; i < 6; i++) s.advance(1 / 30);
+  expect(s.drops.reduce((sum, p) => sum + p.vx, 0) / s.drops.length).toBeCloseTo(2, 6);
+  expect(s.drops.reduce((sum, p) => sum + p.vz, 0) / s.drops.length).toBeCloseTo(-1, 6);
 });

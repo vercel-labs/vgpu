@@ -5,7 +5,7 @@ export const meta = {
   title: 'Slime creature',
   kind: 'example',
   category: 'simulation',
-  description: 'Lead a little slime between pegs, slice it in two and watch the halves find each other.',
+  description: 'Hop over and around pegs, slice the slime in two and watch the halves hop back together.',
   uses: ['marching-cubes', 'thickness-translucency'],
   dependencies: ['vgpu'],
   files: {

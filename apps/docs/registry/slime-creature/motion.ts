@@ -1,9 +1,9 @@
 import { Drive } from './drive';
 // Y up, one table unit = two particle diameters. Each post has an x, z and height.
 export const posts = [
-  [3.35, -1.65, 2.1],
-  [2.65, 1.65, 0.85],
-  [-4, -2.4, 2.1],
+  [2.9, 0, 2.1],
+  [-3.45, 0.25, 0.85],
+  [-4.8, -2.6, 2.1],
 ] as const;
 function seed() {
   const drops = [];
@@ -14,6 +14,12 @@ function seed() {
           drops.push({ x: i * 0.5, y: 2 + j * 0.5, z: k * 0.5, vx: 0, vy: 0, vz: 0 });
       }
   return drops;
+}
+function supported(p: { x: number; y: number; z: number }) {
+  if (p.y <= 0.265) return true;
+  return posts.some(
+    ([x, z, h]) => Math.abs(p.y - h - 0.24) < 0.025 && (p.x - x) ** 2 + (p.z - z) ** 2 < 1.21,
+  );
 }
 export class Slime {
   drive = new Drive();
@@ -98,7 +104,10 @@ export class Slime {
     if (severed) {
       this.connect(0);
       this.recoiling = this.creatures().length > 1;
-      if (this.recoiling) this.drive.startled();
+      if (this.recoiling) {
+        this.cutRoots = Int32Array.from(this.drops, (_, i) => this.component(i));
+        this.drive.startled();
+      }
     }
   }
   advance(dt: number) {
@@ -108,7 +117,12 @@ export class Slime {
       this.remainder -= 1 / 120;
     }
   }
+  private degree = new Uint16Array(this.drops.length);
+  private links: number[] = [];
+  private cutRoots?: Int32Array;
   private connect(h: number) {
+    this.links.length = 0;
+    this.degree.fill(0);
     // Join only on proximity. Stretched bonds persist past the capture radius;
     // a fresh cut stays open until its endpoints move apart or close again.
     for (let i = 0; i < this.roots.length; i++) this.roots[i] = i;
@@ -129,12 +143,18 @@ export class Slime {
         const r = Math.sqrt(r2),
           speed = ((b.vx - a.vx) * x + (b.vy - a.vy) * y + (b.vz - a.vz) * z) / r;
         if (this.bonds[k] === 2 && !this.recoiling && speed < 0 && h > 0) this.bonds[k] = 0;
-        if (!this.bonds[k] && r < 0.74) this.bonds[k] = 1;
+        if (!this.bonds[k] && r < 0.74 && (!this.recoiling || this.cutRoots?.[i] === this.cutRoots?.[j]))
+          this.bonds[k] = 1;
         const joined = this.bonds[k] === 1;
-        if (joined) this.roots[this.component(i)] = this.component(j);
+        if (joined) {
+          this.roots[this.component(i)] = this.component(j);
+          this.links.push(i, j);
+          this.degree[i] = this.degree[i]! + 1;
+          this.degree[j] = this.degree[j]! + 1;
+        }
         if (!h || (!joined && r >= 0.53)) continue;
         // Witkin §4.2, eq. 1, with separate compression and tension stiffness.
-        const force = (r - this.drive.rest) * (r < this.drive.rest ? 1150 : 85) + speed * 3;
+        const force = (r - this.drive.rest) * (r < this.drive.rest ? 1150 : 85) + speed * 8;
         const impulse = (h * force * Math.min(1, (1 - r) * 4)) / r;
         a.vx += x * impulse;
         a.vy += y * impulse;
@@ -150,7 +170,9 @@ export class Slime {
     const groups = this.centers();
     const active = this.creatures(groups);
     const [first, second] = active;
-    const byId = new Map(active.map((g) => [g.id, { ...g, xx: 0, xz: 0, zz: 0, vx: 0, vz: 0 }]));
+    const byId = new Map(
+      active.map((g) => [g.id, { ...g, xx: 0, xz: 0, zz: 0, vx: 0, vz: 0, vy: 0, feet: 0 }]),
+    );
     // Horizontal stress from each live component's second moments. Penalize
     // excess spread on the long axis and expand along the short axis. No
     // prescribed particle destinations or forces between disconnected pieces.
@@ -159,6 +181,8 @@ export class Slime {
       if (!g) continue;
       const x = p.x - g.x,
         z = p.z - g.z;
+      if (supported(p)) g.feet++;
+      g.vy += p.vy / g.n;
       g.vx += p.vx / g.n;
       g.vz += p.vz / g.n;
       g.xx += x * x;
@@ -167,13 +191,22 @@ export class Slime {
     }
     if (first) {
       const lead = byId.get(first.id)!;
-      this.drive.step(h, this.x - first.x, this.z - first.z, lead.vx, lead.vz, !!second);
+      this.drive.step(
+        h,
+        this.x - first.x,
+        this.z - first.z,
+        lead.vx,
+        lead.vz,
+        !!second,
+        Math.max(...[...byId.values()].map((g) => g.feet / g.n)),
+        lead.vy,
+      );
     }
     for (const g of byId.values()) {
       // For equal density the squared radius scales with mass^(2/3).
       // 1.04 is the relaxed full-body horizontal variance in table units².
       const rest = 1.04 * (g.n / this.drops.length) ** (2 / 3);
-      const k = (6 + 5 / (1 + g.vx * g.vx + g.vz * g.vz)) / (g.n * rest);
+      const k = (5 + 6 / (1 + g.vx * g.vx + g.vz * g.vz)) / (g.n * rest);
       g.xx = (g.xx - g.n * rest) * k;
       g.zz = (g.zz - g.n * rest) * k;
       g.xz *= k;
@@ -189,35 +222,68 @@ export class Slime {
         const mate = c.id === first!.id ? second : first;
         const dx = mate ? mate.x - c.x : this.x - c.x,
           dz = mate ? mate.z - c.z : this.z - c.z;
-        // Arrival steering: limit the desired speed, brake with drag and
-        // put more of the effort into particles on the leading side.
-        const pull =
-          (mate ? (this.recoiling ? this.drive.flee : this.drive.seek) : this.drive.thrust) *
-          Math.min(12, 32 / Math.max(0.01, Math.hypot(dx, dz))) *
-          (1 + (this.drive.lift > 0 ? 0.47 : 0.12) * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
         const x = p.x - c.x,
           z = p.z - c.z;
-        const along = (x * c.vx + z * c.vz) / Math.max(1, Math.hypot(c.vx, c.vz));
-        const grounded = p.y <= 0.3;
-        const brake = grounded ? this.drive.brake * 38 * Math.max(0, Math.tanh(along)) : 0;
-        const tension = (this.recoiling ? 10 : 4) * this.drive.squeeze;
-        // Only a forward push engages the longitudinal muscle. Coasting,
-        // recoiling and braking don't stretch material just because it moves.
-        const effort = mate
-          ? 0
-          : Math.max(0, Math.min(1, (pull * (dx * c.vx + dz * c.vz)) / 80)) * (1 - this.drive.brake);
-        const stretch = 0.42 * (x * c.vx + z * c.vz);
-        const lateral = 0.075 * (c.vx * c.vx + c.vz * c.vz);
-        p.vx += h * effort * (stretch * c.vx - lateral * x);
-        p.vz += h * effort * (stretch * c.vz - lateral * z);
-        p.vx += h * (dx * pull - c.xx * x - c.xz * z + tension * x - brake * p.vx);
-        p.vz += h * (dz * pull - c.xz * x - c.zz * z + tension * z - brake * p.vz);
-        // The contraction sums to zero. Only the table supplies a reaction.
-        p.vy += h * ((grounded ? this.drive.lift : 0) - this.drive.squeeze * 32 * (p.y - c.y));
+        const tension = 5 * this.drive.squeeze;
+        p.vx += h * (-c.xx * x - c.xz * z + tension * x);
+        p.vz += h * (-c.xz * x - c.zz * z + tension * z);
+        p.vy -= h * this.drive.squeeze * 32 * (p.y - c.y);
+        // Tangential and normal reactions only at the table or a peg top.
+        if (supported(p)) {
+          const dist = Math.max(0.01, Math.hypot(dx, dz));
+          const sign = mate && this.recoiling ? -1 : 1;
+          const weight = Math.min(5, c.n / c.feet);
+          if (this.drive.phase === 'push') {
+            const speed = mate
+              ? this.recoiling
+                ? 4.1
+                : Math.min(3.4, dist * 0.52)
+              : Math.min(5.9, dist * 1.52);
+            const strength = weight * Math.min(1, this.degree[i]! / 9);
+            // Spread thrust to either side when the footprint meets a peg.
+            // Equal outward effort at the feet opens a passage for the post.
+            const across = (z * dx - x * dz) / dist;
+            const fan = mate ? 0 : Math.min(2.3, dist * 0.75) * Math.tanh(across * 2);
+            p.vx -= (strength * fan * dz) / dist;
+            p.vz += (strength * fan * dx) / dist;
+            p.vx += strength * ((sign * speed * dx) / dist - c.vx);
+            p.vz += strength * ((sign * speed * dz) / dist - c.vz);
+            p.vy += Math.min(strength, p.y > 0.3 ? 1.35 : 5) * ((mate ? 4.2 : 5.1) - c.vy);
+          } else {
+            const retreat = this.drive.phase === 'load' && !this.recoiling ? -sign * 0.9 : 0;
+            const scoot = this.drive.phase === 'idle' && !mate && dist < 0.74 ? dist * 3 : 0;
+            const friction = Math.min(0.55, h * weight * 8);
+            p.vx += friction * (((retreat + scoot) * dx) / dist - p.vx);
+            p.vz += friction * (((retreat + scoot) * dz) / dist - p.vz);
+          }
+        }
       }
-      p.vx *= 1 - 3.4 * h;
-      p.vz *= 1 - 3.4 * h;
-      p.vy += h * (-11 - 1.45 * p.vy);
+    }
+    // Short-range viscous impulses distribute the table reaction through
+    // live bonds. Each pair conserves momentum, including in free flight.
+    for (let pass = 0; pass < (this.drive.phase === 'push' ? 20 : 1); pass++) {
+      const fraction = this.drive.phase === 'push' ? 0.1 : 0.009;
+      for (let j = 0; j < this.links.length; j += 2) {
+        const a = this.drops[this.links[j]!]!,
+          b = this.drops[this.links[j + 1]!]!;
+        const x = (b.vx - a.vx) * fraction,
+          y = (b.vy - a.vy) * fraction,
+          z = (b.vz - a.vz) * fraction;
+        a.vx += x;
+        a.vy += y;
+        a.vz += z;
+        b.vx -= x;
+        b.vy -= y;
+        b.vz -= z;
+      }
+    }
+    for (const [index, p] of this.drops.entries()) {
+      // Detached drops lose energy only on contact, never to pointer steering.
+      if (supported(p) && !byId.has(this.component(index))) {
+        p.vx *= 0.87;
+        p.vz *= 0.87;
+      }
+      p.vy -= h * 13;
       p.x += h * p.vx;
       p.z += h * p.vz;
       p.y += h * p.vy;
