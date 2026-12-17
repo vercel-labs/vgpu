@@ -46,8 +46,13 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) gr
   let a = boidsSteer(separation,alignment,cohesion,boidsGoal(p,school.goal),boidsAvoid(p,school.obstacle,r),school);
   let u = v + school.dt*a;
   let velocity = u * (school.maxSpeed / max(length(u),school.maxSpeed));
-  let x = p + school.dt*velocity;
-  let hi = school.size;
-  nextP[i] = vec4f(clamp(x,vec3f(0),hi),0);
-  nextV[i] = vec4f(select(velocity,-velocity,(x < vec3f(0)) | (x > hi)),0);
+  // Spend at most the remaining distance on each axis. Contact ends that
+  // axis's motion at the exact wall, without subtracting a rounded distance.
+  let travel = school.dt * velocity;
+  let lower = travel <= -p;
+  let upper = travel >= school.size - p;
+  let contact = lower | upper;
+  nextV[i] = vec4f(select(velocity, -velocity, contact), 0);
+  let origin = select(p, select(vec3f(0), school.size, upper), contact);
+  nextP[i] = vec4f(origin + select(travel, vec3f(0), contact), 0);
 }

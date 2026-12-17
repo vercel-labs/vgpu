@@ -9,8 +9,14 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
   if (i >= arrayLength(&positions)) { return; }
   let v = velocities[i].xyz + stepData.dt * (accelerations[i].xyz + stepData.gravity);
-  let p = positions[i].xyz + stepData.dt * v;
-  let bounded = clamp(p, vec3f(0), stepData.size);
-  velocities[i] = vec4f(select(v, -stepData.restitution * v, bounded != p), velocities[i].w);
-  positions[i] = vec4f(bounded, positions[i].w);
+  // Spend at most the remaining distance on each axis. Contact ends that
+  // axis's motion at the exact wall, without subtracting a rounded distance.
+  let p = positions[i].xyz;
+  let travel = stepData.dt * v;
+  let lower = travel <= -p;
+  let upper = travel >= stepData.size - p;
+  let contact = lower | upper;
+  velocities[i] = vec4f(select(v, -stepData.restitution * v, contact), velocities[i].w);
+  let origin = select(p, select(vec3f(0), stepData.size, upper), contact);
+  positions[i] = vec4f(origin + select(travel, vec3f(0), contact), positions[i].w);
 }

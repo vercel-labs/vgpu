@@ -90,3 +90,26 @@ it('lets an underdense pair fall without tension and preserves the fourth lane',
     gpu.dispose();
   }
 });
+
+it('reflects at exact contact and limits multi-box travel independently per axis', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST || process.env.VGPU_VALIDATE === 'require') throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const sim = await createSphFluid(gpu, {
+      positions: new Float32Array([1.875, 0.25, 1, 0]),
+      velocities: new Float32Array([2, -4, 512, 0]),
+      size: [2, 3, 4], gravity: [0, 0, 0], restitution: 0.25,
+    });
+    frame(gpu, (f) => sim.encode(f, 1 / 16));
+    expect([...new Float32Array(await sim.positions.read())]).toEqual([2, 0, 4, 0]);
+    expect([...new Float32Array(await sim.velocities.read())]).toEqual([-0.5, 1, -128, 0]);
+    // The following step departs both exact contacts; z traverses the box in reverse.
+    frame(gpu, (f) => sim.encode(f, 1 / 16));
+    expect([...new Float32Array(await sim.positions.read())]).toEqual([1.96875, 0.0625, 0, 0]);
+    sim.dispose();
+  } finally {
+    gpu.dispose();
+  }
+});

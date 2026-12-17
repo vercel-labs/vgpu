@@ -25,8 +25,7 @@ it('preserves length and rejects invalid input before changing wind', async (ctx
     const data = new Float32Array(await grass.blades.read());
     for (let i = 0; i < 1200; i += 12) {
       const h = data[i + 3]!;
-      const v = ref.bezierBladeForces([0, h, 0], h, [data[i + 9]!, 0, -data[i + 7]!], [0, 0, 0]);
-      const curve = ref.bezierBladeValidate([v[0] * (1 / 60), h + v[1] * (1 / 60), v[2] * (1 / 60)], h);
+      const curve = ref.bladeStep([0, h, 0], h, [data[i + 9]!, 0, -data[i + 7]!], [0, 0, 0], 4, 1 / 60);
       curve.tip.forEach((x, j) => expect(data[i + 4 + j]).toBeCloseTo(x, 5));
       expect(data[i + 8]).toBeCloseTo(curve.middle[1], 5);
     }

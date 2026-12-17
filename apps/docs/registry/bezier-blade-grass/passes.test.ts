@@ -68,6 +68,22 @@ it('keeps roots and estimated length through gusts, thins into the right LOD and
     field.set({ wind: 3, windDirection: [0, 7] });
     for (let s = 0; s < 6; s++) advance(0.1);
     const data = new Float32Array(await field.blades.read());
+    advance(0);
+    expect(new Float32Array(await field.blades.read())).toEqual(data);
+    // Reconstruct the travelling wave for +Z and compare the whole 18-step response.
+    for (let i = 0; i < 12 * 32; i += 12) {
+      const h = data[i + 3]!;
+      const front = [data[i + 9]!, 0, -data[i + 7]!] as const;
+      let tip: readonly [number, number, number] = [0, h, 0];
+      for (let k = 1; k <= 18; k++) {
+        const across = -data[i]!;
+        const phase = 1.9 * data[i + 2]! + 0.84 * across - 3.6 * k / 30;
+        const gust = 0.58 + 0.48 * Math.sin(phase + Math.sin(2.1 * across)) + 0.15 * Math.sin(3.2 * phase + across);
+        const wind = [-1.44 * h * Math.sin(1.7 * phase), 0, 9 * h * gust] as const;
+        tip = ref.bladeStep(tip, h, front, wind, 4, 1 / 30).tip;
+      }
+      tip.forEach((x, j) => expect(data[i + 4 + j]).toBeCloseTo(x, 4));
+    }
     let drift = 0,
       lean = 0,
       minY = Infinity;

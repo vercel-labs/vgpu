@@ -29,6 +29,7 @@ flock.reset(); // restore the original points and velocities
 flock.dispose(); // recreate to change count or box size
 ```
 ## Keep in mind
+- Each axis stops at the first wall it reaches, even on exact arrival. The outgoing speed is unchanged; the unused fraction of that step is not carried over.
 - Advance once per submitted frame with elapsed seconds in (0, 0.1]; cancelling loses the step.
 - Read both buffers again after encoding because they swap each step.
 - This variation uses a weighted sum and equal neighbour votes over a full sphere, with no acceleration budget or view cone.

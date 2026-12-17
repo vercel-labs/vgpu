@@ -36,9 +36,10 @@ export function sphReference(p: number[], v: number[], dt: number, gravity: read
   for (let i = 0; i < p.length; i++) {
     if (i % 4 === 3) continue;
     const speed = v[i]! + dt * (gravity[i % 4]! + a[i]!);
-    const next = p[i]! + dt * speed;
-    p[i] = Math.min(5, Math.max(0, next));
-    v[i] = p[i] === next ? speed : -0.4 * speed;
+    const wall = speed < 0 ? 0 : 5;
+    const hit = speed !== 0 && (wall - p[i]!) / speed <= dt;
+    v[i] = hit ? -0.4 * speed : speed;
+    p[i] = hit ? wall : p[i]! + dt * speed;
   }
   return density;
 }
