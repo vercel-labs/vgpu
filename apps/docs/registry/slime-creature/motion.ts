@@ -1,3 +1,4 @@
+import { Drive } from './drive';
 // Y up, one table unit = two particle diameters. Each post has an x, z and height.
 export const posts = [
   [3.35, -1.65, 2.1],
@@ -15,6 +16,7 @@ function seed() {
   return drops;
 }
 export class Slime {
+  drive = new Drive();
   drops = seed();
   x = 0;
   z = 0;
@@ -28,6 +30,7 @@ export class Slime {
     this.connect(0);
   }
   reset() {
+    this.drive = new Drive();
     this.drops = seed();
     this.bonds.fill(0);
     this.x = this.z = this.remainder = 0;
@@ -95,6 +98,7 @@ export class Slime {
     if (severed) {
       this.connect(0);
       this.recoiling = this.creatures().length > 1;
+      if (this.recoiling) this.drive.startled();
     }
   }
   advance(dt: number) {
@@ -146,7 +150,7 @@ export class Slime {
     const groups = this.centers();
     const active = this.creatures(groups);
     const [first, second] = active;
-    const byId = new Map(active.map((g) => [g.id, { ...g, xx: 0, xz: 0, zz: 0 }]));
+    const byId = new Map(active.map((g) => [g.id, { ...g, xx: 0, xz: 0, zz: 0, vx: 0, vz: 0 }]));
     // Horizontal stress from each live component's second moments. Penalize
     // excess spread on the long axis and expand along the short axis. No
     // prescribed particle destinations or forces between disconnected pieces.
@@ -155,22 +159,30 @@ export class Slime {
       if (!g) continue;
       const x = p.x - g.x,
         z = p.z - g.z;
+      g.vx += p.vx / g.n;
+      g.vz += p.vz / g.n;
       g.xx += x * x;
       g.zz += z * z;
       g.xz += x * z;
+    }
+    if (first) {
+      const lead = byId.get(first.id)!;
+      this.drive.step(h, this.x - first.x, this.z - first.z, lead.vx, lead.vz, !!second);
     }
     for (const g of byId.values()) {
       // For equal density the squared radius scales with mass^(2/3).
       // 1.04 is the relaxed full-body horizontal variance in table units².
       const rest = 1.04 * (g.n / this.drops.length) ** (2 / 3);
-      const k = 6 / (g.n * rest);
+      const k = (6 + 5 / (1 + g.vx * g.vx + g.vz * g.vz)) / (g.n * rest);
       g.xx = (g.xx - g.n * rest) * k;
       g.zz = (g.zz - g.n * rest) * k;
       g.xz *= k;
     }
     // Flee until the two bodies clear one another, then use slower arrival.
-    if (this.recoiling && (!second || Math.hypot(first!.x - second.x, first!.z - second.z) > 4.6))
+    if (this.recoiling && (!second || Math.hypot(first!.x - second.x, first!.z - second.z) > 4.6)) {
       this.recoiling = false;
+      if (second) this.drive.separated();
+    }
     for (const [i, p] of this.drops.entries()) {
       const c = byId.get(this.component(i));
       if (c) {
@@ -180,13 +192,20 @@ export class Slime {
         // Arrival steering: limit the desired speed, brake with drag and
         // put more of the effort into particles on the leading side.
         const pull =
-          (mate ? (this.recoiling ? -0.52 : 0.093) : 1) *
+          (mate ? (this.recoiling ? -0.52 : this.drive.seek) : this.drive.thrust) *
           Math.min(12, 32 / Math.max(0.01, Math.hypot(dx, dz))) *
-          (1 + 0.09 * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
+          (1 + (this.drive.lift > 0 ? 0.47 : 0.12) * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
         const x = p.x - c.x,
           z = p.z - c.z;
-        p.vx += h * (dx * pull - c.xx * x - c.xz * z);
-        p.vz += h * (dz * pull - c.xz * x - c.zz * z);
+        const along = (x * c.vx + z * c.vz) / Math.max(1, Math.hypot(c.vx, c.vz));
+        const brake = this.drive.brake * 6 * Math.max(0, Math.tanh(along));
+        const tension = (this.recoiling ? -2 : 4) * this.drive.squeeze;
+        const stretch = 0.16 * (x * c.vx + z * c.vz);
+        p.vx += h * (stretch * c.vx - 0.06 * (c.vx * c.vx + c.vz * c.vz) * x);
+        p.vz += h * (stretch * c.vz - 0.06 * (c.vx * c.vx + c.vz * c.vz) * z);
+        p.vx += h * (dx * pull - c.xx * x - c.xz * z + tension * x - brake * p.vx);
+        p.vz += h * (dz * pull - c.xz * x - c.zz * z + tension * z - brake * p.vz);
+        p.vy += h * (this.drive.lift * Math.max(0, 1 - p.y * 0.48) - this.drive.squeeze * 19 * (p.y - 0.24));
       }
       p.vx *= 1 - 3.4 * h;
       p.vz *= 1 - 3.4 * h;

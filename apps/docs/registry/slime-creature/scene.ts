@@ -113,7 +113,7 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
           scale: scale(w, h),
           first: face(0),
           second: face(1),
-          goal: [slime.x, slime.z] as const,
+          eyes: slime.drive.eyes,
         };
         f.computePass((pass) => {
           pass.dispatch(clear, 400);

@@ -32,17 +32,18 @@ fn point(p:vec2f)->vec2i{return clamp(vec2i(p),vec2i(0),vec2i(view.size)-1);}
   for(var i=0;i<2;i++){
     let c=select(view.first,view.second,i==1);
     if(c.w<=0){continue;}
-    let delta=view.goal-c.xz;
-    let gaze=delta*vec2f(1,-.6)/sqrt(1+dot(delta,delta));
-    let center=vec2f(c.x,dot(c.xyz-vec3f(0,1,0),up()))+c.w*(vec2f(0,.24)+gaze*.29);
+    let other=select(view.second,view.first,i==1);
+    let delta=other.xz-c.xz;
+    let gaze=select(view.eyes.xy,delta/sqrt(1+dot(delta,delta)),other.w>0)*vec2f(1,-.6);
+    let center=vec2f(c.x,dot(c.xyz-vec3f(0,1,0),up()))+c.w*(vec2f(0,.24)+gaze*.36);
     let lens=center+vec2f(sign(uv.x-center.x)*.57*c.w,0);
-    let q=(uv-lens)/(.375*c.w);
+    let q=(uv-lens)/(.375*c.w*view.eyes.w*vec2f(1,view.eyes.z));
     if(dot(q,q)>2.){continue;}
     let anchor=textureLoad(gel,point(view.size*.5+lens*vec2f(1,-1)*view.scale),0).a;
     if(anchor==0 || anchor-10<bg.a){continue;}
     let d=length(q);
     color*=.67+.33*smoothstep(.82,1.37,length(q+vec2f(-.09,.12)));
-    let iris=q-gaze*.29;
+    let iris=q-gaze*.36;
     let depth=sqrt(max(0.,1-dot(q,q)));
     let pupil=length(iris);
     let white=vec3f(1,.98,.84)*(.77+.25*depth+.13*q.y-.05*q.x);

@@ -113,3 +113,16 @@ it('recovers a round footprint after stretching past a peg', () => {
   expect(peak).toBeGreaterThan(1.45);
   expect(aspect()).toBeLessThan(1.3);
 }, 15000);
+it('looks and loads against the floor before launching from rest', () => {
+  const s = new Slime();
+  for (let i = 0; i < 60; i++) s.advance(1 / 30);
+  const before = s.centers()[0]!;
+  s.x = -4;
+  for (let i = 0; i < 5; i++) s.advance(1 / 30);
+  const load = s.centers()[0]!;
+  expect(s.drive.lookX).toBeLessThan(-0.6);
+  expect(load.x).toBeGreaterThan(before.x + 0.04);
+  expect(load.y).toBeLessThan(before.y - 0.04);
+  for (let i = 0; i < 18; i++) s.advance(1 / 30);
+  expect(s.centers()[0]!.x).toBeLessThan(-2);
+});
