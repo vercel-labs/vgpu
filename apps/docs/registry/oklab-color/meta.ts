@@ -42,7 +42,7 @@ export const meta = {
   provenance:
     'Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12: contract first, the TypeScript twin from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
   screening: {
-    verdict: 'clear',
+    verdict: 'clear with attribution',
     checked: '2026-12-12',
     patents: [
       {
@@ -53,8 +53,9 @@ export const meta = {
     copied: [
       {
         what: 'The conversion matrices M1, M2 and their inverses',
-        licence: 'public domain, or MIT where that is not possible (the author\'s statement)',
+        licence: 'public domain, or MIT where that is not possible (the author\'s statement); used under MIT',
         url: 'https://bottosson.github.io/posts/oklab/',
+        notice: 'Copyright (c) 2020 Björn Ottosson (full MIT text in the headers of oklab-color.wgsl and oklab-color.ts)',
       },
     ],
   },
