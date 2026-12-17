@@ -1,5 +1,5 @@
 import { stackDistance } from "../breakfast.wgsl";
-struct Flow { before:u32, after:u32, x:f32, speed:f32, dt:f32, melt:f32 }
+struct Flow { before:u32, after:u32, x:f32, speed:f32, dt:f32, melt:f32, z:f32, vz:f32 }
 @group(0) @binding(0) var<uniform> flow: Flow;
 @group(0) @binding(1) var<storage,read_write> positions: array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> velocities: array<vec4f>;
@@ -15,8 +15,8 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
   if (i >= flow.before) {
     // Sample a round aperture; the pointer affects only newly emitted drops.
     let offset = array(vec2f(0,0.34),vec2f(-0.294,-0.17),vec2f(0.294,-0.17))[i%3];
-    positions[i] = vec4f(14+flow.x+offset.x,22,20.25+offset.y,1);
-    velocities[i] = vec4f(flow.speed*0.25,-9.5,0,0);
+    positions[i] = vec4f(14+flow.x+offset.x,22,20.25+flow.z+offset.y,1);
+    velocities[i] = vec4f(flow.speed*0.25,-9.5,flow.vz*0.25,0);
     return;
   }
   var p = positions[i].xyz-vec3f(14,0,14);
