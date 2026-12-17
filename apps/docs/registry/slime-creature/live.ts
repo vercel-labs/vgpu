@@ -25,7 +25,7 @@ export function mount(canvas: HTMLCanvasElement) {
           state.paused = false;
         },
         reset() {
-          s.reset();
+          scene.reset();
         },
       };
       panel.add(actions, 'slice').name('Slice');

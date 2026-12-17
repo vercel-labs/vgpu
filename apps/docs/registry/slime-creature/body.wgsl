@@ -1,4 +1,4 @@
-import { View, eye, up, panes, sunlight } from "./space.wgsl";
+import { View, eye, up, panes, sunlight, grain } from "./space.wgsl";
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "../thickness-translucency/thickness-translucency.wgsl";
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<storage,read> vertices: array<vec4f>;
@@ -99,12 +99,21 @@ struct Vertex { @builtin(position) clip: vec4f, @location(0) n: vec3f, @location
   let red=background(v.clip.xy+offset*.982,v.t,back.rgb);
   let green=background(v.clip.xy+offset,v.t,back.rgb);
   let blue=background(v.clip.xy+offset*1.018,v.t,back.rgb);
-  let through=vec3f(red.r,green.g,blue.b)*exp(-vec3f(.38,.052,.49)*thick);
+  let through=vec3f(red.r,green.g,blue.b)*exp(-vec3f(.24,.032,.32)*thick);
   let sun=panes(world,sunlight(),.35);
   let diffuse=saturate(dot(n,sunlight()));
   let glow=thicknessTranslucency(n,sunlight(),eye(),exp(-.68*thick),ThicknessTranslucencyParams(.23,2,1.25,.64));
-  let scatter=vec3f(.006,.29,.137)+vec3f(.14,.26,.025)*diffuse*sun;
-  var color=through+scatter*(1.-exp(-1.7*thick));
+  let scatter=vec3f(.003,.24,.105)+vec3f(.14,.26,.025)*diffuse*sun;
+  // Recover the wood's high frequencies before the contact AO and shadow
+  // wash them out. Sample the same plank at the refracted screen location.
+  let sampleUV=uv+bend*vec2f(1,-1);
+  let sampleOrigin=vec3f(sampleUV.x,1,0)+up()*sampleUV.y;
+  let floorHit=sampleOrigin-eye()*(sampleOrigin.y/eye().y);
+  let plank=grain(floorHit.xz+vec2f(0,.19*floorHit.x));
+  let hit=textureLoad(table,clamp(pixel+vec2i(offset),vec2i(0),vec2i(view.size)-1),0);
+  let woodWeight=(1.-smoothstep(.01,.06,abs(hit.a+sampleOrigin.y/eye().y)))*smoothstep(.35,2.1,thick);
+  let detail=vec3f(.57,1.,.42)*woodWeight*(.089+1.26*plank);
+  var color=through+detail+scatter*(1.-exp(-1.7*thick));
   color+=glow*vec3f(.65,.63,.05)*(.25+.75*sun)+vec3f(.045,.15,.018)*exp(-1.6*world.y);
   // Grazing paths receive a thin sunlit rim even where the bent ray
   // continues deep into the body. Keep the lower meniscus luminous.

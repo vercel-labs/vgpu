@@ -31,7 +31,7 @@ Open `/examples/slime-creature` or mount `page.tsx` in the docs preview host.
 - You can have two creatures at once. Wait for them to reunite before slicing again.
 - Call `scene.encode(frame, output, dt)` once per frame with elapsed seconds; it advances at 120 Hz with a 50 ms cap and resizes targets automatically.
 - The density grid feeds `marching-cubes` (about 84 MiB for vertices); request `maxStorageBuffersInVertexStage: 2`.
-- Call `scene.dispose()` after use; `scene.slime.reset()` restores the original body.
+- Call `scene.dispose()` after use; `scene.reset()` restores the body after one second of settling.
 
 ## Check
 ```sh

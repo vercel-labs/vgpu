@@ -14,3 +14,8 @@ export fn panes(p:vec3f,dir:vec3f,soft:f32)->f32 {
   let bars=abs(uv+vec2f(-2.05,1.33))-vec2f(.185,.115);
   return frame*smoothstep(-s,s,min(bars.x,bars.y));
 }
+export fn grain(p:vec2f)->f32{
+  let ring=p.y+.065*sin(1.3*p.x+sin(p.y))+.017*sin(3*p.y+2*p.x);
+  let curl=sin(ring*7.+.8*sin(2.*p.x));
+  return .036*curl+.035*sin(14*ring+curl)+.023*sin(47*ring+sin(21*ring))+.014*sin(93*ring+3*sin(9*ring));
+}

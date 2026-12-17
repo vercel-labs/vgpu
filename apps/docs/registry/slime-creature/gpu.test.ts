@@ -18,6 +18,7 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
       expect(pixels.every(Number.isFinite)).toBe(true);
       return pixels.slice();
     }
+    expect(Math.max(...scene.slime.drops.map((p) => p.y))).toBeLessThan(3);
     const start = await render();
     // Compare patches on the same plank inside and outside the projected window.
     function patch(x: number, y: number) {
@@ -44,7 +45,7 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
     expect(green(cut, 160)).toBeLessThan(5);
     expect(green(cut, 105)).toBeGreaterThan(15);
     expect(green(cut, 210)).toBeGreaterThan(10);
-    s.reset();
+    scene.reset();
     expect((await render()).every((v, i) => v === start[i])).toBe(true);
     scene.dispose();
   } finally {

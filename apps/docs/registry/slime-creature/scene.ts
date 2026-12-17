@@ -1,7 +1,19 @@
 import { pegAO } from './peg-ao';
-import { draw, effect, storage, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import {
+  compute,
+  draw,
+  effect,
+  storage,
+  target,
+  type Frame,
+  type Gpu,
+  type Surface,
+  type Target,
+} from 'vgpu';
 import { createMarchingCubes } from '../marching-cubes/marching-cubes';
 import { Slime } from './motion';
+import clearFlux from './clear.wgsl';
+import sun from './sun.wgsl';
 import body from './body.wgsl';
 import tabletop from './table.wgsl';
 import finish from './resolve.wgsl';
@@ -32,6 +44,12 @@ function deposit(s: Slime, data: Float32Array) {
 }
 export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
   const slime = new Slime();
+  // Settle the same lattice for the live view, reset and both previews.
+  function reset() {
+    slime.reset();
+    for (let i = 0; i < 30; i++) slime.advance(1 / 30);
+  }
+  reset();
   const data = new Float32Array(grid[0] * grid[1] * grid[2]);
   const mesh = await createMarchingCubes(gpu, { size: grid, isoLevel: 1.68 });
   const cleanup = [() => mesh.dispose()];
@@ -44,9 +62,15 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
     const bubbles = new Float32Array(64);
     const air = storage(gpu, bubbles.byteLength);
     const field = storage(gpu, data.byteLength, 'read-write');
+    const flux = storage(gpu, 256 * 200 * 4, 'read-write');
     const table = target(gpu, { size: output.size, format: 'rgba16float' });
     const gel = target(gpu, { size: output.size, format: 'rgba16float', depth: true });
-    for (const r of [occlusion, air, field, table, gel]) cleanup.push(() => (r as { destroy?: () => void }).destroy?.());
+    for (const r of [occlusion, air, field, flux, table, gel])
+      cleanup.push(() => (r as { destroy?: () => void }).destroy?.());
+    const clear = compute(gpu, clearFlux, { set: { flux } });
+    cleanup.push(() => clear.dispose());
+    const focus = compute(gpu, sun, { set: { flux, field } });
+    cleanup.push(() => focus.dispose());
     const ground = effect(gpu, tabletop);
     cleanup.push(() => ground.dispose());
     const skin = draw(gpu, {
@@ -57,9 +81,10 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
     cleanup.push(() => skin.dispose());
     const resolve = effect(gpu, finish);
     cleanup.push(() => resolve.dispose());
-    await skin.compile(gel);
+    await Promise.all([skin.compile(gel), clear.compile(), focus.compile()]);
     return {
       slime,
+      reset,
       dispose,
       encode(f: Frame, out: Target | Surface, dt: number) {
         slime.advance(dt);
@@ -90,7 +115,11 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
           second: face(1),
           goal: [slime.x, slime.z] as const,
         };
-        ground.set({ view, field, occlusion });
+        f.computePass((pass) => {
+          pass.dispatch(clear, 400);
+          pass.dispatch(focus, 32, 25);
+        });
+        ground.set({ view, field, occlusion, flux });
         f.pass(table, ground);
         skin.set({ view, table });
         f.pass({ target: gel, clear: [0, 0, 0, 0] }, (p) => p.draw(skin, { indirect: mesh.indirect }));

@@ -1,11 +1,15 @@
-import { View, eye, up, sunlight, panes } from "./space.wgsl";
+import { View, eye, up, sunlight, panes, grain } from "./space.wgsl";
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<storage,read> field:array<f32>;
 @group(0) @binding(2) var<storage,read> occlusion:array<f32>;
-fn grain(p:vec2f)->f32{
-  let ring=p.y+.065*sin(1.3*p.x+sin(p.y))+.017*sin(3*p.y+2*p.x);
-  let curl=sin(ring*7.+.8*sin(2.*p.x));
-  return .036*curl+.035*sin(14*ring+curl)+.023*sin(47*ring+sin(21*ring))+.014*sin(93*ring+3*sin(9*ring));
+@group(0) @binding(3) var<storage,read> flux:array<u32>;
+fn caustic(p:vec2f)->f32 {
+  let q=clamp(p/.08+vec2f(128,100),vec2f(0),vec2f(254.999,198.999));
+  let i=i32(q.x)+256*i32(q.y);
+  let f=fract(q);
+  let a=mix(f32(flux[i]),f32(flux[i+1]),f.x);
+  let b=mix(f32(flux[i+256]),f32(flux[i+257]),f.x);
+  return mix(a,b,f.y)/5000.;
 }
 fn peg(i:i32)->vec3f {
   return array<vec3f,3>(vec3f(3.35,2.1,-1.65),vec3f(2.65,.85,1.65),vec3f(-4,2.1,-2.4))[i];
@@ -101,9 +105,14 @@ fn gelShadow(p:vec3f)->vec2f {
   let falloff=1.-.43*smoothstep(-4.,9.,p.x);
   let sky=vec3f(.43,.50,.68)*(.76+.24*n.y)*(.35+.65*falloff);
   let sun=vec3f(1.03,.91,.72)*pool*falloff*saturate(dot(n,sunlight())*1.68);
-  let green=vec3f(.112,.54,.15)*(1.-shade.x);
+  let green=vec3f(.045,.21,.055)*(1.-shade.x);
   var color=albedo*(sky*ambient*shade.y+sun*(shade.x+green)*(.35+.65*ambient));
-  if(id<0){color+=vec3f(.02,.09,.008)*(1.-shade.y)*pool;}
+  if(id<0){
+    let power=caustic(p.xz);
+    let focus=power*power/(8.+power*power);
+    color*=.79+.21*shade.x;
+    color+=vec3f(.68,.97,.13)*(albedo+.21)*focus*ambient*visibility;
+  }
   // Broad sky through the window and warm bounce off the tabletop give
   // the shaded sides of the lacquered pegs a softer second light.
   if(id>=0){
