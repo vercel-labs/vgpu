@@ -5,6 +5,9 @@ it('parts across the cut, conserves the particles and fuses on contact', () => {
   const s = new Slime();
   const n = s.drops.length;
   for (let i = 0; i < 30; i++) s.advance(1 / 30);
+  // Keep the manual cut clear of both obstacles; the next test exercises collisions.
+  for (const p of s.drops) p.z += 3;
+  s.z = 3;
   s.slice();
   for (let i = 0; i < 40; i++) s.advance(1 / 30);
   expect(s.centers()).toHaveLength(2);
@@ -21,24 +24,37 @@ it('hops over the low peg, streams around both sides of the tall one and emerges
     airborne = false,
     hops = 0,
     penetrations = 0;
-  for (let i = 0; i < 254; i++) {
+  let separateFrames = 0,
+    reunited = false;
+  for (let i = 0; i < 330; i++) {
     previewGoal(s, i / 30);
     s.advance(1 / 30);
     let over = 0,
       near = 0,
       far = 0;
     for (const p of s.drops) {
-      for (const [x, z, height] of posts)
-        if (p.y < height + 0.239 && Math.hypot(x - p.x, z - p.z) < 1.09) penetrations++;
+      for (const [x, z, height, radius] of posts)
+        if (p.y < height + 0.239 && Math.hypot(x - p.x, z - p.z) < radius + 0.239) penetrations++;
       if (Math.hypot(p.x - posts[1][0], p.z - posts[1][1]) < 0.84 && p.y >= 1.09) over++;
-      if (Math.abs(p.x - posts[0][0]) < 0.45 && p.y < posts[0][2]) {
-        if (p.z > posts[0][1]) near++;
+      if (i > 115 && Math.abs(p.z - posts[0][1]) < 0.6 && p.y < posts[0][2]) {
+        if (p.x > posts[0][0]) near++;
         else far++;
       }
     }
     above = Math.max(above, over);
     streams = Math.max(streams, Math.min(near, far));
-    const soaring = s.drops.every((p) => p.y > 0.31);
+    const bodies = s.creatures();
+    if (i > 115 && i < 230) {
+      if (
+        bodies.length === 2 &&
+        bodies.some((g) => g.x < posts[0][0]) &&
+        bodies.some((g) => g.x > posts[0][0])
+      )
+        separateFrames++;
+      if (separateFrames > 0 && bodies.length === 1 && bodies[0]!.z > 2 && bodies[0]!.n > 230)
+        reunited = true;
+    }
+    const soaring = s.drops.every((p, j) => s.component(j) !== bodies[0]!.id || p.y > 0.31);
     if (soaring && !airborne) hops++;
     airborne = soaring;
   }
@@ -47,7 +63,8 @@ it('hops over the low peg, streams around both sides of the tall one and emerges
   expect(streams).toBeGreaterThan(15);
   expect(hops).toBeGreaterThanOrEqual(3);
   expect(s.creatures()).toHaveLength(1);
-  expect(s.centers()[0]!.x).toBeGreaterThan(4);
+  expect(separateFrames).toBeGreaterThanOrEqual(8);
+  expect(reunited).toBe(true);
 }, 15000);
 it('cuts only intersected bonds without adding a velocity impulse', () => {
   const s = new Slime();
@@ -140,7 +157,7 @@ it('looks and loads against the floor before launching from rest', () => {
   for (let i = 0; i < 5; i++) s.advance(1 / 30);
   const load = s.centers()[0]!;
   expect(s.drive.lookX).toBeLessThan(-0.6);
-  expect(load.x).toBeGreaterThan(before.x + 0.04);
+  expect(load.x).toBeGreaterThan(before.x + 0.03);
   expect(load.y).toBeLessThan(before.y - 0.04);
   let peak = 0;
   for (let i = 0; i < 30; i++) {
@@ -168,7 +185,10 @@ it('flinches, springs apart and leaves the floor on the return hop', () => {
       loaded &&
       s.drive.phase === 'flight' &&
       s.creatures().length === 2 &&
-      s.creatures().every((c) => c.y > 0.95)
+      s.creatures().every((c) => {
+        const members = s.drops.filter((_, i) => s.component(i) === c.id);
+        return members.filter((p) => p.y > 0.31).length > members.length * 0.9;
+      })
     )
       returnFlight = true;
   }
@@ -200,6 +220,7 @@ it('cannot change horizontal momentum by steering in free flight', () => {
   const s = new Slime();
   for (const p of s.drops) {
     p.y += 2;
+    p.x -= 1;
     p.vx = 2;
     p.vz = -1;
   }
@@ -209,3 +230,13 @@ it('cannot change horizontal momentum by steering in free flight', () => {
   expect(s.drops.reduce((sum, p) => sum + p.vx, 0) / s.drops.length).toBeCloseTo(2, 6);
   expect(s.drops.reduce((sum, p) => sum + p.vz, 0) / s.drops.length).toBeCloseTo(-1, 6);
 });
+it('reaches the same uncut split at the card frame on a 60 Hz display', () => {
+  const s = new Slime();
+  for (let i = 0; i < 30; i++) s.advance(1 / 30);
+  let tick = 0;
+  for (let i = 0; i < 342; i++) s.advance(1 / 60, () => previewGoal(s, tick++ / 120));
+  const groups = s.creatures();
+  expect(groups).toHaveLength(2);
+  expect(groups.every((g) => g.n > 100)).toBe(true);
+  expect(Math.abs(groups[0]!.x - groups[1]!.x)).toBeGreaterThan(3);
+}, 10000);

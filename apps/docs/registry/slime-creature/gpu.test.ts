@@ -56,10 +56,11 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
 }, 120000);
 
 it('bakes less sky visibility under the feet and inside each lid ring', () => {
-  for (const offset of [0, 384]) {
+  for (const offset of [0, 384, 768]) {
     const floor = pegAO.slice(offset, offset + 128);
     const lid = pegAO.slice(offset + 256, offset + 384);
     expect(floor[3]!).toBeLessThan(floor[124]! * 0.6);
-    expect(Math.min(...lid.slice(104, 113))).toBeLessThan(lid[0]! * 0.85);
+    const ring = offset === 768 ? 94 : 108;
+    expect(Math.min(...lid.slice(ring - 4, ring + 5))).toBeLessThan(lid[0]! * 0.85);
   }
 });

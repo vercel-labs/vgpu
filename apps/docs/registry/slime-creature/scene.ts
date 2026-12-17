@@ -11,7 +11,7 @@ import {
   type Target,
 } from 'vgpu';
 import { createMarchingCubes } from '../marching-cubes/marching-cubes';
-import { Slime } from './motion';
+import { Slime, posts } from './motion';
 import clearFlux from './clear.wgsl';
 import sun from './sun.wgsl';
 import body from './body.wgsl';
@@ -45,9 +45,10 @@ function deposit(s: Slime, data: Float32Array) {
 // The unattended preview changes only the pointer goal. Live input takes
 // ownership on the first interaction; the feet still have to find purchase.
 export function previewGoal(s: Slime, seconds: number) {
-  const tick = Math.round(seconds * 30) % 360;
-  s.x = tick < 15 ? 0 : tick < 100 ? -5 : tick < 254 ? 5.3 : -0.55;
-  s.z = tick < 254 ? 0 : 1.45;
+  const tick = Math.floor(seconds * 30 + 1e-6) % 420;
+  const pegX = posts[0][0];
+  s.x = tick < 15 ? 0 : tick < 115 ? pegX + 2 : tick < 230 ? pegX - 2 : tick < 330 ? -5 : 0;
+  s.z = tick < 15 ? 0 : tick < 115 ? -3.6 : tick < 230 ? 3.6 : 0;
 }
 export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
   const slime = new Slime();

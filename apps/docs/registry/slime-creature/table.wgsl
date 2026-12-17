@@ -12,21 +12,22 @@ fn caustic(p:vec2f)->f32 {
   return mix(a,b,f.y)/5000.;
 }
 fn peg(i:i32)->vec3f {
-  return array<vec3f,3>(vec3f(2.9,2.1,0),vec3f(-3.45,.85,.25),vec3f(-4.8,2.1,-2.6))[i];
+  return array<vec3f,3>(vec3f(2.6,3.35,0),vec3f(-3.45,.85,.25),vec3f(-4.8,2.1,-2.6))[i];
 }
+fn radius(h:f32)->f32 {return select(.86,.53,h>3.);}
 fn ao(i:i32,row:i32,u:f32)->f32 {
   let x=clamp(u*128.-.5,0.,126.999);
-  let base=select(0,384,i==1)+row*128+i32(x);
+  let base=select(select(0,384,i==1),768,i==0)+row*128+i32(x);
   return mix(occlusion[base],occlusion[base+1],fract(x))/255.;
 }
 // The meridian used by demo/bake.py, revolved around y.
 fn turned(p:vec3f,h:f32)->f32 {
   let r=length(p.xz);
-  let q=vec2f(r-.78,abs(p.y-h*.5)-h*.5+.08);
+  let q=vec2f(r-radius(h)+.08,abs(p.y-h*.5)-h*.5+.08);
   let cylinder=length(max(q,vec2f(0)))+min(max(q.x,q.y),0)-.08;
-  let base=.046-length(vec2f(r-.862,p.y-.21));
-  let neck=.033-length(vec2f(r-.862,p.y-h+.15));
-  let ring=.031-length(vec2f(r-.66,p.y-h-.005));
+  let base=.046-length(vec2f(r-radius(h)-.002,p.y-.21));
+  let neck=.033-length(vec2f(r-radius(h)-.002,p.y-h+.15));
+  let ring=.031-length(vec2f(r-radius(h)+.2,p.y-h-.005));
   return max(max(cylinder,base),max(neck,ring));
 }
 fn pegNormal(p:vec3f,h:f32)->vec3f {
@@ -38,7 +39,7 @@ fn shadePeg(p:vec3f,post:vec3f)->f32 {
   let end=-sunlight().xz*(post.y-p.y)/sunlight().y;
   let along=clamp(dot(d,end)/max(.001,dot(end,end)),0.,1.);
   let penumbra=.06+.46*along;
-  return smoothstep(.86-penumbra,.86+penumbra,length(d-along*end));
+  return smoothstep(radius(post.y)-penumbra,radius(post.y)+penumbra,length(d-along*end));
 }
 // Soft moving shadow: sample the particle field along a widening cone to
 // the panes. Keep the nearest samples separate for indirect contact shade.
@@ -65,8 +66,9 @@ fn gelShadow(p:vec3f)->vec2f {
   for(var i=0;i<3;i++){
     let c=peg(i);
     let dx=o.x-c.x;
-    if(abs(dx)>.86){continue;}
-    let z=sqrt(max(0.,.86*.86-dx*dx));
+    let rad=radius(c.y);
+    if(abs(dx)>rad){continue;}
+    let z=sqrt(max(0.,rad*rad-dx*dx));
     var hit=min((c.z+z-o.z)/eye().z,(c.y-o.y)/eye().y);
     let start=o-vec3f(c.x,0,c.z);
     for(var j=0;j<24;j++){
@@ -87,15 +89,15 @@ fn gelShadow(p:vec3f)->vec2f {
   for(var i=0;i<3;i++){
     let c=peg(i);
     if(id!=i && c.y>p.y){visibility*=shadePeg(p,c);}
-    if(id<0){ambient*=ao(i,0,(length(p.xz-c.xz)-.78)*.5);}
+    if(id<0){ambient*=ao(i,0,(length(p.xz-c.xz)-radius(c.y)+.08)*.5);}
   }
   if(id>=0){
     let c=peg(id);
     let local=p-vec3f(c.x,0,c.z);
     n=pegNormal(local,c.y);
     let r=length(local.xz);
-    let lid=local.y>c.y-.08 && r<.78;
-    ambient=select(ao(id,1,local.y/c.y),ao(id,2,r/.78),lid);
+    let lid=local.y>c.y-.08 && r<radius(c.y)-.08;
+    ambient=select(ao(id,1,local.y/c.y),ao(id,2,r/(radius(c.y)-.08)),lid);
     let paint=array<vec3f,3>(vec3f(.92,.29,.135),vec3f(.085,.37,.475),vec3f(.99,.56,.105))[id];
     let stripe=1.-smoothstep(.043,.053,abs(local.y-.325));
     albedo=mix(paint,vec3f(1.,.826,.57),stripe)+.52*grain(select(vec2f(local.y*2.,local.x),local.xz,lid));

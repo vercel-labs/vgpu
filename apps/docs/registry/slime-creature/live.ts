@@ -20,7 +20,7 @@ export function mount(canvas: HTMLCanvasElement) {
       }
       release = scene.dispose;
       let touring = !state.paused;
-      let elapsed = 0;
+      let ticks = 0;
       const actions = {
         slice() {
           touring = false;
@@ -120,10 +120,10 @@ export function mount(canvas: HTMLCanvasElement) {
       return (f, dt) => {
         const step = state.paused ? 0 : Math.min(0.05, dt);
         if (touring) {
-          previewGoal(s, elapsed);
-          elapsed += step;
+          // Switch goals on simulation ticks even on variable-rate displays.
+          s.advance(step, () => previewGoal(s, ticks++ / 120));
         }
-        scene.encode(f, output, step);
+        scene.encode(f, output, touring ? 0 : step);
       };
     },
     meta.thumb.requiredLimits,

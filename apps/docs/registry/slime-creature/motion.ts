@@ -1,9 +1,9 @@
 import { Drive } from './drive';
-// Y up, one table unit = two particle diameters. Each post has an x, z and height.
+// Y up, one table unit = two particle diameters. Each post has an x, z, height and radius.
 export const posts = [
-  [2.9, 0, 2.1],
-  [-3.45, 0.25, 0.85],
-  [-4.8, -2.6, 2.1],
+  [2.6, 0, 3.35, 0.53],
+  [-3.45, 0.25, 0.85, 0.86],
+  [-4.8, -2.6, 2.1, 0.86],
 ] as const;
 function seed() {
   const drops = [];
@@ -18,7 +18,7 @@ function seed() {
 function supported(p: { x: number; y: number; z: number }) {
   if (p.y <= 0.265) return true;
   return posts.some(
-    ([x, z, h]) => Math.abs(p.y - h - 0.24) < 0.025 && (p.x - x) ** 2 + (p.z - z) ** 2 < 1.21,
+    ([x, z, h, r]) => Math.abs(p.y - h - 0.24) < 0.025 && (p.x - x) ** 2 + (p.z - z) ** 2 < (r + 0.24) ** 2,
   );
 }
 export class Slime {
@@ -110,9 +110,10 @@ export class Slime {
       }
     }
   }
-  advance(dt: number) {
+  advance(dt: number, beforeStep?: () => void) {
     this.remainder += Math.min(dt, 0.05);
     while (this.remainder >= 1 / 120) {
+      beforeStep?.();
       this.step(1 / 120);
       this.remainder -= 1 / 120;
     }
@@ -135,7 +136,7 @@ export class Slime {
           z = b.z - a.z,
           r2 = x * x + y * y + z * z;
         const k = i * this.drops.length + j;
-        if (r2 >= 1.0) {
+        if (r2 >= 0.5) {
           this.bonds[k] = 0;
           continue;
         }
@@ -143,7 +144,7 @@ export class Slime {
         const r = Math.sqrt(r2),
           speed = ((b.vx - a.vx) * x + (b.vy - a.vy) * y + (b.vz - a.vz) * z) / r;
         if (this.bonds[k] === 2 && !this.recoiling && speed < 0 && h > 0) this.bonds[k] = 0;
-        if (!this.bonds[k] && r < 0.74 && (!this.recoiling || this.cutRoots?.[i] === this.cutRoots?.[j]))
+        if (!this.bonds[k] && r < 0.6 && (!this.recoiling || this.cutRoots?.[i] === this.cutRoots?.[j]))
           this.bonds[k] = 1;
         const joined = this.bonds[k] === 1;
         if (joined) {
@@ -154,7 +155,7 @@ export class Slime {
         }
         if (!h || (!joined && r >= 0.53)) continue;
         // Witkin §4.2, eq. 1, with separate compression and tension stiffness.
-        const force = (r - this.drive.rest) * (r < this.drive.rest ? 1150 : 85) + speed * 8;
+        const force = (r - this.drive.rest) * (r < this.drive.rest ? 1150 : 165) + speed * 4;
         const impulse = (h * force * Math.min(1, (1 - r) * 4)) / r;
         a.vx += x * impulse;
         a.vy += y * impulse;
@@ -206,7 +207,7 @@ export class Slime {
       // For equal density the squared radius scales with mass^(2/3).
       // 1.04 is the relaxed full-body horizontal variance in table units².
       const rest = 1.04 * (g.n / this.drops.length) ** (2 / 3);
-      const k = (5 + 6 / (1 + g.vx * g.vx + g.vz * g.vz)) / (g.n * rest);
+      const k = (0.6 + 10.4 / (1 + g.vx * g.vx + g.vz * g.vz)) / (g.n * rest);
       g.xx = (g.xx - g.n * rest) * k;
       g.zz = (g.zz - g.n * rest) * k;
       g.xz *= k;
@@ -240,10 +241,15 @@ export class Slime {
                 : Math.min(3.4, dist * 0.52)
               : Math.min(5.9, dist * 1.52);
             const strength = weight * Math.min(1, this.degree[i]! / 9);
-            // Spread thrust to either side when the footprint meets a peg.
-            // Equal outward effort at the feet opens a passage for the post.
+            const blocked = posts.some(([px, pz, height, r]) => {
+              const ahead = ((px - c.x) * dx + (pz - c.z) * dz) / dist;
+              const side = Math.abs((px - c.x) * dz - (pz - c.z) * dx) / dist;
+              return height > 2.5 && ahead > -0.3 && ahead < 3.1 && side < r + 0.65;
+            });
+            // Splay only on a collision course with a peg too tall to vault.
+            // The feet supply the impulse; bonds still have to stretch and tear.
             const across = (z * dx - x * dz) / dist;
-            const fan = mate ? 0 : Math.min(2.3, dist * 0.75) * Math.tanh(across * 2);
+            const fan = mate || !blocked ? 0 : 8 * Math.tanh(across * 3);
             p.vx -= (strength * fan * dz) / dist;
             p.vz += (strength * fan * dx) / dist;
             p.vx += strength * ((sign * speed * dx) / dist - c.vx);
@@ -261,8 +267,8 @@ export class Slime {
     }
     // Short-range viscous impulses distribute the table reaction through
     // live bonds. Each pair conserves momentum, including in free flight.
-    for (let pass = 0; pass < (this.drive.phase === 'push' ? 20 : 1); pass++) {
-      const fraction = this.drive.phase === 'push' ? 0.1 : 0.009;
+    for (let pass = 0; pass < (this.drive.phase === 'push' ? 5 : 1); pass++) {
+      const fraction = this.drive.phase === 'push' ? 0.1 : 0.003;
       for (let j = 0; j < this.links.length; j += 2) {
         const a = this.drops[this.links[j]!]!,
           b = this.drops[this.links[j + 1]!]!;
@@ -299,12 +305,12 @@ export class Slime {
         p.z = Math.sign(p.z) * 7.0;
         p.vz = 0;
       }
-      for (const [x, z, height] of posts) {
+      for (const [x, z, height, r] of posts) {
         const dx = p.x - x,
           dz = p.z - z,
           d = Math.hypot(dx, dz);
-        if (d >= 1.1 || p.y >= height + 0.24) continue;
-        if (height + 0.24 - p.y < 1.1 - d) {
+        if (d >= r + 0.24 || p.y >= height + 0.24) continue;
+        if (height + 0.24 - p.y < r + 0.24 - d) {
           p.y = height + 0.24;
           p.vy = Math.max(p.vy, 0);
           continue;
@@ -312,8 +318,8 @@ export class Slime {
         const nx = d === 0 ? 1 : dx / d,
           nz = d === 0 ? 0 : dz / d,
           v = Math.min(0, p.vx * nx + p.vz * nz);
-        p.x = x + nx * 1.1;
-        p.z = z + nz * 1.1;
+        p.x = x + nx * (r + 0.24);
+        p.z = z + nz * (r + 0.24);
         p.vx -= v * nx;
         p.vz -= v * nz;
       }
