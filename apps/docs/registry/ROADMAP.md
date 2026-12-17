@@ -6,7 +6,7 @@ on the technique, licences of anything an implementation would copy, and names i
 primitive is implemented here.
 
 The registry holds at most 150 primitives (the maintainer raised the cap from 100 on 2026-12-13).
-On 2026-12-17, the registry has 91 primitives, leaving room for 59 (see [Built so far](#built-so-far)).
+On 2026-12-17, the registry has 92 primitives, leaving room for 58 (see [Built so far](#built-so-far)).
 A primitive follows a paper where one exists. Where an example needs
 something no candidate here gives, it builds an original primitive, with no paper: designed for
 many projects, and shipping everything a paper-based primitive ships (see
@@ -16,7 +16,7 @@ The screening holds for both: an original primitive is nothing from the
 without its licence and notice, and stops on a method recognised as patented.
 
 > **This is an engineering screening, not legal advice.** It records what was searched, what was
-> found and where, from 2026-12-12 through 2026-12-15. Patent status comes from the Google Patents legal-status field,
+> found and where, from 2026-12-12 through 2026-12-17. Patent status comes from the Google Patents legal-status field,
 > which Google itself calls "an assumption, not a legal conclusion". Searches covered mainly United
 > States patents and were done by keyword, title, inventor and assignee; a search that found nothing
 > is not proof that nothing exists. Before a primitive is published, its row should be checked again,
@@ -61,7 +61,7 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The sty
 ### Built so far
 
 Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples. On
-2026-12-17 two additions in [vegetation](#vegetation) bring the count from 89 to 91:
+2026-12-17 three additions bring the count from 89 to 92: [implicit viscosity](./implicit-viscosity),
 [card grass](./card-grass) and [length-preserving wind bend](./length-preserving-wind-bend).
 
 | Group | Before this round | Added | On `canary` |
@@ -71,8 +71,8 @@ Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding ex
 | Binary `surface-nets` (narrower than the original proposal) | 1 | 0 | 1 |
 | Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
 | [Original primitives](#original-primitives) | 7 | 0 | 7 |
-| Later primitives from a paper (`interior-mapping`) | 1 | 0 | 1 |
-| **Built** | **89** | **2** | **91 of 150** |
+| Later primitives from a paper (`interior-mapping`, `implicit-viscosity`) | 1 | 1 | 2 |
+| **Built** | **89** | **3** | **92 of 150** |
 
 Three cleared candidates remain in [vegetation](#vegetation): `stochastic-density-lod`,
 `tiled-blade-lod` and `concentric-shells`.
@@ -258,6 +258,7 @@ instead.
 | `spatial-hash-grid` | Neighbour search for particles in a uniform grid, rebuilt every frame. | Teschner, Heidelberger, Müller, Pomeranets, Gross, [Optimized Spatial Hashing for Collision Detection of Deformable Objects](https://matthias-research.github.io/pages/publications/tetraederCollision.pdf), VMV 2003 | passes: count, scan, scatter; WGSL `spatialHashCell`, neighbour loop helpers; TS `createSpatialHashGrid` | `blelloch-scan` | M | clear |
 | `boids` | Flocks, herds and schools from separation, alignment and cohesion. | Reynolds, [Flocks, Herds, and Schools: A Distributed Behavioral Model](https://www.red3d.com/cwr/papers/1987/boids.html), SIGGRAPH 1987 | WGSL `boidsSteer`; passes: step; TS `createBoids` | `spatial-hash-grid` | M | clear |
 | `sph-fluid` | **[Built](./sph-fluid/meta.ts).** Particle fluid with pressure and viscosity, without surface tension or position-based constraints. | Müller, Charypar, Gross, [Particle-Based Fluid Simulation for Interactive Applications](https://matthias-research.github.io/pages/publications/sca03.pdf), SCA 2003 | WGSL kernels `sphPoly6`, `sphSpikyGradient`, `sphViscosityLaplacian`; passes: density, forces, integrate; TS `createSphFluid` | `spatial-hash-grid` | L | clear |
+| `implicit-viscosity` | **[Built](./implicit-viscosity/meta.ts).** Optional backward Euler drag before SPH advection. | Weiler et al., [A Physically Consistent Implicit Viscosity Solver for SPH Fluids](https://dankoschier.github.io/resources/papers/WKBB18.pdf), 2018, equations 8–10 | TS `createImplicitViscosity`; matrix-free block Jacobi PCG | `sph-fluid`, `spatial-hash-grid` | L | clear |
 
 Cloth and the position-based solvers are not cleared ([table](#not-to-be-proposed-again-without-new-evidence)).
 
@@ -336,6 +337,13 @@ below are taken.
 | `brushed-grain` | Straight or concentric marks for brushed metal, with slopes and roughness from one sample. | [original, no paper](./brushed-grain/meta.ts) | WGSL `brushedGrainLinear`, `brushedGrainCircular`, `brushedGrainFrequency`; TS CPU twins | `simplex-noise` | S | clear |
 
 ## The screening, candidate by candidate
+
+**Implicit viscosity (2026-12-17).** Google Patents and Justia searches by title, authors,
+RWTH Aachen, TU Darmstadt, SPH implicit viscosity and conjugate gradients found no covering patent.
+[US8831916B2](https://patents.google.com/patent/US8831916) uses virtual particles per cell;
+[US8803887](https://patents.justia.com/patent/8803887) models hair. Neither method is used.
+Implement the equations independently; the author's manuscript has a noncommercial notice.
+No article text, figures, code or data copied.
 
 Columns: **Patents** (what was searched, what was found); **Copied material** (what an
 implementation would copy, and its licence); **Names** (what the item must not be called).
