@@ -23,21 +23,15 @@ shore.set({options: shorelineUniform()});
 | wetHeight | 0.6 | Metres of damp ground above the surface. |
 | surfDepth | 3 | Metres of water where foam fades out. |
 
-## Using the mask
-
-Lengths are vertical, in the same units as depth (0.001 to 10000 for both options).
-Use zero footprint outside a fragment shader for a sharp boundary. Wetness is instantaneous.
-Foam is already weighted by water coverage. For a broken edge, multiply it by a
-noise value in [0,1] before mixing colours. This does not displace the surface.
-
-When updating a copy, remove `spacing`, `speed`, the phase argument and calls to
-`shorelinePhase` and `shorelineCrest` (including CPU twins). Update the uniform
-and shader together. `shorelineMaskCpu(options, depth, footprint)` uses the same fade.
-
-## Screening
-
-[US8878856B2, claim 23](https://patents.google.com/patent/US8878856B2/en#claims)
-is recorded as `unsure` for review in [meta.ts](./meta.ts).
+## Keep in mind
+- Both options use vertical depth units (0.001 to 10000). Wetness is instantaneous.
+- Use zero footprint outside a fragment shader for a sharp boundary.
+- Foam includes water coverage. Multiply by noise in [0,1] to break up the edge without displacement.
+- Update the uniform and shader together. Remove `spacing`, `speed`, the phase argument,
+  `shorelinePhase` and `shorelineCrest` (including CPU twins). The CPU call is now
+  `shorelineMaskCpu(options, depth, footprint)`.
+- [US8878856B2, claim 23](https://patents.google.com/patent/US8878856B2/en#claims)
+  is marked `unsure` for review in [meta.ts](./meta.ts).
 
 ## Check
 ```sh
