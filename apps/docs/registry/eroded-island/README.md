@@ -25,7 +25,7 @@ Live page: `/examples/eroded-island`.
 `improved-perlin-noise`, `geometry-clipmaps`, `virtual-pipe-erosion`, `cellular-noise`, `perlin-worley-cloud-noise`, `fft-ocean`, `shoreline-mask`, `microfacet-water`, `jacobian-foam`, `raymarched-cloud-layer`, `sky-view-lut`, `aerial-perspective-volume`.
 
 ## Keep in mind
-- There is no bedrock clamp; the wet banks and depth-filtered breakers are shading, not a second water simulation.
+- There is no bedrock clamp; the wet banks and depth-weighted foam are shading, not a second water simulation.
 - Rain changes the terrain; reload to start again.
 - The first frame includes the cloud bake and erosion steps.
 - Distances are metres; the scene scales one simulation cell to 6.4 metres.
