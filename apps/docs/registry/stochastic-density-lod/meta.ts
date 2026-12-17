@@ -14,7 +14,14 @@ export const meta = {
   files: {
     wgsl: 'stochastic-density-lod.wgsl',
     typescript: 'stochastic-density-lod.ts',
-    page: ['page.tsx', 'demo/picture.ts', 'demo/field.ts', 'demo/field.wgsl'],
+    page: [
+      'page.tsx',
+      'demo/picture.ts',
+      'demo/field.ts',
+      'demo/field.wgsl',
+      'demo/landscape.wgsl',
+      'demo/valley.wgsl',
+    ],
     tests: ['density.test.ts', 'gpu.test.ts', 'probe.wgsl'],
   },
   sources: [

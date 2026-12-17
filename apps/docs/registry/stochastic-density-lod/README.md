@@ -21,7 +21,7 @@ const weight = stochasticDensityKeepCpu(id, d, near, far);
 - Use the same units for distance and both limits; a reversed or empty range cuts off just past near.
 - Each plant fades over one eighth of the range, so allow enough distance for a gradual transition.
 - Apply the weight to opacity or scale and skip zero weights when building the instance list.
-- Drag Camera retreat to move the selection camera while watching from a fixed viewpoint.
+- Drag Camera dolly in Cut and Fade to compare abrupt and smooth transitions, or use Full to disable thinning.
 
 ## Check
 

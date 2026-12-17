@@ -61,19 +61,18 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The sty
 ### Built so far
 
 Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples. On
-2026-12-16 six additions in [stylised rendering](#stylised-rendering) brought `canary` from 83 to 89.
+2026-12-17 `card-grass` and [`stochastic-density-lod`](./stochastic-density-lod/) brought [vegetation](#vegetation) to four primitives.
 
 | Group | Before this round | Added | On `canary` |
 | --- | --- | --- | --- |
 | Primitives that predate this roadmap | 7 | 0 | 7 |
-| Cleared candidates | 66 | 6 | 72 |
+| Cleared candidates | 72 | 2 | 74 |
 | Binary `surface-nets` (narrower than the original proposal) | 1 | 0 | 1 |
 | Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
 | [Original primitives](#original-primitives) | 7 | 0 | 7 |
 | Later primitives from a paper (`interior-mapping`) | 1 | 0 | 1 |
-| **Built** | **83** | **6** | **89 of 150** |
+| **Built** | **89** | **2** | **91 of 150** |
 
-Since that count, `card-grass` (the crossed-quad proposal) and [`stochastic-density-lod`](./stochastic-density-lod/) bring the total to 91.
 Three cleared candidates remain in [vegetation](#vegetation).
 The original scalar-field proposal for `surface-nets` is now `unsure`; the binary implementation
 counts once. The [summary](#summary) preserves the initial verdicts.
