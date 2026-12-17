@@ -33,7 +33,7 @@ No resize needed. After submission call `scene.dispose(); a.dispose();`.
 ## Keep in mind
 - Multiply radiance by solar irradiance and draw the disc separately; helpers include `brunetonBottom`, `brunetonTop`, `brunetonPhase`, `brunetonTransmission` and `brunetonSolar`.
 - Ground rays return zero transmittance: intersect the ground, shade with `brunetonIrradiance(air, transmittance, irradiance, samp, p, normal, sun)` and pass `p` instead of `view` to `brunetonAerial` for the air in front.
-- Changing the medium requires a fresh 18.9 MiB including scratch and about 11 ms to recreate and bake with cached pipelines on M5 Max; ozone stays at 25 ± 15 km.
+- Changing the medium requires a fresh 18.9 MiB including scratch and about 11 ms to recreate and bake with cached pipelines on M5 Max; ozone stays at 25 ± 15 km. Keep the BSD notice at the top of `bruneton.ts` and `bruneton.wgsl`.
 - At the tested horizon, four orders were 2.5–4.2% low versus Monte Carlo and `sky-view-lut` was 1.4–4.3% low; four versus forty orders lost 1.4–2% in blue across the tested rays.
 ## Check
 `pnpm exec vitest run apps/docs/registry/bruneton-precomputed-scattering`

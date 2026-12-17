@@ -21,7 +21,7 @@ const middle = oklabMixCpu(orange, [0, 0, 1], 0.5);
 - Colours made in Oklab or Oklch can fall outside what sRGB shows, so `linearSrgbFromOklab` may return values below 0 or above 1: clamp or reduce the chroma.
 - Hue is in radians from -pi to pi, not degrees; a grey has hue 0, and the hue of a nearly grey colour jumps around.
 - `oklabMix` does not clamp `t`: values outside 0..1 extrapolate.
-- Each conversion is two 3 x 3 products and three cube roots; mix once per pixel, not per light.
+- Each conversion is two 3 x 3 products and three cube roots; mix once per pixel, not per light. Keep the MIT notice at the top of `oklab-color.wgsl` and `oklab-color.ts`.
 ## Check
 ```sh
 pnpm exec vitest run apps/docs/registry/oklab-color
