@@ -23,13 +23,13 @@ export const meta = {
   ],
   derivation: {
     equations: [
-      'Y up, h = max(y,0) × bendScale. Offset XZ by wind × ((1+h)²−1)² and rescale to the original radius. At (0,1,0), scale 1 and wind (1/9,0), the tip moves to (1,1,0)/√2.',
+      'Y up, h = max(y,0) × bendScale. Our variant offsets XZ by wind × ((1+h)²−1)² and rescales to the original radius. Unlike (1+h)⁴−(1+h)², this response has zero slope at the root. At (0,1,0), scale 1 and wind (1/9,0), the tip moves to (1,1,0)/√2.',
       'Smooth the unit triangle T = 1−|2 fract(cycles)−1| with T²(3−2T). Sum two waves minus one per channel: 1.975 and 0.793 Hz along the normal, 0.375 and 0.193 Hz vertically.',
     ],
   },
   licence: 'MIT',
   provenance:
-    'Original WGSL from the chapter’s formulas, with centered wave pairs, independent phases and Y up. No listings reused.',
+    'Original WGSL variant of the chapter’s bend, with a flatter response near the root, centered wave pairs, independent phases and Y up. No listings reused.',
   screening: {
     verdict: 'clear',
     checked: '2026-12-17',

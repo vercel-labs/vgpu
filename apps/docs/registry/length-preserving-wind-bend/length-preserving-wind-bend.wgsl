@@ -1,9 +1,9 @@
 // Root-relative, Y up. Project the displaced point back onto its rest sphere.
 export fn windBendMain(position: vec3f, wind: vec2f, bendScale: f32) -> vec3f {
   let h = max(position.y, 0.0) * bendScale;
+  if (h == 0.0 || all(wind == vec2f(0))) { return position; }
   let response = h * (2.0 + h);
   let shifted = position + vec3f(wind.x, 0, wind.y) * response * response;
-  if (h == 0.0 || all(wind == vec2f(0))) { return position; }
   return normalize(shifted) * length(position);
 }
 
