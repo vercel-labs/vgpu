@@ -26,7 +26,22 @@ export interface SphFluidControls {
   readonly stiffness?: number;
   readonly restitution?: number;
 }
+export interface SphViscosityInputs {
+  readonly count: number;
+  readonly mass: number;
+  readonly grid: Awaited<ReturnType<typeof createSpatialHashGrid>>;
+  readonly positions: StorageBuffer;
+  readonly velocities: StorageBuffer;
+  readonly densities: StorageBuffer;
+  readonly accelerations: StorageBuffer;
+}
+export interface SphViscositySolver {
+  /** Consume pressure acceleration and gravity, write velocity and clear acceleration. */
+  encode(frame: Frame, dt: number, gravity: Triple, viscosity: number): void;
+  dispose(): void;
+}
 export interface SphFluidOptions extends SphFluidControls {
+  readonly viscositySolver?: (gpu: Gpu, inputs: SphViscosityInputs) => Promise<SphViscositySolver>;
   readonly positions: Float32Array;
   readonly velocities?: Float32Array;
   readonly size: Triple;
@@ -97,6 +112,7 @@ export async function createSphFluid(gpu: Gpu, options: SphFluidOptions): Promis
   const grid = await createSpatialHashGrid(gpu, { count, dimensions, cellSize: radius });
   const buffers: StorageBuffer[] = [];
   const kernels: Compute[] = [];
+  let solver: SphViscositySolver | undefined;
   let disposed = false;
   function active() {
     if (disposed) throw new Error('sph-fluid disposed');
@@ -112,6 +128,7 @@ export async function createSphFluid(gpu: Gpu, options: SphFluidOptions): Promis
     for (const kernel of kernels) kernel.dispose();
     for (const buffer of buffers) (buffer as { destroy?: () => void }).destroy?.();
     grid.dispose();
+    solver?.dispose();
   }
   try {
     const positions = allocate(16);
@@ -134,6 +151,15 @@ export async function createSphFluid(gpu: Gpu, options: SphFluidOptions): Promis
     const integrate = compute(gpu, integrateShader, { set: { positions, velocities, accelerations } });
     kernels.push(integrate);
     await Promise.all(kernels.map((kernel) => kernel.compile()));
+    solver = await options.viscositySolver?.(gpu, {
+      count,
+      mass,
+      grid,
+      positions,
+      velocities,
+      densities,
+      accelerations,
+    });
     return {
       positions,
       velocities,
@@ -148,12 +174,18 @@ export async function createSphFluid(gpu: Gpu, options: SphFluidOptions): Promis
         active();
         if (!positive(dt)) throw new RangeError('dt must be positive seconds');
         const { gravity, restitution, viscosity, stiffness } = params;
-        forces.set({ material: { mass, restDensity, viscosity, stiffness } });
-        integrate.set({ stepData: { gravity, restitution, size, dt } });
+        forces.set({ material: { mass, restDensity, viscosity: solver ? 0 : viscosity, stiffness } });
+        integrate.set({ stepData: { gravity: solver ? [0, 0, 0] : gravity, restitution, size, dt } });
         grid.encode(frame, positions);
         frame.computePass({ label: 'sph-fluid' }, (pass) => {
-          for (const kernel of kernels) pass.dispatch(kernel, Math.ceil(count / 128));
+          pass.dispatch(density, Math.ceil(count / 128));
+          pass.dispatch(forces, Math.ceil(count / 128));
+          if (!solver) pass.dispatch(integrate, Math.ceil(count / 128));
         });
+        if (solver) {
+          solver.encode(frame, dt, gravity, viscosity);
+          frame.computePass((pass) => pass.dispatch(integrate, Math.ceil(count / 128)));
+        }
       },
     };
   } catch (error) {
