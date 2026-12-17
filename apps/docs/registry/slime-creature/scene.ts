@@ -16,6 +16,7 @@ import clearFlux from './clear.wgsl';
 import sun from './sun.wgsl';
 import body from './body.wgsl';
 import tabletop from './table.wgsl';
+import placement from './faces.wgsl';
 import finish from './resolve.wgsl';
 const grid = [129, 37, 101] as const;
 const cell = 0.16;
@@ -71,9 +72,10 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
     const air = storage(gpu, bubbles.byteLength);
     const field = storage(gpu, data.byteLength, 'read-write');
     const flux = storage(gpu, 256 * 200 * 4, 'read-write');
+    const faces = storage(gpu, 32, 'read-write');
     const table = target(gpu, { size: output.size, format: 'rgba16float' });
     const gel = target(gpu, { size: output.size, format: 'rgba16float', depth: true });
-    for (const r of [occlusion, air, field, flux, table, gel])
+    for (const r of [occlusion, air, field, flux, faces, table, gel])
       cleanup.push(() => (r as { destroy?: () => void }).destroy?.());
     const clear = compute(gpu, clearFlux, { set: { flux } });
     cleanup.push(() => clear.dispose());
@@ -87,9 +89,11 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
       depth: { compare: 'less', write: true },
     });
     cleanup.push(() => skin.dispose());
+    const locate = compute(gpu, placement, { set: { faces } });
+    cleanup.push(() => locate.dispose());
     const resolve = effect(gpu, finish);
     cleanup.push(() => resolve.dispose());
-    await Promise.all([skin.compile(gel), clear.compile(), focus.compile()]);
+    await Promise.all([skin.compile(gel), clear.compile(), focus.compile(), locate.compile()]);
     return {
       slime,
       reset,
@@ -132,7 +136,9 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
         f.pass(table, ground);
         skin.set({ view, table });
         f.pass({ target: gel, clear: [0, 0, 0, 0] }, (p) => p.draw(skin, { indirect: mesh.indirect }));
-        resolve.set({ view, gel, table });
+        locate.set({ view, gel });
+        f.computePass((pass) => pass.dispatch(locate, 2));
+        resolve.set({ view, gel, table, faces });
         f.pass(out, resolve);
       },
     };

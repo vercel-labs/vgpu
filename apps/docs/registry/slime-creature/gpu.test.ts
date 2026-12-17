@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { frame, init, target } from 'vgpu/node';
-import { createSlimeCreature } from './scene';
+import { createSlimeCreature, previewGoal, scale } from './scene';
+import { posts } from './motion';
 import { pegAO } from './peg-ao';
 import { meta } from './meta';
 it('renders separate green lobes around an exposed tabletop, then restores the initial mesh', async (context) => {
@@ -49,6 +50,39 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
     expect(band(180)).toBeGreaterThan(15);
     scene.reset();
     expect((await render()).every((v, i) => v === start[i])).toBe(true);
+    // Count separate bands of dark blue iris pixels, excluding the blue
+    // peg on the left. A blink, a lone lens or a pair straddling the red
+    // peg would change the count or put a band on the wrong side.
+    function pupils(pixels: Float32Array) {
+      const bands: number[] = [];
+      let previous = -2;
+      for (let x = 106; x < 320; x++) {
+        let rows = 0;
+        for (let y = 10; y < 170; y++) {
+          const k = 4 * (320 * y + x);
+          const r = pixels[k]!,
+            g = pixels[k + 1]!,
+            b = pixels[k + 2]!;
+          if (r < 0.065 && g < 0.1 && b < 0.12 && b > r + 0.02) rows++;
+        }
+        if (rows < 2) continue;
+        if (x > previous + 1) bands.push(x);
+        previous = x;
+      }
+      return bands;
+    }
+    for (let i = 0; i <= 170; i++) {
+      previewGoal(s, i / 30);
+      s.advance(1 / 30);
+      if (i >= 138 && i <= 156 && i % 3 === 0) {
+        const eyes = pupils(await render());
+        expect(eyes, `frame ${i}`).toHaveLength(2);
+        const pegEdge = 160 + scale(320, 180) * (posts[0][0] + posts[0][3]);
+        expect(eyes[0]!, `frame ${i}`).toBeGreaterThan(pegEdge);
+      }
+    }
+    expect(s.creatures()).toHaveLength(2);
+    expect(pupils(await render())).toHaveLength(4);
     scene.dispose();
   } finally {
     gpu.dispose();

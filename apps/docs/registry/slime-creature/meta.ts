@@ -10,7 +10,7 @@ export const meta = {
   dependencies: ['vgpu'],
   files: {
     wgsl: 'space.wgsl',
-    passes: ['clear.wgsl', 'sun.wgsl', 'body.wgsl', 'table.wgsl', 'resolve.wgsl'],
+    passes: ['clear.wgsl', 'sun.wgsl', 'body.wgsl', 'table.wgsl', 'faces.wgsl', 'resolve.wgsl'],
     typescript: 'scene.ts',
     page: ['page.tsx', 'live.ts'],
     tests: ['motion.test.ts', 'gpu.test.ts'],
