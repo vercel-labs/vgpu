@@ -17,6 +17,7 @@ Open `/examples/slime-creature` or mount `page.tsx` in the docs preview host.
 ## How it works
 - Neighboring particles push apart under compression and stretch like [damped springs](https://www.cs.cmu.edu/~baraff/pbm/particles.pdf).
 - A cut breaks the springs across it. Each disconnected half steers away, then [steers toward the other](https://red3d.com/cwr/papers/1999/gdc99steer.pdf).
+- Pressure resists stretching within each connected body, helping it round out after a squeeze.
 - The renderer builds triangles from particle density and measures how far light travels through the slime.
 - Each pair of eyes samples the visible surface. Bubbles follow particles inside the body.
 
@@ -25,7 +26,8 @@ Open `/examples/slime-creature` or mount `page.tsx` in the docs preview host.
 
 ## Keep in mind
 - The character uses short-range damped springs, gravity and steering; it is not an incompressible liquid solver.
-- The two largest connected groups carry the eyes. Stretched bonds can tear, and new ones form only at close range.
+- Only groups with at least a quarter of the particles steer and get eyes. Smaller drops rejoin on contact.
+- You can have two creatures at once. Wait for them to reunite before slicing again.
 - Call `scene.encode(frame, output, dt)` once per frame with elapsed seconds; it advances at 120 Hz with a 50 ms cap and resizes targets automatically.
 - The density grid feeds `marching-cubes` (about 84 MiB for vertices); request `maxStorageBuffersInVertexStage: 2`.
 - Call `scene.dispose()` after use; `scene.slime.reset()` restores the original body.

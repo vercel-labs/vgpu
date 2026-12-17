@@ -68,3 +68,48 @@ it('forms a narrow bridge before the rest of the cut heals', () => {
   for (let i = 0; i < 60; i++) s.advance(1 / 120);
   expect(bridges()).toBeGreaterThan(first * 3);
 });
+it('keeps a detached speck passive while the creature follows the pointer', () => {
+  const s = new Slime();
+  const p = s.drops[0]!;
+  p.x = -6;
+  s.x = 3;
+  for (let i = 0; i < 15; i++) s.advance(1 / 30);
+  expect(s.creatures()).toHaveLength(1);
+  expect(s.creatures()[0]!.x).toBeGreaterThan(1);
+  expect(p.x).toBe(-6);
+  s.slice();
+  expect(s.creatures()).toHaveLength(2);
+});
+it('recovers a round footprint after stretching past a peg', () => {
+  const s = new Slime();
+  let peak = 0;
+  function aspect() {
+    const c = s.centers()[0]!;
+    let xx = 0,
+      zz = 0,
+      xz = 0;
+    for (const [i, p] of s.drops.entries()) {
+      if (s.component(i) !== c.id) continue;
+      const x = p.x - c.x,
+        z = p.z - c.z;
+      xx += x * x;
+      zz += z * z;
+      xz += x * z;
+    }
+    const diff = Math.hypot(xx - zz, 2 * xz);
+    return Math.sqrt((xx + zz + diff) / (xx + zz - diff));
+  }
+  for (let i = 0; i < 360; i++) {
+    if (i === 14) s.x = -1.5;
+    if (i === 52) s.slice([-1.85, -4], [-1.4, 4]);
+    if (i === 170) s.x = 4.25;
+    if (i === 243) {
+      s.x = -1.25;
+      s.z = 0.55;
+    }
+    s.advance(1 / 30);
+    if (i > 185) peak = Math.max(peak, aspect());
+  }
+  expect(peak).toBeGreaterThan(1.45);
+  expect(aspect()).toBeLessThan(1.3);
+}, 15000);

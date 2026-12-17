@@ -73,7 +73,7 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
         deposit(slime, data);
         field.write(data);
         mesh.encode(f, field);
-        const groups = slime.centers();
+        const groups = slime.creatures();
         function face(i: number) {
           const g = groups[i];
           return g

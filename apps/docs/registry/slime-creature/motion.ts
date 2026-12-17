@@ -34,7 +34,7 @@ export class Slime {
     this.recoiling = false;
     this.connect(0);
   }
-  private root(i: number): number {
+  component(i: number): number {
     while (this.roots[i] !== i) {
       this.roots[i] = this.roots[this.roots[i]!]!;
       i = this.roots[i]!;
@@ -44,7 +44,7 @@ export class Slime {
   centers() {
     const groups = new Map<number, { x: number; y: number; z: number; n: number; id: number }>();
     for (const [i, p] of this.drops.entries()) {
-      const id = this.root(i);
+      const id = this.component(i);
       let g = groups.get(id);
       if (!g) {
         g = { x: 0, y: 0, z: 0, n: 0, id };
@@ -62,9 +62,12 @@ export class Slime {
     }
     return [...groups.values()].sort((a, b) => b.n - a.n);
   }
+  creatures(groups = this.centers()) {
+    return groups.filter((g) => g.n >= this.drops.length / 4).slice(0, 2);
+  }
   slice(from?: readonly [number, number], to?: readonly [number, number]) {
-    const groups = this.centers();
-    if (groups.length > 1) return;
+    const groups = this.creatures();
+    if (groups.length !== 1) return;
     const c = groups[0]!;
     const [x, z] = from ?? [c.x, -10],
       [endX, endZ] = to ?? [c.x, 10];
@@ -91,7 +94,7 @@ export class Slime {
       }
     if (severed) {
       this.connect(0);
-      this.recoiling = this.centers().length > 1;
+      this.recoiling = this.creatures().length > 1;
     }
   }
   advance(dt: number) {
@@ -124,7 +127,7 @@ export class Slime {
         if (this.bonds[k] === 2 && !this.recoiling && speed < 0 && h > 0) this.bonds[k] = 0;
         if (!this.bonds[k] && r < 0.74) this.bonds[k] = 1;
         const joined = this.bonds[k] === 1;
-        if (joined) this.roots[this.root(i)] = this.root(j);
+        if (joined) this.roots[this.component(i)] = this.component(j);
         if (!h || (!joined && r >= 0.53)) continue;
         // Witkin §4.2, eq. 1, with separate compression and tension stiffness.
         const force = (r - 0.53) * (r < 0.53 ? 1150 : 85) + speed * 3;
@@ -141,24 +144,52 @@ export class Slime {
   private step(h: number) {
     this.connect(h);
     const groups = this.centers();
-    const byId = new Map(groups.map((g) => [g.id, g]));
-    const [first, second] = groups;
+    const active = this.creatures(groups);
+    const [first, second] = active;
+    const byId = new Map(active.map((g) => [g.id, { ...g, xx: 0, xz: 0, zz: 0 }]));
+    // Horizontal stress from each live component's second moments. Penalize
+    // excess spread on the long axis and expand along the short axis. No
+    // prescribed particle destinations or forces between disconnected pieces.
+    for (const [i, p] of this.drops.entries()) {
+      const g = byId.get(this.component(i));
+      if (!g) continue;
+      const x = p.x - g.x,
+        z = p.z - g.z;
+      g.xx += x * x;
+      g.zz += z * z;
+      g.xz += x * z;
+    }
+    for (const g of byId.values()) {
+      // For equal density the squared radius scales with mass^(2/3).
+      // 1.04 is the relaxed full-body horizontal variance in table units².
+      const rest = 1.04 * (g.n / this.drops.length) ** (2 / 3);
+      const k = 6 / (g.n * rest);
+      g.xx = (g.xx - g.n * rest) * k;
+      g.zz = (g.zz - g.n * rest) * k;
+      g.xz *= k;
+    }
     // Flee until the two bodies clear one another, then use slower arrival.
     if (this.recoiling && (!second || Math.hypot(first!.x - second.x, first!.z - second.z) > 4.6))
       this.recoiling = false;
     for (const [i, p] of this.drops.entries()) {
-      const c = byId.get(this.root(i))!;
-      const mate = c === first ? second : first;
-      const dx = mate ? mate.x - c.x : this.x - c.x,
-        dz = mate ? mate.z - c.z : this.z - c.z;
-      // Arrival steering: limit the desired speed, brake with drag and
-      // put more of the effort into particles on the leading side.
-      const pull =
-        (mate ? (this.recoiling ? -0.52 : 0.093) : 1) *
-        Math.min(12, 32 / Math.max(0.01, Math.hypot(dx, dz))) *
-        (1 + 0.09 * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
-      p.vx += h * (dx * pull - 3.4 * p.vx);
-      p.vz += h * (dz * pull - 3.4 * p.vz);
+      const c = byId.get(this.component(i));
+      if (c) {
+        const mate = c.id === first!.id ? second : first;
+        const dx = mate ? mate.x - c.x : this.x - c.x,
+          dz = mate ? mate.z - c.z : this.z - c.z;
+        // Arrival steering: limit the desired speed, brake with drag and
+        // put more of the effort into particles on the leading side.
+        const pull =
+          (mate ? (this.recoiling ? -0.52 : 0.093) : 1) *
+          Math.min(12, 32 / Math.max(0.01, Math.hypot(dx, dz))) *
+          (1 + 0.09 * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
+        const x = p.x - c.x,
+          z = p.z - c.z;
+        p.vx += h * (dx * pull - c.xx * x - c.xz * z);
+        p.vz += h * (dz * pull - c.xz * x - c.zz * z);
+      }
+      p.vx *= 1 - 3.4 * h;
+      p.vz *= 1 - 3.4 * h;
       p.vy += h * (-11 - 1.45 * p.vy);
       p.x += h * p.vx;
       p.z += h * p.vz;
