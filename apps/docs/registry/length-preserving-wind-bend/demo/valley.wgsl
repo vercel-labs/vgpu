@@ -1,3 +1,4 @@
+import { decodeRadiance } from "./radiance.wgsl";
 import { grain } from "./noise.wgsl";
 import { sunlight, viewRay } from "./wind.wgsl";
 @group(0) @binding(0) var scene: texture_2d<f32>;
@@ -20,7 +21,7 @@ import { sunlight, viewRay } from "./wind.wgsl";
     }
     surface /= 11.0;
   }
-  var c = surface.rgb;
+  var c = decodeRadiance(surface.rgb);
 
   c += vec3f(1.0,0.48,0.135)*0.015/(0.029+radius*radius);
   c *= 1.0-0.19*dot(ndc,ndc);

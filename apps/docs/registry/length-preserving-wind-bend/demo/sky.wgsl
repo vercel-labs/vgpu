@@ -1,3 +1,4 @@
+import { encodeRadiance } from "./radiance.wgsl";
 import { noise } from "./noise.wgsl";
 import { sunlight, viewRay } from "./wind.wgsl";
 @group(0) @binding(0) var<uniform> size: vec2f;
@@ -27,7 +28,7 @@ fn sky(ray: vec3f, radius: f32) -> vec3f {
 @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let ndc = p.xy/size*2.0-1.0;
   let ray = viewRay(ndc,size.x/size.y);
-  return vec4f(sky(ray,distance(ray,sunlight)),1);
+  return vec4f(encodeRadiance(sky(ray,distance(ray,sunlight))),1);
 }
 
 @vertex fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {

@@ -18,6 +18,7 @@ export const meta = {
       'demo/model.py',
       'demo/plants.json',
       'demo/noise.wgsl',
+      'demo/radiance.wgsl',
       'demo/shadow.wgsl',
       'demo/sky.wgsl',
       'demo/valley.wgsl',

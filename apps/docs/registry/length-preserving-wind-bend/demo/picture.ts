@@ -21,7 +21,7 @@ export async function createPicture(
 ) {
   const meshes = meadow(gpu);
   const map = target(gpu, { size: [1536, 1024], format: 'r32float', depth: true });
-  const scene = target(gpu, { size: output.size, format: 'rgba16float', depth: true, msaa: true });
+  const scene = target(gpu, { size: output.size, format: 'rgba8unorm', depth: true, msaa: true });
   const casts = meshes.map((geometry) => draw(gpu, { shader: shadow, geometry, cull: 'none' }));
   const views = meshes.map((geometry) => draw(gpu, { shader: garden, geometry, cull: 'none' }));
   const backdrop = draw(gpu, { shader: sky, vertices: 3, depth: false });

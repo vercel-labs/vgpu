@@ -1,3 +1,4 @@
+import { encodeRadiance } from "./radiance.wgsl";
 import { Plant, swaying, lightClip, sunlight, lensShift } from "./wind.wgsl";
 import { noise } from "./noise.wgsl";
 import { ThicknessTranslucencyParams, thicknessTranslucency } from "../../thickness-translucency/thickness-translucency.wgsl";
@@ -68,5 +69,5 @@ fn visibility(p: vec3f) -> f32 {
   let d = eye.z-p.z;
   let fog = 1.0-exp(-0.0027*max(0.0,d-3.0)*max(0.0,d-3.0));
   let radiance = mix(color*light,vec3f(0.46,0.36,0.31),fog);
-  return vec4f(radiance,d/24.0);
+  return vec4f(encodeRadiance(radiance),d/24.0);
 }
