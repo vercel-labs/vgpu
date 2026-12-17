@@ -4,7 +4,7 @@ import { buildSahBvh, packSahBvhTriangles } from '../sah-bvh/sah-bvh';
 import {
   sobolOwenHashCombineCpu as combine,
   sobolOwen2dCpu,
-  sobolOwen4dCpu,
+  sobolOwenGroupCpu,
 } from '../owen-scrambled-sobol/owen-scrambled-sobol';
 import { misMaterialRecord } from './materials';
 import { createMisPathTracer, type MisPathTracer } from './mis-path-tracer';
@@ -89,14 +89,14 @@ function reference(i: number) {
   const nx = ((1 - a) * 0.6) / len,
     nz = (0.8 + 0.2 * a) / len;
   const h = 2 - 0.0001;
-  const [, s, t] = sobolOwen4dCpu(0, combine(seed, 1));
+  const [, s, t] = sobolOwenGroupCpu(0, 1, seed);
   const lx = -2 + Math.sqrt(s) * (4 - 2 * t) - x,
     ly = -2 + 4 * Math.sqrt(s) * t - y;
   const d = Math.hypot(lx, ly, h);
   const p = d ** 3 / (8 * h),
     q = Math.max(0, lx * nx + h * nz) / (Math.PI * d);
   const direct = (power(p, q) * q) / p;
-  const [r, u] = sobolOwen2dCpu(0, combine(seed, 2));
+  const [r, u] = sobolOwenGroupCpu(0, 2, seed);
   const tx = Math.sqrt(r) * Math.cos(2 * Math.PI * u),
     ty = Math.sqrt(r) * Math.sin(2 * Math.PI * u),
     tz = Math.sqrt(1 - r);

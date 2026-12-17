@@ -1,7 +1,6 @@
-/**
- * The reference of `owen-scrambled-sobol`, test support only, written from Burley, "Practical Hash-based
- * Owen Scrambling" (JCGT 9(4), 2020), Listings 1 to 3, and from Joe and Kuo's notes on constructing
- * Sobol direction numbers (2008), in BigInt arithmetic modulo 2^32, not from the shader.
+import { pcgReference } from '../pcg-hash/reference';
+
+/** Independent BigInt construction of the direction columns and binary prefix tree.
  *
  * Direction numbers: rows d = 2, 3, 4 of the file new-joe-kuo-6.21201, under this licence:
  *   Copyright (c) 2008, Frances Y. Kuo and Stephen Joe
@@ -61,27 +60,29 @@ export function sobolReference(index: number, dimension: number): number {
   return Number(x);
 }
 
-export function reverseBitsReference(x: number): number {
-  let r = 0n;
-  const v = BigInt(x >>> 0);
-  for (let b = 0n; b < 32n; b += 1n) if ((v >> b) & 1n) r |= 1n << (31n - b);
-  return Number(r);
+// Heap numbering: root 1, children 2n and 2n+1. The input prefix selects a swap.
+export function scrambleReference(value: number, key: number): number {
+  let node = 1n;
+  let result = 0n;
+  for (let bit = 31n; bit >= 0n; bit--) {
+    const digit = (BigInt(value) >> bit) & 1n;
+    const swap = pcgReference(Number(node ^ BigInt(key))) >>> 31;
+    result = 2n * result + (digit ^ BigInt(swap));
+    node = 2n * node + digit;
+  }
+  return Number(result);
 }
 
-/** Listing 1. */
-export function laineKarrasReference(input: number, seed: number): number {
-  let x = (BigInt(input) + BigInt(seed)) & MASK;
-  for (const c of [0x6c50b47cn, 0xb82f1e52n, 0xc7afe638n, 0x8d22f6e6n]) x = (x ^ (x * c)) & MASK;
-  return Number(x);
-}
-
-/** Listing 2. */
-export function nestedUniformScrambleReference(x: number, seed: number): number {
-  return reverseBitsReference(laineKarrasReference(reverseBitsReference(x), seed));
-}
-
-/** Listing 3, given the contract's hash_combine. Returns the four 32-bit values. */
-export function shuffledScrambledSobol4dReference(index: number, seed: number, combine: (seed: number, i: number) => number): number[] {
-  const shuffled = nestedUniformScrambleReference(index, seed);
-  return [0, 1, 2, 3].map((i) => nestedUniformScrambleReference(sobolReference(shuffled, i), combine(seed, i)));
+export function bitsReference(index: number, dimension: number, seed: number): number {
+  const group = dimension >>> 2;
+  const columns = directionsReference(dimension & 3);
+  let value = 0n;
+  for (let j = 0; j < 32; j++) {
+    if (!((index >>> j) & 1)) continue;
+    value ^= columns[j]!;
+    if (!group) continue;
+    const mask = pcgReference((pcgReference((group * 8091) >>> 0) ^ j) >>> 0);
+    for (let k = 0; k < j; k++) if ((mask >>> k) & 1) value ^= columns[k]!;
+  }
+  return scrambleReference(Number(value), pcgReference((seed ^ pcgReference(dimension)) >>> 0));
 }

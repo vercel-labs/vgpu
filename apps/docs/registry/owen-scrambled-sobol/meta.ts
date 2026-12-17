@@ -1,5 +1,4 @@
 import type { PrimitiveItemMeta } from '../../lib/item-meta';
-
 /** Registry record of the Owen-scrambled Sobol primitive. */
 export const meta = {
   slug: 'owen-scrambled-sobol',
@@ -8,7 +7,7 @@ export const meta = {
   category: 'utility',
   uses: ['pcg-hash'],
   description:
-    'Low-discrepancy sample points that fill a square or hypercube evenly at every count and converge faster than random numbers in path tracing, prefiltering and ambient occlusion: the Sobol sequence, shuffled and Owen-scrambled by hashes so each seed is an independent randomization, the same bits on every GPU. WGSL functions with no bindings, plus the same functions in TypeScript.',
+    'Sobol points for progressive sampling. Each dimension has a fixed order across pixels; a binary Owen tree scrambles coordinate values. WGSL and TypeScript produce the same bits.',
   dependencies: [],
   files: {
     wgsl: 'owen-scrambled-sobol.wgsl',
@@ -23,7 +22,7 @@ export const meta = {
       year: 2020,
       venue: 'Journal of Computer Graphics Techniques 9(4)',
       url: 'https://jcgt.org/published/0009/04/01/',
-      note: 'Listings 1 to 3 (the Laine-Karras permutation, nested uniform scrambling, shuffled scrambled Sobol sampling); Table 1 is used as a test vector. The paper leaves hash_combine open.',
+      note: 'Background on scrambling Sobol samples. The registry walks a binary prefix tree directly, without the permutation or sample code in the paper.',
     },
     {
       term: 'Direction numbers of dimensions 1 to 3',
@@ -37,23 +36,27 @@ export const meta = {
   ],
   derivation: {
     equations: [
-      'laineKarras(x, s): x += s; x ^= x * 0x6c50b47c; x ^= x * 0xb82f1e52; x ^= x * 0xc7afe638; x ^= x * 0x8d22f6e6',
-      'scramble(x, s) = reverseBits(laineKarras(reverseBits(x), s))',
+      'At node n (root 1), output input bit b XOR the high bit of pcgHash(key XOR n); descend to 2n + b.',
       'sobol(i, 0) = reverseBits(i); sobol(i, d) = XOR of V_d[j] over the set bits j of i (natural order)',
       'V_d[j] = m_j 2^(32 - j) for j <= s; V_d[j] = V_d[j - s] ^ (V_d[j - s] >> s) ^ XOR_k a_k V_d[j - k] after (Joe and Kuo)',
       'hashCombine(s, v) = pcgHash(s ^ pcgHash(v))',
-      'sample(i, d, s): g = d / 4; s\' = s if g = 0 else hashCombine(s, 0x80000000 | g); scramble(sobol(scramble(i, s\'), d mod 4), hashCombine(s\', d mod 4))',
       'float = top 24 bits / 2^24',
+      'For dimension d, use key = hashCombine(seed, d). Group g = floor(d / 4) uses axes d mod 4. For g > 0, XOR earlier columns k < j into column j where bit k of pcgHash(pcgHash(8091 * g) XOR j) is set.',
     ],
-    note: 'hash_combine, which the paper leaves to the implementation, is this item\'s (pcg-hash). Dimensions beyond four take a new seed per group of four, as the paper\'s section 4 advises, so each group of four keeps its stratification and is decorrelated from the others.',
+    note: 'The unit triangular change of basis preserves each group’s power-of-two point sets. Its inputs are the group and column, never the pixel. The odd stride was selected by comparing binary projection ranks for camera and first-bounce dimensions.',
   },
   licence: 'MIT; the direction numbers are BSD-style, Copyright (c) 2008 Frances Y. Kuo and Stephen Joe, with their notice in owen-scrambled-sobol.wgsl and owen-scrambled-sobol.ts',
   provenance:
-    'Written for the registry on 2026-12-12 from the paper and Joe and Kuo\'s notes: contract first, then a BigInt reference of the listings and the direction-number recurrence (reference.ts), checked against Table 1 and the authors\' first ten points, then the WGSL and the TypeScript twins, both compared with it bit for bit.',
+    'Rewritten 2026-12-17. The earlier sampler followed Burley listings 1–3. The WGSL, TypeScript and independent BigInt reference now implement direct prefix swaps and a fixed dimension basis. Only the Joe–Kuo direction data is retained from external sources.',
   screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Burley, Disney, hash-based Owen scrambling', result: 'none found' }],
+    verdict: 'unsure',
+    checked: '2026-12-17',
+    patents: [
+      {
+        searched: 'NVIDIA, low discrepancy, scrambling an index, progressive light transport; US10074212B2',
+        result: 'US10074212B2 claims 1, 13 and 19 describe per-region index scrambling. Here the sample counter and dimension basis are shared across pixels. Only coordinate values use pixel keys.',
+      },
+    ],
     copied: [
       {
         what: 'Sobol direction numbers, rows d = 2, 3, 4 of new-joe-kuo-6.21201 (expanded to 32 bits)',
@@ -63,6 +66,6 @@ export const meta = {
       },
     ],
   },
-  // Not measured: a few dozen integer operations per dimension; the page draws up to 1024 dots per pixel loop.
+  // One hash per binary tree level, plus direction selection and key derivation.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;
