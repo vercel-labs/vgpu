@@ -47,6 +47,7 @@ import { meta as goldenHourValleyMeta } from '../registry/golden-hour-valley/met
 import { meta as histogramPreservingTilingMeta } from '../registry/histogram-preserving-tiling/meta';
 import { meta as honeyPancakesMeta } from '../registry/honey-pancakes/meta';
 import { meta as hosekWilkieSkyMeta } from '../registry/hosek-wilkie-sky/meta';
+import { meta as implicitViscosityMeta } from '../registry/implicit-viscosity/meta';
 import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noise/meta';
 import { meta as interiorMappingMeta } from '../registry/interior-mapping/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
@@ -153,6 +154,7 @@ export const registryPrimitiveMetas = {
   'ggx-vndf-sampling': ggxVndfSamplingMeta,
   'histogram-preserving-tiling': histogramPreservingTilingMeta,
   'hosek-wilkie-sky': hosekWilkieSkyMeta,
+  'implicit-viscosity': implicitViscosityMeta,
   'improved-perlin-noise': improvedPerlinNoiseMeta,
   'interior-mapping': interiorMappingMeta,
   'jacobian-foam': jacobianFoamMeta,
