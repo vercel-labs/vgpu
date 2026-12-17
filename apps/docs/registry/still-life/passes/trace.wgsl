@@ -1,7 +1,7 @@
 import { studioHit, studioBasis } from "../studio.wgsl";
 import { Ray, rayAt, rayPlane } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
 import { pcgHash, pcgHash4d, pcgHashToUnit } from "../../pcg-hash/pcg-hash.wgsl";
-import { sobolOwen4d } from "../../owen-scrambled-sobol/owen-scrambled-sobol.wgsl";
+import { sobolOwenGroup } from "../../owen-scrambled-sobol/owen-scrambled-sobol.wgsl";
 import { ggxAlphaFromRoughness, ggxAnisotropicSpecular, ggxBurleyDiffuse } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { ggxSampleReflection, ggxReflectionPdf } from "../../ggx-vndf-sampling/ggx-vndf-sampling.wgsl";
 
@@ -9,8 +9,9 @@ struct View { index: u32, random: u32, yaw: f32, zoom: f32 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var history: texture_2d<f32>;
 
-fn samples(seed: u32) -> vec4f {
-  if (view.random == 0u) { return sobolOwen4d(view.index, seed); }
+fn samples(pixel: u32, group: u32) -> vec4f {
+  if (view.random == 0u) { return sobolOwenGroup(view.index, group, pixel); }
+  let seed = select(pcgHash(pixel + group), pixel, group == 0u);
   let h = pcgHash4d(vec4u(seed, view.index, 83u, 31u));
   return vec4f(pcgHashToUnit(h.x), pcgHashToUnit(h.y), pcgHashToUnit(h.z), pcgHashToUnit(h.w));
 }
@@ -45,8 +46,8 @@ fn trace(primary: Ray, seed: u32) -> vec3f {
     let basis = studioBasis(hit.normal);
     let v = -ray.direction * basis;
     if (v.z <= 0.0) { break; }
-    let u = samples(pcgHash(seed + 2u * bounce + 1u));
-    let r = samples(pcgHash(seed + 2u * bounce + 2u));
+    let u = samples(seed, 2u * bounce + 1u);
+    let r = samples(seed, 2u * bounce + 2u);
     let diffuse = 0.96 * hit.color;
     if (!hit.metal) {
       let xz = KEY.xz + WIDTH * (u.xy - 0.5);
@@ -86,7 +87,7 @@ fn trace(primary: Ray, seed: u32) -> vec3f {
 @fragment fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let size = textureDimensions(history);
   let seed = pcgHash(u32(pos.y) * size.x + u32(pos.x));
-  let jitter = samples(seed).xy;
+  let jitter = samples(seed, 0u).xy;
   let delta = floor(pos.xy) + jitter - 0.5 * vec2f(size);
   // In portrait, look down the plinth rather than exposing the rig above it.
   let portrait = smoothstep(1.05, 1.8, f32(size.y) / f32(size.x));

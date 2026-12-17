@@ -7,7 +7,7 @@ export type NodeGpu = Awaited<ReturnType<typeof init>>;
 
 export const MODE_BITS = 0;
 export const MODE_4D = 1;
-export const MODE_LAINE_KARRAS = 2;
+export const MODE_SCRAMBLE = 2;
 export const MODE_SOBOL = 3;
 export const MODE_FLOATS = 4;
 

@@ -27,7 +27,7 @@ frame(gpu, f => tr.encode(f)); // display tr.output with demo/display.wgsl
 | --- | --- | --- |
 | eye, look, fov | [0,0,4], [0,0,0], 45 | Position, target and vertical degrees (1–175), Y up. |
 | bounces, roulette | 5, true | Stop after 1–16 scatters; randomly shorten paths from scatter three. |
-| mode, seed | both, 0 | `light`, `bsdf` or `both`, and a u32 scramble seed. |
+| mode, seed | both, 0 | `light`, `bsdf` or `both`, and a u32 key for scrambling sample values. |
 ## Resize and cleanup
 `tr.resize([width,height])` replaces `tr.output`; rebind it. Call `tr.dispose()` when done.
 ## Keep in mind
