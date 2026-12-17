@@ -5,8 +5,8 @@ export const meta = {
   title: 'Honey pancakes',
   kind: 'example',
   category: 'simulation',
-  description: 'Steer a ribbon of honey as it falls onto hot pancakes, pools and slips over the edge.',
-  uses: ['sph-fluid', 'marching-cubes', 'thickness-translucency'],
+  description: 'Steer a wobbling pour of honey onto hot pancakes and watch it pool and slip over the edge.',
+  uses: ['sph-fluid', 'implicit-viscosity', 'marching-cubes', 'thickness-translucency'],
   dependencies: ['vgpu'],
   files: {
     wgsl: 'breakfast.wgsl',
