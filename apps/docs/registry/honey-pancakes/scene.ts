@@ -1,4 +1,5 @@
 import { compute, draw, effect, storage, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import { createImplicitViscosity } from '../implicit-viscosity/implicit-viscosity';
 import { createSphFluid } from '../sph-fluid/sph-fluid';
 import { createMarchingCubes } from '../marching-cubes/marching-cubes';
 import pourShader from './passes/pour.wgsl';
@@ -11,6 +12,8 @@ import resolveShader from './passes/resolve.wgsl';
 
 export const defaults = { yaw: 0, zoom: 1, rate: 1 };
 const count = 4096;
+const wobbleRadius = 0.6;
+const angularSpeed = 2 * Math.PI * 1.2;
 const grid = [97, 57, 97] as const;
 const samples = grid[0] * grid[1] * grid[2];
 
@@ -33,7 +36,8 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
         positions,
         size: [28, 34, 28],
         radius: 1.35,
-        viscosity: 7,
+        viscosity: 160,
+        viscositySolver: createImplicitViscosity,
         stiffness: 105,
         restDensity: 9,
         restitution: 0,
@@ -89,8 +93,21 @@ export async function createBreakfast(gpu: Gpu, output: Surface | Target) {
         const decay = Math.exp(-4.6 * step);
         nozzle = x + (offset + slope * step) * decay;
         speed = (speed - 4.6 * slope * step) * decay;
+        // Only the spout moves. New drops inherit a fraction of its tangential velocity.
+        const angle = elapsed * angularSpeed;
+        const dx = wobbleRadius * Math.cos(angle);
+        const dz = wobbleRadius * Math.sin(angle);
         pour.set({
-          flow: { before, after: Math.floor(poured), x: nozzle, speed, dt: step, melt: Math.min(1, elapsed / 16) },
+          flow: {
+            before,
+            after: Math.floor(poured),
+            x: nozzle + dx,
+            z: dz,
+            speed: speed - dz * angularSpeed,
+            vz: dx * angularSpeed,
+            dt: step,
+            melt: Math.min(1, elapsed / 16),
+          },
         });
         frame.computePass((pass) => pass.dispatch(pour, count / 64));
       }

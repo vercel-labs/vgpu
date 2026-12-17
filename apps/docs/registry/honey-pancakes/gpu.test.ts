@@ -27,20 +27,32 @@ it('emits only at the nozzle, keeps old drops through a sweep and drains onto th
       for (let i = 0; i < frames; i++) frame(gpu, (f) => scene.advance(f, 1 / 30, { yaw, rate, zoom: 1 }));
     };
     const clean = await render();
+    // At 3/120 s the second drop has just left the aperture (offset -0.294, -0.17).
+    frame(gpu, (f) => scene.advance(f, 3 / 120));
+    const emitted = (await particles())[1]!;
+    const phase = 2 * Math.PI * 1.2 * (3 / 120);
+    expect(emitted[0]).toBeCloseTo(14 - 0.294 + 0.6 * Math.cos(phase), 4);
+    expect(emitted[2]).toBeCloseTo(20.25 - 0.17 + 0.6 * Math.sin(phase), 4);
+    frame(gpu, (f) => scene.advance(f, 1 / 120));
+    advance(4);
+    const baseline = await particles();
+    advance(12);
+    const unsteered = await particles();
+    scene.reset();
     advance(3);
     const first = await particles();
     expect(first.length).toBeGreaterThan(0);
     expect(first.every((p) => p[1]! > 16)).toBe(true);
     advance(2, 1);
     const onset = await particles();
-    // Compare like aperture samples. A target jump starts slowly, not at full speed.
+    // Compare the same wobble phase with and without steering. A target jump starts slowly, not at full speed.
     const newest = onset.length - 1;
-    expect(Math.abs(onset[newest]![0]! - first[newest % 3]![0]!)).toBeLessThan(0.4);
+    expect(Math.abs(onset[newest]![0]! - baseline[newest]![0]!)).toBeLessThan(0.4);
     advance(12, 1);
     const moving = await particles();
     expect(moving[0]![1]).toBeLessThan(first[0]![1]!);
-    expect(moving[0]![0]).toBeCloseTo(first[0]![0]!, 0);
-    expect(moving.at(-1)![0]).toBeLessThan(first[0]![0]! - 2);
+    expect(moving[0]![0]).toBeCloseTo(unsteered[0]![0]!, 0);
+    expect(moving.at(-1)![0]).toBeLessThan(unsteered.at(-1)![0]! - 2);
     advance(283);
     const landed = await particles();
     expect(landed.length).toBeGreaterThan(768);
