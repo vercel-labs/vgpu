@@ -1,25 +1,39 @@
 import { compute, init, storage } from 'vgpu/node';
 import { expect, it } from 'vitest';
-import { shorelineCrestCpu, shorelineMaskCpu, shorelinePhaseCpu, shorelineUniform } from './shoreline';
+import { shorelineMaskCpu, shorelineUniform } from './shoreline';
 import probe from './probe.wgsl';
 
-it('separates wet land, the waterline and submerged crests', () => {
+it('separates wet land, the waterline and foam coverage', () => {
   const o = shorelineUniform();
-  expect(shorelineMaskCpu(o,0,0,0)).toEqual({water:1,wet:1,foam:1});
-  expect(shorelineMaskCpu(o,-0.3,0,0)).toEqual({water:0,wet:0.5,foam:0});
-  const boundary = shorelineMaskCpu(o,0,1.2,0);
+  expect(shorelineMaskCpu(o,0,0)).toEqual({water:1,wet:1,foam:1});
+  expect(shorelineMaskCpu(o,-0.3,0)).toEqual({water:0,wet:0.5,foam:0});
+  const boundary = shorelineMaskCpu(o,0,1.2);
   expect(boundary.wet).toBeCloseTo(20/27,12);
-  expect(boundary.foam).toBe(3/16);
+  expect(boundary.foam).toBe(0.5);
   expect(boundary.water).toBe(0.5);
-  expect(shorelineMaskCpu(o,3,0,0).foam).toBe(0);
-  expect(shorelinePhaseCpu(o,-1.5,0)).toBeCloseTo(0.5);
-  expect(shorelineCrestCpu(0.1,2)).toBe(3/8);
   for (const key of Object.keys(o)) expect(() => shorelineUniform({[key]:NaN})).toThrow(key);
-  expect(() => shorelineUniform({spacing:0})).toThrow('spacing');
-  expect(() => shorelineMaskCpu(o,0,-1,0)).toThrow('footprint');
+  expect(() => shorelineUniform({surfDepth:0})).toThrow('surfDepth');
+  expect(() => shorelineMaskCpu(o,0,-1)).toThrow('footprint');
 });
 
-it('matches the Fourier reference for incoming, stationary and retreating waves', async ctx => {
+it('has one connected foam edge with no offshore peaks', () => {
+  for (const surfDepth of [0.001,3,4.8,10000]) {
+    const o = shorelineUniform({surfDepth});
+    for (const width of [0,0.1,2,12]) {
+      let previous = 1;
+      for (let i=0; i<=128; ++i) {
+        const m = shorelineMaskCpu(o,surfDepth*i/128,width);
+        const coverage = m.foam/m.water;
+        expect(coverage).toBeLessThanOrEqual(previous);
+        if (i===32) expect(coverage).toBeCloseTo(27/32,10);
+        previous = coverage;
+      }
+      expect(previous).toBe(0);
+    }
+  }
+});
+
+it('matches the depth reference across pixel widths', async ctx => {
   const gpu = await init().catch(error => {
     if (process.env.VGPU_DOCKER_TEST) throw error;
     return ctx.skip(String(error));
@@ -29,24 +43,22 @@ it('matches the Fourier reference for incoming, stationary and retreating waves'
   const kernel = compute(gpu,probe,{set:{results:out}});
   try {
     let error = 0;
-    for (const options of [shorelineUniform(), shorelineUniform({speed:0}),
-      shorelineUniform({wetHeight:1.75,surfDepth:4.25,speed:-0.75,spacing:0.875})]) {
+    for (const options of [shorelineUniform(), shorelineUniform({surfDepth:0.5}),
+      shorelineUniform({wetHeight:1.75,surfDepth:4.25})]) {
       kernel.set({options});
       kernel.dispatch(count/64);
       const data = new Float32Array(await out.read());
-      expect(data.every((v,j) => j%4!==3 || (v>=0 && v<1))).toBe(true);
       for (let i=0;i<count;i++) {
         const depth = (i%256-64)/32;
         const footprint = Math.floor(i/256)**2/64;
-        const phase = shorelinePhaseCpu(options,(i%61-30)/8,(i%31-15)/16+1/256);
-        const {water, wet, foam} = shorelineMaskCpu(options,depth,footprint,phase);
-        [water,wet,foam,phase].forEach((expected,j) => {
+        const {water, wet, foam} = shorelineMaskCpu(options,depth,footprint);
+        [water,wet,foam].forEach((expected,j) => {
           const delta = Math.abs(data[4*i+j]!-expected);
           error = Math.max(error,delta);
         });
       }
     }
-    console.log('proof: max mask or direct phase error',error);
+    console.log('proof: max mask error',error);
     expect(error).toBeLessThan(0.00001);
   } finally { kernel.dispose(); gpu.dispose(); }
 });
@@ -58,27 +70,6 @@ function box(center: number, span: number, value: (x: number) => number) {
   return sum/400;
 }
 
-it('removes unresolved crest harmonics without changing the box mean', () => {
-  let worst = 0;
-  for (const span of [0.25,0.3,0.4,0.5,0.6,0.75,0.9]) {
-    let mean = 0, second = 0;
-    for (let i=0;i<128;i++) {
-      const x = i/128;
-      const filtered = shorelineCrestCpu(x,span);
-      const average = box(x,span,t => Math.cos(Math.PI*t)**4);
-      mean += (filtered-average)/128;
-      second += filtered*Math.cos(4*Math.PI*x)/64;
-      worst = Math.max(worst,Math.abs(filtered-average));
-      if (span>=0.5) expect(filtered).toBeCloseTo(3/8,10);
-    }
-    expect(mean).toBeCloseTo(0,10);
-    expect(second).toBeCloseTo(0,10);
-  }
-  // Nyquist suppression deliberately attenuates more than a box filter.
-  console.log('max crest difference from box',worst);
-  expect(worst).toBeLessThan(0.36);
-});
-
 it('keeps the wet band within 0.08 of a subpixel box average on steep banks', () => {
   const o = shorelineUniform();
   for (const width of [0.05,0.3,0.6,1.2,6]) {
@@ -89,7 +80,7 @@ it('keeps the wet band within 0.08 of a subpixel box average on steep banks', ()
         const t = Math.min(1,Math.max(0,-d/o.wetHeight));
         return 1-t*t*(3-2*t);
       });
-      worst = Math.max(worst,Math.abs(shorelineMaskCpu(o,depth,width,0).wet-average));
+      worst = Math.max(worst,Math.abs(shorelineMaskCpu(o,depth,width).wet-average));
     }
     console.log('wet width and error',width,worst);
     expect(worst).toBeLessThan(0.08);
