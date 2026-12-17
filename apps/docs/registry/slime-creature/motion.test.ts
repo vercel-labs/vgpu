@@ -141,12 +141,23 @@ it('recovers a round footprint after stretching past a peg', () => {
     const diff = Math.hypot(xx - zz, 2 * xz);
     return Math.sqrt((xx + zz + diff) / (xx + zz - diff));
   }
-  for (let i = 0; i < 360; i++) {
+  // Play the full tour: at 12 seconds the body is still hopping home.
+  for (let i = 0; i < 420; i++) {
     previewGoal(s, i / 30);
     s.advance(1 / 30);
     if (i > 130) peak = Math.max(peak, aspect());
   }
   expect(peak).toBeGreaterThan(1.45);
+  // Hold the last target. Require a half-second at rest within two seconds,
+  // rather than sampling a particular airborne or landing frame.
+  let idleFrames = 0;
+  for (let i = 0; i < 60 && idleFrames < 15; i++) {
+    s.advance(1 / 30);
+    const c = s.centers()[0]!;
+    const atRest = s.drive.phase === 'idle' && Math.hypot(c.x - s.x, c.z - s.z) < 0.5;
+    idleFrames = atRest ? idleFrames + 1 : 0;
+  }
+  expect(idleFrames).toBe(15);
   expect(aspect()).toBeLessThan(1.3);
 }, 15000);
 it('looks and loads against the floor before launching from rest', () => {
