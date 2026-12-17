@@ -108,6 +108,7 @@ export const registryExampleSlugs = [
   'fish-tank',
   'glowing-type',
   'golden-hour-valley',
+  'honey-pancakes',
   'liquid-metal-foundry',
   'night-street',
   'path-traced-sculpture',
