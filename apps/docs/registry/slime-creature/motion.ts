@@ -10,7 +10,7 @@ function seed() {
     for (let j = -4; j <= 4; j++)
       for (let k = -4; k <= 4; k++) {
         if (i * i + j * j + k * k <= 15)
-          drops.push({ x: i * 0.5, y: 2 + j * 0.5, z: k * 0.5, vx: 0, vy: 0, vz: 0, side: 0 });
+          drops.push({ x: i * 0.5, y: 2 + j * 0.5, z: k * 0.5, vx: 0, vy: 0, vz: 0 });
       }
   return drops;
 }
@@ -18,40 +18,81 @@ export class Slime {
   drops = seed();
   x = 0;
   z = 0;
-  private split = false;
-  private seeking = false;
+  // 0 = free, 1 = spring, 2 = separated by a fresh cut.
+  // Only the lower triangle is used: i * count + j for j < i.
+  readonly bonds = new Uint8Array(this.drops.length ** 2);
+  private roots = new Int32Array(this.drops.length);
   private remainder = 0;
+  private recoiling = false;
+  constructor() {
+    this.connect(0);
+  }
   reset() {
     this.drops = seed();
+    this.bonds.fill(0);
     this.x = this.z = this.remainder = 0;
-    this.split = false;
+    this.recoiling = false;
+    this.connect(0);
+  }
+  private root(i: number): number {
+    while (this.roots[i] !== i) {
+      this.roots[i] = this.roots[this.roots[i]!]!;
+      i = this.roots[i]!;
+    }
+    return i;
   }
   centers() {
-    const groups = Array.from({ length: this.split ? 2 : 1 }, () => ({ x: 0, y: 0, z: 0, n: 0 }));
-    for (const p of this.drops) {
-      const g = groups[p.side]!;
+    const groups = new Map<number, { x: number; y: number; z: number; n: number; id: number }>();
+    for (const [i, p] of this.drops.entries()) {
+      const id = this.root(i);
+      let g = groups.get(id);
+      if (!g) {
+        g = { x: 0, y: 0, z: 0, n: 0, id };
+        groups.set(id, g);
+      }
       g.x += p.x;
       g.y += p.y;
       g.z += p.z;
       g.n++;
     }
-    for (const g of groups) {
+    for (const g of groups.values()) {
       g.x /= g.n;
       g.y /= g.n;
       g.z /= g.n;
     }
-    return groups;
+    return [...groups.values()].sort((a, b) => b.n - a.n);
   }
-  slice() {
-    if (this.split) return;
-    const plane = this.centers()[0]!.x;
-    for (const p of this.drops) {
-      p.side = Number(p.x >= plane);
-      p.vx += (p.side ? 1 : -1) * 9;
-      p.vy += 2;
+  slice(from?: readonly [number, number], to?: readonly [number, number]) {
+    const groups = this.centers();
+    if (groups.length > 1) return;
+    const c = groups[0]!;
+    const [x, z] = from ?? [c.x, -10],
+      [endX, endZ] = to ?? [c.x, 10];
+    const dx = endX - x,
+      dz = endZ - z;
+    const distance = this.drops.map((p) => (p.x - x) * dz - (p.z - z) * dx);
+    // Intersect each nearby pair with the finite stroke, not the infinite
+    // plane. Mark free pairs in reach too so they cannot bridge a fresh cut.
+    let severed = false;
+    for (let i = 0; i < this.drops.length; i++)
+      for (let j = 0; j < i; j++) {
+        const negativeA = distance[i]! < 0;
+        const negativeB = distance[j]! < 0;
+        if (negativeA === negativeB) continue;
+        const a = this.drops[i]!,
+          b = this.drops[j]!;
+        const t = distance[i]! / (distance[i]! - distance[j]!);
+        const along = (a.x - x + t * (b.x - a.x)) * dx + (a.z - z + t * (b.z - a.z)) * dz;
+        if (along < 0 || along > dx * dx + dz * dz) continue;
+        const k = i * this.drops.length + j;
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 >= 1) continue;
+        if (this.bonds[k] === 1) severed = true;
+        this.bonds[k] = 2;
+      }
+    if (severed) {
+      this.connect(0);
+      this.recoiling = this.centers().length > 1;
     }
-    this.split = true;
-    this.seeking = false;
   }
   advance(dt: number) {
     this.remainder += Math.min(dt, 0.05);
@@ -60,16 +101,10 @@ export class Slime {
       this.remainder -= 1 / 120;
     }
   }
-  private step(h: number) {
-    const groups = this.centers();
-    let contact = false;
-    // Reorient only after the cut impulse has dissipated. No timed trajectory.
-    if (this.split && !this.seeking) {
-      const energy = this.drops.reduce((sum, p) => sum + p.vx * p.vx + p.vy * p.vy + p.vz * p.vz, 0);
-      this.seeking = energy / this.drops.length < 0.09;
-    }
-    // A bond exists only within reach. Compression is stiff, extension soft;
-    // cut bonds cannot reform until the two sides approach one another again.
+  private connect(h: number) {
+    // Join only on proximity. Stretched bonds persist past the capture radius;
+    // a fresh cut stays open until its endpoints move apart or close again.
+    for (let i = 0; i < this.roots.length; i++) this.roots[i] = i;
     for (let i = 0; i < this.drops.length; i++) {
       const a = this.drops[i]!;
       for (let j = 0; j < i; j++) {
@@ -78,16 +113,22 @@ export class Slime {
           y = b.y - a.y,
           z = b.z - a.z,
           r2 = x * x + y * y + z * z;
-        if (r2 >= 0.81 || r2 < 1e-10) continue;
-        const r = Math.sqrt(r2),
-          speed = ((b.vx - a.vx) * x + (b.vy - a.vy) * y + (b.vz - a.vz) * z) / r;
-        if (a.side !== b.side) {
-          if (this.seeking && r < 0.5 && speed < 0) contact = true;
+        const k = i * this.drops.length + j;
+        if (r2 >= 1.0) {
+          this.bonds[k] = 0;
           continue;
         }
+        if (r2 < 1e-10) continue;
+        const r = Math.sqrt(r2),
+          speed = ((b.vx - a.vx) * x + (b.vy - a.vy) * y + (b.vz - a.vz) * z) / r;
+        if (this.bonds[k] === 2 && !this.recoiling && speed < 0 && h > 0) this.bonds[k] = 0;
+        if (!this.bonds[k] && r < 0.74) this.bonds[k] = 1;
+        const joined = this.bonds[k] === 1;
+        if (joined) this.roots[this.root(i)] = this.root(j);
+        if (!h || (!joined && r >= 0.53)) continue;
         // Witkin §4.2, eq. 1, with separate compression and tension stiffness.
-        const force = (r - 0.53) * (r < 0.53 ? 780 : 25) + speed * 3;
-        const impulse = (h * force * Math.min(1, (0.9 - r) * 5)) / r;
+        const force = (r - 0.53) * (r < 0.53 ? 1150 : 85) + speed * 3;
+        const impulse = (h * force * Math.min(1, (1 - r) * 4)) / r;
         a.vx += x * impulse;
         a.vy += y * impulse;
         a.vz += z * impulse;
@@ -96,20 +137,29 @@ export class Slime {
         b.vz -= z * impulse;
       }
     }
-    for (const p of this.drops) {
-      const c = groups[p.side]!;
-      const mate = groups[1 - p.side];
-      const dx = mate ? (mate.x - c.x) * 0.5 : this.x - c.x,
-        dz = mate ? (mate.z - c.z) * 0.5 : this.z - c.z;
+  }
+  private step(h: number) {
+    this.connect(h);
+    const groups = this.centers();
+    const byId = new Map(groups.map((g) => [g.id, g]));
+    const [first, second] = groups;
+    // Flee until the two bodies clear one another, then use slower arrival.
+    if (this.recoiling && (!second || Math.hypot(first!.x - second.x, first!.z - second.z) > 4.6))
+      this.recoiling = false;
+    for (const [i, p] of this.drops.entries()) {
+      const c = byId.get(this.root(i))!;
+      const mate = c === first ? second : first;
+      const dx = mate ? mate.x - c.x : this.x - c.x,
+        dz = mate ? mate.z - c.z : this.z - c.z;
       // Arrival steering: limit the desired speed, brake with drag and
       // put more of the effort into particles on the leading side.
       const pull =
-        (this.split ? (this.seeking ? 0.105 : 0) : 1) *
+        (mate ? (this.recoiling ? -0.52 : 0.093) : 1) *
         Math.min(12, 32 / Math.max(0.01, Math.hypot(dx, dz))) *
-        (1 + 0.48 * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
-      p.vx += h * (dx * pull + 11 * (c.x - p.x) - 3.4 * p.vx);
-      p.vz += h * (dz * pull + 11 * (c.z - p.z) - 3.4 * p.vz);
-      p.vy += h * (11 * (c.y - p.y) - 14 - 1.45 * p.vy);
+        (1 + 0.09 * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
+      p.vx += h * (dx * pull - 3.4 * p.vx);
+      p.vz += h * (dz * pull - 3.4 * p.vz);
+      p.vy += h * (-11 - 1.45 * p.vy);
       p.x += h * p.vx;
       p.z += h * p.vz;
       p.y += h * p.vy;
@@ -143,8 +193,6 @@ export class Slime {
         p.vx -= v * nx;
         p.vz -= v * nz;
       }
-      if (contact) p.side = 0;
     }
-    if (contact) this.split = false;
   }
 }

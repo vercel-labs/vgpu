@@ -44,10 +44,10 @@ fn grain(p:vec2f)->f32{
     let grainLine=grain(vec2f(local.y*3,dx));
     color=(paint+grainLine)*(.77-.32*dx+.12*z)*(.63+.37*smoothstep(0.,.45,local.y));
     color+=.11*exp(-70*(dx+.48)*(dx+.48));
-    if(top){color=paint*1.03+.12+grain(local.xz)+.19*smoothstep(.79,.86,radius);}
+    if(top){color=paint*1.03+.12+grain(local.xz)+.045*smoothstep(.79,.86,radius);}
     else{
       color=mix(color,vec3f(.96,.8,.58)*(.76-.4*dx),1-smoothstep(.058,.07,abs(local.y-.32)));
-      color+=.18*smoothstep(height-.08,height,local.y);
+      color+=.055*smoothstep(height-.08,height,local.y);
     }
   }
   return vec4f(color,t);

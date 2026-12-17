@@ -11,7 +11,7 @@ export function Example() {
       <canvas
         ref={canvas}
         tabIndex={0}
-        aria-label="Slime creature. Point or use arrows to move. Press S to slice, R to reset, Space to pause."
+        aria-label="Slime creature. Point or use arrows to move. Drag across the slime or press S to slice, R to reset, Space to pause."
         className="block h-full w-full touch-none"
       />
     </div>

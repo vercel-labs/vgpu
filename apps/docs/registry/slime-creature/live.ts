@@ -35,14 +35,48 @@ export function mount(canvas: HTMLCanvasElement) {
         s.x = Math.max(-5.3, Math.min(5.3, x));
         s.z = Math.max(-3.6, Math.min(3.6, z));
       }
-      function point(e: PointerEvent) {
+      type Point = readonly [number, number];
+      let start: Point | undefined;
+      function point(e: PointerEvent): Point {
         const b = canvas.getBoundingClientRect();
-        const unit = scale(b.width, b.height);
-        if (unit > 0)
-          steer((e.clientX - b.left - b.width / 2) / unit, (2 * (e.clientY - b.top - b.height / 2)) / unit);
+        const unit = Math.max(0.01, scale(b.width, b.height));
+        return [(e.clientX - b.left - b.width / 2) / unit, (2 * (e.clientY - b.top - b.height / 2)) / unit];
       }
-      canvas.addEventListener('pointerdown', point, { signal });
-      canvas.addEventListener('pointermove', point, { signal });
+      canvas.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.isPrimary) start = point(e);
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'pointermove',
+        (e) => {
+          if (e.isPrimary && !start) steer(...point(e));
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'pointerup',
+        (e) => {
+          if (!e.isPrimary || !start) return;
+          const end = point(e);
+          if (Math.hypot(end[0] - start[0], end[1] - start[1]) < 0.3) steer(...end);
+          else {
+            s.slice(start, end);
+            state.paused = false;
+          }
+          start = undefined;
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'lostpointercapture',
+        () => {
+          start = undefined;
+        },
+        { signal },
+      );
       canvas.addEventListener(
         'keydown',
         (e) => {

@@ -8,6 +8,15 @@ fn point(p:vec2f)->vec2i{return clamp(vec2i(p),vec2i(0),vec2i(view.size)-1);}
   let g=textureLoad(gel,xy,0);
   let bg=textureLoad(table,xy,0);
   var color=select(bg.rgb,g.rgb,g.a>0);
+  // Blend only silhouettes, leaving the interior reflections sharp.
+  for(var i=0;i<4;i++){
+    let step=array<vec2i,4>(vec2i(-1,0),vec2i(1,0),vec2i(0,1),vec2i(0,-1))[i];
+    let neighbor=clamp(xy+step,vec2i(0),vec2i(view.size)-1);
+    let sample=textureLoad(gel,neighbor,0);
+    if((sample.a>0)!=(g.a>0)){
+      color=mix(color,select(textureLoad(table,neighbor,0).rgb,sample.rgb,sample.a>0),.16);
+    }
+  }
   let uv=(pixel.xy-view.size*.5)*vec2f(1,-1)/view.scale;
   let focus=view.first.z*.8;
   let blur=view.scale*.105*smoothstep(1.,6.,abs(bg.a-focus));
