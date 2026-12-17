@@ -1,6 +1,6 @@
 # Honey pancakes
 
-A stream of honey lands on pancakes and spills onto a plate.
+A wobbling pour of honey lands on pancakes and spills onto a plate.
 The scene turns moving drops into one surface that catches the window light.
 
 ## Run
@@ -23,10 +23,10 @@ Open `/examples/honey-pancakes` or mount `page.tsx` in the docs preview host.
 - `passes/resolve.wgsl` combines the honey and background with a soft focus falloff.
 
 ## Uses
-`sph-fluid`, `marching-cubes`, `thickness-translucency`.
+`sph-fluid`, `implicit-viscosity`, `marching-cubes`, `thickness-translucency`.
 
 ## Keep in mind
-- The liquid uses explicit viscosity and contact friction, not a rope-buckling solver.
+- The spout moves in a small circle; implicit viscosity and contact friction shape the falling honey.
 - The spout stops after 4,096 drops (about 49 seconds at default speed). Clean stack refills it.
 - Request `maxStorageBuffersInVertexStage: 2`; the mesh reserves about 95 MiB for vertices.
 - Call `scene.dispose()` when finished with a shared device.
