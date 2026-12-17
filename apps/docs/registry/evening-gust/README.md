@@ -27,7 +27,7 @@ The gallery command `npx vgpu examples pull evening-gust --out ./evening-gust` d
 
 ## Uses
 
-`ray-primitive-intersections`, `scalable-ambient-obscurance`, `sky-view-lut`, `raymarched-cloud-layer`, `simplex-noise`, `anisotropic-kuwahara`, `card-grass`, `bezier-blade-grass`, `thickness-translucency`, `banded-diffuse-ramp`, `warm-cool-tone-shading`, `depth-normal-edge-lines`, `froxel-volumetric-fog`, `stepped-gradient`, `pyramid-bloom`, `brushed-grain`, `filmic-tone-curves`.
+`ray-primitive-intersections`, `depth-point-obscurance`, `sky-view-lut`, `raymarched-cloud-layer`, `simplex-noise`, `anisotropic-kuwahara`, `card-grass`, `bezier-blade-grass`, `thickness-translucency`, `banded-diffuse-ramp`, `warm-cool-tone-shading`, `depth-normal-edge-lines`, `froxel-volumetric-fog`, `stepped-gradient`, `pyramid-bloom`, `brushed-grain`, `filmic-tone-curves`.
 
 ## Keep in mind
 

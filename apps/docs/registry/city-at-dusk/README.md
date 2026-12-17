@@ -23,7 +23,7 @@ Open `/examples/city-at-dusk` or `/preview/examples/city-at-dusk` for the full c
 ## Uses
 - `interior-mapping`, `stepped-gradient`, `block-cloud-layer`
 - `depth-pyramid-culling`, `parallel-split-shadow-maps`, `variance-shadow-maps`
-- `sky-view-lut`, `aerial-perspective-volume`, `scalable-ambient-obscurance`
+- `sky-view-lut`, `aerial-perspective-volume`, `depth-point-obscurance`
 - `motion-blur-reconstruction`, `pyramid-bloom`, `filmic-tone-curves`
 
 ## Keep in mind

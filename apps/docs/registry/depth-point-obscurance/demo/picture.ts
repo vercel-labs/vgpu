@@ -1,15 +1,15 @@
 import { effect, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { releaseTarget } from '../../page-support/release-target';
-import { createScalableAmbientObscurance } from '../scalable-ambient-obscurance';
+import { createDepthPointObscurance } from '../depth-point-obscurance';
 import stillLife from './still-life.wgsl';
 import picture from './picture.wgsl';
 
 export async function createPicture(gpu: Gpu, output: Surface | Target) {
   const depth = target(gpu, { size: output.size, format: 'r32float' });
-  const ao = createScalableAmbientObscurance(gpu, {
+  const ao = createDepthPointObscurance(gpu, {
     size: output.size,
     radius: 0.85,
-    strength: 0.32,
+    strength: 2.4,
     bias: 0.0007,
     fovY: 2 * Math.atan(0.36),
   });

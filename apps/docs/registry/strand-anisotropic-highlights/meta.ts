@@ -39,7 +39,7 @@ export const meta = {
   licence: 'MIT',
   provenance: 'Independent implementation of Kajiya–Kay diffuse and the real-time half-vector variant with Scheuermann’s tangent shifts. No copied code or texture data.',
   screening: {
-    verdict: 'clear', checked: '2026-12-16', copied: [],
+    verdict: 'unsure', checked: '2026-12-16', copied: [],
     patents: [
       { searched: 'ATI/AMD, Scheuermann, shifted tangent (roadmap, 2026-12-13)', result: 'None found.' },
       { searched: 'Microsoft hair shading (roadmap)', result: 'US6940508B2 expired 2021-09-12.',

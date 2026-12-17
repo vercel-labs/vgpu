@@ -1,5 +1,5 @@
 import { depthFootprintGather } from "../../depth-footprint/depth-footprint.wgsl";
-import { scalableAmbientWeight } from "../../scalable-ambient-obscurance/obscurance.wgsl";
+import { depthPointObscuranceWeight } from "../../depth-point-obscurance/depth-point-obscurance.wgsl";
 import { ggxAlphaFromRoughness, ggxBurleyDiffuse, ggxSpecular, ggxSchlickFresnelRgb } from "../../ggx-microfacet-brdf/ggx-microfacet-brdf.wgsl";
 import { CourtyardView, courtyardLight } from "../courtyard.wgsl";
 import { pcssBias, PcssOptions, pcssDisc, pcssRadius } from "../../pcss-shadows/pcss.wgsl";
@@ -80,8 +80,8 @@ fn shade(p: vec3f, n: vec3f, eyeDepth: f32) -> f32 {
   }
   return 1.0 - covered / (32.0 * (1.0 + 2.0 * extra));
 }
-// The obscurance blur strides by three pixels. Combine the nine phases
-// without dragging background visibility across a foreground silhouette.
+// Soften the obscurance over a 3 x 3 neighbourhood without dragging background
+// visibility across a foreground silhouette.
 fn contactVisibility(i: vec2i, d: f32) -> f32 {
   if (camera.mode < .5 || d <= 0.0) { return 1.0; }
   let last = vec2i(textureDimensions(contacts)) - 1;
@@ -89,7 +89,7 @@ fn contactVisibility(i: vec2i, d: f32) -> f32 {
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
       let tap = textureLoad(contacts,clamp(i + vec2i(x,y),vec2i(0),last),0).rg;
-      sum += vec2f(tap.x,1.0) * scalableAmbientWeight(0.0,tap.y-d,0.083);
+      sum += vec2f(tap.x,1.0) * depthPointObscuranceWeight(tap.y-d,0.083);
     }
   }
   return sum.x/max(sum.y,.001);
