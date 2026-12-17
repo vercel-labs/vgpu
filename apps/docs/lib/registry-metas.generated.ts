@@ -90,6 +90,7 @@ import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
 import { meta as shorelineMaskMeta } from '../registry/shoreline-mask/meta';
 import { meta as simplexNoiseMeta } from '../registry/simplex-noise/meta';
 import { meta as skyViewLutMeta } from '../registry/sky-view-lut/meta';
+import { meta as slimeCreatureMeta } from '../registry/slime-creature/meta';
 import { meta as spatialHashGridMeta } from '../registry/spatial-hash-grid/meta';
 import { meta as sphFluidMeta } from '../registry/sph-fluid/meta';
 import { meta as sphereTracingMeta } from '../registry/sphere-tracing/meta';
@@ -211,4 +212,4 @@ export const registryPrimitiveMetas = {
 } as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;
 
 /** The `meta` of each registry example, in slug order. */
-export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, eveningGustMeta, fishTankMeta, glowingTypeMeta, goldenHourValleyMeta, honeyPancakesMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];
+export const registryExampleMetas = [afterRainMeta, cityAtDuskMeta, courtyardMeta, curlSmokeMeta, distanceFieldGardenMeta, erodedIslandMeta, eveningGustMeta, fishTankMeta, glowingTypeMeta, goldenHourValleyMeta, honeyPancakesMeta, liquidMetalFoundryMeta, nightStreetMeta, pathTracedSculptureMeta, planetFromOrbitMeta, realisticOceanMeta, reefMeta, rockyCoastMeta, slimeCreatureMeta, stillLifeMeta, studioTurntableMeta, undertowMeta, windMeadowMeta] as const satisfies readonly ExampleItemMeta[];

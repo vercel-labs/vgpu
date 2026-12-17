@@ -23,6 +23,7 @@ export const registryExamplePageLoaders = {
   'realistic-ocean': () => import('../registry/realistic-ocean/page'),
   'reef': () => import('../registry/reef/page'),
   'rocky-coast': () => import('../registry/rocky-coast/page'),
+  'slime-creature': () => import('../registry/slime-creature/page'),
   'still-life': () => import('../registry/still-life/page'),
   'studio-turntable': () => import('../registry/studio-turntable/page'),
   'undertow': () => import('../registry/undertow/page'),
