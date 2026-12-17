@@ -134,7 +134,7 @@ export class Slime {
         if (joined) this.roots[this.component(i)] = this.component(j);
         if (!h || (!joined && r >= 0.53)) continue;
         // Witkin §4.2, eq. 1, with separate compression and tension stiffness.
-        const force = (r - 0.53) * (r < 0.53 ? 1150 : 85) + speed * 3;
+        const force = (r - this.drive.rest) * (r < this.drive.rest ? 1150 : 85) + speed * 3;
         const impulse = (h * force * Math.min(1, (1 - r) * 4)) / r;
         a.vx += x * impulse;
         a.vy += y * impulse;
@@ -192,20 +192,28 @@ export class Slime {
         // Arrival steering: limit the desired speed, brake with drag and
         // put more of the effort into particles on the leading side.
         const pull =
-          (mate ? (this.recoiling ? -0.52 : this.drive.seek) : this.drive.thrust) *
+          (mate ? (this.recoiling ? this.drive.flee : this.drive.seek) : this.drive.thrust) *
           Math.min(12, 32 / Math.max(0.01, Math.hypot(dx, dz))) *
           (1 + (this.drive.lift > 0 ? 0.47 : 0.12) * Math.tanh((p.x - c.x) * dx + (p.z - c.z) * dz));
         const x = p.x - c.x,
           z = p.z - c.z;
         const along = (x * c.vx + z * c.vz) / Math.max(1, Math.hypot(c.vx, c.vz));
-        const brake = this.drive.brake * 6 * Math.max(0, Math.tanh(along));
-        const tension = (this.recoiling ? -2 : 4) * this.drive.squeeze;
-        const stretch = 0.16 * (x * c.vx + z * c.vz);
-        p.vx += h * (stretch * c.vx - 0.06 * (c.vx * c.vx + c.vz * c.vz) * x);
-        p.vz += h * (stretch * c.vz - 0.06 * (c.vx * c.vx + c.vz * c.vz) * z);
+        const grounded = p.y <= 0.3;
+        const brake = grounded ? this.drive.brake * 38 * Math.max(0, Math.tanh(along)) : 0;
+        const tension = (this.recoiling ? 10 : 4) * this.drive.squeeze;
+        // Only a forward push engages the longitudinal muscle. Coasting,
+        // recoiling and braking don't stretch material just because it moves.
+        const effort = mate
+          ? 0
+          : Math.max(0, Math.min(1, (pull * (dx * c.vx + dz * c.vz)) / 80)) * (1 - this.drive.brake);
+        const stretch = 0.42 * (x * c.vx + z * c.vz);
+        const lateral = 0.075 * (c.vx * c.vx + c.vz * c.vz);
+        p.vx += h * effort * (stretch * c.vx - lateral * x);
+        p.vz += h * effort * (stretch * c.vz - lateral * z);
         p.vx += h * (dx * pull - c.xx * x - c.xz * z + tension * x - brake * p.vx);
         p.vz += h * (dz * pull - c.xz * x - c.zz * z + tension * z - brake * p.vz);
-        p.vy += h * (this.drive.lift * Math.max(0, 1 - p.y * 0.48) - this.drive.squeeze * 19 * (p.y - 0.24));
+        // The contraction sums to zero. Only the table supplies a reaction.
+        p.vy += h * ((grounded ? this.drive.lift : 0) - this.drive.squeeze * 32 * (p.y - c.y));
       }
       p.vx *= 1 - 3.4 * h;
       p.vz *= 1 - 3.4 * h;

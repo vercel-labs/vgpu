@@ -124,5 +124,54 @@ it('looks and loads against the floor before launching from rest', () => {
   expect(load.x).toBeGreaterThan(before.x + 0.04);
   expect(load.y).toBeLessThan(before.y - 0.04);
   for (let i = 0; i < 18; i++) s.advance(1 / 30);
-  expect(s.centers()[0]!.x).toBeLessThan(-2);
+  // Still in transit after 0.77 s, not parked after one lunge.
+  const cruise = s.centers()[0]!.x;
+  expect(cruise).toBeLessThan(-1);
+  expect(cruise).toBeGreaterThan(-2.5);
+  const speed = () => Math.abs(s.drops.reduce((v, p) => v + p.vx, 0) / s.drops.length);
+  const moving = speed();
+  expect(moving).toBeGreaterThan(3);
+  for (let i = 0; i < 22; i++) s.advance(1 / 30);
+  expect(s.centers()[0]!.x).toBeCloseTo(-4, 0);
+  expect(speed()).toBeLessThan(moving * 0.25);
+});
+
+it('holds the initial flinch before steering apart and winds up before seeking', () => {
+  const s = new Slime();
+  for (let i = 0; i < 30; i++) s.advance(1 / 30);
+  s.slice();
+  s.advance(1 / 30);
+  expect(Math.abs(s.drive.flee)).toBe(0);
+  expect(s.drive.squeeze).toBeLessThan(0);
+  let fleeing = false,
+    loaded = false,
+    launched = false;
+  for (let i = 0; i < 120; i++) {
+    s.advance(1 / 30);
+    if (s.drive.flee < 0) fleeing = true;
+    if (fleeing && s.drive.seek < 0) loaded = true;
+    if (loaded && s.drive.seek > 0) launched = true;
+  }
+  expect(launched).toBe(true);
+});
+
+it('breathes while idle and blinks independently with repeatable reset', () => {
+  const s = new Slime();
+  const rest = [];
+  const blinks: number[] = [];
+  let closed = false;
+  for (let i = 0; i < 540; i++) {
+    s.drive.step(1 / 30, 0, 0, 0, 0, false);
+    rest.push(s.drive.rest);
+    const shut = s.drive.eyes[2] < 0.25;
+    if (shut && !closed) blinks.push(i);
+    closed = shut;
+    if (blinks.length === 1 && shut) expect(s.drive.otherLid).toBe(1);
+  }
+  expect(Math.max(...rest) - Math.min(...rest)).toBeGreaterThan(0.05);
+  expect(blinks.length).toBeGreaterThanOrEqual(3);
+  expect(blinks[2]! - blinks[1]!).not.toBe(blinks[1]! - blinks[0]!);
+  s.reset();
+  s.drive.step(1 / 30, 0, 0, 0, 0, false);
+  expect(s.drive.rest).toBe(rest[0]);
 });

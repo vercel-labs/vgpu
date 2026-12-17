@@ -17,7 +17,7 @@ Open `/examples/slime-creature` or mount `page.tsx` in the docs preview host.
 ## How it works
 - Neighboring particles push apart under compression and stretch like [damped springs](https://www.cs.cmu.edu/~baraff/pbm/particles.pdf).
 - A cut breaks the springs across it. Each disconnected half steers away, then [steers toward the other](https://red3d.com/cwr/papers/1999/gdc99steer.pdf).
-- Pressure resists stretching within each connected body, helping it round out after a squeeze.
+- The eyes lead a turn. The body loads its springs, pushes against the table and brakes with the front first. Idle breathing changes spring rest lengths.
 - The renderer builds triangles from particle density. Light bends through the gel and its bubbles, sampling the table and pegs visible on screen.
 - The side window casts soft shadows. Run `python3 demo/bake.py` here to regenerate the peg and tabletop contact shading in `peg-ao.ts`.
 - Each pair of eyes samples the visible surface. Bubbles follow particles inside the body.

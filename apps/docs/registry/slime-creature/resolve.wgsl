@@ -28,22 +28,37 @@ fn point(p:vec2f)->vec2i{return clamp(vec2i(p),vec2i(0),vec2i(view.size)-1);}
     }
     color/=17;
   }
+  // Keep a single face while the two pieces share a visible neck.
+  var first=view.first;
+  var second=view.second;
+  if(second.w>0.){
+    var gap=false;
+    for(var j=3;j<=9;j++){
+      let m=mix(first.xyz,second.xyz,f32(j)/12.);
+      let axis=vec2f(m.x,-dot(m-vec3f(0,1,0),up()));
+      if(textureLoad(gel,point(view.size*.5+view.scale*axis),0).a==0.){gap=true;}
+    }
+    if(!gap){
+      first=vec4f(mix(first.xyz,second.xyz,.5),1);
+      second=vec4f(0);
+    }
+  }
   // Place each lens at the actual front intersection of the particle mesh.
   for(var i=0;i<2;i++){
-    let c=select(view.first,view.second,i==1);
+    let c=select(first,second,i==1);
     if(c.w<=0){continue;}
-    let other=select(view.second,view.first,i==1);
+    let other=select(second,first,i==1);
     let delta=other.xz-c.xz;
     let gaze=select(view.eyes.xy,delta/sqrt(1+dot(delta,delta)),other.w>0)*vec2f(1,-.6);
-    let center=vec2f(c.x,dot(c.xyz-vec3f(0,1,0),up()))+c.w*(vec2f(0,.24)+gaze*.36);
+    let center=vec2f(c.x,dot(c.xyz-vec3f(0,1,0),up()))+c.w*(vec2f(0,.24)+gaze*.41);
     let lens=center+vec2f(sign(uv.x-center.x)*.57*c.w,0);
-    let q=(uv-lens)/(.375*c.w*view.eyes.w*vec2f(1,view.eyes.z));
+    let q=(uv-lens)/(.375*c.w*view.eyes.w*vec2f(1,select(view.eyes.z,view.otherLid,i==1)));
     if(dot(q,q)>2.){continue;}
     let anchor=textureLoad(gel,point(view.size*.5+lens*vec2f(1,-1)*view.scale),0).a;
     if(anchor==0 || anchor-10<bg.a){continue;}
     let d=length(q);
     color*=.67+.33*smoothstep(.82,1.37,length(q+vec2f(-.09,.12)));
-    let iris=q-gaze*.36;
+    let iris=q-gaze*.41;
     let depth=sqrt(max(0.,1-dot(q,q)));
     let pupil=length(iris);
     let white=vec3f(1,.98,.84)*(.77+.25*depth+.13*q.y-.05*q.x);
