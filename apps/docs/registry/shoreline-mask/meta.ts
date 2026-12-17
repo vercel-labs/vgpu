@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'shoreline-mask', title: 'Shoreline mask', category: 'water', kind: 'primitive',
-  description: 'Separate wet banks, water coverage and moving breaker bands from signed water depth, without a simulation.',
+  description: 'Separate wet banks, water coverage and shallow foam coverage from signed water depth, without a simulation.',
   dependencies: [], uses: [],
   files: {
     wgsl: 'shoreline.wgsl', typescript: 'shoreline.ts',
@@ -13,14 +13,14 @@ export const meta = {
     equations: [
       'd = water elevation - bed elevation; water = smoothstep(-0.5,0.5,d/footprint), or step(0,d) at zero width',
       'wet = smoothstep(-wetHeight-footprint/2,footprint/2,d)',
-      'x = (d + time·speed)/spacing + offset; A(k) = 1-smoothstep(0,1,2k footprint/spacing)',
-      'foam = water · (1-smoothstep(0,surfDepth,d)) · (3/8 + A(1)cos(2πx)/2 + A(2)cos(4πx)/8)',
+      'foam = water · (1-smoothstep(0,surfDepth,d))',
     ],
-    note: 'Original scalar construction. The mean of a fourth-power cosine is 3/8. Each harmonic fades to zero by its own Nyquist limit. This is not a box integral.',
+    note: 'A single depth fade weights water coverage. The mask has no time input and does not alter elevation or normals.',
   },
-  licence: 'MIT', provenance: 'Original independent composition of cubic ramps and a periodic wave. No external code, tables or assets.',
-  screening: { verdict: 'clear', checked: '2026-12-13', copied: [], patents: [
-    {searched:'Shoreline foam, depth masks and animated breakers in graphics', result:'No matching claim found in the search. US8947430B1 concerns particle surface reconstruction, not scalar masks.'},
+  licence: 'MIT', provenance: 'Original composition of cubic ramps. No external code, tables or assets.',
+  screening: { verdict: 'unsure', checked: '2026-12-17', copied: [], patents: [
+    {searched:'Shoreline foam, depth masks and animated breakers in graphics', result:'US8947430B1 concerns particle surface reconstruction.'},
+    {searched:'NVIDIA, rendering waves, shoreline foam, height field grid, US8878856B2', result:'US8878856B2 claim 23 describes adding waves shorter than the grid resolution. The mask computes colour coverage from signed depth and footprint. Eroded Island samples ocean and bed heights and modulates foam colour with noise and existing foam data.'},
   ] },
-  frameMs: null, // No pass: the PR measures batched evaluations and stores, not a full frame.
+  frameMs: null, // Inline mask; no separate pass.
 } as const satisfies PrimitiveItemMeta;

@@ -1,4 +1,4 @@
-import { ShorelineOptions, shorelineMask, shorelinePhase } from "../../shoreline-mask/shoreline.wgsl";
+import { ShorelineOptions, shorelineMask } from "../../shoreline-mask/shoreline.wgsl";
 import { perlinNoise3Gradient } from "../../improved-perlin-noise/improved-perlin-noise.wgsl";
 import { IslandCamera } from "../island.wgsl";
 import { ClipmapGrid, clipmapVertex } from "../../geometry-clipmaps/clipmap.wgsl";
@@ -80,8 +80,7 @@ fn fs_main(v: Vertex) -> @location(0) vec4f {
     let froth = perlinNoise3Gradient(vec3f(p*0.64,camera.time*0.72),87u).w;
     variation = swell + 0.76*froth*(1.0-smoothstep(0.6,3.2,pixel));
   }
-  let phase = shorelinePhase(coastline,camera.time,0.28*wave.position.y+0.64*variation+0.26*lace);
-  let contact = shorelineMask(coastline,depth,width+0.12*min(pixel,2.0),phase);
+  let contact = shorelineMask(coastline,depth,width+0.12*min(pixel,2.0));
   var color = vec3f(0);
   // March towards the sun at increasing spacings to soften distant occluders.
   var visibility = 1.0;
@@ -139,7 +138,7 @@ fn fs_main(v: Vertex) -> @location(0) vec4f {
     let reflectDir = microfacetWaterReflect(n,eye);
     let env = skyViewLutLuminance(sky,skyView,linear,reflectDir);
     let light = MicrofacetWaterLight(sky.sunDirection,direct,env,v.ambient);
-    let surf = min(contact.water,contact.foam*(0.79+1.12*variation+lace));
+    let surf = contact.foam*smoothstep(-0.14,0.57,variation+0.48*lace);
     let silt = smoothstep(0.1,2.0,ground.z)*(1.0-smoothstep(0.1,7.0,depth));
     var local = water;
     local.scatterColor = mix(mix(vec3f(0.028,0.43,0.32),vec3f(0.32,0.32,0.13),silt),water.scatterColor,smoothstep(0.0,23.0,depth));
