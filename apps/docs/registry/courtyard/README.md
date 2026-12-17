@@ -24,7 +24,7 @@ The gallery command `npx vgpu examples pull courtyard --out ./courtyard` does no
 - A final luma pass smooths stair and railing silhouettes after tone mapping.
 
 ## Uses
-`sky-view-lut`, `pcss-shadows`, `moment-shadow-mapping`, `scalable-ambient-obscurance`,
+`sky-view-lut`, `pcss-shadows`, `moment-shadow-mapping`, `depth-point-obscurance`,
 `depth-footprint`, `ggx-microfacet-brdf`, `luma-edge-aa`.
 
 ## Keep in mind
