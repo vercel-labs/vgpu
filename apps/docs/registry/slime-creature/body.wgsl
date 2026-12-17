@@ -1,4 +1,4 @@
-import { View, eye, up } from "./space.wgsl";
+import { View, eye, up, panes, sunlight } from "./space.wgsl";
 import { thicknessTranslucency, ThicknessTranslucencyParams } from "../thickness-translucency/thickness-translucency.wgsl";
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<storage,read> vertices: array<vec4f>;
@@ -14,6 +14,17 @@ fn outward(q: vec3i) -> vec3f {
   let y = vec3i(0,1,0);
   let z = vec3i(0,0,1);
   return vec3f(at(q-x)-at(q+x),at(q-y)-at(q+y),at(q-z)-at(q+z));
+}
+fn sampleField(q:vec3f)->f32 {
+  let p=vec3i(floor(q));let f=fract(q);
+  let x=vec3i(1,0,0);let y=vec3i(0,1,0);let z=vec3i(0,0,1);
+  let near=mix(mix(at(p),at(p+x),f.x),mix(at(p+y),at(p+x+y),f.x),f.y);
+  let far=mix(mix(at(p+z),at(p+x+z),f.x),mix(at(p+y+z),at(p+x+y+z),f.x),f.y);
+  return mix(near,far,f.z);
+}
+fn background(pixel:vec2f,t:f32,fallback:vec3f)->vec3f {
+  let sample=textureLoad(table,clamp(vec2i(pixel),vec2i(0),vec2i(view.size)-1),0);
+  return select(sample.rgb,fallback,sample.a>=t);
 }
 struct Vertex { @builtin(position) clip: vec4f, @location(0) n: vec3f, @location(1) t: f32 }
 @vertex fn vs_main(@builtin(vertex_index) i: u32) -> Vertex {
@@ -32,40 +43,78 @@ struct Vertex { @builtin(position) clip: vec4f, @location(0) n: vec3f, @location
   let edge=1-saturate(dot(n,eye()));
   let uv=(v.clip.xy-view.size*.5)*vec2f(1,-1)/view.scale;
   let world=vec3f(uv.x,1,0)+uv.y*up()+v.t*eye();
-  // Integrate occupancy along the view ray, stopping at opaque geometry.
+  // Trace the bent ray through the same isosurface used for meshing.
+  let inside=refract(-eye(),n,1./1.35);
+  let start=world/.16+vec3f(64,4,50);
   var thick=0.;
-  for(var i=0;i<20;i++){
-    let t=(f32(i)+.5)*.24;
-    if(t-.12>v.t-back.a){break;}
-    let q=(world-eye()*t)/.16+vec3f(64,4,50);
-    thick+=clamp(v.t-back.a-t+.12,0.,.24)*smoothstep(.7,2.5,at(vec3i(round(q))));
+  var prev=1.68;
+  for(var i=1;i<=32;i++){
+    let t=f32(i)*.16;
+    let density=sampleField(start+inside*f32(i));
+    let p=world+inside*t;
+    if(p.y<0.){thick=min(t,world.y/max(.001,-inside.y));break;}
+    if(density<1.68 && i>1){
+      thick=t-.16+.16*saturate((prev-1.68)/max(.001,prev-density));break;
+    }
+    prev=density;thick=t;
   }
-  let glow=thicknessTranslucency(n,-eye(),eye(),exp(-.83*thick),ThicknessTranslucencyParams(.2,3,1,.35));
-  let offset=vec2f(-n.x,dot(n,up()))*view.scale*min(thick,.87);
-  let transmitted=textureLoad(table,clamp(pixel+vec2i(offset),vec2i(0),vec2i(view.size)-1),0).rgb;
-  let tint=exp(-vec3f(1.33,.32,1.48)*thick);
-  let light=saturate(dot(n,normalize(vec3f(-.6,1,-.35))));
-  var color=transmitted*tint*.89+vec3f(.008,.33,.18)+light*vec3f(.12,.36,.06);
-  color+=glow*vec3f(.68,.42,.015)+vec3f(.12,.27,.014)*exp(-1.3*world.y);
-  color*=.78+.22*smoothstep(0.,.5,world.y);
-  color=mix(color,vec3f(1.,.98,.36),.48*exp(-1.35*thick));
-  // Small air inclusions travel with individual material points.
+  let exitPoint=world+inside*thick;
+  let qExit=start+inside*thick/.16;
+  let e=vec3f(.9,0,0);
+  let outwardExit=normalize(vec3f(sampleField(qExit-e)-sampleField(qExit+e),sampleField(qExit-e.yxz)-sampleField(qExit+e.yxz),sampleField(qExit-e.zyx)-sampleField(qExit+e.zyx))+1e-5);
+  let exitRay=refract(inside,-outwardExit,1.35);
+  let outgoing=select(reflect(inside,outwardExit),exitRay,dot(exitRay,exitRay)>0.);
+  // Continue from the exit to the projected tabletop. Limit travel on
+  // grazing rays: the off-screen room isn't present in the opaque pass.
+  let travel=min(2.2,max(0.,exitPoint.y)/max(.16,-outgoing.y));
+  let ray=exitPoint-world+outgoing*travel;
+  var bend=vec2f(ray.x,-dot(ray,up()));
+  var inclusions=0.;
   for(var i=0;i<16;i++){
-    let d=world-air[i].xyz;
-    let depth=dot(d,eye());
+    let delta=air[i].xyz-world;
+    let depth=dot(delta,inside);
     if(depth<0 || depth>thick){continue;}
-    let q=vec2f(d.x,dot(d,up()))/air[i].w;
-    let dist=length(q);
-    let rim=smoothstep(.62,.92,dist)*(1-smoothstep(.9,1.1,dist));
-    let spot=1-smoothstep(.08,.36,length(q-vec2f(-.35,.44)));
-    color+=exp(-.6*depth)*(.95*spot+rim*(.19-.52*q.y)-.135*(1-smoothstep(.6,.9,dist)));
+    let radial=(inside*depth-delta)/air[i].w;
+    let d=length(radial);
+    if(d>=1.){continue;}
+    let normal=radial-inside*sqrt(max(0.,1.-d*d));
+    let airRay=refract(inside,normal,1.35);
+    // At the critical angle the cavity acts as a mirror. Otherwise the
+    // second intersection with the sphere gives the return to gel.
+    var bubbleRay=reflect(inside,normal);
+    if(dot(airRay,airRay)>0.){
+      let farNormal=normal-2.*dot(normal,airRay)*airRay;
+      bubbleRay=refract(airRay,-farNormal,1./1.35);
+    }
+    let offset=bubbleRay-inside;
+    let fade=exp(-.48*depth);
+    bend+=vec2f(offset.x,-dot(offset,up()))*min(thick-depth,.94)*fade;
+    let rim=smoothstep(.61,.79,d)*(1.-smoothstep(.91,1.,d));
+    let glint=smoothstep(.78,.96,dot(reflect(inside,normal),sunlight()));
+    inclusions+=fade*(glint+rim*(.26-.54*normal.y)-.16*(1.-d));
   }
-  // Reflections of the high window, mullion and narrow opposite softbox.
-  let pane=vec2f(r.x+.59,r.z-.24);
-  let window=(1-smoothstep(.12,.16,abs(pane.x)))*(1-smoothstep(.07,.095,abs(pane.y)))*smoothstep(.5,.68,r.y);
-  let bar=smoothstep(.014,.035,abs(pane.x+.08));
-  let strip=smoothstep(.982,.999,dot(r,normalize(vec3f(.92,.23,-.3))));
-  color+=vec3f(1,.93,.77)*(.81*window*(.22+.78*bar)+.78*strip+.26*pow(edge,3));
-  color+=vec3f(.21,.20,.09)*smoothstep(.42,.95,-r.z);
+  // Projected travel grows with depth. Dispersion splits the same path
+  // slightly across the spectrum, without fetching foreground geometry.
+  let offset=bend*view.scale;
+  let red=background(v.clip.xy+offset*.982,v.t,back.rgb);
+  let green=background(v.clip.xy+offset,v.t,back.rgb);
+  let blue=background(v.clip.xy+offset*1.018,v.t,back.rgb);
+  let through=vec3f(red.r,green.g,blue.b)*exp(-vec3f(.38,.052,.49)*thick);
+  let sun=panes(world,sunlight(),.35);
+  let diffuse=saturate(dot(n,sunlight()));
+  let glow=thicknessTranslucency(n,sunlight(),eye(),exp(-.68*thick),ThicknessTranslucencyParams(.23,2,1.25,.64));
+  let scatter=vec3f(.006,.29,.137)+vec3f(.14,.26,.025)*diffuse*sun;
+  var color=through+scatter*(1.-exp(-1.7*thick));
+  color+=glow*vec3f(.65,.63,.05)*(.25+.75*sun)+vec3f(.045,.15,.018)*exp(-1.6*world.y);
+  // Grazing paths receive a thin sunlit rim even where the bent ray
+  // continues deep into the body. Keep the lower meniscus luminous.
+  let rim=smoothstep(.28,.96,edge);
+  color+=vec3f(.43,.49,.018)*(.42+.58*sun)*(rim+.5*exp(-2.3*world.y));
+  color+=inclusions;
+  let fresnel=.022+.978*pow(edge,5.);
+  let window=panes(world,r,.13);
+  let room=mix(vec3f(.43,.33,.17),vec3f(.64,.77,.92),smoothstep(-.5,.65,r.y));
+  let key=pow(saturate(dot(r,sunlight())),155.);
+  color=mix(color,room,fresnel)+vec3f(1,.94,.79)*(window*(.34+1.42*fresnel)+key*1.3);
   return vec4f(color,10+v.t);
 }

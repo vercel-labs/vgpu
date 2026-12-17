@@ -1,3 +1,4 @@
+import { pegAO } from './peg-ao';
 import { draw, effect, storage, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { createMarchingCubes } from '../marching-cubes/marching-cubes';
 import { Slime } from './motion';
@@ -38,12 +39,14 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
     while (cleanup.length) cleanup.pop()!();
   }
   try {
+    const occlusion = storage(gpu, pegAO.byteLength);
+    occlusion.write(pegAO);
     const bubbles = new Float32Array(64);
     const air = storage(gpu, bubbles.byteLength);
     const field = storage(gpu, data.byteLength, 'read-write');
     const table = target(gpu, { size: output.size, format: 'rgba16float' });
     const gel = target(gpu, { size: output.size, format: 'rgba16float', depth: true });
-    for (const r of [air, field, table, gel]) cleanup.push(() => (r as { destroy?: () => void }).destroy?.());
+    for (const r of [occlusion, air, field, table, gel]) cleanup.push(() => (r as { destroy?: () => void }).destroy?.());
     const ground = effect(gpu, tabletop);
     cleanup.push(() => ground.dispose());
     const skin = draw(gpu, {
@@ -87,7 +90,7 @@ export async function createSlimeCreature(gpu: Gpu, output: Target | Surface) {
           second: face(1),
           goal: [slime.x, slime.z] as const,
         };
-        ground.set({ view, field });
+        ground.set({ view, field, occlusion });
         f.pass(table, ground);
         skin.set({ view, table });
         f.pass({ target: gel, clear: [0, 0, 0, 0] }, (p) => p.draw(skin, { indirect: mesh.indirect }));

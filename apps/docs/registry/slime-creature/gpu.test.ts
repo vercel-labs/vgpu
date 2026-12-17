@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { frame, init, target } from 'vgpu/node';
 import { createSlimeCreature } from './scene';
+import { pegAO } from './peg-ao';
 import { meta } from './meta';
 it('renders separate green lobes around an exposed tabletop, then restores the initial mesh', async (context) => {
   const gpu = await init({ requiredLimits: meta.thumb.requiredLimits }).catch((error) => {
@@ -18,6 +19,13 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
       return pixels.slice();
     }
     const start = await render();
+    // Compare patches on the same plank inside and outside the projected window.
+    function patch(x: number, y: number) {
+      let red = 0;
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) red += start[4 * ((y + j) * 320 + x + i)]!;
+      return red / 64;
+    }
+    expect(patch(56, 86)).toBeGreaterThan(patch(8, 86) * 1.6);
     const s = scene.slime;
     for (let i = 0; i < 45; i++) s.advance(1 / 30);
     function green(p: Float32Array, x: number) {
@@ -43,3 +51,12 @@ it('renders separate green lobes around an exposed tabletop, then restores the i
     gpu.dispose();
   }
 }, 120000);
+
+it('bakes less sky visibility under the feet and inside each lid ring', () => {
+  for (const offset of [0, 384]) {
+    const floor = pegAO.slice(offset, offset + 128);
+    const lid = pegAO.slice(offset + 256, offset + 384);
+    expect(floor[3]!).toBeLessThan(floor[124]! * 0.6);
+    expect(Math.min(...lid.slice(104, 113))).toBeLessThan(lid[0]! * 0.85);
+  }
+});
