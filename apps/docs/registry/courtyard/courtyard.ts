@@ -1,6 +1,6 @@
 import { draw, geometry, target, sampler, effect, type Gpu, type Target, type Surface, type Frame } from 'vgpu';
 import { createSkyViewLut, skyViewLutUniform } from '../sky-view-lut/sky-view-lut';
-import { createScalableAmbientObscurance } from '../scalable-ambient-obscurance/scalable-ambient-obscurance';
+import { createDepthPointObscurance } from '../depth-point-obscurance/depth-point-obscurance';
 import { createMomentShadowMap } from '../moment-shadow-mapping/moment-shadow-map';
 import { cameraFor, initial, type View } from './camera';
 import { patioMesh } from './mesh';
@@ -20,7 +20,7 @@ export async function createCourtyard(gpu: Gpu, output: Target | Surface) {
     depth: true,
     label: 'courtyard-surfaces',
   });
-  const ao = createScalableAmbientObscurance(gpu, { size: output.size, radius: 0.6, strength: 0.68 });
+  const ao = createDepthPointObscurance(gpu, { size: output.size, radius: 0.6, strength: 5.5 });
   const moments = createMomentShadowMap(gpu, { size });
   const { vertices, indices } = patioMesh();
   const mesh = geometry(gpu, {

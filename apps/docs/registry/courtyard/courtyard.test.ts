@@ -68,7 +68,8 @@ it('orders light, geometry and visibility before presentation and skips optional
     expect(full[0]).toBe('1024x1024');
     expect(full.slice(1, 13)).toEqual(Array(12).fill('compute'));
     expect(full[13]).toBe(direct[1]);
-    expect(full).toHaveLength(23);
+    // Shadow, twelve moment passes, scene, three obscurance passes, lighting and present.
+    expect(full).toHaveLength(19);
     expect(full.at(-1)).toBe('present');
     scene.dispose();
   } finally {
