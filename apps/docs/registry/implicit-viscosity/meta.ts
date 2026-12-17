@@ -5,14 +5,25 @@ export const meta = {
   kind: 'primitive',
   category: 'simulation',
   description:
-    'The same column hits the floor twice: thin fluid with explicit drag on the left (μ = 2), thick fluid with implicit drag on the right (μ = 160).',
+    'Water and syrup fall onto identical vanilla custards. Adjust the syrup viscosity or reveal the particles under both surfaces.',
   dependencies: ['vgpu'],
   uses: ['sph-fluid', 'spatial-hash-grid'],
   files: {
     wgsl: 'implicit-viscosity.wgsl',
     typescript: 'implicit-viscosity.ts',
     passes: ['passes/predict.wgsl', 'passes/apply.wgsl', 'passes/reduce.wgsl', 'passes/update.wgsl'],
-    page: ['page.tsx', 'demo/viscosity-view.ts', 'demo/pour.wgsl'],
+    page: [
+      'page.tsx',
+      'demo/viscosity-view.ts',
+      'demo/contact.wgsl',
+      'demo/dessert.wgsl',
+      'demo/field.wgsl',
+      'demo/finish.wgsl',
+      'demo/pour.wgsl',
+      'demo/splat.wgsl',
+      'demo/studio.wgsl',
+      'demo/surface.wgsl',
+    ],
     tests: ['gpu.test.ts'],
   },
   sources: [
@@ -48,10 +59,10 @@ export const meta = {
     ],
     copied: [],
   },
-  thumb: { warmupFrames: 89, dt: 1 / 120, requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
+  thumb: { warmupFrames: 167, dt: 1 / 120, requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   // Apple M5 Max, Node 24 / Metal, 2026-12-17. Mean wall time, 1280×720,
   // 120 frames after 30 warmups, two 1/120 s steps per column plus draw.
-  frameMs: 14.24,
-  // GPU timestamps over the implicit pass only, steps 31–150, 2397 particles.
-  otherCostsMs: { 'Implicit step (median)': 2.62 },
+  frameMs: 2.99,
+  // GPU timestamps over the implicit pass only, steps 31–150, 2397 slots, including parked particles.
+  otherCostsMs: { 'Implicit step (median)': 0.92 },
 } as const satisfies PrimitiveItemMeta;

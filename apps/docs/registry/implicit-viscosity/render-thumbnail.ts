@@ -19,13 +19,13 @@ export async function renderThumbnail(
 ): Promise<void> {
   const view = await createViscosityView(gpu, output);
   try {
-    const steps = options.warmupFrames ?? 89;
+    const steps = options.warmupFrames ?? 167;
     const dt = options.dt ?? 1 / 120;
     for (let i = 0; i < steps; i++) {
-      frame(gpu, (current) => view.step(current, i * dt));
+      frame(gpu, (current) => view.step(current, dt));
       if (i % 60 === 59) await gpu.settled();
     }
-    frame(gpu, (current) => view.encode(current, output, steps * dt));
+    frame(gpu, (current) => view.encode(current, output, dt));
     await gpu.settled();
   } finally {
     view.dispose();

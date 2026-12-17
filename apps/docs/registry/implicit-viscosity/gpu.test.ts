@@ -94,3 +94,43 @@ it('solves oblique pairs across cell boundaries before advection, including coin
     gpu.dispose();
   }
 });
+
+it('pours equal volumes, renders the meshed surface and reveals particles without advancing', async (ctx) => {
+  const gpu = await init({ requiredLimits: { maxStorageBuffersInVertexStage: 2 } }).catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST) throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const { target } = await import('vgpu/node');
+    const { createViscosityView } = await import('./demo/viscosity-view');
+    const out = target(gpu, { size: [48, 32], format: 'rgba16float' });
+    const scene = await createViscosityView(gpu, out);
+    out.resize([240, 135]);
+    const render = async (particles: boolean) => {
+      frame(gpu, (f) => scene.encode(f, out, 0, { particles, viscosity: 160 }));
+      const pixels = await out.color.readFloats({ mipLevel: 0, region: 'all' });
+      expect(pixels.every(Number.isFinite)).toBe(true);
+      return pixels.slice();
+    };
+    const clean = await render(false);
+    for (let i = 0; i < 10; i++) frame(gpu, (f) => scene.step(f, 1 / 30));
+    const wet = await render(false);
+    const dots = await render(true);
+    const changed = (a: Float32Array, b: Float32Array) =>
+      a.filter((x, i) => Math.abs(x - b[i]) > 0.05).length;
+    expect(changed(wet, clean)).toBeGreaterThan(300);
+    expect(changed(wet, dots)).toBeGreaterThan(300);
+    const [left, right] = await Promise.all(
+      scene.positions.map(async (buffer) => new Float32Array(await buffer.read()))
+    );
+    const active = (p: Float32Array) => p.filter((x, i) => i % 4 === 3 && x === 1).length;
+    expect(active(left)).toBeGreaterThan(400);
+    expect(active(left)).toBe(active(right));
+    expect(changed(left, right)).toBeGreaterThan(10);
+    scene.reset();
+    expect(changed(await render(false), clean)).toBe(0);
+    scene.dispose();
+  } finally {
+    gpu.dispose();
+  }
+}, 120000);

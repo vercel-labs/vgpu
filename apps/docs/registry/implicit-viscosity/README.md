@@ -24,8 +24,8 @@ fluid.encode(frame, 1 / 120);
 ## Keep in mind
 - Pressure and collisions still need small steps; this is not an incompressibility solver.
 - The solver adds 128 bytes per particle plus 16 bytes and runs 3 dispatches plus 5 per iteration.
-- Keep the factory result to call `await solver.residual()` after submission for the last step’s relative velocity error estimate.
-- On an Apple M5 Max the 2,397-particle pour at 1/120 s and 8 iterations took 2.62 ms per solve with relative residual 0.00116 (medians over steps 31–150).
+- Keep the factory result to call `await solver.residual()` after submission for the last step’s relative residual.
+- On an Apple M5 Max the 2,397-slot pour (including parked drops) at 1/120 s and 8 iterations took 0.92 ms per solve with relative residual 0.00189 (medians over steps 31–150).
 - Call `fluid.dispose()` to release both the fluid and its solver.
 
 ## Check
