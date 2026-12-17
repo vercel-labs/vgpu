@@ -41,13 +41,18 @@ export const meta = {
   provenance:
     'Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12: contract first, the CPU reference from the paper, then the WGSL and the factory, compared exactly on the GPU and checked against a mutation table.',
   screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
+    verdict: 'unsure',
+    checked: '2026-12-17',
     patents: [
       {
         searched: 'single-pass GPU prefix scans',
         result: 'US9928033B2 (Nvidia, single-pass parallel prefix scan with dynamic look back), active, expires 2034-12-05; covers decoupled look-back, which this item does not use. The multi-pass work-efficient scan of 1990 is outside it.',
         url: 'https://patents.google.com/patent/US9928033B2/en',
+      },
+      {
+        searched: 'USPTO Patent Public Search, 2026-12-17: prefix sums and parallel scans on graphics processors, by claim wording',
+        result: 'US8417735B1 (Nvidia, filed 2007-12-12), US7877573B1 and US7725518B1 (Nvidia, filed 2007-08-08) describe parallel prefix sums on graphics processors. This item implements the reduce, scan and add passes of the 1990 report, which predates those filings by 17 years. Not read by a person with legal training.',
+        url: 'https://patents.google.com/patent/US8417735B1/en',
       },
     ],
     copied: [],
