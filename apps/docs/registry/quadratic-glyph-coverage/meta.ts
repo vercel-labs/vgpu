@@ -18,8 +18,8 @@ export const meta = {
   ]},
   licence: 'MIT', provenance: 'Written from the paper without reference shader code. The demo uses one Geist SemiBold 1.2.0 outline (SIL OFL 1.1, demo/ofl.txt).',
   screening: {
-    verdict: 'clear', checked: '2026-12-12',
-    patents: [{searched: 'Quadratic glyph outlines, Lengyel', result: 'US10373352 dedicated to the public domain by terminal disclaimer on 2026-03-17 per author.', url: 'https://terathon.com/blog/decade-slug.html'}],
+    verdict: 'unsure', checked: '2026-12-17',
+    patents: [{searched: 'Quadratic glyph outlines, Lengyel', result: 'US10373352 dedicated to the public domain by terminal disclaimer on 2026-03-17 per author.', url: 'https://terathon.com/blog/decade-slug.html'}, {searched: 'USPTO Patent Public Search and Google Patents, 2026-12-17: US10373352B1', result: 'US10373352B1 (Terathon Software, filed 2018-02-01) describes this method. Google Patents listed it as active, with no disclaimer among its events, on 2026-12-17. The dedication to the public domain rests on the author\'s announcement above and was not confirmed in patent office records.', url: 'https://patents.google.com/patent/US10373352B1/en'}],
     copied: [{what:'Demo and tests: Geist SemiBold ampersand and Regular alphabet',licence:'SIL OFL 1.1',url:font,notice:'demo/ofl.txt'}],
   },
   frameMs: null as number | null,
