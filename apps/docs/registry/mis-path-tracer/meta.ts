@@ -34,12 +34,12 @@ export const meta = {
   provenance:
     'Original implementation from the transport equations and registry scattering and intersection functions.',
   screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
+    verdict: 'unsure',
+    checked: '2026-12-17',
     patents: [
       {
-        searched: 'Not searched separately in roadmap screening',
-        result: '1995 and 1997 publications older than twenty years.',
+        searched: 'NVIDIA, low discrepancy, scrambling an index, progressive light transport; US10074212B2',
+        result: 'US10074212B2 claims 1, 13 and 19 describe per-region index scrambling. Here the sample counter and dimension basis are shared across pixels. Only coordinate values use pixel keys.',
       },
     ],
     copied: [],
