@@ -21,6 +21,7 @@ import { meta as cdlodTerrainMeta } from '../registry/cdlod-terrain/meta';
 import { meta as cellularNoiseMeta } from '../registry/cellular-noise/meta';
 import { meta as charlieSheenMeta } from '../registry/charlie-sheen/meta';
 import { meta as cityAtDuskMeta } from '../registry/city-at-dusk/meta';
+import { meta as concentricShellsMeta } from '../registry/concentric-shells/meta';
 import { meta as courtyardMeta } from '../registry/courtyard/meta';
 import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
@@ -134,6 +135,7 @@ export const registryPrimitiveMetas = {
   'cdlod-terrain': cdlodTerrainMeta,
   'cellular-noise': cellularNoiseMeta,
   'charlie-sheen': charlieSheenMeta,
+  'concentric-shells': concentricShellsMeta,
   'curl-noise': curlNoiseMeta,
   'depth-footprint': depthFootprintMeta,
   'depth-normal-edge-lines': depthNormalEdgeLinesMeta,
