@@ -15,7 +15,7 @@ from mathutils.bvhtree import BVHTree
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 parts = []
-HEAD, BELLY, INK, EYE, MOUTH, TONGUE, BOOT, WING = range(8)
+HEAD, BELLY, INK, EYE, MOUTH, BOOT, WING = range(7)
 face = Matrix.Rotation(.58, 3, 'Y')
 head = Vector((0, .125, .63))
 
@@ -48,6 +48,9 @@ def oval(name, kind, centre, scale, rotation=Matrix.Identity(3), count=24):
         for i in range(count):
             a = tau*i/count
             x, y, z = sin(a)*cos(angle), sin(angle), cos(a)*cos(angle)
+            if kind == EYE:
+                # Round the corners of a slightly squared gloss-black oval.
+                x, y = (v * abs(v)**(-.26) if abs(v) > 1e-8 else 0 for v in (x,y))
             taper = 1 + .19*z if kind == BELLY else 1
             q = Vector((x*scale[0]*taper, y*scale[1]*taper, z*scale[2]))
             points.append(Vector(centre) + rotation @ q)
@@ -84,9 +87,8 @@ def on_face(x, y, z):
 oval('Brow', HEAD, head, (.75,.70,.69), face, 56)
 oval('Abdomen', BELLY, (0,-.105,-.57), (.615,.58,.94), Matrix.Rotation(-.32,3,'X'), 48)
 for s in [-1,1]:
-    look = face @ Matrix.Rotation(s*.16,3,'Y')
-    oval('Lid', INK, on_face(.352*s,.062,.605), (.227,.281,.12), look, 32)
-    oval('Eye', EYE, on_face(.352*s,.059,.63), (.209,.26,.136), look, 40)
+    look = face @ Matrix.Rotation(s*.36,3,'Y')
+    oval('Eye', EYE, on_face(.365*s,-.105,.597), (.087,.131,.055), look, 32)
     antenna, radii = [], []
     for i in range(21):
         t = i/20
@@ -117,22 +119,16 @@ for s in [-1,1]:
                 tris.extend([(k-10,k-1,k),(k-10,k,k-9)])
     mesh('Wing', WING, points, tris, coords)
 
-# A crescent, with a smaller inset raspberry tongue.
-for kind, width in [(MOUTH,.147),(TONGUE,.086)]:
-    points, tris = [], []
-    for i in range(25):
-        t = i/12-1
-        bottom = -.289+.125*t*t
-        top = -.205+.045*t*t
-        if kind == TONGUE:
-            bottom = -.283+.045*t*t
-            top = -.236+.002*t*t
-        for y in [bottom,top]:
-            points.append(on_face(t*width,y,.713-.7*y*y-.64*(t*width)**2+.005*(kind==TONGUE)))
-        if i:
-            k=2*i
-            tris.extend([(k-2,k,k+1),(k-2,k+1,k-1)])
-    mesh('Smile',kind,points,tris,[(0,0)]*len(points))
+# A single round-ended stroke following the head just above the short velvet.
+smile = []
+for i in range(25):
+    t = pi*(i/24-.5)
+    x, y = .095*sin(t), -.047-.073*cos(t)
+    z = .69*sqrt(1-(x/.75)**2-(y/.70)**2)+.019
+    smile.append(on_face(x,y,z))
+tube('Smile', MOUTH, smile, [.009]*len(smile))
+for tip in (smile[0],smile[-1]):
+    oval('Smile cap', MOUTH, tip, (.009,)*3, count=10)
 
 # Stable order gives three index ranges: fur roots, all opaque parts, wings.
 parts.sort(key=lambda item:item[0])

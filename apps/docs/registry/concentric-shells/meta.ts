@@ -45,5 +45,5 @@ export const meta = {
     copied: [],
   },
   // Apple M5 Max, 2026-12-17, 1280×720, 32 shells. Median frame through settled, 60 samples after 10 warmups.
-  frameMs: 1.01,
+  frameMs: 1.308,
 } as const satisfies PrimitiveItemMeta;

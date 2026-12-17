@@ -32,7 +32,7 @@ fn faceSpace(p:vec3f) -> vec3f {
   let kind=point.w;
   var n=normalize(shade.xyz);
   var p=root;
-  if(kind==7){
+  if(kind==6){
     // Both wings hinge about the body axis; keep their roots fixed.
     let hinge=vec2f(sign(p.x)*.21,.31);
     let angle=.27*sign(p.x)*sin(39.*seconds);
@@ -70,15 +70,13 @@ fn faceSpace(p:vec3f) -> vec3f {
 }
 
 fn eye(uv:vec2f,n:vec3f) -> vec3f {
-  let q=uv+vec2f(-.075,.095);
-  let r=length(q*vec2f(1.,1.12));
-  let amber=vec3f(.23,.075,.021)*(.25+.75*saturate(-q.y*2.));
-  let iris=vec3f(.008,.004,.01)+amber*smoothstep(.48,.64,r)*(1.-smoothstep(.67,.81,r));
-  let white=vec3f(.94,.87,.73)*(.7+.25*n.y);
-  let glint=1.-smoothstep(.145,.179,length(q-vec2f(-.205,.26)));
-  let fleck=1.-smoothstep(.051,.084,length(q-vec2f(.184,.138)));
-  let sky=vec3f(.12,.2,.27)*smoothstep(.18,.78,n.y);
-  return mix(iris,white,smoothstep(.79,.83,r))+sky+1.4*glint+1.14*fleck;
+  // One soft window reflection; its centre shifts across the curved lens on turns.
+  let centre=vec2f(.28-.22*n.x,.34);
+  let box=abs(uv-centre)-vec2f(.22,.25);
+  let distanceToWindow=length(max(box,vec2f(0)))+min(max(box.x,box.y),0.)-.13;
+  let gloss=1.-smoothstep(-.105,.13,distanceToWindow);
+  let black=vec3f(.006,.004,.006)+vec3f(.018,.021,.027)*saturate(n.y+.12);
+  return black+vec3f(.37,.336,.304)*gloss*smoothstep(.0,.55,n.z);
 }
 
 @fragment fn fs_main(v:Vertex) -> @location(0) vec4f {
@@ -89,22 +87,24 @@ fn eye(uv:vec2f,n:vec3f) -> vec3f {
   let direct=vec3f(1.63,1.37,1.)*diffuse;
   let sky=vec3f(.045,.084,.14)*saturate(n.y+.35)*ao;
   if(v.kind==3){return vec4f(eye(v.uv,n)*(.55+.45*ao),1);}
-  if(v.kind==4){return vec4f(.064,.006,.013,1);}
-  if(v.kind==5){return vec4f(1.,.13,.24,1);}
+  if(v.kind==4){return vec4f(.009,.004,.006,1);}
   if(v.kind>=2){
-    let tint=select(vec3f(.032,.013,.009),vec3f(1.,.47,.012),v.kind==6);
+    let tint=select(vec3f(.032,.013,.009),vec3f(1.,.47,.012),v.kind==5);
     return vec4f(tint*(ambient+direct)+sky*.45,1);
   }
   let head=v.kind==0;
   let face=faceSpace(v.root);
   let axis=rotate(v.root.yz-vec2f(-.105,-.57),.32);
   let stripe=smoothstep(-.09,.09,cos(axis.y*10.6+.25));
-  let cheek=length((vec2f(abs(face.x),face.y)-vec2f(.419,-.197))*vec2f(1.,1.9));
-  let blush=(1.-smoothstep(.04,.146,cheek))*smoothstep(.24,.44,face.z);
+  let cheek=length((vec2f(abs(face.x),face.y)-vec2f(.456,-.278))*vec2f(1.,1.06));
+  let blush=(1.-smoothstep(.048,.119,cheek))*smoothstep(.24,.44,face.z);
   let yellow=mix(vec3f(.036,.014,.009),vec3f(1.,.43,.019),select(stripe,1.,head));
-  let color=mix(yellow,vec3f(1.,.18,.075),select(0.,blush,head));
+
   let rim=pow(1.-saturate(n.z),2.)*(.15+1.9*diffuse);
-  let light=color*(ambient+direct)+sky+vec3f(1.,.64,.25)*rim;
+  let coatLight=yellow*(ambient+direct)+sky+vec3f(1.,.64,.25)*rim;
+  // Compress the light range on the peach markings so both cheeks stay legible.
+  let peach=vec3f(1.,.225,.12)*(.72+.34*diffuse);
+  let light=mix(coatLight,peach,select(0.,.82*blush,head));
   // The face has close-cropped velvet. The rest is lit from dark roots to gold tips.
   let velvet=select(0.,smoothstep(.26,.54,face.z),head);
   let h=f32(v.layer)/view.w;

@@ -19,6 +19,6 @@ it('keeps the shell, solid and wing ranges separate and bakes static contacts on
     if (group === 2 && ao !== 127) throw new Error('Moving wing carries baked occlusion');
     if (group === 0 && ao < 100) contacts++;
   }
-  expect(groups.map((set) => [...set])).toEqual([[0, 1], [2, 3, 4, 5, 6], [7]]);
+  expect(groups.map((set) => [...set])).toEqual([[0, 1], [2, 3, 4, 5], [6]]);
   expect(contacts).toBeGreaterThan(0);
 });
