@@ -4,7 +4,7 @@ export const meta = {
   title: 'Courtyard',
   kind: 'example',
   category: 'lighting',
-  uses: ['depth-footprint', 'ggx-microfacet-brdf', 'luma-edge-aa', 'pcss-shadows', 'moment-shadow-mapping', 'scalable-ambient-obscurance', 'sky-view-lut'],
+  uses: ['depth-footprint', 'ggx-microfacet-brdf', 'luma-edge-aa', 'pcss-shadows', 'moment-shadow-mapping', 'depth-point-obscurance', 'sky-view-lut'],
   dependencies: ['vgpu'],
   description:
     'Orbit a potted orange tree and a café table under an arcade. Compare contact-hardening and moment shadows as the sun drops, or isolate ambient visibility.',

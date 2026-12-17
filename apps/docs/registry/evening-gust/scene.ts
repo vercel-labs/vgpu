@@ -8,7 +8,7 @@ import {
 import { createRaymarchedCloudLayer } from '../raymarched-cloud-layer/raymarched-cloud-layer';
 import { createAnisotropicKuwahara } from '../anisotropic-kuwahara/anisotropic-kuwahara';
 import { createPyramidBloom } from '../pyramid-bloom/pyramid-bloom';
-import { createScalableAmbientObscurance } from '../scalable-ambient-obscurance/scalable-ambient-obscurance';
+import { createDepthPointObscurance } from '../depth-point-obscurance/depth-point-obscurance';
 import depthShader from './passes/depth.wgsl';
 import backdrop from './passes/plate.wgsl';
 import fieldShader from './passes/field.wgsl';
@@ -114,7 +114,7 @@ export async function createEveningGust(gpu: Gpu, output: Target | Surface) {
   const glow = target(gpu, { size, format: 'rgba16float' });
   const depth = target(gpu, { size: aoView(size).size, format: 'r32float' });
   const trace = effect(gpu, depthShader);
-  const ao = createScalableAmbientObscurance(gpu, { ...aoView(size), radius, strength: 0.28, edge: 0.054 });
+  const ao = createDepthPointObscurance(gpu, { ...aoView(size), radius, strength: 8, edge: 0.054 });
   const cast = effect(gpu, shadow);
   const horizon = effect(gpu, backdrop, {
     set: { sky: skyViewLutUniform(sky), skyView: sky.skyView, samp: sky.sampler },

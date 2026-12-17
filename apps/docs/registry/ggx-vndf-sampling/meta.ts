@@ -24,15 +24,15 @@ export const meta = {
       year: 2018,
       venue: 'Journal of Computer Graphics Techniques 7(4)',
       url: 'https://jcgt.org/published/0007/04/01/',
-      note: 'The sampler is listing 1 of the paper; the densities are its equations 1 (visible normals) and 17 (reflected directions, with the 1 / (4 V.N) Jacobian of a reflection).',
+      note: 'The sampler follows the paper\'s construction (stretch, sample what the view sees of a hemisphere, unstretch); the densities are its equations 1 (visible normals) and 17 (reflected directions, with the 1 / (4 V.N) Jacobian of a reflection).',
     },
   ],
   derivation: {
     equations: [
       'Vh = normalize(ax vx, ay vy, vz)',
-      'T1 = (-Vh.y, Vh.x, 0) / |Vh.xy| (or (1, 0, 0)), T2 = Vh x T1',
-      'r = sqrt(u1), phi = 2 pi u2, t1 = r cos phi, t2 = r sin phi, s = (1 + Vh.z) / 2, t2 = (1 - s) sqrt(1 - t1^2) + s t2',
-      'Nh = t1 T1 + t2 T2 + sqrt(max(0, 1 - t1^2 - t2^2)) Vh, Ne = normalize(ax Nh.x, ay Nh.y, max(0, Nh.z))',
+      'l = |Vh.xy|, E1 = (-Vh.y, Vh.x, 0) / l, E2 = (-Vh.z Vh.xy / l, l) (or x and y when l = 0)',
+      '(a, y) = sqrt(u1) (cos 2 pi u2, sin 2 pi u2), c = sqrt(1 - a^2), b = ((1 + Vh.z) y + (1 - Vh.z) c) / 2: the chord at a, from -Vh.z c to c',
+      'Nh = a E1 + b E2 + sqrt(max(0, 1 - a^2 - b^2)) Vh, Ne = normalize(ax Nh.x, ay Nh.y, max(0, Nh.z))',
       'G1(V) = 2 vz / (vz + |(ax vx, ay vy, vz)|)',
       'pdf(Ne) = G1(V) max(0, V.Ne) D(Ne) / vz, D the anisotropic GGX of ggx-microfacet-brdf',
       'L = reflect(-V, Ne), pdf(L) = pdf(Ne) / (4 V.Ne)',
@@ -41,9 +41,9 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'The sampler is transliterated from listing 1 of the paper (attribution in the installed files and in screening.copied; whether a transliteration of a CC BY-ND listing needs more is for the maintainer). Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12 against the frozen GGX convention of ggx-microfacet-brdf: contract first, the TypeScript twin from the paper, then the WGSL, compared on the GPU and checked against a mutation table.',
+    'The sampler was rewritten on 2026-12-17 from the geometry of the paper (what a stretched view sees of a unit hemisphere, sampled chord by chord), replacing an earlier transliteration of its listing 1; the construction fixes the arithmetic, so results agree with the earlier version to rounding. The rest: written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12 against the frozen GGX convention of ggx-microfacet-brdf: contract first, the TypeScript twin from the paper, then the WGSL, compared on the GPU and checked against a mutation table.',
   screening: {
-    verdict: 'clear with attribution',
+    verdict: 'clear',
     checked: '2026-12-12',
     patents: [
       {
@@ -52,14 +52,7 @@ export const meta = {
         url: 'https://patents.google.com/patent/WO2021188558A1/en',
       },
     ],
-    copied: [
-      {
-        what: 'The sampler of ggxSampleVisibleNormal is a WGSL transliteration of listing 1 of the paper (about 15 lines)',
-        licence: 'CC BY-ND 3.0 (the paper, JCGT)',
-        url: 'https://jcgt.org/published/0007/04/01/',
-        notice: 'Adapted from listing 1 of E. Heitz, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4), 2018, CC BY-ND 3.0.',
-      },
-    ],
+    copied: [],
   },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,

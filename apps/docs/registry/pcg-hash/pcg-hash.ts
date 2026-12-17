@@ -5,6 +5,31 @@
  *
  * Every input must be an integer from 0 to 2^32 - 1; anything else throws a `RangeError` that names
  * the argument, before anything is computed.
+ *
+ * Notices: the hashes reproduce published code. Keep this block with them.
+ *
+ * pcgHash is the RXS-M-XS output function with the default 32-bit multiplier and increment of PCG for C
+ * (https://github.com/imneme/pcg-c, include/pcg_variants.h), licensed Apache-2.0 OR MIT and used here
+ * under the MIT license:
+ *   Copyright 2014-2019 Melissa O'Neill <oneill@pcg-random.org>, and the PCG Project contributors.
+ * pcgHash2d, pcgHash3d and pcgHash4d are pcg2d, pcg3d and pcg4d of https://github.com/markjarzynski/PCG3D,
+ * MIT license:
+ *   Copyright 2020 Mark Jarzynski & Marc Olano
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+ * LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 type Vec2u = readonly [number, number];
 type Vec3u = readonly [number, number, number];
