@@ -1,74 +1,72 @@
-import { windBendMain, windDetailFlutter } from "../length-preserving-wind-bend.wgsl";
+import { Plant, swaying, lightClip, sunlight, lensShift } from "./wind.wgsl";
+import { noise } from "./noise.wgsl";
+import { ThicknessTranslucencyParams, thicknessTranslucency } from "../../thickness-translucency/thickness-translucency.wgsl";
 
-@group(0) @binding(0) var<uniform> view: vec4f;
-struct Vertex { @builtin(position) clip: vec4f, @location(0) tint: vec3f }
+@group(0) @binding(0) var<uniform> weather: vec4f;
+@group(0) @binding(1) var shadows: texture_2d<f32>;
+const eye = vec3f(0, 1.42, 5.5);
+struct Vertex {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) color: vec3f,
+  @location(2) material: vec3f,
+}
+@vertex fn vs_main(v: Plant) -> Vertex {
+  let p = swaying(v, weather);
+  let d = eye.z-p.z;
+  let clip = vec4f((p.x*2.25 + d*lensShift(weather.w))/weather.w, (p.y-eye.y)*2.25+0.15*d, d-0.1, d);
+  return Vertex(clip, p, v.tint.rgb, vec3f(v.variation.zw, v.point.y));
+}
 
-// One branch per instance. Draw tall flowering stems first, short foliage in front.
-@vertex fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) id: u32) -> Vertex {
-  let bush = f32(id % 5u) - 2.0;
-  let layer = id / 5u;
-  let seed = fract((f32(id) + 1.0) * vec3f(0.7548777, 0.5698403, 0.438579));
-  let flower = layer < 3u;
-  let root = vec2f(bush * 0.78, -1.08);
-  let lean = select((seed.x - 0.5) * 1.12, (f32(layer) - 1.0) * 0.27 + 0.13 * (seed.x - 0.5), flower);
-  let height = select(1.02 - 0.035 * f32(layer) + 0.24 * seed.z + 0.12 * cos(3.0 * bush),
-                      1.29 + 0.54 * seed.z, flower) - 0.52 * lean * lean;
-  let axis = vec2f(lean, height);
-  let light = vec3f(0.64, 0.87, 0.39);
-  let dark = vec3f(0.015, 0.17, 0.2);
-  var tint = mix(dark, light, 0.3);
-  var local: vec2f;
-  var weights = vec2f(0);
-  var normal = vec3f(1, 0, 0);
-  if (i < 72u) {
-    // Twelve segments follow the bend rather than connecting root directly to tip.
-    let corner = array(0u, 1u, 2u, 2u, 1u, 3u)[i % 6u];
-    let t = f32(i / 6u + corner / 2u) / 12.0;
-    local = axis * t + vec2f((f32(corner % 2u) - 0.5) * (0.021 - 0.012 * t), 0);
-  } else {
-    // A sixteen-triangle fan for each leaf, petal and pollen disc.
-    let part = (i - 72u) / 48u;
-    let j = (i - 72u) % 48u;
-    let angle = 6.2831853 * f32((j / 3u + j % 3u) % 16u) / 16.0;
-    let disk = select(vec2f(cos(angle), sin(angle)), vec2f(0), j % 3u == 0u);
-    let reach = (disk.x + 1.0) * 0.5;
-    if (part < 12u) {
-      let side = select(-1.0, 1.0, part % 2u == 1u);
-      let t = (2.0 + floor(f32(part) / 2.0) * select(2.0, 1.5, flower)) / 12.0;
-      let direction = normalize(vec2f(side, 0.24 + seed.y + 0.3 * t));
-      let across = vec2f(-direction.y, direction.x);
-      let size = (0.17 + seed.z * 0.12) * select(1.0, 0.67, flower);
-      local = axis * t + size * (direction * reach + across * disk.y * (0.32 - 0.16 * reach));
-      normal = vec3f(across, 0);
-      weights = vec2f(abs(disk.y) * 0.023, reach * 0.041);
-      let green = mix(vec3f(0.055, 0.62, 0.5), light, seed.y);
-      tint = mix(dark, green, (0.14 + 0.86 * reach) * (0.35 + 0.65 * t)) * (1.0 + disk.y * 0.24);
-    } else if (!flower) {
-      local = axis;
-    } else if (part < 20u) {
-      let a = f32(part) * 0.785398 + seed.x * 6.28;
-      let ray = vec2f(cos(a), sin(a));
-      let across = vec2f(-ray.y, ray.x);
-      local = axis + (0.11 + 0.07 * seed.y) * (ray * reach + across * disk.y * 0.29);
-      normal = vec3f(across, 0);
-      weights = vec2f(0.014, 0.019) * reach;
-      let petal = select(vec3f(1, 0.39, 0.37), vec3f(1, 0.92, 0.76), seed.z > 0.52);
-      tint = mix(vec3f(0.78, 0.14, 0.29), petal, sqrt(reach));
-    } else {
-      local = axis + disk * 0.039;
-      tint = vec3f(1, 0.74 + disk.y * 0.19, 0.12);
+fn visibility(p: vec3f) -> f32 {
+  let q = lightClip(p);
+  let uv = q.xy*vec2f(0.5,-0.5)+0.5;
+  if (any(abs(q.xy)>vec2f(0.99))) {return 1.0;}
+  let texel = uv*vec2f(textureDimensions(shadows))-0.5;
+  var sum = 0.0;
+  for (var y = -1; y <= 2; y++) {
+    for (var x = -1; x <= 2; x++) {
+      let o = vec2i(x,y);
+      let weight = clamp(2.0-abs(vec2f(o)-fract(texel)),vec2f(0),vec2f(1));
+      let z = textureLoad(shadows, vec2i(texel)+o, 0).r;
+      sum += weight.x*weight.y*smoothstep(-0.001,0.001,z-q.z+0.0014);
     }
   }
-  let time = view.z;
-  let pulse = 0.5 + 0.5 * sin(time * 2.1 - root.x * 1.8 + seed.z * 0.4);
-  let gust = 0.22 + pulse * pulse * (0.75 + 0.22 * sin(time * 3.7));
-  let wind = vec2f(0.092, 0.03) * gust;
-  let bent = windBendMain(vec3f(local, 0), wind, 0.42);
-  let flutter = windDetailFlutter(normal, time, seed.xy, weights * gust);
-  let p = root + bent.xy + flutter.xy;
-  return Vertex(vec4f(p.x * view.y / view.x, p.y, 0.5, 1), tint);
+  return sum/9.0;
 }
 
 @fragment fn fs_main(v: Vertex) -> @location(0) vec4f {
-  return vec4f(v.tint, 1);
+  let p = v.world;
+  let toEye = normalize(eye-p);
+  let n = normalize(cross(dpdy(p),dpdx(p)));
+  let sun = visibility(p);
+  var color = v.color;
+  var wrapped = max(0.0,dot(n,sunlight));
+  var transmission = 0.0;
+  var ao = 1.0;
+  if(v.material.x == 0.0) {
+    let grit = noise(p.xz*33.0);
+    let dist = abs(p.x - 0.78 - 0.91*sin(p.z*0.94-0.5)) + 0.22*noise(p.xz*4.0);
+    let turf = smoothstep(0.38,0.72,dist);
+    color = mix(vec3f(0.54,0.29,0.116),vec3f(0.14,0.21,0.032),turf)*(0.42+grit*0.52+noise(p.xz*5.0)*0.35);
+    wrapped = max(0.08,wrapped+0.21*(grit-0.5));
+    ao = 1.0-0.52*turf;
+  } else {
+    let tint = v.material.y;
+    color *= vec3f(0.62+0.86*tint,0.79+0.26*tint,0.94);
+    if(v.color.r>0.48 && v.color.g<0.14 && tint<0.28){color=vec3f(0.99,0.84,0.54);}
+    let leaf = select(0.0,1.0,v.color.g>v.color.r*0.5 || v.color.r>0.45);
+    let scatter = thicknessTranslucency(n,sunlight,toEye,leaf,ThicknessTranslucencyParams(0.22,5,0.55,0.085));
+    transmission = scatter*(1.0-wrapped*0.55);
+    ao = 0.32+0.68*smoothstep(0.0,0.55,v.material.z);
+    if(v.material.x>1.3){
+      color = mix(color,vec3f(0.78,0.54,0.11),smoothstep(0.16,0.46,v.material.z)*tint);
+    }
+  }
+  let sky = vec3f(0.125,0.225,0.38)*(0.7+0.3*n.y);
+  let light = sky*ao + vec3f(2.75,1.72,0.74)*sun*(wrapped+transmission);
+  let d = eye.z-p.z;
+  let fog = 1.0-exp(-0.0027*max(0.0,d-3.0)*max(0.0,d-3.0));
+  let radiance = mix(color*light,vec3f(0.46,0.36,0.31),fog);
+  return vec4f(radiance,d/24.0);
 }

@@ -10,8 +10,20 @@ export const meta = {
   dependencies: [],
   files: {
     wgsl: 'length-preserving-wind-bend.wgsl',
-    page: ['page.tsx', 'demo/picture.ts', 'demo/garden.wgsl'],
-    tests: ['gpu.test.ts', 'probe.wgsl'],
+    page: [
+      'page.tsx',
+      'demo/picture.ts',
+      'demo/garden.wgsl',
+      'demo/meadow.ts',
+      'demo/model.py',
+      'demo/plants.json',
+      'demo/noise.wgsl',
+      'demo/shadow.wgsl',
+      'demo/sky.wgsl',
+      'demo/valley.wgsl',
+      'demo/wind.wgsl',
+    ],
+    tests: ['gpu.test.ts', 'meadow.test.ts', 'probe.wgsl'],
   },
   sources: [
     {
@@ -42,5 +54,5 @@ export const meta = {
     copied: [],
   },
   // Apple M5 Max, 2026-12-17. 1280×720 preview, median frame through settled, 60 frames after 10 warmups.
-  frameMs: 0.377,
+  frameMs: 1.628,
 } as const satisfies PrimitiveItemMeta;
