@@ -12,12 +12,14 @@ fn sky(ray: vec3f, radius: f32) -> vec3f {
   for(var i=0; i<4; i++) {
     let f = f32(i);
     let q = vec2f(ray.x*4.5+f*7.8,8.9+f);
-    let ridge = 0.21*noise(q)+0.074*noise(q*3.4)+0.019*noise(q*11.7)+0.01*noise(q*65.0) + 0.009*noise(q*130.0);
-    let horizon = ridge - 0.054 - 0.052*f;
-    let line = horizon + 0.006*noise(q*65.0) + 0.004*noise(q*130.0);
+    // Keep the fine silhouette out of the fog: mist pools at a common elevation.
+    let crest = 0.21*noise(q) + 0.074*noise(q*3.4) + 0.019*noise(q*11.7);
+    let line = crest - 0.043 - 0.052*f + 0.003*noise(q*36.0);
     let mist = mix(vec3f(0.65,0.39,0.33),vec3f(0.044,0.092,0.141),f/3.0);
-    let slope = mist + vec3f(0.29,0.17,0.145)*smoothstep(0.0,0.14,horizon-ray.y);
-    c = mix(c,slope,1.0-smoothstep(line-0.006,line+0.006,ray.y));
+    let haze = 1.0-smoothstep(-0.038,0.125,ray.y+0.042*f);
+    let slope = mist + vec3f(0.29,0.17,0.145)*haze;
+    let softness = mix(0.012,0.005,f/3.0);
+    c = mix(c,slope,1.0-smoothstep(line-softness,line+softness,ray.y));
   }
   return c;
 }

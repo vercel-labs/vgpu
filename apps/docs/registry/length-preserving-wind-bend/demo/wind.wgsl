@@ -21,7 +21,10 @@ export fn swaying(v: Plant, weather: vec4f) -> vec3f {
   let front = pow(0.5 + 0.5*sin(wave), 3.0);
   let gust = weather.y*(0.12 + front + 0.09*sin(3.4*t+4.0*phase));
   let wind = vec2f(0.24, 0.06*cos(wave))*gust*flex;
-  let scale = select(0.54, 0.153, flex < 0.5);
+  // The taller saplings need a distinct profile: about a metre of crown travel
+  // at full gust while the lower trunk stays nearly upright.
+  let tree = flex < 0.5;
+  let scale = select(0.54, 0.275, tree);
   var bent = windBendMain(rest, wind, scale);
   if (weather.z > 0.5) {
     let h = rest.y*scale;
@@ -29,7 +32,9 @@ export fn swaying(v: Plant, weather: vec4f) -> vec3f {
     bent = rest + vec3f(wind.x, 0, wind.y)*response*response;
   }
   let axis = normalize(vec3f(yaw.x, 0.4, yaw.y));
-  let delta = windDetailFlutter(axis, t, vec2f(phase+rest.x, rest.y+phase), vec2f(0.04,0.065)*v.tint.w*gust);
+  let flutter = select(vec2f(0.04,0.065), vec2f(0.092,0.084), tree);
+  let speed = select(1.0, 1.52, tree);
+  let delta = windDetailFlutter(axis, t*speed, vec2f(phase+rest.x, rest.y+phase), flutter*v.tint.w*gust);
   return v.root.xyz + v.root.w*(bent+delta);
 }
 
