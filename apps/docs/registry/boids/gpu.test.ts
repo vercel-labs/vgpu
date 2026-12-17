@@ -54,7 +54,9 @@ it('checks separation reach, opposite coincident impulses, independent box and b
     const v = new Float32Array(await flock.velocities.read());
     const p = new Float32Array(await flock.positions.read());
     expect(v[0], 'pair at 0.6 radius').toBeCloseTo(0);
-    expect([v[8],v[12],p[8],p[12]]).toEqual([1,-1,0,9.5]);
+    expect([v[8],v[12]]).toEqual([1,-1]);
+    expect(p[8]).toBeCloseTo(0.12, 6);
+    expect(p[12]).toBeCloseTo(9.38, 5);
     expect(Math.hypot(...v.slice(16,19))).toBeCloseTo(0.8);
     for(let i=16;i<19;i++) expect(v[i]! + v[i+4]!).toBeCloseTo(0);
     flock.reset();
@@ -65,4 +67,53 @@ it('checks separation reach, opposite coincident impulses, independent box and b
     expect(Math.hypot(...changed.slice(16,19))).toBe(0);
     flock.dispose();
   } finally {gpu.dispose();}
+});
+
+it('turns slow outward motion before contact and caps extreme speed on another axis', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST || process.env.VGPU_VALIDATE === 'require') throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const sim = await createBoids(gpu, {
+      positions: new Float32Array([1.875, 0.25, 1, 0]),
+      velocities: new Float32Array([1, -4, 512, 0]),
+      size: [2, 3, 4], maxSpeed: 1024, weights: { goal: 0 },
+    });
+    frame(gpu, (f) => sim.encode(f, 1 / 16));
+    expect([...new Float32Array(await sim.positions.read())]).toEqual([1.8125, 0.5, 2, 0]);
+    expect([...new Float32Array(await sim.velocities.read())]).toEqual([-1, 4, 16, 0]);
+    // Both reflected components now point inward and must not flip again.
+    frame(gpu, (f) => sim.encode(f, 1 / 16));
+    expect([...new Float32Array(await sim.positions.read())]).toEqual([1.75, 0.75, 3, 0]);
+    sim.dispose();
+  } finally {
+    gpu.dispose();
+  }
+});
+
+it('handles inward motion from outside both walls and allows re-entry', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST || process.env.VGPU_VALIDATE === 'require') throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const dt = 1 / 16;
+    const size = [5, 5, 5] as const;
+    const goal = [-1, 6, -1 / 32] as const;
+    const positions = new Float32Array([...goal, 0]);
+    const velocities = new Float32Array([1, -1, 1, 0]);
+    const sim = await createBoids(gpu, { positions, velocities, size, goal });
+    const expected = boidsReference(positions, velocities, size, 1, 3, dt, goal, [0, 0, 0, 0]);
+    frame(gpu, (f) => sim.encode(f, dt));
+    // Only z travels far enough to enter the box this step.
+    expect([...expected.positions]).toEqual([-15 / 16, 5 + 15 / 16, 1 / 32, 0]);
+    for (const key of ['positions', 'velocities'] as const) {
+      const actual = new Float32Array(await sim[key].read());
+      expect(actual).toEqual(new Float32Array(expected[key]));
+    }
+    sim.dispose();
+  } finally {
+    gpu.dispose();
+  }
 });

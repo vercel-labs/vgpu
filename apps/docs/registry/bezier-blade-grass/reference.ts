@@ -13,6 +13,18 @@ export function bezierBladeForces(tip: V, h: number, front: V, wind: V, stiffnes
   const gravity = sum([0, -h, 0], scale(front, h / 4));
   return sum(sum(recovery, gravity), bezierBladeWind(tip, h, wind));
 }
+// Integrate dimensionless slope; construct the quadratic in polar coordinates.
+export function bladeStep(tip: V, h: number, front: V, wind: V, stiffness: number, dt: number) {
+  const drag = bezierBladeWind(tip, h, wind);
+  const gravity = unit(tip);
+  const slope = (i: 0 | 2) =>
+    (tip[i] / tip[1] + dt * (front[i] / 4 + drag[i] / h + gravity[i])) / (1 + dt * stiffness);
+  const x = slope(0), z = slope(2);
+  const angle = Math.atan(Math.hypot(x, z));
+  const m = Math.max(0.05, 1 - Math.sin(angle));
+  const chord = 3 * h / (2 + m + Math.hypot(Math.sin(angle), Math.cos(angle) - m));
+  return { middle: [0, chord * m, 0] as V, tip: scale([x, 1, z], chord * Math.cos(angle)) };
+}
 export function bezierBladeValidate(tip: V, h: number) {
   const [x, y, z] = tip;
   const q = Math.hypot(x, z) / h;

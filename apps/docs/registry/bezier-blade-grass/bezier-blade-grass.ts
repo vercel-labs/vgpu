@@ -123,13 +123,13 @@ export async function createBezierBladeGrass(gpu: Gpu, options: BezierBladeGrass
       simulate(frame, dt) {
         requireField(Number.isFinite(dt) && dt >= 0 && dt <= 0.1, 'dt');
         if (!camera) throw new Error('set camera before simulate');
-        const steps = Math.max(1, Math.ceil(dt * 30));
+        const steps = Math.ceil(dt * 30);
         update.set({
           stepData: {
             vp: camera.viewProjection,
             eye: camera.eye,
             time,
-            dt: dt / steps,
+            dt: steps ? dt / steps : 0,
             steps,
             ...settings,
             range,
