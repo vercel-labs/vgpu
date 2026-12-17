@@ -26,6 +26,7 @@ import { meta as curlNoiseMeta } from '../registry/curl-noise/meta';
 import { meta as curlSmokeMeta } from '../registry/curl-smoke/meta';
 import { meta as depthFootprintMeta } from '../registry/depth-footprint/meta';
 import { meta as depthNormalEdgeLinesMeta } from '../registry/depth-normal-edge-lines/meta';
+import { meta as depthPointObscuranceMeta } from '../registry/depth-point-obscurance/meta';
 import { meta as depthPyramidCullingMeta } from '../registry/depth-pyramid-culling/meta';
 import { meta as distanceFieldGardenMeta } from '../registry/distance-field-garden/meta';
 import { meta as dualQuaternionSkinningMeta } from '../registry/dual-quaternion-skinning/meta';
@@ -84,7 +85,6 @@ import { meta as realisticOceanMeta } from '../registry/realistic-ocean/meta';
 import { meta as reefMeta } from '../registry/reef/meta';
 import { meta as rockyCoastMeta } from '../registry/rocky-coast/meta';
 import { meta as sahBvhMeta } from '../registry/sah-bvh/meta';
-import { meta as scalableAmbientObscuranceMeta } from '../registry/scalable-ambient-obscurance/meta';
 import { meta as sdfOperatorsMeta } from '../registry/sdf-operators/meta';
 import { meta as sdfSoftShadowsMeta } from '../registry/sdf-soft-shadows/meta';
 import { meta as shIrradianceMeta } from '../registry/sh-irradiance/meta';
@@ -139,6 +139,7 @@ export const registryPrimitiveMetas = {
   'curl-noise': curlNoiseMeta,
   'depth-footprint': depthFootprintMeta,
   'depth-normal-edge-lines': depthNormalEdgeLinesMeta,
+  'depth-point-obscurance': depthPointObscuranceMeta,
   'depth-pyramid-culling': depthPyramidCullingMeta,
   'dual-quaternion-skinning': dualQuaternionSkinningMeta,
   'edge-adaptive-upscale': edgeAdaptiveUpscaleMeta,
@@ -184,7 +185,6 @@ export const registryPrimitiveMetas = {
   'ray-primitive-intersections': rayPrimitiveIntersectionsMeta,
   'raymarched-cloud-layer': raymarchedCloudLayerMeta,
   'sah-bvh': sahBvhMeta,
-  'scalable-ambient-obscurance': scalableAmbientObscuranceMeta,
   'sdf-operators': sdfOperatorsMeta,
   'sdf-soft-shadows': sdfSoftShadowsMeta,
   'sh-irradiance': shIrradianceMeta,

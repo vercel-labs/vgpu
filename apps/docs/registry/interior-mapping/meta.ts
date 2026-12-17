@@ -31,7 +31,7 @@ export const meta = {
     'Original single-cell local-plane implementation of interior mapping and the furniture plane. No textures or source code copied.',
   licence: 'MIT',
   screening: {
-    verdict: 'clear',
+    verdict: 'unsure',
     checked: '2026-12-14',
     patents: [
       {

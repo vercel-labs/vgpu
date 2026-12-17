@@ -1,18 +1,23 @@
 // Importance sampling of the GGX distribution of visible normals, and the densities of what it samples.
-// The sampler is adapted from listing 1 of E. Heitz, "Sampling the GGX Distribution of Visible Normals",
-// JCGT 7(4), 2018, https://jcgt.org/published/0007/04/01/, CC BY-ND 3.0. Pure primitive
+// The method is that of E. Heitz, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4), 2018,
+// https://jcgt.org/published/0007/04/01/; the sampler below is written from its geometry. Pure primitive
 // module: functions only, no uniforms, no bindings, no entry points.
+//
+// Seen from the stretched view Vh, a unit hemisphere shows half of a unit disc above its rim and, below
+// it, its base squeezed by Vh.z. In the plane across the view, the line at abscissa a therefore crosses
+// what is visible from -Vh.z c to c, with c = sqrt(1 - a^2). A point spread evenly over that shape,
+// pushed back onto the hemisphere, is a visible normal.
 //
 // Every vector is in the local frame (tangent, bitangent, normal): the surface normal is (0, 0, 1).
 // `view` points away from the surface with z > 0; `alpha` = (alpha_x, alpha_y), the GGX widths along the
 // tangent and the bitangent, alpha = roughness^2 as in ggx-microfacet-brdf (vec2f(a) for an isotropic
 // surface); `u` two uniform numbers in [0, 1).
 //
-//   Vh = normalize(ax vx, ay vy, vz)                              stretch the view
-//   T1 = (-Vh.y, Vh.x, 0) / |Vh.xy|, or (1, 0, 0) when Vh.xy = 0; T2 = Vh x T1
-//   r = sqrt(u1), phi = 2 pi u2, t1 = r cos phi, t2 = r sin phi
-//   s = (1 + Vh.z) / 2, t2 = (1 - s) sqrt(1 - t1^2) + s t2         warp the disc to the visible half
-//   Nh = t1 T1 + t2 T2 + sqrt(max(0, 1 - t1^2 - t2^2)) Vh
+//   Vh = normalize(ax vx, ay vy, vz)                              stretch: the surface becomes a unit hemisphere
+//   l = |Vh.xy|; E1 = (-Vh.y, Vh.x, 0) / l, E2 = (-Vh.z Vh.xy / l, l); E1 = x, E2 = y when l = 0
+//   (a, y) = sqrt(u1) (cos 2 pi u2, sin 2 pi u2), c = sqrt(1 - a^2)   a point of the unit disc and its half chord
+//   b = ((1 + Vh.z) y + (1 - Vh.z) c) / 2                          the chord from -Vh.z c to c: what the view sees
+//   Nh = a E1 + b E2 + sqrt(max(0, 1 - a^2 - b^2)) Vh              back onto the hemisphere
 //   Ne = normalize(ax Nh.x, ay Nh.y, max(0, Nh.z))                 unstretch
 //   G1(v) = 2 vz / (vz + |(ax vx, ay vy, vz)|)
 //   pdf(Ne) = G1(V) max(0, V.Ne) D(Ne) / vz                        (per steradian of normals)
@@ -28,15 +33,21 @@ const GGX_VNDF_PI: f32 = 3.141592653589793;
 // surface, never facing away from the view.
 export fn ggxSampleVisibleNormal(view: vec3f, alpha: vec2f, u: vec2f) -> vec3f {
   let vh = normalize(vec3f(alpha * view.xy, view.z));
-  let lensq = dot(vh.xy, vh.xy);
-  let t1v = select(vec3f(1.0, 0.0, 0.0), vec3f(-vh.y, vh.x, 0.0) * inverseSqrt(lensq), lensq > 0.0);
-  let t2v = cross(vh, t1v);
-  let r = sqrt(u.x);
-  let phi = 2.0 * GGX_VNDF_PI * u.y;
-  let t1 = r * cos(phi);
-  let s = 0.5 * (1.0 + vh.z);
-  let t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * (r * sin(phi));
-  let nh = t1 * t1v + t2 * t2v + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * vh;
+  // Two axes across the stretched view: e1 level with the surface, e2 the one that climbs.
+  let l = length(vh.xy);
+  var e1 = vec3f(1.0, 0.0, 0.0);
+  var e2 = vec3f(0.0, 1.0, 0.0);
+  if (l > 0.0) {
+    e1 = vec3f(-vh.y, vh.x, 0.0) / l;
+    e2 = vec3f(-vh.z * vh.xy / l, l);
+  }
+  // A point of the unit disc, then its second coordinate moved onto the visible part of its chord.
+  let angle = 2.0 * GGX_VNDF_PI * u.y;
+  let disc = sqrt(u.x) * vec2f(cos(angle), sin(angle));
+  let chord = sqrt(1.0 - disc.x * disc.x);
+  let b = 0.5 * ((1.0 + vh.z) * disc.y + (1.0 - vh.z) * chord);
+  let height = sqrt(max(0.0, 1.0 - disc.x * disc.x - b * b));
+  let nh = disc.x * e1 + b * e2 + height * vh;
   return normalize(vec3f(alpha * nh.xy, max(0.0, nh.z)));
 }
 

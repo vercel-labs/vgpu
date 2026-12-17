@@ -15,7 +15,7 @@ export const meta = {
     'variance-shadow-maps',
     'parallel-split-shadow-maps',
     'motion-blur-reconstruction',
-    'scalable-ambient-obscurance',
+    'depth-point-obscurance',
     'sky-view-lut',
     'aerial-perspective-volume',
     'pyramid-bloom',
