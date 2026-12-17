@@ -1,0 +1,12 @@
+import { frame, type Gpu, type Target } from 'vgpu';
+import { createPicture } from './demo/picture';
+
+export async function renderThumbnail(gpu: Gpu, output: Target) {
+  const picture = await createPicture(gpu, output);
+  try {
+    frame(gpu, (f) => picture.encode(f, output, 0));
+    await gpu.settled();
+  } finally {
+    picture.dispose();
+  }
+}
