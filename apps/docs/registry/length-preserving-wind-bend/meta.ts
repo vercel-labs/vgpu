@@ -1,0 +1,46 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
+export const meta = {
+  slug: 'length-preserving-wind-bend',
+  title: 'Length-preserving wind bend',
+  kind: 'primitive',
+  category: 'terrain',
+  description:
+    'Bend a plant in a gust without stretching it away from its root. Add separate motion to leaves and their edges.',
+  dependencies: [],
+  files: {
+    wgsl: 'length-preserving-wind-bend.wgsl',
+    page: ['page.tsx', 'demo/picture.ts', 'demo/garden.wgsl'],
+    tests: ['gpu.test.ts', 'probe.wgsl'],
+  },
+  sources: [
+    {
+      title: 'Vegetation Procedural Animation and Shading, GPU Gems 3, chapter 16',
+      authors: ['Tiago Sousa'],
+      year: 2008,
+      url: 'https://developer.nvidia.com/gpugems/gpugems3',
+    },
+  ],
+  derivation: {
+    equations: [
+      'Y up, h = max(y,0) × bendScale. Offset XZ by wind × ((1+h)²−1)² and rescale to the original radius. At (0,1,0), scale 1 and wind (1/9,0), the tip moves to (1,1,0)/√2.',
+      'Smooth the unit triangle T = 1−|2 fract(cycles)−1| with T²(3−2T). Sum two waves minus one per channel: 1.975 and 0.793 Hz along the normal, 0.375 and 0.193 Hz vertically.',
+    ],
+  },
+  licence: 'MIT',
+  provenance:
+    'Original WGSL from the chapter’s formulas, with centered wave pairs, independent phases and Y up. No listings reused.',
+  screening: {
+    verdict: 'clear',
+    checked: '2026-12-17',
+    patents: [
+      {
+        searched: 'Registry ROADMAP: length-preserving-wind-bend',
+        result: 'Cleared in the roadmap; no separate search.',
+      },
+    ],
+    copied: [],
+  },
+  // Apple M5 Max, 2026-12-17. 1280×720 preview, median frame through settled, 60 frames after 10 warmups.
+  frameMs: 0.377,
+} as const satisfies PrimitiveItemMeta;

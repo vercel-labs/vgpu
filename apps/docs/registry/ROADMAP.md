@@ -73,7 +73,10 @@ Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding ex
 | Later primitives from a paper (`interior-mapping`) | 1 | 0 | 1 |
 | **Built** | **83** | **6** | **89 of 150** |
 
-Five cleared candidates remain unbuilt, all in [vegetation](#vegetation).
+Since that count, [card grass](./card-grass) implements `crossed-quad-grass` and
+[length-preserving wind bend](./length-preserving-wind-bend) adds root-relative bending and leaf flutter.
+Three cleared candidates remain in [vegetation](#vegetation): `stochastic-density-lod`,
+`tiled-blade-lod` and `concentric-shells`.
 The original scalar-field proposal for `surface-nets` is now `unsure`; the binary implementation
 counts once. The [summary](#summary) preserves the initial verdicts.
 

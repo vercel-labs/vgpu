@@ -51,6 +51,7 @@ import { meta as improvedPerlinNoiseMeta } from '../registry/improved-perlin-noi
 import { meta as interiorMappingMeta } from '../registry/interior-mapping/meta';
 import { meta as jacobianFoamMeta } from '../registry/jacobian-foam/meta';
 import { meta as jumpFloodMeta } from '../registry/jump-flood/meta';
+import { meta as lengthPreservingWindBendMeta } from '../registry/length-preserving-wind-bend/meta';
 import { meta as liquidMetalFoundryMeta } from '../registry/liquid-metal-foundry/meta';
 import { meta as loopBlinnCurvesMeta } from '../registry/loop-blinn-curves/meta';
 import { meta as ltcAreaLightsMeta } from '../registry/ltc-area-lights/meta';
@@ -156,6 +157,7 @@ export const registryPrimitiveMetas = {
   'interior-mapping': interiorMappingMeta,
   'jacobian-foam': jacobianFoamMeta,
   'jump-flood': jumpFloodMeta,
+  'length-preserving-wind-bend': lengthPreservingWindBendMeta,
   'loop-blinn-curves': loopBlinnCurvesMeta,
   'ltc-area-lights': ltcAreaLightsMeta,
   'luma-edge-aa': lumaEdgeAaMeta,
