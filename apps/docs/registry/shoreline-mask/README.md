@@ -30,7 +30,7 @@ shore.set({options: shorelineUniform()});
 - Update the uniform and shader together. Remove `spacing`, `speed`, the phase argument,
   `shorelinePhase` and `shorelineCrest` (including CPU twins). The CPU call is now
   `shorelineMaskCpu(options, depth, footprint)`.
-- [US8878856B2, claim 23](https://patents.google.com/patent/US8878856B2/en#claims)
+- [US8878856B1, claim 23](https://patents.google.com/patent/US8878856B1/en#claims)
   is marked `unsure` for review in [meta.ts](./meta.ts).
 
 ## Check

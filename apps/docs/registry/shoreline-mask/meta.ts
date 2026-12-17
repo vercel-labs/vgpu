@@ -20,7 +20,7 @@ export const meta = {
   licence: 'MIT', provenance: 'Original composition of cubic ramps. No external code, tables or assets.',
   screening: { verdict: 'unsure', checked: '2026-12-17', copied: [], patents: [
     {searched:'Shoreline foam, depth masks and animated breakers in graphics', result:'US8947430B1 concerns particle surface reconstruction.'},
-    {searched:'NVIDIA, rendering waves, shoreline foam, height field grid, US8878856B2', result:'US8878856B2 claim 23 describes adding waves shorter than the grid resolution. The mask computes colour coverage from signed depth and footprint. Eroded Island samples ocean and bed heights and modulates foam colour with noise and existing foam data.'},
+    {searched:'NVIDIA, rendering waves, shoreline foam, height field grid, US8878856B1', result:'US8878856B1 claim 23 describes adding waves shorter than the grid resolution. The mask computes colour coverage from signed depth and footprint. Eroded Island samples ocean and bed heights and modulates foam colour with noise and existing foam data.'},
   ] },
   frameMs: null, // Inline mask; no separate pass.
 } as const satisfies PrimitiveItemMeta;

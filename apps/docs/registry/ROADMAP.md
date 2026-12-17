@@ -97,7 +97,7 @@ keeps the initial verdicts; this section and each `meta.ts` hold the current one
 
   | Item | Patents its row tells it apart from |
   | --- | --- |
-  | `shoreline-mask` | US8878856B2 |
+  | `shoreline-mask` | US8878856B1 |
   | `adaptive-cloud-layer` | US8049752B2; CN118037920A |
   | `interior-mapping` | US10380790B2 / EP3238179B1; US12293452B2 |
   | `cdlod-terrain` | US11978162B2; US11232630B2 |
@@ -476,7 +476,7 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `interior-mapping` | 2026-12-14. Bosch, [US10380790B2](https://patents.google.com/patent/US10380790B2/en) / [EP3238179B1](https://patents.google.com/patent/EP3238179B1/en), "Procedural window lighting effects", priority 2014-12-22, active to about 2035-12-22: claims a facade texture with a cutout layer, room and floor boundaries found from the window areas, and a window-lighting layer merged through the cutout. The item takes one opening from the caller and does none of these; the patent cites van Dongen 2008 as prior art. Sony, [US12293452B2](https://patents.google.com/patent/US12293452B2/en), "Room shaders for animated movies", priority 2018-12-05, active to about 2039-12-05: claims rooms copied and rescaled, rooms joined behind windows, and a parallax offset for reflections. The item traces one ray and an optional parallel plane. | None; no textures or code copied. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `depth-footprint` | 2026-12-13: none found (bilinear depth comparisons, the conditional first moment of a texture gather). It has no precision lookup, adaptive bias, history or variance estimate. | None. | none | clear |
 | `filtered-stripe-mask` | 2026-12-13: none found on the box average of a periodic stripe with a variable duty; EP2854108B1 concerns fragment visibility and compositing. Antialiased procedural solid textures: [US6788304B1](https://patents.google.com/patent/US6788304B1/en) expired; no colour table is used. | None. | none | clear |
-| `shoreline-mask` | 2026-12-17: [US8878856B2](https://patents.google.com/patent/US8878856B2/en#claims) (NVIDIA), claim 23 describes adding waves shorter than a height grid interval. The mask uses a single depth fade for foam colour. Earlier search: US8947430B1, particle surface reconstruction. | None. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
+| `shoreline-mask` | 2026-12-17: [US8878856B1](https://patents.google.com/patent/US8878856B1/en#claims) (NVIDIA), claim 23 describes adding waves shorter than a height grid interval. The mask uses a single depth fade for foam colour. Earlier search: US8947430B1, particle surface reconstruction. | None. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `wetting-history` | 2026-12-13: none found (wet surface maps, receding waterline, decaying height textures); US9240063B1 (fluid painting) and US8947430B1 (particle depth smoothing) are not used. | None. | none | clear |
 | `stepped-gradient` | 2026-12-13: none found on the scalar operation (uniform quantisation of shading ramps, posterisation, rectangular light gradients); the image reconstruction of US7639872B1 is not used. | None. | none | clear |
 | `block-cloud-layer` | 2026-12-13: none found for opaque slabs (box and voxel clouds, drifting sky layers); the textured multiple-scattering model of CN104143205A is not used. | None; the slab intersection comes from `ray-primitive-intersections`. | none | clear |
