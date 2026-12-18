@@ -2,7 +2,7 @@ export const meta = {
   slug: "earth",
   title: "Earth",
   description:
-    "A procedural planet with GPU-baked albedo, night lights and clouds, a lit atmosphere, and an HDR bloom chain tuned so only the sun glows.",
+    "A view of Earth from space, lit by the sun and built from day and night satellite maps, with city lights and clouds. Slide the sun to move daylight across the planet, pick a season to see Earth's tilt, and turn on reference lines like the equator and the tropics. It opens over California.",
   tags: ["lighting", "hdr", "bloom", "rendering"],
   capabilities: [
     "webgpu",
@@ -24,6 +24,7 @@ export const meta = {
     "bake-clouds.wgsl",
     "sky.wgsl",
     "earth.wgsl",
+    "axis.wgsl",
     "atmosphere.wgsl",
     "overlay.wgsl",
     "bright-pass.wgsl",
