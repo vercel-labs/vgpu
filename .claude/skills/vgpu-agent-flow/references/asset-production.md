@@ -21,8 +21,7 @@ actual loading/decompression path, not simply the file Blender exported.
 
 The lead assigns files and review ownership. Use separate worktrees for independent writers;
 hand dependent tasks a committed revision or an immutable input snapshot. One person/agent may
-perform several roles for a small task or when delegation is disabled. Do not launch every role
-automatically. Concept images guide modeling but never certify implemented geometry.
+perform several roles. Not every task needs every role. Concept images guide modeling but never certify implemented geometry.
 
 Before production, record these project inputs in the assignment:
 

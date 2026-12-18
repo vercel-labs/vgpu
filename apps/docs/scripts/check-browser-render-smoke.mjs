@@ -18,8 +18,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import pngjs from "pngjs";
 
-import { launchChrome } from "../../../.subharness/tools/preview/chrome.ts";
-import { imageStats } from "../../../.subharness/tools/preview/image-stats.ts";
+import { launchChrome } from "../../../scripts/agent-tools/preview/chrome.ts";
+import { imageStats } from "../../../scripts/agent-tools/preview/image-stats.ts";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolve(SCRIPT_DIR, "..");

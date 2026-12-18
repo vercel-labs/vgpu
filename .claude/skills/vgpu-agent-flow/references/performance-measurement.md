@@ -21,7 +21,7 @@ proof that a particular shader is slow. Use [WebGPU pass timestamps](https://gpu
 for instrumented GPU work; [queue completion](https://gpuweb.github.io/types/interfaces/GPUQueue.html)
 is a synchronization result. Resolve vgpu's `timer` API through the installed package documentation.
 
-`capture_preview` remains a visual/interaction diagnostic. Its schema v2 names queue latency
+`preview capture` remains a visual/interaction diagnostic. Its schema v2 names queue latency
 `queueCompletionMs`, `queueCompletionP95MedianMs` and `queueCompletionP95PerRunMs`; these replace
 the old `gpuSubmitToDoneMs`, `gpuP95MedianMs` and `gpuP95PerRunMs` names. Its rAF callback durations
 exclude work elsewhere. Windows with unresolved or failed completions do not contribute to the
@@ -29,13 +29,14 @@ aggregate queue p95. Raw windows remain in the report. Do not mix old and new re
 
 ## Bounded browser measurement
 
-The tools in `.subharness/tools/performance/` implement this lifecycle:
+The CLI `node scripts/agent-tools/performance/cli.ts <command> <input.json>` (Node 22.19 or later)
+implements this lifecycle with four commands:
 
-1. `perf_cases` reads JSON case descriptions; `perf_plan` validates capability and budget without
+1. `cases` reads JSON case descriptions; `plan` validates capability and budget without
    importing scene code, starting servers or touching the GPU.
-2. `perf_run` acquires a per-user machine lease, opens one browser, verifies actual scene metadata,
+2. `run` acquires a per-user machine lease, opens one browser, verifies actual scene metadata,
    prepares the scene, measures a finite number of frames, disposes it and closes its browser.
-3. `perf_compare` reads reports offline and compares medians across independent blocks. It rejects
+3. `compare` reads reports offline and compares medians across independent blocks. It rejects
    missing, partial, incompatible or unclean evidence. It never substitutes unavailable timings.
 
 The current adapter is a browser bridge described below. Native/headset adapters and OS utilization
@@ -70,23 +71,23 @@ request uses only `mode: "cpu"`. It can still render on the GPU: the mode contro
 not which processor is active. For both metrics, run separate CPU and GPU blocks. Captures are
 separate visual work and their duration is never a timing sample.
 
-Agent example: call `perf_plan` with `caseFile`, `mode: "gpu"`, `warmup: 4`, `samples: 24`,
-`hz: 15`, `timeoutMs: 60000`, then `perf_run` with the same arguments. These are bounded exploration
-defaults, not a statistically sufficient benchmark. The deadline includes browser/scene startup;
-cleanup may take additional time. Missing bridges time out with a failed report.
-
-Without an agent, create `plan.json` containing `{ "case": <case object>, "budget": { "mode": "gpu" } }`
-and use Node 22.19 or later:
+Create `plan.json` containing the case and a budget, for example
+`{ "case": <case object>, "budget": { "mode": "gpu", "warmup": 4, "samples": 24, "hz": 15, "timeoutMs": 60000 } }`,
+then check it and run it:
 
 ```sh
-node --experimental-strip-types .subharness/tools/performance/cli.ts cases .context/work/chair-perf/case.json
-node --experimental-strip-types .subharness/tools/performance/cli.ts plan .context/work/chair-perf/plan.json
-node --experimental-strip-types .subharness/tools/performance/cli.ts run .context/work/chair-perf/plan.json
+node scripts/agent-tools/performance/cli.ts cases .context/work/chair-perf/case.json
+node scripts/agent-tools/performance/cli.ts plan .context/work/chair-perf/plan.json
+node scripts/agent-tools/performance/cli.ts run .context/work/chair-perf/plan.json
 ```
+
+These budget values are bounded exploration defaults, not a statistically sufficient benchmark.
+The deadline includes browser/scene startup; cleanup may take additional time. Missing bridges time
+out with a failed report. Each command prints JSON; `run` exits non-zero unless the run completed.
 
 The raw report is written to a new `.context/performance/<run-id>/report.json`. `compare` takes a
 JSON file with `baseline` and `candidate` arrays of report paths, resolved from the caller's cwd.
-Agent tools take those arrays directly. Source/build changes are rejected unless
+Source/build changes are rejected unless
 `allowSourceChange: true` explicitly identifies a reviewed implementation comparison. Each side
 still needs one consistent source/build/variant, and all other comparison settings must match.
 
