@@ -1,6 +1,7 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readRegistryItems } from './generate-registry-index.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const defaultRoot = resolve(scriptDir, '../../..');
@@ -39,16 +40,16 @@ export async function validateExampleVocabulary(root = defaultRoot) {
     if (!fixture.metadata.tags.includes(required)) throw new Error(`${fixture.id}: missing required tag: ${required}`);
   }
 
-  const examplesDir = resolve(root, 'apps/docs/examples');
-  for (const entry of await readdir(examplesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const source = await readFile(resolve(examplesDir, entry.name, 'meta.ts'), 'utf8');
+  const docsDir = resolve(root, 'apps/docs');
+  for (const { slug, folder, apiOrder } of readRegistryItems(docsDir)) {
+    if (apiOrder === undefined) continue;
+    const source = await readFile(resolve(docsDir, folder, 'meta.ts'), 'utf8');
     const authoredTags = parseArray(source, 'tags');
     const authoredCapabilities = parseArray(source, 'capabilities');
-    if (authoredTags) validateValues('tag', entry.name, authoredTags, tags);
-    if (authoredCapabilities) validateValues('capability', entry.name, authoredCapabilities, capabilities);
-    if (entry.name === 'raymarched-fractal' && authoredTags) {
-      for (const required of FRACTAL_TAGS) if (!authoredTags.includes(required)) throw new Error(`${entry.name}: missing required tag: ${required}`);
+    if (authoredTags) validateValues('tag', slug, authoredTags, tags);
+    if (authoredCapabilities) validateValues('capability', slug, authoredCapabilities, capabilities);
+    if (slug === 'raymarched-fractal' && authoredTags) {
+      for (const required of FRACTAL_TAGS) if (!authoredTags.includes(required)) throw new Error(`${slug}: missing required tag: ${required}`);
     }
   }
 }

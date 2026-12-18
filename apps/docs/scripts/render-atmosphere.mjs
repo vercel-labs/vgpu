@@ -20,7 +20,7 @@ const entry = path.join(cacheDir, 'entry.ts');
 const bundle = path.join(cacheDir, 'atmosphere.mjs');
 
 await mkdir(cacheDir, { recursive: true });
-await writeFile(entry, "export { renderStill, createGraph, applyState, bakeLuts, renderGraph } from '../examples/atmosphere/renderer.ts';\nexport { PRESETS } from '../examples/atmosphere/tuning.ts';\n");
+await writeFile(entry, "export { renderStill, createGraph, applyState, bakeLuts, renderGraph } from '../registry/examples/atmosphere/renderer.ts';\nexport { PRESETS } from '../registry/examples/atmosphere/tuning.ts';\n");
 await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: 'node', format: 'esm', sourcemap: false, external: ['vgpu', 'vgpu/node'], plugins: [docsWgslPlugin()], logLevel: 'silent' });
 const { renderStill, createGraph, applyState, bakeLuts, renderGraph, PRESETS } = await import(pathToFileURL(bundle).href);
 await rm(cacheDir, { recursive: true, force: true });

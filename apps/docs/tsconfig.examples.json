@@ -8,12 +8,10 @@
     "plugins": []
   },
   "include": [
-    "examples/**/*.ts",
-    "examples/**/*.tsx",
-    "examples/**/*.mts",
     "test-support/**/*.ts",
     "registry/**/*.ts",
     "registry/**/*.tsx",
+    "registry/**/*.mts",
     "lib/primitive-pages.ts",
     "lib/catalogue.ts",
     "lib/catalogue.test.ts",

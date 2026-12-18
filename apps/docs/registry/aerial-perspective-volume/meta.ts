@@ -30,7 +30,7 @@ export const meta = {
     },
   ],
   derivation: {
-    extractedFrom: 'apps/docs/examples/atmosphere',
+    extractedFrom: 'apps/docs/registry/examples/atmosphere',
     equations: [
       'texel (i, j, k) of W x H x D: the ray through screen point ((i + 0.5) / W, (j + 0.5) / H), v down, to the distance maxDistance ((k + 0.5) / D)^2 metres',
       'ray: normalize(forward + right (2u - 1) tan(fov / 2) aspect + up (1 - 2v) tan(fov / 2)), from the observer (0, observerHeight, 0) km',

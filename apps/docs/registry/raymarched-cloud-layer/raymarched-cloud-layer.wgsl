@@ -2,7 +2,7 @@
 // A. Schneider and N. Vos, "The Real-Time Volumetric Cloudscapes of Horizon: Zero Dawn" (SIGGRAPH
 // 2015) for the noise, weather, height gradient, coverage remap and erosion; M. Wrenninge, "Oz: The
 // Great and Volumetric" (SIGGRAPH 2013) for the multiple-scattering octaves; S. Hillaire (SIGGRAPH
-// 2016) section 5.6.3 for the energy-conserving step. Extracted from apps/docs/examples/atmosphere/
+// 2016) section 5.6.3 for the energy-conserving step. Extracted from apps/docs/registry/examples/atmosphere/
 // (MIT): noise-common.wgsl, clouds-common.wgsl and clouds-march.wgsl, renamed with the prefix.
 //
 // Pure module: no resources and no entry points. Inside it distances are kilometres with the planet

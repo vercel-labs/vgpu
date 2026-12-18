@@ -1,5 +1,5 @@
 // Entry shader of the detail-noise pass (compute, writes the 32^3 rgba8unorm storage texture).
-// Dispatch (8, 8, 8) of 4^3 workgroups. Extracted from apps/docs/examples/atmosphere/
+// Dispatch (8, 8, 8) of 4^3 workgroups. Extracted from apps/docs/registry/examples/atmosphere/
 // cloud-detail-noise.wgsl; imports renamed only, arithmetic unchanged.
 import { raymarchedCloudLayerWorley3 } from "../raymarched-cloud-layer.wgsl";
 

@@ -1,5 +1,5 @@
 // Entry shader of the weather-map pass (compute, writes the 1024^2 rgba8unorm storage texture).
-// Dispatch (128, 128, 1) of 8 x 8 workgroups. Extracted from apps/docs/examples/atmosphere/
+// Dispatch (128, 128, 1) of 8 x 8 workgroups. Extracted from apps/docs/registry/examples/atmosphere/
 // weather-map.wgsl; imports renamed only, arithmetic unchanged.
 import { raymarchedCloudLayerPerlinFbm, raymarchedCloudLayerRemap } from "../raymarched-cloud-layer.wgsl";
 

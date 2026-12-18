@@ -44,7 +44,7 @@ export const meta = {
   derivation: {
     // Extracted from this repository's own example, not written from the paper alone. N = 256, g = 9.81,
     // cell (x, z) has wave vector k = 2 pi (x - N/2, z - N/2) / patchSize.
-    extractedFrom: 'apps/docs/examples/fft-ocean-surface',
+    extractedFrom: 'apps/docs/registry/examples/fft-ocean-surface',
     equations: [
       'P(k) = A exp(-1 / (|k|^2 L^2)) / |k|^4 * (k^ . w^)^2 * exp(-|k|^2 (patchSize / 2000)^2), L = windSpeed^2 / g; times 0.07 when k^ . w^ < 0; 0 when |k| < 1e-4',
       'h0(k) = sqrt(P(k) / 2) * gauss(k); h0m(k) = conj(sqrt(P(-k) / 2) * gauss(-k))',
@@ -65,7 +65,7 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Extracted from apps/docs/examples/fft-ocean-surface (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract. `passes/params.wgsl` and `passes/spectrum-init.wgsl` no longer match the example\'s: `SimParams` carries `band`, `smallWaveCutoff` and `seed`, and the initial spectrum applies them (with the defaults the field is equal to the example\'s up to rounding: at most one half-float step in under 1% of texels, because the compiler rounds a few texels differently when the seed and the cutoff come from a uniform). The other passes are unchanged copies. The wave cascades were added afterwards in the same lane.',
+    'Extracted from apps/docs/registry/examples/fft-ocean-surface (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract. `passes/params.wgsl` and `passes/spectrum-init.wgsl` no longer match the example\'s: `SimParams` carries `band`, `smallWaveCutoff` and `seed`, and the initial spectrum applies them (with the defaults the field is equal to the example\'s up to rounding: at most one half-float step in under 1% of texels, because the compiler rounds a few texels differently when the seed and the cutoff come from a uniform). The other passes are unchanged copies. The wave cascades were added afterwards in the same lane.',
   // Median of 120 frames at 1280 x 720 (`demo/render.ts`), wall-clock around encode and
   // `gpu.settled()`, Apple M5 Max (Metal), measured 2026-12-02.
   frameMs: 0.337 as number | null,

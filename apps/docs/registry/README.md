@@ -1,20 +1,13 @@
 # Shader registry
 
-Each folder here is one item, named after its technique (`gerstner-waves`, `pyramid-bloom`). An
-item's identifier is its `slug` in `meta.ts`, and it equals the folder name. A primitive is WGSL
-helper functions and structs with no uniforms; the shader that uses it declares the uniforms. A
-primitive that needs several passes also exports the TypeScript that wires them, and the code that
-uses it only runs it inside its own frame.
+The registry has two kinds of item. `registry/<slug>/` holds a `primitive` (a reusable shader
+technique); `registry/examples/<slug>/` holds an `example` (a complete scene). Both declare
+`kind` and `slug` in `meta.ts`. Identify an item by **kind and slug**, never the slug alone:
+`fft-ocean` is both a primitive and an example. `apps/docs/lib/catalogue.ts` indexes both.
 
-An item's `kind` in `meta.ts` is `primitive` (a reusable building block, described above),
-`example` (a complete scene made from primitives and the glue between them, like
-`realistic-ocean`) or `material` (reserved for a later kind of item; none exists yet).
-`pnpm registry:check` rejects any other `kind` and any `slug` that is not the folder name.
-
-The gallery examples in `apps/docs/examples/` are items of the same system. Both folders are listed
-in one catalogue, `apps/docs/lib/catalogue.ts`. A `slug` is unique within its kind, so an example and
-a primitive may both be `fft-ocean`. The family of an item (`water`, `sky`, `post`, `noise`,
-`geometry`, `input`) is its `category`, whatever its kind.
+A primitive exports WGSL helpers and structs without uniforms. Its caller declares the uniforms.
+A multi-pass primitive also exports the TypeScript that wires the passes; its caller runs them
+inside its own frame.
 
 An example that ships a model commits the script that generates it at `demo/model.py`, with a
 header that says how to run it and which Blender version, and exactly one exported model that the
@@ -110,19 +103,22 @@ from `apps/docs/lib/item-meta.ts`, so a wrong or missing field fails `pnpm typec
 | `thumb` | optional | What the preview needs to show the item over time. |
 | `otherCostsMs` | optional | Other measured times, named by what they time (`null` when not measured). |
 
-An example in this folder needs `slug`, `title`, `description`, `kind` and `files`; the rest is
-optional. A gallery example's `meta.ts` has no `kind` (its folder gives it) and also lists `tags` and
-`capabilities`.
+An example needs `slug`, `title`, `description`, `kind: 'example'` and `files`. Use `page.tsx`
+for its live scene. The website lists every example at `/examples/<slug>`.
 
-`files` has one key per role: `wgsl` (the shared WGSL), `passes`, `typescript`, `demo`, `page` and
+A downloadable example also declares `apiOrder` (zero-based), `tags`, `capabilities` and an
+ordered `files` array starting with `index.tsx`, its live entry. Keep existing positions and file
+order stable: they are part of the frozen v1 API. Never add a scene to that API implicitly.
+Downloads retain `/preview/<slug>`; other examples use `/preview/examples/<slug>`.
+
+For items with role-based files, `files` has one key per role: `wgsl` (the shared WGSL), `passes`, `typescript`, `demo`, `page` and
 `tests`. The roles `wgsl`, `passes` and `typescript` are installed with the item; `demo`, `page` and
 `tests` are not. A file with no role is installed, except `meta.ts`, `render-thumbnail.ts`,
 `page.tsx`, `demo/**` and `*.test.ts`.
 
-The slug lists, the page loaders and the `meta` imports are generated from the folders: after adding
-or removing one, run `pnpm registry:index` and commit `apps/docs/lib/registry-index.generated.ts` and
-`apps/docs/lib/registry-metas.generated.ts`. They are the only shared files a new item changes; when
-two branches that each add an item meet, resolve a conflict in them by running the generator again.
+Run `pnpm registry:index` after changing membership or entry points. Commit the generated
+slug lists, loaders and metadata imports, including the download views in `example-slugs.ts`
+and `example-components.ts`. Resolve conflicts by regenerating, not editing the lists.
 
 ## Using another item
 
@@ -138,7 +134,7 @@ them too (not built yet). The import rule:
 - `dependencies` is exactly the set of packages the installed files import (`vgpu/node` counts as
   `vgpu`; `node:` modules do not count).
 
-Gallery examples declare no `uses` yet. Their own import check, `apps/docs/scripts/check-example-imports.mjs`,
+Downloadable examples declare no `uses` yet. Their own import check, `apps/docs/scripts/check-example-imports.mjs`,
 still applies, and `pnpm registry:check` also verifies that none of their installed files imports
 another item.
 
@@ -214,14 +210,15 @@ Rules for the text:
 
 ## The preview of an item
 
-Each item has a picture that shows what it does, at `apps/docs/public/registry/<item>.card.png`
-(1280 x 720), and `<item>.hero.png` (1600 x 900) for `kind: 'example'`. The previews are pre-rendered
-and committed: the page never runs a shader to show one, and a docs build renders nothing.
+The registry renders `<slug>.card.png` (1280 x 720), and `<item>.hero.png` (1600 x 900) for `kind: 'example'`. The previews are pre-rendered
+and committed. Downloadable examples keep `public/examples/` and `pnpm --filter docs thumbs:check`;
+all others use `public/registry/` and `pnpm --filter docs registry:thumbs -- --check`. This keeps
+existing URLs stable even when a primitive and a downloadable example share a slug.
 
 - The item draws its picture in `render-thumbnail.ts`, which exports `renderThumbnail(gpu, output, options)`
   like the examples'. It reuses the code of `demo/render.ts` through `demo/picture.ts`; it does not copy it.
   What an item needs to show itself over time (the foam's history) goes in `meta.thumb`.
-- Render them with `pnpm --filter docs registry:thumbs` (all items), `-- --only <item>` (one),
+- Render non-download items with `pnpm --filter docs registry:thumbs`, `-- --only <item>` (one),
   `-- --check` (compare with the committed pictures, change nothing) or `-- --preview-dir <dir>`
   (write the pictures to <dir> instead, to look at them). It is the script of the examples'
   thumbnails, pointed at this folder.
@@ -239,10 +236,10 @@ and committed: the page never runs a shader to show one, and a docs build render
 
 ## Checking an item
 
-`pnpm registry:check [item] [--demo <dir>]` checks one item, or all of them. For each item:
+`pnpm registry:check [item] [--demo <dir>]` accepts a slug or a folder such as `examples/fft-ocean`. For each item:
 
 - the shared WGSL declares no resources or entry points;
-- `README.md` is at most 40 lines and has `## Use`, `## Keep in mind` and `## Check`;
+- `README.md` follows the example or primitive template and is at most 40 lines;
 - `meta.ts` has a `slug` equal to the folder name and a valid `kind`;
 - `render-thumbnail.ts` and the committed preview pictures exist;
 - the imports follow `uses`, and `dependencies` equals the packages the installed files import;
@@ -250,5 +247,5 @@ and committed: the page never runs a shader to show one, and a docs build render
 
 Every run also checks the catalogue: the generated index matches a fresh `pnpm registry:index`
 (`--check`; a test of `scripts/check-registry.test.ts` checks it too, in `pnpm test:fast`), every slug in `uses` names a primitive, and `uses` has no cycle. A run
-over all items also checks that no gallery example imports another item from an installed file.
+over all items also checks that no downloadable example imports another item from an installed file.
 `--demo <dir>` also runs each item's `demo/render.ts` into `<dir>`.

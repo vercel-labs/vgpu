@@ -3,7 +3,7 @@
 // Target 64 x 64 rgba32float; texel i: r = item, g = example, b = altitude, a = viewDistance.
 // `probeMode.mode == 1` compares the item's offset (1, 0) km with its own density at position + (1, 0, 0) km.
 import { RaymarchedCloudLayerLayer, raymarchedCloudLayerDensity } from "./raymarched-cloud-layer.wgsl";
-import { Clouds, cloudDensity } from "../../examples/atmosphere/clouds-common.wgsl";
+import { Clouds, cloudDensity } from "../examples/atmosphere/clouds-common.wgsl";
 
 struct ProbeMode { mode: u32, _p0: u32, _p1: u32, _p2: u32 }
 

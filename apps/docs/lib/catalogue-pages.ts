@@ -78,7 +78,7 @@ export function pageCopy(item: CatalogueItem, readme: string | undefined) {
     ?.replace(/^# .*(?:\r?\n|$)/u, '')
     .trim()
     .replace(/^(\|.*\|)\r?\n(?=[A-Za-z])/gmu, '$1\n\n')
-    .replace(/\]\(\.\.\/([a-z0-9-]+)\)/gu, (link, slug) =>
+    .replace(/\]\((?:\.\.\/){1,2}([a-z0-9-]+)\)/gu, (link, slug) =>
       getCatalogueItem('primitive', slug) ? `](/primitives/${slug})` : link,
     );
   return { title: item.title, markdown };

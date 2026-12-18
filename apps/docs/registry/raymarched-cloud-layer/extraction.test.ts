@@ -1,6 +1,6 @@
 /**
  * Extraction check of the `raymarched-cloud-layer` item (contract 7.4, native adapter): what the item takes from
- * `apps/docs/examples/atmosphere` is compared with the example itself, running both on the same GPU.
+ * `apps/docs/registry/examples/atmosphere` is compared with the example itself, running both on the same GPU.
  *
  *  1. the four noise textures written by `passes/*.wgsl` are byte-identical to the ones written by the
  *     example's passes;
@@ -26,13 +26,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compute, effect, frame, init, sampler, target, texture } from 'vgpu/node';
 import type { Compute, Texture } from 'vgpu/node';
 
-import curlExample from '../../examples/atmosphere/curl-noise.wgsl';
-import detailExample from '../../examples/atmosphere/cloud-detail-noise.wgsl';
-import shapeExample from '../../examples/atmosphere/cloud-shape-noise.wgsl';
-import weatherExample from '../../examples/atmosphere/weather-map.wgsl';
-import { cameraUniforms } from '../../examples/atmosphere/camera';
-import { applyState, bakeLuts, createGraph, encodeSkyView, encodeSunShadow, renderGraph } from '../../examples/atmosphere/renderer';
-import { PRESETS } from '../../examples/atmosphere/tuning';
+import curlExample from '../examples/atmosphere/curl-noise.wgsl';
+import detailExample from '../examples/atmosphere/cloud-detail-noise.wgsl';
+import shapeExample from '../examples/atmosphere/cloud-shape-noise.wgsl';
+import weatherExample from '../examples/atmosphere/weather-map.wgsl';
+import { cameraUniforms } from '../examples/atmosphere/camera';
+import { applyState, bakeLuts, createGraph, encodeSkyView, encodeSunShadow, renderGraph } from '../examples/atmosphere/renderer';
+import { PRESETS } from '../examples/atmosphere/tuning';
 import { createSkyViewLut } from '../sky-view-lut/sky-view-lut';
 import curlShader from './passes/curl-noise.wgsl';
 import detailShader from './passes/detail-noise.wgsl';
@@ -140,7 +140,7 @@ const GROUPS: [number, number, number][] = [
   [16, 16, 1],
 ];
 
-describe('raymarched-cloud-layer against apps/docs/examples/atmosphere (extraction, native adapter)', () => {
+describe('raymarched-cloud-layer against apps/docs/registry/examples/atmosphere (extraction, native adapter)', () => {
   let mine: NoiseSet | undefined;
   let theirs: NoiseSet | undefined;
   let noiseSampler: Sampler | undefined;
