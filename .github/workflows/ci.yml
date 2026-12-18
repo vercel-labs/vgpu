@@ -20,6 +20,7 @@ jobs:
   release-migrations:
     outputs:
       scope: ${{ steps.plan.outputs.scope || 'full' }}
+      previews: ${{ steps.plan.outputs.previews || 'all' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,7 +121,11 @@ jobs:
           path: artifacts/wgsl-cache-webpack
           if-no-files-found: ignore
 
-  docker-gpu:
+  gpu-checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [validation, registry-tests, registry-previews]
     needs: release-migrations
     if: needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render'
     runs-on: ubuntu-24.04
@@ -140,6 +145,7 @@ jobs:
       - name: Build Docker GPU image
         run: docker build --platform linux/amd64 -t vgpu-test-dev:ci -f infra/snapshots/Dockerfile .
       - name: Run Dawn Vulkan GPU validation in Docker
+        if: matrix.lane == 'validation'
         run: |
           docker run --rm \
             -v "$PWD:/workspace" \
@@ -149,6 +155,7 @@ jobs:
             vgpu-test-dev:ci \
             sh -lc 'pnpm exec vitest run packages/adapter-node/tests/buffer-readback.test.ts packages/adapter-node/tests/compatibility-mode.test.ts packages/wgsl/tests/reflection-gpu-layout.test.ts packages/wgsl/tests/representative-shaders.test.ts packages/wgsl/tests/validation-real-device.test.ts packages/wgsl/tests/validation.test.ts packages/vgpu-api/tests/gpu packages/wgsl-std/tests/scene.test.ts examples/by-example-s06-scene/tests/composition.test.ts examples/fluid-validation/src/fluid-gpu.test.ts "apps/docs/app/[lang]/(home)/components/prism-background/prism-gpu.test.ts" "apps/docs/app/[lang]/(home)/components/prism-background/pipelines/shared/glass/ray-footprint.test.ts"'
       - name: Verify doctor and pixel snapshot CLI in Docker
+        if: matrix.lane == 'validation'
         run: |
           docker run --rm \
             -v "$PWD:/workspace" \
@@ -158,6 +165,7 @@ jobs:
             vgpu-test-dev:ci \
             sh -lc 'node packages/vgpu/bin/vgpu.js doctor && node packages/vgpu/bin/vgpu.js snapshot --ci'
       - name: Render docs example proofs in Docker
+        if: matrix.lane == 'validation'
         run: |
           rm -rf artifacts/example-renders
           docker run --rm \
@@ -168,7 +176,7 @@ jobs:
             vgpu-test-dev:ci \
             pnpm --filter docs render:proof
       - name: Upload docs example render proofs
-        if: always()
+        if: always() && matrix.lane == 'validation'
         uses: actions/upload-artifact@v4
         with:
           name: docs-example-renders
@@ -176,6 +184,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Compare docs example thumbnails in Docker
+        if: matrix.lane == 'validation'
         run: |
           rm -rf artifacts/thumb-diffs
           docker run --rm \
@@ -186,18 +195,16 @@ jobs:
             vgpu-test-dev:ci \
             pnpm --filter docs thumbs:check -- --artifact-dir ../../artifacts/thumb-diffs
       - name: Upload docs thumbnail comparison
-        if: always()
+        if: always() && matrix.lane == 'validation'
         uses: actions/upload-artifact@v4
         with:
           name: docs-thumb-comparison
           path: artifacts/thumb-diffs
           if-no-files-found: error
           retention-days: 7
-      # The shader registry (apps/docs/registry) on the same container GPU. These steps run even when
-      # an earlier step failed, so one CI round reports both the tests and the previews.
       # VGPU_DOCKER_TEST turns a missing adapter into a failing test instead of a skipped one.
       - name: Run shader registry tests in Docker
-        if: ${{ !cancelled() }}
+        if: matrix.lane == 'registry-tests'
         run: |
           docker run --rm \
             -v "$PWD:/workspace" \
@@ -207,27 +214,39 @@ jobs:
             vgpu-test-dev:ci \
             sh -lc 'pnpm exec vitest run apps/docs/registry'
       # The committed previews are this container's renders. The artifact holds
-      # <item>.<size>.actual.png for every preview (and a .diff.png for each one that differs):
+      # <item>.<size>.actual.png for every selected preview (and a .diff.png for each one that differs):
       # to update a preview, copy its .actual.png over apps/docs/public/registry/<item>.<size>.png.
       - name: Compare shader registry previews in Docker
-        if: ${{ !cancelled() }}
+        if: matrix.lane == 'registry-previews'
+        env:
+          VGPU_REGISTRY_CHANGED: ${{ needs.release-migrations.outputs.previews }}
         run: |
           rm -rf artifacts/registry-thumb-diffs
           docker run --rm \
             -v "$PWD:/workspace" \
             -w /workspace \
             -e VGPU_DOCKER_TEST=1 \
+            -e VGPU_REGISTRY_CHANGED \
             -e CI=true \
             vgpu-test-dev:ci \
             pnpm --filter docs registry:thumbs -- --check --artifact-dir ../../artifacts/registry-thumb-diffs
       - name: Upload shader registry preview comparison
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.lane == 'registry-previews' }}
         uses: actions/upload-artifact@v4
         with:
           name: registry-thumb-comparison
           path: artifacts/registry-thumb-diffs
           if-no-files-found: error
           retention-days: 7
+
+  # Keep the required release/production check stable. A failed or skipped
+  # matrix must not silently skip this check when GPU coverage is required.
+  docker-gpu:
+    needs: [release-migrations, gpu-checks]
+    if: ${{ !cancelled() && (needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.gpu-checks.result }}" = success
 
   wgsl-cachekey-determinism:
     needs: release-migrations

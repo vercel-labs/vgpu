@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciScope } from "../.github/workflows/ci-scope.mjs";
+import { ciScope, previewScope } from "../.github/workflows/ci-scope.mjs";
 
 describe("PR CI scope", () => {
   it.each([
@@ -34,5 +34,30 @@ describe("PR CI scope", () => {
     expect(ciScope("pull_request", ["docs/a.md", "apps/docs/examples/a.ts"])).toBe("render");
     expect(ciScope("pull_request", ["docs/a.md", "apps/factory/a.ts"])).toBe("full");
     expect(ciScope("pull_request", [])).toBe("full");
+  });
+});
+
+describe("registry preview inputs", () => {
+  const source = "apps/docs/registry/foam/passes/trace.wgsl";
+  it("unions item folders and baselines alongside generated indexes and docs", () => {
+    expect(previewScope("pull_request", [
+      source, "apps/docs/registry/foam/meta.ts", "apps/docs/public/registry/foam.card.png",
+      "apps/docs/public/registry/ocean.hero.png", "apps/docs/registry/ROADMAP.md",
+      "apps/docs/lib/registry-index.generated.ts", "README.md",
+    ])).toBe('["foam","ocean"]');
+  });
+
+  it.each([
+    "apps/docs/registry/thumbnail-support/present.ts", "apps/docs/registry/shared.ts",
+    "apps/docs/scripts/render-example-thumbs.mjs", "apps/docs/public/registry/unknown.png",
+    "packages/core/src/index.ts", "pnpm-lock.yaml", "apps/docs/registry/a\nb/meta.ts",
+  ])("does not narrow mixed changes with %s", (path) => {
+    expect(previewScope("pull_request", [source, path])).toBe("all");
+  });
+
+  it("keeps pushes, empty diffs and generated-only changes full", () => {
+    expect(previewScope("push", [source])).toBe("all");
+    expect(previewScope("pull_request", [])).toBe("all");
+    expect(previewScope("pull_request", ["apps/docs/lib/registry-metas.generated.ts"])).toBe("all");
   });
 });

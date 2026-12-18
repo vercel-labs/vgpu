@@ -28,6 +28,22 @@ export function ciScope(event, paths) {
   return scopes.size === 1 ? [...scopes][0] : "full";
 }
 
+// Only pass validated folder names through Actions. Resolve the import graph in
+// the preview job, after dependencies are installed. Unknown inputs stay full.
+export function previewScope(event, paths) {
+  if (ciScope(event, paths) !== "render") return "all";
+  const changed = new Set();
+  for (const path of paths) {
+    if (["metadata", "site"].includes(pathScope(path))) continue;
+    if (/^apps\/docs\/lib\/registry-(index|metas|example-pages)\.generated\.ts$/.test(path)) continue;
+    const match = /^apps\/docs\/registry\/([a-z0-9-]+)\//.exec(path) ??
+      /^apps\/docs\/public\/registry\/([a-z0-9-]+)\.(card|hero)\.png$/.exec(path);
+    if (!match || match[1] === "thumbnail-support") return "all";
+    changed.add(match[1]);
+  }
+  return changed.size ? JSON.stringify([...changed].sort()) : "all";
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { GITHUB_EVENT_NAME: event, BASE_SHA: base } = process.env;
   let paths = [];
@@ -39,5 +55,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
     }).split("\0").filter(Boolean);
   }
+  console.log(`previews=${previewScope(event, paths)}`);
   console.log(`scope=${ciScope(event, paths)}`);
 }
