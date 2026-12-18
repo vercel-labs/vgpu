@@ -417,6 +417,26 @@ function scanImports(item, items) {
   return imports;
 }
 
+/** Include transitive preview consumers, even demo-only imports absent from meta.uses. */
+export function affectedPreviews(items, changed) {
+  const affected = new Set(changed);
+  // A deleted/renamed item or a shared folder is not in the current catalogue.
+  if (!affected.size || changed.some((slug) => !items.some((item) => item.slug === slug))) return items;
+  const consumers = new Map(items.map((item) => [item.slug, new Set()]));
+  for (const item of items) {
+    for (const { target, specifier } of scanImports(item, items)) {
+      if (target) consumers.get(target.slug).add(item.slug);
+      // Aliases bypass the relative-path resolver. Don't guess their target.
+      else if (specifier.startsWith("@/") || specifier.startsWith("/")) return items;
+    }
+  }
+  // Set iteration visits newly added consumers once, including in cycles.
+  for (const slug of affected) {
+    for (const consumer of consumers.get(slug)) affected.add(consumer);
+  }
+  return items.filter((item) => affected.has(item.slug));
+}
+
 /**
  * Check 9: imports between item folders follow `uses`.
  *  - An installed file may import packages, its own folder and the folders of the primitives in `uses`.

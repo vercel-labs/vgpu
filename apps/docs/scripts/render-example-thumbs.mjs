@@ -38,8 +38,15 @@ if (args.artifactDir) {
   await mkdir(args.artifactDir, { recursive: true });
 }
 const items = await collection.list();
-const selected = items.filter((item) => !args.only || item.id === args.only);
+let selected = items.filter((item) => !args.only || item.id === args.only);
 if (args.only && selected.length === 0) throw new Error(`Unknown ${collection.noun} '${args.only}'.`);
+const changed = process.env.VGPU_REGISTRY_CHANGED;
+if (collection.name === 'registry' && args.check && !args.only && changed && changed !== 'all') {
+  const { affectedPreviews } = await import('../../../scripts/check-registry.mjs');
+  const registry = items.map((item) => ({ ...item, slug: item.id, dir: path.join(docsDir, 'registry', item.id) }));
+  selected = affectedPreviews(registry, JSON.parse(changed));
+  console.log(`Checking ${selected.length}/${items.length} registry items including dependents.`);
+}
 const renderers = await loadRenderers(items.map((item) => item.id), selected.map((item) => item.id));
 
 let failures = 0;

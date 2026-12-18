@@ -145,6 +145,12 @@ is a separate GitHub setting; adding workflow YAML alone does not make a check m
 - Package, lockfile, workflow, unknown and cross-area changes default to the full suite. Pushes to
   `canary` and `main` always run it for release and production authorization.
 
+`docker-gpu` gates three parallel jobs: GPU validation and example renders, the complete registry
+suite, and registry preview comparisons. On registry PRs, the last job checks changed items and
+baseline PNGs plus transitive importers (including WGSL and demo code, not just `meta.uses`).
+Shared helpers, missing items, and unrecognized render inputs keep the full preview run. If a
+preview starts loading another item outside static imports, update the selector and tests first.
+
 Required job names stay registered. Out-of-scope matrix entries report the decision on Linux
 without running platform tests. When adding test inputs, update the selector and
 `scripts/ci-scope.test.ts` together. Synchronize `ci.yml` and `ci-scope.mjs` together to `main`.

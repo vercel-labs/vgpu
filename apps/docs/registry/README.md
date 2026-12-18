@@ -225,9 +225,10 @@ and committed: the page never runs a shader to show one, and a docs build render
   `-- --check` (compare with the committed pictures, change nothing) or `-- --preview-dir <dir>`
   (write the pictures to <dir> instead, to look at them). It is the script of the examples'
   thumbnails, pointed at this folder.
-- The committed files come from the CI container, not from your GPU. The `docker-gpu` job of CI
-  compares every preview (`-- --check`) and uploads the artifact `registry-thumb-comparison`, which
-  holds `<item>.<size>.actual.png` for every preview and a `.diff.png` for each one that differs. To
+- The committed files come from the CI container, not from your GPU. The `registry-previews` lane of CI
+  compares changed items and their importers on registry PRs, and every preview on pushes to
+  `canary` and `main`. Its `registry-thumb-comparison` artifact
+  holds `<item>.<size>.actual.png` for each checked preview and a `.diff.png` for each one that differs. To
   add or update a preview without Docker: push, download the artifact
   (`gh run download <run-id> -n registry-thumb-comparison -D <dir>`), copy each `.actual.png` over
   `apps/docs/public/registry/<item>.<size>.png`, commit, and push again until the check passes.

@@ -8,6 +8,7 @@ import {
   checkDependencies,
   checkExampleReadme,
   checkExampleReadmes,
+  affectedPreviews,
   checkItemImports,
   checkMeta,
   checkReadme,
@@ -346,6 +347,23 @@ function catalogue(root: string, entries: [folder: string, kind: string, meta: R
 }
 
 const roles = (extra: Record<string, unknown> = {}) => ({ wgsl: "x.wgsl", typescript: "x.ts", ...extra });
+
+test("preview selection follows WGSL and demo-only TS imports through cycles", () => {
+  const root = item({
+    "registry/a/x.wgsl": 'import { b } from "../b/x.wgsl";',
+    "registry/b/x.wgsl": 'import { a } from "../a/x.wgsl";',
+    "registry/c/demo/view.ts": 'import shader from "../../b/x.wgsl?raw";',
+    "registry/d/render-thumbnail.ts": 'export { renderThumbnail } from "../c/demo/view";',
+    "registry/e/render-thumbnail.ts": "export {};",
+  });
+  const items = catalogue(root, ["d", "c", "b", "a", "e"].map((slug) => [`registry/${slug}`, "primitive", {}]));
+  expect(affectedPreviews(items, ["a"]).map((entry: Item) => entry.slug)).toEqual(["d", "c", "b", "a"]);
+  expect(affectedPreviews(items, ["d", "e"])).toEqual([items[0], items[4]]);
+  expect(affectedPreviews(items, ["a", "removed"])).toEqual(items);
+  expect(affectedPreviews(items, [])).toEqual(items);
+  writeFileSync(join(root, "registry/e/render-thumbnail.ts"), 'import "@/registry/a/x.wgsl";');
+  expect(affectedPreviews(items, ["a"])).toEqual(items);
+});
 
 test("loadItems reads both folders; a gallery example's folder makes it an example", async () => {
   const root = item({
