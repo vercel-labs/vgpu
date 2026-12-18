@@ -96,7 +96,7 @@ function headlessCanvas(width: number, height: number): unknown {
  * candidate covers. The `import.meta.url` candidates cover a non-docs cwd for
  * both places this module can execute from: the harness's esbuild bundle at
  * apps/docs/.thumbs-cache/renderers.mjs (one level below the docs root) and
- * this source file itself (two levels below it).
+ * this source file itself (three levels below it).
  */
 async function readHdri(): Promise<ArrayBuffer> {
   const relative = path.join("public", "examples", "three-tsl", "sunset.exr");
@@ -104,7 +104,7 @@ async function readHdri(): Promise<ArrayBuffer> {
   const candidates = [
     path.resolve(process.cwd(), relative),
     path.resolve(moduleDir, "..", relative),
-    path.resolve(moduleDir, "..", "..", relative),
+    path.resolve(moduleDir, "..", "..", "..", relative),
   ];
   let lastError: unknown;
   for (const candidate of candidates) {

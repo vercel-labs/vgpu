@@ -14,7 +14,7 @@ const outputPath = resolve(
   process.argv[2] ??
     resolve(
       scriptDirectory,
-      `../../../public/examples/glass-fractal/fractal-tetrahedron-l${FRACTAL_LEVELS}.mesh`
+      `../../../../public/examples/glass-fractal/fractal-tetrahedron-l${FRACTAL_LEVELS}.mesh`
     )
 );
 
