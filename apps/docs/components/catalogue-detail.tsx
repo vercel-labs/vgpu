@@ -103,7 +103,7 @@ export async function CatalogueDetail({
             src={
               primitive
                 ? `/preview/primitives/${item.slug}`
-                : item.folder.startsWith("registry/")
+                : item.kind === "example" && item.meta.apiOrder === undefined
                   ? `/preview/examples/${item.slug}`
                   : `/preview/${item.slug}`
             }

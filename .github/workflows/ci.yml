@@ -185,12 +185,15 @@ jobs:
           retention-days: 7
       - name: Compare docs example thumbnails in Docker
         if: matrix.lane == 'validation'
+        env:
+          VGPU_REGISTRY_CHANGED: ${{ needs.release-migrations.outputs.previews }}
         run: |
           rm -rf artifacts/thumb-diffs
           docker run --rm \
             -v "$PWD:/workspace" \
             -w /workspace \
             -e VGPU_DOCKER_TEST=1 \
+            -e VGPU_REGISTRY_CHANGED \
             -e CI=true \
             vgpu-test-dev:ci \
             pnpm --filter docs thumbs:check -- --artifact-dir ../../artifacts/thumb-diffs

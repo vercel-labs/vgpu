@@ -45,7 +45,7 @@ const requestedUpdateSlugs = parseUpdateSlugs(process.argv.slice(2));
  * the whole app: `.next`, `node_modules` and `public` are outputs or assets,
  * and walking them would cost more than the check is worth.
  */
-const SOURCE_ROOTS = ['app', 'components', 'examples', 'lib', 'next.config.mjs', 'package.json'];
+const SOURCE_ROOTS = ['app', 'components', 'registry', 'lib', 'next.config.mjs', 'package.json'];
 
 /** Newest mtime under `entry`, or 0 if it does not exist. */
 async function newestMtime(entry) {
@@ -148,7 +148,7 @@ if (hostGzip > hostLimit) {
 }
 
 /*
- * Turbopack preserves `apps/docs/examples/<slug>/` virtual paths for inlined
+ * Turbopack preserves `apps/docs/registry/examples/<slug>/` virtual paths for inlined
  * WGSL, but not for ordinary TypeScript modules. The marker check below is
  * therefore supplementary evidence only: it catches a foreign renderer/WGSL
  * when that path survives minification, but cannot prove source isolation for
@@ -176,20 +176,7 @@ for (const slug of slugs) {
   for (const chunk of chunks) {
     const source = chunkSources.get(chunk);
     if (!source) throw new Error(`/preview/${slug} references missing chunk ${chunk}.`);
-    // ANCHOR TGEIST-08: `docs(?:-next)?` is the ONLY edit this transplant makes to this script, and
-    // it is what keeps the isolation assertion from silently becoming a no-op during the dual-run
-    // window. Turbopack bakes the app-relative source path of inlined WGSL into the chunk, so in
-    // `apps/docs-next` the markers read `apps/docs-next/examples/<slug>/`. Measured on this build:
-    // 11 example slugs still carry markers (agent-radiance-cascades, earth, environment-map,
-    // fft-ocean, fft-ocean-surface, fluid, glass-fractal, optimized-black-hole,
-    // radiance-cascades, transmission, triangle-led-front) and the hardcoded
-    // `apps/docs/examples/` pattern matched exactly ZERO of them -- both the foreign-renderer check
-    // and the `chunkOwners` shared-chunk check below are gated on `markerSlugs`, so they would have
-    // passed vacuously on every build until cutover. The check itself is unchanged (same markers,
-    // same comparisons, same failures); only the directory the app happens to live in is now
-    // allowed to be either name, so this keeps working verbatim when TGEIST-15 renames
-    // `apps/docs-next` back to `apps/docs`.
-    const markerSlugs = new Set([...source.toString('utf8').matchAll(/apps\/docs(?:-next)?\/examples\/([a-z0-9-]+)\//g)].map((match) => match[1]));
+    const markerSlugs = new Set([...source.toString('utf8').matchAll(/apps\/docs(?:-next)?\/registry\/examples\/([a-z0-9-]+)\//g)].map((match) => match[1]));
     // Turbopack may factor shared library code into a dependency chunk referenced by several lazy
     // routes. Only chunks containing example source must have exactly one example owner.
     if (markerSlugs.size > 0) {

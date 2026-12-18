@@ -1,5 +1,5 @@
 // Physically based clear sky: S. Hillaire, "A Scalable and Production Ready Sky and Atmosphere
-// Rendering Technique", EGSR 2020. Extracted from apps/docs/examples/atmosphere/ (MIT), reduced to
+// Rendering Technique", EGSR 2020. Extracted from apps/docs/registry/examples/atmosphere/ (MIT), reduced to
 // the transmittance, multi-scattering and sky-view tables.
 //
 // Pure module: no bindings, no entry points. Inside it distances are kilometres with the planet

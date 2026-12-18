@@ -1,5 +1,5 @@
 // Entry shader of the shape-noise pass (compute, writes the 128^3 rgba8unorm storage texture).
-// Dispatch (32, 32, 32) of 4^3 workgroups. Extracted from apps/docs/examples/atmosphere/
+// Dispatch (32, 32, 32) of 4^3 workgroups. Extracted from apps/docs/registry/examples/atmosphere/
 // cloud-shape-noise.wgsl; imports renamed only, arithmetic unchanged.
 import { raymarchedCloudLayerPerlinFbm, raymarchedCloudLayerRemap, raymarchedCloudLayerWorley3 } from "../raymarched-cloud-layer.wgsl";
 

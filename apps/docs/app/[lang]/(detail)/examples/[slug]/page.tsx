@@ -5,11 +5,8 @@ import { Button } from "@vercel/geistdocs/components/button";
 import { ExampleActions } from "@/components/example-actions";
 import { CatalogueDetail } from "@/components/catalogue-detail";
 import { translations } from "@/geistdocs";
-import { getCatalogueItem } from "@/lib/catalogue";
-import { registryExamplePageNames } from "@/lib/registry-example-pages";
-// TGEIST-09: `examples`/`getExample` are the verbatim registry ported by
-// TGEIST-07 (`lib/examples-registry.ts`) -- unmodified by this ticket.
-import { examples, getExample } from "@/lib/examples-registry";
+import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
+import { getExample } from "@/lib/examples-registry";
 import { buildExamplePrompt, buildV0OpenUrl } from "@/lib/example-actions";
 import { buildExampleSourceMarkdown } from "@/lib/example-readme";
 import { localizedSitePath, SITE_OG_IMAGE_PATH, siteUrl } from "@/lib/site";
@@ -19,11 +16,8 @@ interface ExampleDetailPageProps {
 }
 
 export function generateStaticParams() {
-  return Object.keys(translations).flatMap((lang) => [
-    ...examples.map((example) => ({ lang, slug: example.meta.slug })),
-    // Registry examples with a live page; they are not in the frozen examples API.
-    ...registryExamplePageNames.map((slug) => ({ lang, slug })),
-  ]);
+  const items = catalogueItemsOf("example");
+  return Object.keys(translations).flatMap((lang) => items.map(({ slug }) => ({ lang, slug })));
 }
 
 export async function generateMetadata({

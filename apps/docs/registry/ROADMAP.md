@@ -157,7 +157,7 @@ link that was opened, unless marked); **Exports** (WGSL, TypeScript, passes); **
 primitives); **Size** (S, M, L); **Verdict** (details in the [screening](#the-screening-candidate-by-candidate)).
 
 "Exists in example `<slug>`" means the technique already runs in a gallery example of
-`apps/docs/examples/` and can be extracted from it, as `sky-view-lut` was from `atmosphere`.
+`apps/docs/registry/examples/` and can be extracted from it, as `sky-view-lut` was from `atmosphere`.
 
 The 7 primitives that predate this roadmap are not repeated: `fft-ocean`, `gerstner-waves`, `jacobian-foam`,
 `microfacet-water`, `pyramid-bloom`, `raymarched-cloud-layer`, `sky-view-lut`.

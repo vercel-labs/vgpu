@@ -1,5 +1,6 @@
 // Keep this beside ci.yml so a workflow-only sync to main can bring both files.
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 function pathScope(path) {
@@ -35,11 +36,23 @@ export function previewScope(event, paths) {
   const changed = new Set();
   for (const path of paths) {
     if (["metadata", "site"].includes(pathScope(path))) continue;
-    if (/^apps\/docs\/lib\/registry-(index|metas|example-pages)\.generated\.ts$/.test(path)) continue;
-    const match = /^apps\/docs\/registry\/([a-z0-9-]+)\//.exec(path) ??
-      /^apps\/docs\/public\/registry\/([a-z0-9-]+)\.(card|hero)\.png$/.exec(path);
-    if (!match || match[1] === "thumbnail-support") return "all";
-    changed.add(match[1]);
+    if (/^apps\/docs\/lib\/(registry-(index|metas|example-pages)|example-thumbs|examples-source)\.generated\.ts$/.test(path)) continue;
+    if (["apps/docs/lib/example-slugs.ts", "apps/docs/lib/example-components.ts"].includes(path)) continue;
+    const source = /^apps\/docs\/(registry\/(?:examples\/)?[a-z0-9-]+)\//.exec(path);
+    if (source) {
+      if (["registry/examples", "registry/thumbnail-support"].includes(source[1])) return "all";
+      changed.add(source[1]);
+      continue;
+    }
+    const baseline = /^apps\/docs\/public\/(examples|registry)\/([a-z0-9-]+)\.(card|hero)\.png$/.exec(path);
+    if (!baseline) return "all";
+    // Registry cards cover both primitives and non-downloadable examples. A
+    // primitive sharing a download's slug owns the public/registry card.
+    const [, collection, slug] = baseline;
+    const hasMeta = (folder) => existsSync(new URL(`../../apps/docs/${folder}/meta.ts`, import.meta.url));
+    const example = `registry/examples/${slug}`;
+    const primitive = `registry/${slug}`;
+    changed.add(collection === "examples" || (!hasMeta(primitive) && hasMeta(example)) ? example : primitive);
   }
   return changed.size ? JSON.stringify([...changed].sort()) : "all";
 }

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { CatalogueCardItem } from '@/components/catalogue-card';
-import { catalogueItemsOf, getCatalogueItem, type CatalogueItem, type ExampleCatalogueItem } from './catalogue';
+import { catalogueItemsOf, getCatalogueItem, type CatalogueItem } from './catalogue';
 import { catalogueItemHref } from './catalogue-pages';
 import { examplesNewestFirst } from './examples-metadata';
 
@@ -12,11 +12,6 @@ import { examplesNewestFirst } from './examples-metadata';
  */
 export interface GalleryItem extends CatalogueCardItem {
   readonly tags: readonly string[];
-}
-
-/** The examples of `apps/docs/registry/` that have a live page, listed first in the examples gallery. */
-function registryExamplesWithPages(): ExampleCatalogueItem[] {
-  return catalogueItemsOf('example').filter((item) => item.folder.startsWith('registry/') && item.loadPage);
 }
 
 function galleryItemOf(item: CatalogueItem): GalleryItem {
@@ -36,7 +31,8 @@ function galleryItemOf(item: CatalogueItem): GalleryItem {
 
 export function exampleGalleryItems(): GalleryItem[] {
   const galleryExamples = examplesNewestFirst.flatMap((meta) => getCatalogueItem('example', meta.slug) ?? []);
-  return [...registryExamplesWithPages(), ...galleryExamples].map(galleryItemOf);
+  const scenes = catalogueItemsOf('example').filter((item) => item.meta.apiOrder === undefined && item.loadPage);
+  return [...scenes, ...galleryExamples].map(galleryItemOf);
 }
 
 export function primitiveGalleryItems(): GalleryItem[] {

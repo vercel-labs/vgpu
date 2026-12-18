@@ -47,7 +47,7 @@
     "$comment:registry-thumbs": "registry:thumbs renders the previews of the shader registry (registry/<item>/render-thumbnail.ts -> public/registry/<item>.card.png, plus .hero.png for kind 'example') with the same script as the examples, writing the committed files by default; add -- --only <item>, -- --check or -- --preview-dir <dir>. The committed files are the CI container's renders: the registry-previews lane's artifact registry-thumb-comparison holds <item>.<size>.actual.png for each checked preview (see registry/README.md).",
     "registry:thumbs": "node scripts/render-example-thumbs.mjs --collection registry",
     "render:proof": "node scripts/render-example-thumbs.mjs --proof-dir ../../artifacts/example-renders",
-    "debug:glass-fractal": "node --experimental-strip-types examples/glass-fractal/tools/hero-fractal-preview.mts"
+    "debug:glass-fractal": "node --experimental-strip-types registry/examples/glass-fractal/tools/hero-fractal-preview.mts"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.282",
