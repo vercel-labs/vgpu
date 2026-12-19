@@ -13,17 +13,11 @@ vgpu is an agent-first library. Start with the CLI for documentation versioned w
 npx vgpu
 ```
 
-That's the whole instruction. The command prints its own guide — starting with the agent get-started, `vgpu docs cat getting-started.md` — plus the tools to explore and search every reference page, guide, and error code. Your agent takes it from there.
+No skill is required. Use `npx vgpu docs cat getting-started.md` for setup, `npx vgpu docs find <symbol>` for API questions, and the registry for shader code. Run these commands inside the project with `vgpu` installed.
 
-## Install the skill
+For a pinned project, use `npm exec --no -- vgpu --version` to check the local CLI without downloading a replacement. If the local package is missing, restore the locked dependencies first. Bare `npx vgpu` may download a different version.
 
-```bash
-npx skills add vercel-labs/vgpu
-```
-
-For agents that support skills, this installs a small, version-independent router. It does not copy the API reference from the repository. Instead, it teaches the agent to inspect the `vgpu` version installed in your project and query the documentation bundled with that package, so the guidance stays aligned with the code you are using.
-
-If a manifest or lockfile selects `vgpu` but dependencies are not installed, the skill restores or invokes that exact selection instead of substituting another version. Only when neither the project nor the user has selected a version does it fall back to the latest stable package. Prerelease documentation is opt-in through an explicitly selected prerelease such as `vgpu@next`.
+For browser projects, `npx vgpu docs cat nextjs.md` covers the WGSL loaders for Vite, webpack and Next.js. For image inputs, see [uploading an image or pixels](/docs/get-started/web#upload-an-image-or-pixels). Check the rendered image and interaction in the browser (`npx vgpu docs cat browser-testing.md`).
 
 ## Reuse a technique or a scene
 
@@ -35,7 +29,21 @@ npx vgpu registry show primitive:jacobian-foam
 npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
 ```
 
-Prefer a primitive when extending an existing renderer and an example when starting a scene. Run the last command without `--dry-run` to copy the source. `pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, use its `examples` commands rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
+Search returns only items matching every query word. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
+
+Use the full ID returned by search. If `canPull` is false, use `npx vgpu registry show <id>` to list files and `npx vgpu registry cat <id> <path>` to read one. Otherwise, review the preview and remove `--dry-run` to copy the source.
+
+`pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, use its `examples` commands rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
+
+## Install the skill
+
+```bash
+npx skills add vercel-labs/vgpu
+```
+
+For agents that support skills, this installs a small, version-independent router. It does not copy the API reference from the repository. Instead, it teaches the agent to inspect the `vgpu` version installed in your project and query the documentation bundled with that package, so the guidance stays aligned with the code you are using.
+
+If a manifest or lockfile selects `vgpu` but dependencies are not installed, the skill restores or invokes that exact selection instead of substituting another version. Only when neither the project nor the user has selected a version does it fall back to the latest stable package. Prerelease documentation is opt-in through an explicitly selected prerelease such as `vgpu@next`.
 
 ## Connect the hosted MCP server
 

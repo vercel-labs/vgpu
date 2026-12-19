@@ -111,6 +111,26 @@ describe('registry catalogue publication', () => {
     });
   });
 
+  it.each([
+    ['iridescent', 'primitive:thin-film-iridescence'],
+    ['jump flooding', 'primitive:jump-flood'],
+    ['distance field', 'primitive:jump-flood'],
+    ['distance transform', 'primitive:jump-flood'],
+    ['topographic contour', 'primitive:filtered-stripe-mask'],
+    ['contour lines', 'primitive:filtered-stripe-mask'],
+    ['ink outlines', 'primitive:flow-xdog-lines'],
+    ['edge preserving filter', 'primitive:anisotropic-kuwahara'],
+    ['image filter posterize', 'primitive:flow-xdog-lines'],
+    ['color quantization', 'primitive:stepped-gradient'],
+  ])('surfaces a reusable primitive for %s on the first three results', async (query, id) => {
+    const source = createRegistrySource({ read: async (path: string) => artifacts.get(path)! });
+    const service = createRegistryService({ source });
+    const page = await service.execute({ operation: 'search', query, limit: 3 });
+    expect(page).toMatchObject({
+      results: expect.arrayContaining([expect.objectContaining({ id, canPull: true })]),
+    });
+  });
+
   it('stays inside the limits the registry client enforces', () => {
     expect((artifacts.get('index.json') as Uint8Array).byteLength).toBeLessThanOrEqual(REGISTRY_LIMITS.index);
     for (const item of items.values()) {

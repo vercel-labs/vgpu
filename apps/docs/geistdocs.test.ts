@@ -59,6 +59,14 @@ describe("agent readiness metadata", () => {
     expect(instructions).not.toMatch(/--revision|--force|--offline/u);
   });
 
+  it("distinguishes browser image copies from raw uploads in the web quickstart", () => {
+    const web = docsContent("get-started/web.mdx");
+    expect(web).toContain("copyExternalImageToTexture");
+    expect(web).toContain('usage: ["copy_dst", "render_attachment", "texture_binding"]');
+    expect(web).toContain("writeTexture");
+    expect(web).toContain("bytesPerRow: width * 4");
+  });
+
   it("makes MCP a first-class docs and agent-onboarding destination", () => {
     const pages = JSON.parse(docsContent("meta.json")).pages as string[];
     const cli = pages.indexOf("cli");

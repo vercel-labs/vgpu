@@ -18,6 +18,9 @@ describe("homepage Markdown", () => {
     for (const expected of [
       "pnpm add vgpu",
       "npx vgpu",
+      "vgpu registry search",
+      "vgpu docs cat getting-started.md",
+      "/registry",
       "/docs/cli",
       "/docs/mcp",
       "/api/mcp",

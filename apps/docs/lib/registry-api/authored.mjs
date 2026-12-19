@@ -13,6 +13,24 @@
  * item's source. `callSites` name a published file of another item and a literal it must contain.
  */
 export const authoredItems = {
+  'primitive:jump-flood': {
+    aliases: ['distance field', 'signed distance transform', 'mask distance', 'jump flooding', 'JFA'],
+  },
+  'primitive:thin-film-iridescence': {
+    aliases: ['iridescent', 'thin film interference', 'oil slick', 'soap bubble'],
+  },
+  'primitive:filtered-stripe-mask': {
+    aliases: ['topographic contour lines', 'isolines', 'antialiased stripes'],
+  },
+  'primitive:stepped-gradient': {
+    aliases: ['posterize', 'posterization', 'color quantization', 'banded gradient'],
+  },
+  'primitive:flow-xdog-lines': {
+    aliases: ['ink outlines', 'edge detection', 'two tone image filter', 'posterize'],
+  },
+  'primitive:anisotropic-kuwahara': {
+    aliases: ['edge preserving filter', 'painterly smoothing', 'simplify image'],
+  },
   'primitive:jacobian-foam': {
     aliases: ['whitecaps', 'whitecap', 'breaking waves', 'sea foam'],
     inputs: [
