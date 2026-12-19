@@ -9,7 +9,7 @@ const docsContent = (path: string) =>
 
 describe("agent readiness metadata", () => {
   it("keeps project trust links out of the primary navigation", () => {
-    expect(nav.map((item) => item.label)).toEqual(["Docs", "Examples", "Primitives"]);
+    expect(nav.map((item) => item.label)).toEqual(["Docs", "Registry", "Examples", "Primitives"]);
     expect(navbarVariant).toBe("standard");
     expect(github.branch).toBe("canary");
   });
