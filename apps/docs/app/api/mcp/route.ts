@@ -1,9 +1,12 @@
 import { createDocsService } from "@vgpu/cli/lib/docs/service.js";
 import { createExamplesService } from "@vgpu/cli/lib/examples/service.js";
+import { createRegistryService } from "@vgpu/cli/lib/registry/service.js";
+import { createRegistrySource } from "@vgpu/cli/lib/registry/source.js";
 import { createRequire } from "node:module";
 import { readMutableArtifact, readRevisionArtifact } from "../../../lib/examples-api/artifact-store";
 import { createArtifactExamplesSource } from "../../../lib/mcp/artifact-examples-source";
 import { createVgpuMcpHttpHandler } from "../../../lib/mcp/http-handler";
+import { readRegistryArtifact } from "../../../lib/registry-api/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,10 +20,14 @@ const source = createArtifactExamplesSource({
   readRevision: readRevisionArtifact,
 });
 const examples = createExamplesService({ source });
+const registry = createRegistryService({
+  source: createRegistrySource({ read: readRegistryArtifact, version: publicPackage.version }),
+});
 const handler = createVgpuMcpHttpHandler({
   version: publicPackage.version,
   docs,
   examples,
+  registry,
   allowedOriginHostnames: ["vgpu.sh", "canary.vgpu.sh", "vgpu.labs.vercel.dev"],
   onerror: (error) => console.error("vgpu MCP request error", error),
 });

@@ -25,6 +25,18 @@ For agents that support skills, this installs a small, version-independent route
 
 If a manifest or lockfile selects `vgpu` but dependencies are not installed, the skill restores or invokes that exact selection instead of substituting another version. Only when neither the project nor the user has selected a version does it fall back to the latest stable package. Prerelease documentation is opt-in through an explicitly selected prerelease such as `vgpu@next`.
 
+## Reuse a technique or a scene
+
+The [registry](https://vgpu.sh/registry) holds graphics primitives and the example scenes built from them. When the `vgpu` CLI installed in your project lists `registry` in `npx vgpu --help`, an agent can search it by the effect it needs, read what the host renderer must supply, and preview the files before writing anything:
+
+```bash
+npx vgpu registry search whitecaps --kind primitive
+npx vgpu registry show primitive:jacobian-foam
+npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
+```
+
+Prefer a primitive when extending an existing renderer and an example when starting a scene. Run the last command without `--dry-run` to copy the source. `pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, use its `examples` commands rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
+
 ## Connect the hosted MCP server
 
 Use `add-mcp` to detect installed MCP clients and add the hosted VGPU server globally:
@@ -33,8 +45,8 @@ Use `add-mcp` to detect installed MCP clients and add the hosted VGPU server glo
 npx -y add-mcp https://vgpu.sh/api/mcp -g
 ```
 
-The installer lets you review its detected clients before writing their configuration. The server requires no authentication and gives the agent two read-only tools: `docs` for searching and resolving the VGPU documentation, and `examples` for finding and reading verified example source. The hosted server follows the stable release on vgpu.sh; use the local CLI or local stdio server when you need documentation for an installed prerelease.
+The installer lets you review its detected clients before writing their configuration. The server requires no authentication and gives the agent read-only tools: `docs` for searching and resolving the VGPU documentation, `examples` for finding and reading verified example source, and `registry` for finding primitives and example scenes by effect and reading their verified source. The hosted server follows the stable release on vgpu.sh; use the local CLI or local stdio server when you need documentation for an installed prerelease.
 
-If the agent needs to download an example, run `npx -y vgpu mcp --project-from-cwd` locally on Linux or macOS. Filesystem writes remain disabled until you explicitly select an output boundary. See the [MCP reference](/docs/mcp) for hosted HTTP details, local stdio setup, safe download destinations, and editor-specific guidance.
+If the agent needs to download an example or registry source, run `npx -y vgpu mcp --project-from-cwd` locally on Linux or macOS. Filesystem writes remain disabled until you explicitly select an output boundary. See the [MCP reference](/docs/mcp) for hosted HTTP details, local stdio setup, safe download destinations, and editor-specific guidance.
 
 Everything the hosted server exposes is also readable on this site. Package-versioned CLI docs remain authoritative for the exact `vgpu` version installed in a project.

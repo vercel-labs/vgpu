@@ -142,6 +142,15 @@ offscreen target, so the scene needs two passes — the unified recipe:
 vgpu docs cat two-pass-rendering.md   # offscreen depth target -> composite to canvas
 ```
 
+Need a technique such as foam, fog, or bloom, or a working scene to start from? When
+`vgpu --help` lists `registry`, search it by the effect instead of writing the technique from
+memory; it returns verified source and what your renderer must supply:
+
+```sh
+vgpu registry search "<effect>"   # then show, cat, and pull --dry-run
+vgpu docs cat cli.md              # the registry commands, their output, and exit codes
+```
+
 For performance work and testing:
 
 ```sh

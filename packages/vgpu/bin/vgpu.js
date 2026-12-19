@@ -56,12 +56,16 @@ the same code running in the browser, headless Node, and your test suite.
   npx vgpu check <file.wgsl> --require-validation
                                           Fail instead of skipping when no WebGPU device is available
 
+## Reuse a technique or scene
+  npx vgpu registry search "<effect>"     Find primitives and example scenes by what they do
+  npx vgpu registry --help                Inspect, preview, and pull their verified source
+
 ## Working examples
   npx vgpu examples search "<topic>"
   npx vgpu examples pull <slug> --out <dir>
 
 ## Agent tools (MCP)
-  npx vgpu mcp                           Serve docs and examples over stdio
+  npx vgpu mcp                           Serve docs, examples, and the registry over stdio
 
 ## Node rendering environment
   npx vgpu doctor
@@ -83,6 +87,9 @@ export function runCli(args) {
   if (command === "check") return runCheck(rest);
   if (command === "docs") return runDocs(rest);
   if (command === "examples") return runExamples(rest, { version: VERSION });
+  if (command === "registry") {
+    return import("../lib/registry/run.js").then(({ runRegistry }) => runRegistry(rest, { version: VERSION }));
+  }
   if (command === "native") {
     return import("../lib/native/run.js").then(({ runNative }) => runNative(rest, { version: VERSION }));
   }

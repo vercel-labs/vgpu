@@ -472,7 +472,18 @@ async function checkMcp(baseUrl) {
     assert(client.getProtocolEra() === "modern", "MCP: hosted endpoint did not negotiate the modern protocol");
     assert(client.getServerVersion()?.version === PUBLIC_PACKAGE_VERSION, "MCP: server version does not match public vgpu package");
     const listed = await client.listTools();
-    assert(listed.tools.map((tool) => tool.name).join(",") === "docs,examples", "MCP: unexpected tool surface");
+    assert(listed.tools.map((tool) => tool.name).join(",") === "docs,examples,registry", "MCP: unexpected tool surface");
+    const registryTool = listed.tools.find((tool) => tool.name === "registry");
+    assert(registryTool?.annotations?.readOnlyHint === true, "MCP: public registry is not read-only");
+    assert(!JSON.stringify(registryTool.inputSchema).includes('"download"'), "MCP: public registry exposes download");
+    const foam = await client.callTool({
+      name: "registry",
+      arguments: { operation: "search", kind: "primitive", query: "whitecaps", limit: 3 },
+    });
+    assert(
+      !foam.isError && foam.structuredContent?.results?.some((item) => item.id === "primitive:jacobian-foam"),
+      "MCP: registry did not discover Jacobian foam by effect",
+    );
     const examplesTool = listed.tools.find((tool) => tool.name === "examples");
     assert(examplesTool?.annotations?.readOnlyHint === true, "MCP: public examples tool is not read-only");
     assert(!JSON.stringify(examplesTool.inputSchema).includes('"download"'), "MCP: public examples tool exposes download");

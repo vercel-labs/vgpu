@@ -102,3 +102,22 @@ the authority for a project pinned to another version.
 
 If the installed docs do not contain a proposed API or workflow, do not invent it or silently
 switch versions. Report the mismatch and change versions only when the user's task authorizes it.
+
+## Reuse a technique or a scene
+
+Check the project-local `vgpu --help`. If it lists `registry`, read `vgpu registry --help`.
+Search for the effect, not just an API name. Prefer a primitive for an existing renderer and
+an example for a complete scene. Keep the qualified ID from the result: the same slug can name both.
+
+```sh
+pnpm exec vgpu registry search "<effect>"
+pnpm exec vgpu registry show <id>
+pnpm exec vgpu registry cat <id> <path>
+pnpm exec vgpu registry pull <id> --out <new-directory> --dry-run
+```
+
+Check required inputs, packages, notices and file conflicts. Inspect only the source you need.
+When authorized, pull without `--dry-run` into a new directory, compare the written paths with
+the preview, then verify imports and render in the target project. Never overwrite existing work.
+If the installed CLI lacks `registry`, use its `examples` commands for the supported gallery subset.
+Do not upgrade the project just to access the registry.

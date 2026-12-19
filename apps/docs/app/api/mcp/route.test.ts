@@ -33,6 +33,16 @@ test("the hosted MCP negotiates the modern protocol and identifies the public vg
     await client.connect(transport);
     expect(client.getProtocolEra()).toBe("modern");
     expect(client.getServerVersion()?.version).toBe(publicPackage.version);
+
+    const listed = await client.listTools();
+    expect(listed.tools.map((tool) => tool.name)).toEqual(["docs", "examples", "registry"]);
+    // Nothing served over public HTTP can write: no download operation and no destination input.
+    for (const tool of listed.tools) {
+      expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
+      const schema = JSON.stringify(tool.inputSchema);
+      expect(schema, tool.name).not.toContain('"download"');
+      expect(schema, tool.name).not.toContain('"destination"');
+    }
   } finally {
     await client.close().catch(() => undefined);
   }

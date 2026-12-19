@@ -58,7 +58,10 @@ const config: NextConfig = {
     "/.well-known/vgpu-examples.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/latest.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/revisions/**": ["./generated/examples-api/**/*"],
-    "/api/mcp": ["./generated/examples-api/**/*"],
+    // The registry catalogue (scripts/generate-registry-api.mjs) is read the same way: by its own
+    // catch-all route and, without a loopback request, by the hosted MCP.
+    "/api/registry/v1/**": ["./generated/registry-api/**/*"],
+    "/api/mcp": ["./generated/examples-api/**/*", "./generated/registry-api/**/*"],
   },
   // The artifact reader probes from process.cwd() so it works in both monorepo and deployed
   // layouts. Next's static tracer consequently treats the whole app root as reachable unless the
@@ -68,6 +71,7 @@ const config: NextConfig = {
     "/.well-known/vgpu-examples.json": ["./public/**/*"],
     "/api/examples/v1/latest.json": ["./public/**/*"],
     "/api/examples/v1/revisions/**": ["./public/**/*"],
+    "/api/registry/v1/**": ["./public/**/*"],
     "/api/mcp": ["./public/**/*"],
   },
 

@@ -11,6 +11,7 @@ const MAX_REQUEST_BYTES = 64 * 1024;
  *   version: string,
  *   docs: { execute(input: unknown): unknown },
  *   examples: { execute(input: unknown): unknown },
+ *   registry?: { execute(input: unknown): unknown },
  *   allowedOriginHostnames?: string[],
  *   onerror?: (error: Error) => void,
  * }} options
@@ -19,13 +20,15 @@ export function createVgpuMcpHttpHandler({
   version,
   docs,
   examples,
+  registry,
   allowedOriginHostnames = /** @type {string[]} */ ([]),
   onerror,
 }) {
   // This route is horizontally scaled, so process-local legacy sessions cannot be routed
   // reliably. Modern MCP is request-scoped and keeps the public handler stateless.
   const handler = createMcpHandler(
-    () => createVgpuMcpServer({ version, docs, examples, allowDownload: false }),
+    // Public HTTP never writes: no download operation and no destination, for examples or registry.
+    () => createVgpuMcpServer({ version, docs, examples, registry, allowDownload: false }),
     { legacy: "reject", onerror },
   );
 
