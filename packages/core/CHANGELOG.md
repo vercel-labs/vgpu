@@ -1,5 +1,12 @@
 # @vgpu/core
 
+## 0.7.0-rc.0
+
+### Patch Changes
+
+- caef491: `Texture.readFloats` decodes `r16float`, `rg16float`, and `rgba16float` data with a lookup table instead of converting each half float in JavaScript, which cuts the decode of a 256 x 256 `rgba16float` texture from about 4.9 ms to a fraction of a millisecond. The returned `Float32Array` holds the same values as before for every input.
+  - @vgpu/wgsl@0.7.0-rc.0
+
 ## 0.6.0
 
 ### Patch Changes

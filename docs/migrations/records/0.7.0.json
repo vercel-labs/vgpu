@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "version": "0.7.0",
+  "preparedVersion": "0.7.0-rc.0",
+  "sources": {
+    "read-floats-half-float-table": "---\n\"@vgpu/core\": patch\n---\n\n## Summary\n\n`Texture.readFloats` decodes `r16float`, `rg16float`, and `rgba16float` data with a lookup table instead of converting each half float in JavaScript, which cuts the decode of a 256 x 256 `rgba16float` texture from about 4.9 ms to a fraction of a millisecond. The returned `Float32Array` holds the same values as before for every input.\n\n## Migration\n\nNone: `readFloats` keeps its signature and returns the same values for every format; only the time spent decoding changes.\n",
+    "registry-agent-workflow": "---\n\"vgpu\": minor\n---\n\n## Summary\n\nUse `vgpu registry search`, `show`, `cat` and `pull` to find shader techniques and scenes, inspect source, and copy a verified tree including its primitive dependencies. The `registry` MCP tool supports the same workflow, with downloads limited to explicitly configured local sessions.\n\n## Migration\n\nNone: the registry is an additional command and MCP tool. Existing `vgpu examples` commands, examples API contracts and project source trees are unchanged. A registry pull requires a new output directory and does not install packages.\n",
+    "unified-registry-debugging-paths": "---\n\"vgpu\": patch\n---\n\n## Summary\n\nUpdate the shader debugging guide bundled with the CLI and MCP to point to the transmission example in `apps/docs/registry/examples/`.\n\n## Migration\n\nNone: the example source paths in the repository changed, but installed files, example URLs, download revisions and public APIs are unchanged.\n"
+  },
+  "review": "882b84e901b2af8cbe022ecac3e76fc0803d04302ed2f87e260ddbbdc3120989"
+}
