@@ -6,7 +6,7 @@ on the technique, licences of anything an implementation would copy, and names i
 primitive is implemented here.
 
 The registry holds at most 150 primitives (the maintainer raised the cap from 100 on 2026-12-13).
-With `implicit-viscosity` on 2026-12-17, the registry has 90 primitives, leaving room for 60 (see [Built so far](#built-so-far)).
+As of 2026-12-17, the registry has 92 primitives, leaving room for 58 (see [Built so far](#built-so-far)).
 A primitive follows a paper where one exists. Where an example needs
 something no candidate here gives, it builds an original primitive, with no paper: designed for
 many projects, and shipping everything a paper-based primitive ships (see
@@ -61,22 +61,24 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The sty
 
 ### Built so far
 
-Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples. On
-2026-12-16 six additions in [stylised rendering](#stylised-rendering) brought `canary` from 83 to 89.
+Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples.
+The additions since the 89-primitive [stylised rendering](#stylised-rendering) milestone are
+[card grass](./card-grass/README.md) (`crossed-quad-grass`), [implicit viscosity](./implicit-viscosity/README.md)
+and [concentric shells](./concentric-shells/README.md).
 
-| Group | Before this round | Added | On `canary` |
+| Group | Before this round | Net change | On `canary` |
 | --- | --- | --- | --- |
 | Primitives that predate this roadmap | 7 | 0 | 7 |
-| Cleared candidates | 66 | 6 | 72 |
+| Cleared candidates | 72 | 1 | 73 |
 | Binary `surface-nets` (narrower than the original proposal) | 1 | 0 | 1 |
 | Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
-| [Original primitives](#original-primitives) | 7 | 0 | 7 |
-| Later primitives from a paper (`interior-mapping`) | 1 | 0 | 1 |
-| **Built** | **83** | **6** | **89 of 150** |
+| [Original primitives](#original-primitives) | 7 | 1 | 8 |
+| Later primitives from a paper (`interior-mapping`, `implicit-viscosity`) | 1 | 1 | 2 |
+| **Built** | **89** | **3** | **92 of 150** |
 
-On 2026-12-17, `implicit-viscosity` adds a second later primitive from a paper, for 90 total.
+Three cleared candidates remain unbuilt, all in [vegetation](#vegetation):
+`stochastic-density-lod`, `tiled-blade-lod` and `length-preserving-wind-bend`.
 
-Five cleared candidates remain unbuilt, all in [vegetation](#vegetation).
 On 2026-12-17 `scalable-ambient-obscurance` (a cleared candidate) was removed and `depth-point-obscurance`
 (an original primitive) added, which leaves the total unchanged; see
 [Built items awaiting review](#built-items-awaiting-review).
@@ -295,7 +297,7 @@ The four water primitives on `canary` cover the rest of this family.
 | `tiled-blade-lod` | Grass over a whole terrain in square tiles around the camera; farther rings are twice as large with the same number of blades, and near tiles thin out at the seam. **(source not opened)** | Wohllaib, talk on procedural grass, GDC 2021 Advanced Graphics Summit, [GDC Vault](https://gdcvault.com/play/1027033/Advanced-Graphics-Summit-Procedural-Grass) (abstract read; the video was not watched) | TS tile ring selection; passes: per-tile blade generation into `bezier-blade-grass` buffers | `bezier-blade-grass`, `stochastic-density-lod` | M | clear |
 | `length-preserving-wind-bend` | Wind on any plant mesh in the vertex shader: a whole-plant bend along the wind that keeps each vertex's distance from the root, plus small leaf and edge flutter from summed triangle waves. | Sousa, Vegetation procedural animation and shading, [GPU Gems 3, chapter 16](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis), 2008 | WGSL `windBendMain(position, wind, bendScale) -> vec3f`, `windDetailFlutter(...)`, `windTriangleWave`, `windSmoothCurve` | `improved-perlin-noise` (an optional wind field) | S | clear |
 | `thickness-translucency` | Light through thin leaves, blades, ears and wax from behind, from a local thickness value and four parameters (distortion, power, scale, ambient). | Barré-Brisebois, Bouchard, [Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look](https://colinbarrebrisebois.com/wp-content/uploads/2022/06/gdc2011-approximatingtranslucency-1.pdf), GDC 2011 | WGSL `thicknessTranslucency(normal, toLight, toEye, thickness, params) -> f32`, struct `ThicknessTranslucencyParams` | none | S | clear |
-| `concentric-shells` | Short grass, moss, lawn at a distance, and fur, as stacked semi-transparent shells offset along the normal and sampling a volume of strands. | Lengyel, Praun, Finkelstein, Hoppe, [Real-Time Fur over Arbitrary Surfaces](https://people.csail.mit.edu/ericchan/bib/pdf/p227-lengyel.pdf), I3D 2001 | WGSL `shellOffset(position, normal, layer, count)`, `shellCoverage(...)`; passes: strand volume bake; TS `createConcentricShells(gpu, { layers })` | `pcg-hash` | M | clear |
+| `concentric-shells` | **[Built](./concentric-shells/meta.ts).** Short grass, moss, lawn at a distance, and fur, as stacked semi-transparent shells offset along the normal and sampling a volume of strands. | Lengyel, Praun, Finkelstein, Hoppe, [Real-Time Fur over Arbitrary Surfaces](https://people.csail.mit.edu/ericchan/bib/pdf/p227-lengyel.pdf), I3D 2001 | WGSL `shellOffset(position, normal, layer, count)`, `shellCoverage(...)`; passes: strand volume bake; TS `createConcentricShells(gpu, { layers })` | `pcg-hash` | M | clear |
 | `crossed-quad-grass` | The cheapest grass: three crossed alpha-tested quads per clump, only the upper vertices moved by the wind. | Pelzer, [Rendering Countless Blades of Waving Grass](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass), GPU Gems, 2004 | WGSL `crossedQuadVertex(...)`; TS clump mesh builder | `length-preserving-wind-bend` | S | clear |
 
 Grass that parts around a player by moving blades along a ripple animation image is not cleared

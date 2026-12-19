@@ -19,6 +19,7 @@ import { meta as primitive_card_grass } from '../registry/card-grass/meta';
 import { meta as primitive_cdlod_terrain } from '../registry/cdlod-terrain/meta';
 import { meta as primitive_cellular_noise } from '../registry/cellular-noise/meta';
 import { meta as primitive_charlie_sheen } from '../registry/charlie-sheen/meta';
+import { meta as primitive_concentric_shells } from '../registry/concentric-shells/meta';
 import { meta as primitive_curl_noise } from '../registry/curl-noise/meta';
 import { meta as primitive_depth_footprint } from '../registry/depth-footprint/meta';
 import { meta as primitive_depth_normal_edge_lines } from '../registry/depth-normal-edge-lines/meta';
@@ -176,6 +177,7 @@ export const registryPrimitiveMetas = {
   'cdlod-terrain': primitive_cdlod_terrain,
   'cellular-noise': primitive_cellular_noise,
   'charlie-sheen': primitive_charlie_sheen,
+  'concentric-shells': primitive_concentric_shells,
   'curl-noise': primitive_curl_noise,
   'depth-footprint': primitive_depth_footprint,
   'depth-normal-edge-lines': primitive_depth_normal_edge_lines,
