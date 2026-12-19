@@ -10,13 +10,13 @@ import { registryExamplePageLoaders } from './registry-example-pages';
 import { registryExampleSlugs, registryPrimitiveSlugs } from './registry-slugs';
 
 describe('catalogue', () => {
-  test('lists every gallery example in gallery order, then the registry examples, then the primitives', () => {
+  test('lists each example once and preserves download ordering before the other scenes', () => {
+    expect(registryExampleSlugs.slice(0, exampleSlugs.length)).toEqual(exampleSlugs);
     expect(catalogue.map(({ kind, slug }) => `${kind}:${slug}`)).toEqual([
-      ...exampleSlugs.map((slug) => `example:${slug}`),
       ...registryExampleSlugs.map((slug) => `example:${slug}`),
       ...registryPrimitiveSlugs.map((slug) => `primitive:${slug}`),
     ]);
-    expect(catalogueItemsOf('example')).toHaveLength(exampleSlugs.length + registryExampleSlugs.length);
+    expect(catalogueItemsOf('example')).toHaveLength(registryExampleSlugs.length);
     expect(catalogueItemsOf('primitive')).toHaveLength(registryPrimitiveSlugs.length);
   });
 
@@ -38,7 +38,7 @@ describe('catalogue', () => {
         title: meta.title,
         description: meta.description,
         category: undefined,
-        folder: `examples/${meta.slug}`,
+        folder: `registry/examples/${meta.slug}`,
         preview: { card: meta.thumbnail, hero: meta.hero },
         uses: [],
       });
@@ -64,7 +64,7 @@ describe('catalogue', () => {
     const ocean = getCatalogueItem('example', 'realistic-ocean');
     expect(ocean).toMatchObject({
       category: 'water',
-      folder: 'registry/realistic-ocean',
+      folder: 'registry/examples/realistic-ocean',
       preview: { card: '/registry/realistic-ocean.card.png', hero: '/registry/realistic-ocean.hero.png' },
       uses: ['fft-ocean', 'jacobian-foam', 'microfacet-water', 'sky-view-lut', 'raymarched-cloud-layer', 'pyramid-bloom'],
     });

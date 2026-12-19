@@ -54,16 +54,15 @@ function reverseBits(value: number): number {
   return ((x >>> 16) | (x << 16)) >>> 0;
 }
 
-/** `sobolOwenLaineKarras(value, seed)` (Listing 1). */
-export function sobolOwenLaineKarrasCpu(value: number, seed: number): number {
-  let x = (value + seed) >>> 0;
-  for (const c of [0x6c50b47c, 0xb82f1e52, 0xc7afe638, 0x8d22f6e6]) x = (x ^ Math.imul(x, c)) >>> 0;
-  return x;
-}
-
-/** `sobolOwenScramble(value, seed)` (Listing 2). */
-export function sobolOwenScrambleCpu(value: number, seed: number): number {
-  return reverseBits(sobolOwenLaineKarrasCpu(reverseBits(value), seed));
+/** Swap the children of each input prefix, from the root down. */
+export function sobolOwenScrambleCpu(value: number, key: number): number {
+  let node = 1;
+  let result = value;
+  for (let bit = 0x80000000; bit; bit >>>= 1) {
+    if (pcgHashCpu((key ^ node) >>> 0) >>> 31) result ^= bit;
+    node = 2 * node + Number((value & bit) !== 0);
+  }
+  return result >>> 0;
 }
 
 /** `sobolOwenSobol(index, dimension)`: the unscrambled value, dimension 0..3; larger dimensions clamp to 3. */
@@ -86,10 +85,17 @@ export function sobolOwenBitsCpu(index: number, dimension: number, seed = 0): nu
   checkU32(dimension, 'dimension');
   checkU32(seed, 'seed');
   const group = dimension >>> 2;
-  const d = dimension & 3;
-  const groupSeed = group > 0 ? sobolOwenHashCombineCpu(seed, (0x80000000 | group) >>> 0) : seed;
-  const shuffled = sobolOwenScrambleCpu(index, groupSeed);
-  return sobolOwenScrambleCpu(sobolOwenSobolCpu(shuffled, d), sobolOwenHashCombineCpu(groupSeed, d));
+  // A fixed upper triangular basis per group, independent of the value key.
+  let selector = index;
+  if (group !== 0) {
+    const tag = pcgHashCpu(Math.imul(group, 8091) >>> 0);
+    for (let bits = index; bits; bits &= bits - 1) {
+      const j = 31 - Math.clz32(bits & -bits);
+      selector ^= pcgHashCpu((tag ^ j) >>> 0) & (2 ** j - 1);
+    }
+  }
+  const coordinate = sobolOwenSobolCpu(selector >>> 0, dimension & 3);
+  return sobolOwenScrambleCpu(coordinate, sobolOwenHashCombineCpu(seed, dimension));
 }
 
 /** `sobolOwen(index, dimension, seed)`: a float in [0, 1). */
@@ -102,7 +108,16 @@ export function sobolOwen2dCpu(index: number, seed = 0): [number, number] {
   return [sobolOwenCpu(index, 0, seed), sobolOwenCpu(index, 1, seed)];
 }
 
+/** Four consecutive coordinates for one path decision. */
+export function sobolOwenGroupCpu(index: number, group: number, seed = 0): [number, number, number, number] {
+  if (!Number.isInteger(group) || group < 0 || group >= 2 ** 30) {
+    throw new RangeError('owen-scrambled-sobol: group must be an integer from 0 to 1073741823');
+  }
+  const axis = (d: number) => sobolOwenCpu(index, 4 * group + d, seed);
+  return [axis(0), axis(1), axis(2), axis(3)];
+}
+
 /** `sobolOwen4d(index, seed)`. */
 export function sobolOwen4dCpu(index: number, seed = 0): [number, number, number, number] {
-  return [0, 1, 2, 3].map((d) => sobolOwenCpu(index, d, seed)) as [number, number, number, number];
+  return sobolOwenGroupCpu(index, 0, seed);
 }

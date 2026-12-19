@@ -1,5 +1,5 @@
 // Entry shader of the curl-noise pass (compute, writes the 128^2 rgba8unorm storage texture).
-// Dispatch (16, 16, 1) of 8 x 8 workgroups. Extracted from apps/docs/examples/atmosphere/
+// Dispatch (16, 16, 1) of 8 x 8 workgroups. Extracted from apps/docs/registry/examples/atmosphere/
 // curl-noise.wgsl; imports renamed only, arithmetic unchanged.
 import { raymarchedCloudLayerPerlinFbm } from "../raymarched-cloud-layer.wgsl";
 

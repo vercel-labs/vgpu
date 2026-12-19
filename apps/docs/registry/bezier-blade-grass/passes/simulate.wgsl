@@ -1,4 +1,4 @@
-import { BezierBladeCurve, bezierBladeForces, bezierBladeValidate, bezierBladeOrientationVisible, bezierBladeFrustumVisible, bezierBladeDistanceVisible, bezierBladePoint } from "../bezier-blade-grass.wgsl";
+import { BezierBladeCurve, bezierBladeWind, bezierBladeOrientationVisible, bezierBladeFrustumVisible, bezierBladeDistanceVisible, bezierBladePoint } from "../bezier-blade-grass.wgsl";
 
 struct Step { vp: mat4x4f, eye: vec3f, time: f32, dt: f32, wind: f32, range: f32, lod: f32,
   direction: vec2f, stiffness: f32, tolerance: f32, steps: u32,
@@ -27,8 +27,19 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
     let gust = 0.58 + 0.48 * sin(phase + sin(p.y * 2.1)) + 0.15 * sin(phase * 3.2 + p.y);
     let wave = along * gust + across * (0.16 * sin(phase * 1.7));
     let wind = vec3f(wave.x, 0, wave.y) * (root.w * stepData.wind * 3.0);
-    let velocity = bezierBladeForces(curve.tip, root.w, vec3f(axis.z, 0, -axis.x), wind, stepData.stiffness);
-    curve = bezierBladeValidate(curve.tip + velocity * stepData.dt, root.w);
+    // Slope is horizontal run per unit rise. Gravity favours lean; the
+    // implicit spring remains dissipative even for a very stiff blade.
+    let slope = curve.tip.xz / curve.tip.y;
+    let drag = bezierBladeWind(curve.tip, root.w, wind) / root.w;
+    let drive = 0.25 * vec2f(axis.z, -axis.x) + drag.xz + normalize(curve.tip).xz;
+    let lean = (slope + stepData.dt * drive) / (1.0 + stepData.dt * stepData.stiffness);
+
+    // (lean.x, 1, lean.y) always points up. Solve the chord length for
+    // this shape before constructing either point of the quadratic.
+    let direction = normalize(vec3f(lean.x, 1, lean.y));
+    let middle = vec3f(0, max(0.05, 1.0 - length(direction.xz)), 0);
+    let chord = 3.0 * root.w / (2.0 + middle.y + length(direction - middle));
+    curve = BezierBladeCurve(chord * middle, chord * direction);
   }
   blades[i+1u] = vec4f(curve.tip, old.w);
   blades[i+2u] = vec4f(curve.middle.y, shape.yzw);

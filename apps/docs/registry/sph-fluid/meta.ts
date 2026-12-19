@@ -31,25 +31,32 @@ export const meta = {
       'W = 315(1−q²)³/(64πh³); ∇S = −45(1−q)²(xi−xj)/(πh⁴r), zero at coincidence; ΔV = 45(1−q)/(πh⁵).',
       'ρi = Σj m W (including self); pi = k max(ρi − ρ₀, 0).',
       'aᵢ = g + Σj m [−(pi+pj)∇S/2 + μ(vj−vi)ΔV] / (ρi ρj).',
-      'v′ = v + a dt; x′ = x + v′ dt. Clamp to the box and reflect crossed components with restitution.',
+      'u = v + a dt or the optional solver velocity. Per axis, b = min(h, size)/4; cap |u| at b/dt. Within b of a wall, multiply outward u by −restitution. Then x′ = x + dt u.',
     ],
   },
   licence: 'MIT',
   provenance:
     'Original implementation of the 3D pressure and viscosity terms, with nonnegative pressure, semi-implicit Euler and box walls. No surface tension or position-based solver.',
   screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
+    verdict: 'unsure',
+    checked: '2026-12-17',
     patents: [
       {
+        searched: 'Position-based dynamics, estimated next position, plurality of constraints (roadmap and Google Patents)',
+        result:
+          'US7616204B2 (Nvidia), claim 1 includes updating an estimated next position using multiple constraints. After either viscosity path, a support-based speed cap and current wall band determine the velocity, including restitution. The pass advances once using that velocity.',
+        url: 'https://patents.google.com/patent/US7616204B2/en',
+      },
+      {
         searched: 'Müller, Charypar, Gross, SPH',
-        result: 'None found for SPH itself. Later patented position-based solvers excluded.',
+        result: 'The 2026-12-12 search concerned the 2003 SPH kernels, not later solvers.',
       },
     ],
     copied: [],
   },
   thumb: { warmupFrames: 82, dt: 1 / 120, requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
-  // 2026-12-15, Apple M5 Max, Node/Metal, 1280×720, two 1/120 s steps + draw.
-  // Mean wall time over 120 frames after 30 warmup frames; readback at batch boundaries.
-  frameMs: 1.85,
+  // Apple M5 Max, Node/Metal, 2026-12-17. Wall ms/frame, 1280×720 demo at dt=1/60, including draw.
+  // Median of 12 interleaved runs per build (30 warmups, median of three 120-frame batches, queue drained
+  // per batch). Canary 0.583. These are not isolated GPU timings.
+  frameMs: 0.530,
 } as const satisfies PrimitiveItemMeta;

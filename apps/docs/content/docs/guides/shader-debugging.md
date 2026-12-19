@@ -21,7 +21,7 @@ fn transmission_lod(roughness: f32, levels: f32) -> f32 {
 }
 ```
 
-Validate the complete import graph with `npx vgpu check ./apps/docs/examples/transmission/glass.wgsl`.
+Validate the complete import graph with `npx vgpu check ./apps/docs/registry/examples/transmission/glass.wgsl`.
 
 For a runtime-built `effect(gpu)` debug shader, extract the binding-free prefix from the live entry shader and inline its live helper module:
 
@@ -32,14 +32,14 @@ const stripModuleSyntax = (source: string): string =>
   source.replace(/^import .*$/gmu, "").replace(/\bexport\s+/gu, "");
 
 const glass = readFileSync(
-  "./apps/docs/examples/transmission/glass.wgsl",
+  "./apps/docs/registry/examples/transmission/glass.wgsl",
   "utf8"
 );
 const entryStart = glass.indexOf("\n// The glass bends rays");
 if (entryStart < 0) throw new Error("Could not isolate transmission math");
 
 const helpers = [
-  readFileSync("./apps/docs/examples/transmission/env-common.wgsl", "utf8"),
+  readFileSync("./apps/docs/registry/examples/transmission/env-common.wgsl", "utf8"),
   glass.slice(0, entryStart),
 ]
   .map(stripModuleSyntax)

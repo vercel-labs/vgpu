@@ -1,10 +1,11 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { init, target } from 'vgpu/node';
 import { comparePngSnapshot, writePng } from '@vgpu/cli/lib/snapshot/png.js';
+import { affectedPreviews, loadItems } from '../../../scripts/check-registry.mjs';
 import { docsRendererPlugins } from './esbuild-wgsl-plugin.mjs';
 
 const args = parseArgs(process.argv.slice(2));
@@ -18,9 +19,6 @@ const outDir = args.proofDir ? path.resolve(args.proofDir)
 const cacheDir = path.join(docsDir, '.thumbs-cache');
 const rendererEntry = path.join(cacheDir, 'renderers-entry.ts');
 const rendererBundle = path.join(cacheDir, 'renderers.mjs');
-const docsDataEntry = path.join(cacheDir, 'docs-data-entry.ts');
-const docsDataBundle = path.join(cacheDir, 'docs-data.mjs');
-
 const cardSizes = { card: [1280, 720] };
 const cardAndHeroSizes = { card: [1280, 720], hero: [1600, 900] };
 const sizesFor = (item) => args.proofDir ? { proof: [160, 90] } : collection.sizesFor(item);
@@ -37,16 +35,26 @@ if (args.artifactDir) {
   await rm(args.artifactDir, { recursive: true, force: true });
   await mkdir(args.artifactDir, { recursive: true });
 }
-const items = await collection.list();
-const selected = items.filter((item) => !args.only || item.id === args.only);
+const registry = await loadItems(docsDir);
+for (const { folder, slug, kind, meta } of registry) {
+  if (meta.slug !== slug || meta.kind !== kind) throw new Error(`${folder}/meta.ts does not match its registry entry.`);
+}
+const items = collection.list(registry);
+let selected = items.filter((item) => !args.only || item.slug === args.only);
 if (args.only && selected.length === 0) throw new Error(`Unknown ${collection.noun} '${args.only}'.`);
-const renderers = await loadRenderers(items.map((item) => item.id), selected.map((item) => item.id));
+const changed = process.env.VGPU_REGISTRY_CHANGED;
+if (args.check && !args.only && changed && changed !== 'all') {
+  // Resolve consumers across both collections before splitting by baseline location.
+  selected = collection.list(affectedPreviews(registry, JSON.parse(changed)));
+  console.log(`Checking ${selected.length}/${items.length} ${collection.name} items including dependents.`);
+}
+const renderers = await loadRenderers(items, selected);
 
 let failures = 0;
 const comparisonSummary = [];
 
 for (const example of selected) {
-  const id = example.id;
+  const id = example.slug;
   // Checks and options named after an example are the examples' own: a registry item that shares
   // a name (`fft-ocean`) gets none of them.
   const slug = collection.slugChecks ? id : undefined;
@@ -72,7 +80,7 @@ if (args.artifactDir) await writeFile(path.join(args.artifactDir, 'summary.txt')
 if ((args.check || !args.update) && failures > 0) process.exitCode = 1;
 
 async function renderOne(renderers, example, size, metaThumb, output) {
-  const id = example.id;
+  const id = example.slug;
   const slug = collection.slugChecks ? id : undefined;
   const gpu = await init({ requiredLimits: metaThumb.requiredLimits });
   try {
@@ -526,20 +534,18 @@ async function writeAaModePngs(modePixels, size, kind) {
   await Promise.all([...aaModeNames].map(([mode, name]) => writePng(path.join(dir, `${kind}-${name}.png`), modePixels.get(mode), size[0], size[1])));
 }
 
-async function loadRenderers(allSlugs, slugs) {
-  if (slugs.length === 0) return {};
+async function loadRenderers(items, selected) {
+  const allSlugs = items.map((item) => item.slug);
   if (new Set(allSlugs).size !== allSlugs.length) throw new Error(`Canonical ${collection.noun}s contain duplicates.`);
-  for (const slug of allSlugs) {
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error(`Unsafe canonical ${collection.noun} '${slug}'.`);
-  }
-  for (const slug of slugs) {
-    if (!existsSync(path.join(docsDir, collection.sourceDir, slug, 'render-thumbnail.ts'))) {
-      throw new Error(`${collection.sourceDir}/${slug}/render-thumbnail.ts is missing: ${collection.noun} '${slug}' has no preview renderer.`);
+  if (selected.length === 0) return {};
+  for (const { slug, dir, folder } of selected) {
+    if (!existsSync(path.join(dir, 'render-thumbnail.ts'))) {
+      throw new Error(`${folder}/render-thumbnail.ts is missing: ${collection.noun} '${slug}' has no preview renderer.`);
     }
   }
   await mkdir(cacheDir, { recursive: true });
-  const contents = slugs
-    .map((slug, index) => `export { renderThumbnail as renderer_${index} } from '../${collection.sourceDir}/${slug}/render-thumbnail.ts';`)
+  const contents = selected
+    .map(({ folder }, index) => `export { renderThumbnail as renderer_${index} } from '../${folder}/render-thumbnail.ts';`)
     .join('\n');
   await import('node:fs/promises').then(({ writeFile }) => writeFile(rendererEntry, `${contents}\n`));
   await build({
@@ -556,7 +562,7 @@ async function loadRenderers(allSlugs, slugs) {
     logLevel: 'silent',
   });
   const module = await import(pathToFileURL(rendererBundle).href);
-  return slugs.reduce((acc, slug, index) => {
+  return selected.reduce((acc, { slug }, index) => {
     const renderer = module[`renderer_${index}`];
     if (typeof renderer !== 'function') {
       throw new Error(`Named renderThumbnail export for '${slug}' was not found.`);
@@ -566,81 +572,30 @@ async function loadRenderers(allSlugs, slugs) {
   }, /** @type {Record<string, Function>} */ ({}));
 }
 
-/**
- * The collections this script renders. Each says where its items live and where their previews go
- * (under `public/`), how to list them, which sizes an item gets, whether the slug-named checks
- * of the examples apply, and whether `--artifact-dir` also keeps the renders within tolerance.
- */
+// Preserve the two CLI collections and their committed baseline locations.
 function collections() {
   return {
-    // `examples/<slug>/render-thumbnail.ts` -> `public/examples/<slug>.card.png` and `.hero.png`.
     examples: {
       name: 'examples',
       noun: 'example slug',
-      sourceDir: 'examples',
       publicDir: 'examples',
       slugChecks: true,
       writesByDefault: false,
       artifactKeepsMatches: false,
       sizesFor: () => cardAndHeroSizes,
-      list: async () => {
-        const { examples } = await loadDocsData(`
-          import { examplesMetadata } from '../lib/examples-metadata';
-          const examples = examplesMetadata.map((meta) => ({ id: meta.slug, meta }));
-          export { examples };
-        `);
-        return examples;
-      },
+      list: (items) => items.filter((item) => item.apiOrder !== undefined).sort((a, b) => a.apiOrder - b.apiOrder),
     },
-    // `registry/<item>/render-thumbnail.ts` -> `public/registry/<item>.card.png`, and `.hero.png` for a
-    // `kind: 'example'`. The items are the folders of `registry/` with a `meta.ts`.
     registry: {
       name: 'registry',
       noun: 'registry item',
-      sourceDir: 'registry',
       publicDir: 'registry',
       slugChecks: false,
       writesByDefault: true,
       artifactKeepsMatches: true,
-      sizesFor: (item) => (item.meta.kind === 'example' ? cardAndHeroSizes : cardSizes),
-      list: async () => {
-        const names = readdirSync(path.join(docsDir, 'registry'), { withFileTypes: true })
-          .filter((entry) => entry.isDirectory() && existsSync(path.join(docsDir, 'registry', entry.name, 'meta.ts')))
-          .map((entry) => entry.name)
-          .sort();
-        const imports = names.map((name, index) => `import { meta as meta${index} } from '../registry/${name}/meta.ts';`).join('\n');
-        const { items } = await loadDocsData(`${imports}\nexport const items = [${names.map((name, index) => `{ id: ${JSON.stringify(name)}, meta: meta${index} }`).join(', ')}];`);
-        for (const item of items) {
-          if (item.meta.slug !== item.id) throw new Error(`registry/${item.id}/meta.ts has slug '${item.meta.slug}', which must equal the folder name.`);
-          if (!['example', 'primitive', 'material'].includes(item.meta.kind)) throw new Error(`registry/${item.id}/meta.ts has kind '${item.meta.kind}', expected 'example', 'primitive' or 'material'.`);
-        }
-        return items;
-      },
+      sizesFor: (item) => item.kind === 'example' ? cardAndHeroSizes : cardSizes,
+      list: (items) => items.filter((item) => item.apiOrder === undefined).sort((a, b) => a.slug.localeCompare(b.slug)),
     },
   };
-}
-
-async function loadDocsData(source) {
-  await mkdir(cacheDir, { recursive: true });
-  await import('node:fs/promises').then(({ writeFile }) => writeFile(docsDataEntry, source));
-  await build({
-    entryPoints: [docsDataEntry],
-    outfile: docsDataBundle,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    sourcemap: false,
-    plugins: [{
-      name: 'ignore-server-only-marker',
-      setup(builder) {
-        builder.onResolve({ filter: /^server-only$/ }, () => ({ path: 'server-only', namespace: 'empty' }));
-        builder.onLoad({ filter: /.*/, namespace: 'empty' }, () => ({ contents: 'export {};' }));
-      },
-    }],
-    loader: { '.wgsl': 'text' },
-    logLevel: 'silent',
-  });
-  return import(pathToFileURL(docsDataBundle).href);
 }
 
 function parseArgs(argv) {

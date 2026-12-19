@@ -1,10 +1,10 @@
 import type { ExampleSlug } from './example-slugs';
-import type { GalleryExampleMeta, ItemThumbOptions } from './item-meta';
+import type { DownloadableExampleMeta, ItemThumbOptions } from './item-meta';
 
 export type ExampleThumbOptions = ItemThumbOptions;
 
-/** Data-only contract for a migrated example's meta.ts export: the item metadata of a gallery example. */
-export interface ExampleMetaDefinition extends GalleryExampleMeta {
+/** A registry example exposed through the stable download API. */
+export interface ExampleMetaDefinition extends DownloadableExampleMeta {
   readonly slug: ExampleSlug;
 }
 

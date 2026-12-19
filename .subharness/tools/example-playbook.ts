@@ -12,7 +12,7 @@ export const exampleContract = `
 
 Paths below are relative to apps/docs unless they start at the repo root.
 
-## Deliverable: examples/<slug>/
+## Deliverable: registry/examples/<slug>/
 - index.tsx — \`'use client'\`; \`export function Example()\` plus the literal line
   \`export default Example;\` (a test greps for it). Canonical body: a \`relative h-full w-full
   overflow-hidden bg-black\` root div, a \`block h-full w-full touch-none\` canvas, and a useEffect that
@@ -44,8 +44,11 @@ Paths below are relative to apps/docs unless they start at the repo root.
   demo's subject (e.g. Motion-animated cards, a draggable orb). No titles, eyebrows, taglines, hint
   or instruction text, legends or badges over the canvas — the page around the example already has
   the title and description. Instructions go in aria-labels / sr-only text.
-- meta.ts — \`export const meta = { slug, title, description, tags, capabilities, files, thumb? } as const;\`
-  with plain string/array literals (ingest reads the AST; no concatenation). \`description\` is ONE
+- meta.ts — \`export const meta = { kind: 'example', apiOrder, slug, title, description, tags, capabilities, files, thumb? } as const;\`
+  with plain literals (ingest reads the AST; no concatenation). \`apiOrder\` is the zero-based download
+  index. Append new downloadable examples at the next index; never renumber existing examples.
+  Other registry scenes omit \`apiOrder\` and group files by role instead of using an ordered array.
+  For downloadable examples, \`description\` is ONE
   sentence of at most ~25 words saying what the viewer sees and which libraries do what (it renders
   as the lede under the title on the example page); implementation detail belongs in the code. \`files\` = published
   sources in reading order, index.tsx first, must include renderer.ts, must NOT include
@@ -64,12 +67,12 @@ Paths below are relative to apps/docs unless they start at the repo root.
 - Tests (*.test.ts only, node environment — no jsdom, so keep React thin and test stores and pure
   modules; stub window/rAF/ResizeObserver/document with vi.stubGlobal): renderer.test.ts using the
   house pattern that routes vgpu free functions to per-test GPU doubles (copy
-  examples/gradient/renderer.test.ts; spiral-galaxy/renderer.test.ts shows a lil-gui fake and a
-  frame() mock that runs its callback). Cover: late init after dispose, init failure rejects ready
+  registry/examples/gradient/renderer.test.ts; registry/examples/spiral-galaxy/renderer.test.ts
+  shows a lil-gui fake and a frame() mock that runs its callback). Cover: late init after dispose, init failure rejects ready
   and disposes, dispose idempotent and releases listeners/GUI/Motion callbacks, thumbnail waits for
   both drains. lib/example-foundation.test.ts imports every index.tsx graph in Node, so module top
   levels must not touch window/document. Run tests from the repo root
-  (\`pnpm exec vitest run apps/docs/examples/<slug>\`); apps/docs has no vitest config of its own. In
+  (\`pnpm exec vitest run apps/docs/registry/examples/<slug>\`); apps/docs has no vitest config of its own. In
   vitest a .wgsl import is \`{ wgsl, functionExports, version }\` and module-level names are mangled
   (\`_vgsl_<hash>__NAME\`) — a test that checks WGSL constants against TypeScript must match that
   prefix. Keep constants shared by TS and WGSL in one place (a uniform, or a test that pins them).
@@ -77,16 +80,14 @@ Paths below are relative to apps/docs unless they start at the repo root.
   stay real for tests and the thumbnail.
 
 ## Registration
-1. lib/example-slugs.ts — append the slug (order = gallery order).
-2. lib/example-components.ts — \`'<slug>': () => import('../examples/<slug>/index'),\`.
-3. lib/examples-metadata.ts — import the meta; add it to \`rawMetadata\` and
-   \`'<slug>': withThumbnails(rawMetadata['<slug>'])\` to \`exampleMetadataBySlug\`.
-4. lib/example-foundation.test.ts — bump \`expect(exampleSlugs).toHaveLength(N)\`.
-5. scripts/example-chunk-budgets.json — \`examples.<slug>\` gzip bytes plus a \`$comment:<slug>\` (how
+1. Run \`pnpm registry:index\` from the repo root to regenerate registration from meta.ts. Do not
+   edit the slug, loader, or metadata lists by hand.
+2. lib/example-foundation.test.ts — bump \`expect(exampleSlugs).toHaveLength(N)\`.
+3. scripts/example-chunk-budgets.json — \`examples.<slug>\` gzip bytes plus a \`$comment:<slug>\` (how
    it was measured, what dominates). Put it in the same commit as the example: the checker requires
    exact slug coverage, so a commit without it fails CI.
-6. public/examples/<slug>.card.png + .hero.png (rendered by the builder; its notes have a Thumbnails section).
-7. \`node scripts/ingest-examples.mjs\` regenerates lib/examples-source.generated.ts and
+4. public/examples/<slug>.card.png + .hero.png (rendered by the builder; its notes have a Thumbnails section).
+5. \`node scripts/ingest-examples.mjs\` regenerates lib/examples-source.generated.ts and
    lib/example-thumbs.generated.ts (the thumbs entry appears only once both PNGs exist). Re-run after
    any change to published files or PNGs; commit both outputs.
 
@@ -180,10 +181,10 @@ Paths below are relative to apps/docs unless they start at the repo root.
   \`pnpm exec vgpu docs cat concepts-frames.md\` (also concepts-passes, concepts-effects,
   concepts-draws, external-ticker, performance-patterns) — and API pages by path —
   \`pnpm exec vgpu docs cat /vgpu/draw.docs.md\` (compute, effect, target, uniforms, surface, clock,
-  texture). \`vgpu docs find <term>\` maps symbols to pages; a bare \`draw\` is "Symbol not found". References: examples/fluid (compute solver, pointer input),
-  examples/spiral-galaxy (compute particles, instanced quads, HDR bloom chain, lil-gui, thorough tests),
-  examples/liquid-layout (Motion + DOM + frame.postRender clock, store pattern, idle choreography),
-  examples/spring-choreography (Motion spring/stagger LUTs, animate() timeline controls, 262k–1M
+  texture). \`vgpu docs find <term>\` maps symbols to pages; a bare \`draw\` is "Symbol not found". References: registry/examples/fluid (compute solver, pointer input),
+  registry/examples/spiral-galaxy (compute particles, instanced quads, HDR bloom chain, lil-gui, thorough tests),
+  registry/examples/liquid-layout (Motion + DOM + frame.postRender clock, store pattern, idle choreography),
+  registry/examples/spring-choreography (Motion spring/stagger LUTs, animate() timeline controls, 262k–1M
   compute particles, triangle-strip sparks, deterministic superposition).
 `.trim();
 

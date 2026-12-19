@@ -3,9 +3,9 @@
  * Checks the shader registry items under apps/docs/registry.
  *
  *   pnpm registry:check                 every folder with a meta.ts
- *   pnpm registry:check <item>          one item
+ *   pnpm registry:check <item>          matching slug(s) or registry-relative folder
  *   pnpm registry:check --demo <dir>    also run each item's demo/render.ts into <dir>
- *   pnpm registry:check --examples      only the README of each gallery example in apps/docs/examples
+ *   pnpm registry:check --examples      only the README of each example in apps/docs/registry/examples
  *
  * The example READMEs are also checked by a test in check-registry.test.ts, which `pnpm test:fast`
  * and CI's test-fast job run.
@@ -13,7 +13,7 @@
  * It does not render the previews: it only checks that each item has its `render-thumbnail.ts` and the
  * committed pictures (`pnpm --filter docs registry:thumbs` renders them).
  *
- * It also checks the catalogue of both item folders, `apps/docs/examples/` and `apps/docs/registry/`
+ * It also checks the catalogue of examples and primitives
  * (`apps/docs/lib/catalogue.ts`): the generated index of the registry folders is fresh
  * (`pnpm registry:index --check`, see `apps/docs/scripts/generate-registry-index.mjs`), every
  * slug in `uses` names a primitive, `uses` has no cycle, and imports between item folders follow
@@ -21,18 +21,14 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 
-import { registryIndexStatus } from "../apps/docs/scripts/generate-registry-index.mjs";
+import { readRegistryItems, registryIndexStatus } from "../apps/docs/scripts/generate-registry-index.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docsRoot = join(repoRoot, "apps/docs");
-const registryRoot = join(docsRoot, "registry");
-const previewRoot = join(docsRoot, "public/registry");
-const examplesRoot = join(docsRoot, "examples");
-
 const forbiddenInSharedWgsl = [
   "@group",
   "@binding",
@@ -45,6 +41,7 @@ const forbiddenInSharedWgsl = [
 const requiredHeadings = ["## Use", "## Keep in mind", "## Check"];
 const maxReadmeLines = 40;
 
+const isDownload = (item) => item.kind === "example" && typeof item.apiOrder === "number";
 const ok = (detail) => ({ ok: true, detail });
 const fail = (detail) => ({ ok: false, detail });
 
@@ -53,7 +50,7 @@ export function checkSharedWgsl(itemDir) {
   const problems = [];
   const files = readdirSync(itemDir).filter((name) => name.endsWith(".wgsl")).sort();
   for (const name of files) {
-    const source = readFileSync(join(itemDir, name), "utf8");
+    const source = readFileSync(join(itemDir, name), "utf8").replace(/\/\/.*$/gm, "");
     if (!/^\s*export\s/m.test(source)) continue;
     for (const token of forbiddenInSharedWgsl) {
       if (source.includes(token)) problems.push(`${name} exports and contains ${token}`);
@@ -139,9 +136,9 @@ function sectionBody(lines, heading) {
 }
 
 /**
- * The README of one gallery example (`apps/docs/examples/<slug>`): at most 40 lines, `# <meta.title>`
+ * The README of one gallery example (`apps/docs/registry/examples/<slug>`): at most 40 lines, `# <meta.title>`
  * followed by a short description, then the sections of `exampleReadmeSections` in that order and no
- * others. `## Run` names the pull command and the live page (a registry example, `gallery: false`,
+ * others. `## Run` names the pull command and the live page (a page-only example, `gallery: false`,
  * names the live page and must not offer the pull command, which does not serve it yet), `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
@@ -178,9 +175,9 @@ export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
   const run = sectionBody(lines, "## Run").join("\n");
   if (headings.includes("## Run")) {
     if (gallery && !run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
-    // The examples API serves the gallery examples only: a registry example cannot be pulled yet.
+    // The examples API serves the gallery examples only: page-only examples cannot be pulled.
     if (!gallery && run.split("\n").some((line) => line.trim().startsWith("npx vgpu examples pull"))) {
-      problems.push("## Run offers `npx vgpu examples pull`, which does not serve registry examples yet: say so instead");
+      problems.push("## Run offers `npx vgpu examples pull`, which does not serve page-only examples: say so instead");
     }
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
@@ -208,17 +205,15 @@ export const examplesWithoutReadme = [];
  * names no example fails, so the list cannot hold stale entries. Returns one `{ name, result }` per
  * example and entry.
  */
-export function checkExampleReadmes(root = examplesRoot, pending = examplesWithoutReadme) {
-  const examples = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "meta.ts")))
-    .map((entry) => entry.name)
-    .sort();
+export function checkExampleReadmes(root = docsRoot, pending = examplesWithoutReadme) {
+  const examples = readRegistryItems(root).filter((item) => item.kind === "example");
   const results = [];
-  for (const slug of examples) {
-    const dir = join(root, slug);
+  for (const item of examples) {
+    const { slug, folder } = item;
+    const result = checkExampleReadme(join(root, folder), { gallery: isDownload(item) });
     if (!pending.includes(slug)) {
-      results.push({ name: slug, result: checkExampleReadme(dir) });
-    } else if (checkExampleReadme(dir).ok) {
+      results.push({ name: slug, result });
+    } else if (result.ok) {
       results.push({ name: slug, result: fail("has a README.md of the example shape: remove it from examplesWithoutReadme in scripts/check-registry.mjs") });
     } else {
       results.push({ name: slug, result: ok("no README.md of the example shape yet (listed in examplesWithoutReadme)") });
@@ -227,20 +222,20 @@ export function checkExampleReadmes(root = examplesRoot, pending = examplesWitho
   const seen = new Set();
   for (const slug of pending) {
     if (seen.has(slug)) results.push({ name: slug, result: fail("is listed twice in examplesWithoutReadme") });
-    else if (!examples.includes(slug)) results.push({ name: slug, result: fail("is listed in examplesWithoutReadme but is not an example") });
+    else if (!examples.some((item) => item.slug === slug)) results.push({ name: slug, result: fail("is listed in examplesWithoutReadme but is not an example") });
     seen.add(slug);
   }
   return results;
 }
 
-const kinds = ["example", "primitive", "material"];
+const kinds = ["example", "primitive"];
 
 /** The string value of `key: "..."` in the source of a meta.ts, or undefined when there is none. */
 function metaField(meta, key) {
   return new RegExp(`\\b${key}:\\s*(["'])((?:(?!\\1).)*)\\1`).exec(meta)?.[2];
 }
 
-/** Check 3: meta.ts exists, its `slug` is the folder name and its `kind` is example, primitive or material. */
+/** Check 3: meta.ts exists, its `slug` is the folder name and its `kind` is example or primitive. */
 export function checkMeta(itemDir) {
   const file = join(itemDir, "meta.ts");
   if (!existsSync(file)) return fail("meta.ts is missing");
@@ -260,7 +255,9 @@ export function checkMeta(itemDir) {
  * Check 4: the item has a `render-thumbnail.ts` and its committed previews in `previewDir`:
  * `<item>.card.png` for every item and `<item>.hero.png` for `kind: 'example'`. Nothing is rendered.
  */
-export function checkThumbnail(itemDir, previewDir = previewRoot) {
+export function checkThumbnail(itemDir, previewDir, download = false) {
+  const collection = download ? "examples" : "registry";
+  previewDir ??= join(docsRoot, "public", collection);
   const item = basename(itemDir);
   const problems = [];
   if (!existsSync(join(itemDir, "render-thumbnail.ts"))) problems.push("render-thumbnail.ts is missing");
@@ -268,32 +265,23 @@ export function checkThumbnail(itemDir, previewDir = previewRoot) {
   const kind = metaField(meta, "kind");
   const sizes = kind === "example" ? ["card", "hero"] : ["card"];
   for (const size of sizes) {
-    if (!existsSync(join(previewDir, `${item}.${size}.png`))) problems.push(`public/registry/${item}.${size}.png is missing`);
+    if (!existsSync(join(previewDir, `${item}.${size}.png`))) problems.push(`public/${collection}/${item}.${size}.png is missing`);
   }
   return problems.length === 0
     ? ok(`render-thumbnail.ts and ${sizes.map((size) => `${item}.${size}.png`).join(", ")}`)
-    : fail(`${problems.join("; ")} (pnpm --filter docs registry:thumbs -- --only ${item})`);
+    : fail(`${problems.join("; ")} (pnpm --filter docs ${download ? "thumbs" : "registry:thumbs"} -- --only ${item})`);
 }
 
-/**
- * Every item of `<docs>/examples` and `<docs>/registry`: `{ folder, slug, kind, dir, meta }`, sorted by
- * folder then slug. A gallery example's `meta.ts` has no `kind`; its folder makes it an example. Each
- * `meta.ts` is imported as it is (Node strips its types), so it must import nothing but types.
- */
+/** Import the metadata for the same items as the generated catalogue. */
 export async function loadItems(root = docsRoot) {
   const items = [];
-  for (const [folder, folderKind] of [["examples", "example"], ["registry", undefined]]) {
-    const parent = join(root, folder);
-    if (!existsSync(parent)) continue;
-    const slugs = readdirSync(parent, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(parent, entry.name, "meta.ts")))
-      .map((entry) => entry.name)
-      .sort();
-    for (const slug of slugs) {
-      const dir = join(parent, slug);
-      const { meta } = await import(pathToFileURL(join(dir, "meta.ts")).href);
-      items.push({ folder: `${folder}/${slug}`, slug, kind: folderKind ?? meta?.kind, dir, meta: meta ?? {} });
+  for (const item of readRegistryItems(root)) {
+    const dir = join(root, item.folder);
+    const { meta } = await import(pathToFileURL(join(dir, "meta.ts")).href);
+    if (isDownload(item) && !Array.isArray(meta.files)) {
+      throw new Error(`${item.folder}/meta.ts must pair apiOrder with an ordered files array`);
     }
+    items.push({ ...item, dir, meta });
   }
   return items;
 }
@@ -301,7 +289,7 @@ export async function loadItems(root = docsRoot) {
 const label = (item) => `${item.folder} (${item.kind})`;
 
 /**
- * Check 6: the generated index (`lib/registry-index.generated.ts`, `lib/registry-metas.generated.ts`)
+ * Check 6: the generated index (including both download adapters)
  * matches a fresh run of `pnpm registry:index` over the registry folders under `root`.
  */
 export function checkRegistryIndex(root = docsRoot) {
@@ -417,6 +405,26 @@ function scanImports(item, items) {
   return imports;
 }
 
+/** Include transitive preview consumers, even demo-only imports absent from meta.uses. */
+export function affectedPreviews(items, changed) {
+  const affected = new Set(changed);
+  // A deleted/renamed item or a shared folder is not in the current catalogue.
+  const consumers = new Map(items.map((item) => [item.folder, new Set()]));
+  if (!affected.size || changed.some((folder) => !consumers.has(folder))) return items;
+  for (const item of items) {
+    for (const { target, specifier } of scanImports(item, items)) {
+      if (target) consumers.get(target.folder).add(item.folder);
+      // Aliases bypass the relative-path resolver. Don't guess their target.
+      else if (specifier.startsWith("@/") || specifier.startsWith("/")) return items;
+    }
+  }
+  // Set iteration visits newly added consumers once, including in cycles.
+  for (const folder of affected) {
+    for (const consumer of consumers.get(folder)) affected.add(consumer);
+  }
+  return items.filter((item) => affected.has(item.folder));
+}
+
 /**
  * Check 9: imports between item folders follow `uses`.
  *  - An installed file may import packages, its own folder and the folders of the primitives in `uses`.
@@ -486,14 +494,19 @@ function run(command, args) {
 
 /** Check 5: the item's tests pass. */
 function checkTests(item) {
+  // These downloads use the separate thumbnail comparison lane instead of Vitest.
+  if (isDownload(item) && ["three-tsl", "typegpu-liquid-glass"].includes(item.slug) &&
+      !sourceFiles(item.dir).some((path) => path.endsWith(".test.ts"))) {
+    return ok("thumbnail-only example (checked by thumbs:check)");
+  }
   const vitest = join(repoRoot, "node_modules/vitest/vitest.mjs");
-  const result = run(process.execPath, [vitest, "run", `apps/docs/registry/${item}`]);
+  const result = run(process.execPath, [vitest, "run", `apps/docs/${item.folder}/`]);
   return result.ok ? ok("vitest run") : fail(`vitest run ${result.detail}`);
 }
 
 /** Check 6: the item's demo renders into <dir>. */
 function checkDemo(item, dir) {
-  const render = `apps/docs/registry/${item}/demo/render.ts`;
+  const render = `apps/docs/${item.folder}/demo/render.ts`;
   if (!existsSync(join(repoRoot, render))) return null;
   const result = run(process.execPath, [
     "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
@@ -536,17 +549,16 @@ async function main(argv) {
   }
 
   if (args.examples) {
-    const results = checkExampleReadmes();
+    let results;
+    try {
+      results = checkExampleReadmes();
+    } catch (error) {
+      console.error(`FAIL ${error.message}`);
+      return 1;
+    }
     for (const { name, result } of results) console.log(`${result.ok ? "ok  " : "FAIL"} ${name}: ${result.detail}`);
     return results.every(({ result }) => result.ok) ? 0 : 1;
   }
-
-  const items = args.item
-    ? [args.item]
-    : readdirSync(registryRoot, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(registryRoot, entry.name, "meta.ts")))
-      .map((entry) => entry.name)
-      .sort();
 
   let failed = false;
   const report = (item, result) => {
@@ -558,42 +570,32 @@ async function main(argv) {
   try {
     catalogue = await loadItems();
   } catch (error) {
-    report("catalogue", fail(`a meta.ts could not be imported: ${error.message}`));
+    report("catalogue", fail(`cannot load registry: ${error.message}`));
     return 1;
   }
   report("catalogue", checkRegistryIndex());
   report("catalogue", checkUses(catalogue));
   report("catalogue", checkUsesAcyclic(catalogue));
-  if (!args.item) {
-    const examples = catalogue.filter((entry) => entry.folder.startsWith("examples/"));
-    const problems = examples.map((entry) => checkItemImports(entry, catalogue)).filter((result) => !result.ok);
-    report("examples", problems.length === 0
-      ? ok(`the ${examples.length} gallery examples import no other item from installed files`)
-      : fail(problems.map((result) => result.detail).join("; ")));
-  }
+  const items = args.item
+    ? catalogue.filter((item) => item.slug === args.item || item.folder === args.item || item.folder === `registry/${args.item}`)
+    : catalogue;
+  if (args.item && !items.length) report(args.item, fail("no such item in apps/docs/registry"));
 
   for (const item of items) {
-    const itemDir = join(registryRoot, item);
-    if (!existsSync(itemDir)) {
-      report(item, fail("no such folder in apps/docs/registry"));
-      continue;
-    }
-    report(item, checkSharedWgsl(itemDir));
-    // Registry examples with a live page follow the gallery README contract.
-    // Older, headless examples document their factory like a primitive.
-    const entry = catalogue.find((candidate) => candidate.folder === `registry/${item}`);
-    const liveExample = entry?.kind === "example" && existsSync(join(itemDir, "page.tsx"));
-    report(item, liveExample ? checkExampleReadme(itemDir, { gallery: false }) : checkReadme(itemDir));
-    report(item, checkMeta(itemDir));
-    report(item, checkThumbnail(itemDir));
-    if (entry) {
-      report(item, checkItemImports(entry, catalogue));
-      report(item, checkDependencies(entry, catalogue));
-    }
-    report(item, checkTests(item));
+    const { dir, folder } = item;
+    const download = isDownload(item);
+    if (!item.hasPage) report(folder, fail(`${download ? "index.tsx" : "page.tsx"} is missing`));
+    report(folder, checkSharedWgsl(dir));
+    report(folder, item.kind === "example" ? checkExampleReadme(dir, { gallery: download }) : checkReadme(dir));
+    report(folder, checkMeta(dir));
+    report(folder, checkThumbnail(dir, undefined, download));
+    report(folder, checkItemImports(item, catalogue));
+    // Downloads enumerate files, not the registry dependency manifest.
+    if (!download) report(folder, checkDependencies(item, catalogue));
+    report(folder, checkTests(item));
     if (args.demo) {
       const demo = checkDemo(item, args.demo);
-      if (demo) report(item, demo);
+      if (demo) report(folder, demo);
     }
   }
   return failed ? 1 : 0;

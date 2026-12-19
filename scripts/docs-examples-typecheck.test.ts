@@ -16,7 +16,7 @@ import { expect, test } from "vitest";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const docsRoot = resolve(repoRoot, "apps/docs");
-const examplesRoot = resolve(docsRoot, "examples");
+const examplesRoot = resolve(docsRoot, "registry/examples");
 const tsconfigPath = resolve(docsRoot, "tsconfig.examples.json");
 const exampleSourcePattern = /\.(?:ts|tsx|mts)$/;
 const ignoredSourceOnlyDirectories = new Set([
@@ -114,14 +114,14 @@ function gitExampleSources(runGit: RunGit): string[] | undefined {
     "--others",
     "--exclude-standard",
     "--",
-    "apps/docs/examples",
+    "apps/docs/registry/examples",
   ]);
   const deleted = new Set(runGit([
     "ls-files",
     "-z",
     "--deleted",
     "--",
-    "apps/docs/examples",
+    "apps/docs/registry/examples",
   ]).split("\0"));
   return normalized(
     output
@@ -297,7 +297,7 @@ test("isolated program resolves source and declaration graph without Next output
 test("coverage control rejects a missing MTS include and TypeScript brace glob", () => {
   const withoutMts = parseExamplesConfig((config) => {
     config.include = (config.include as string[])
-      .filter((pattern) => pattern !== "examples/**/*.mts");
+      .filter((pattern) => pattern !== "registry/**/*.mts");
   });
   expect(() => assertCompleteExampleCoverage(withoutMts)).toThrow(
     /glass-fractal\/tools\/hero-fractal-preview\.mts/,
@@ -305,9 +305,9 @@ test("coverage control rejects a missing MTS include and TypeScript brace glob",
 
   const withBraceGlob = parseExamplesConfig((config) => {
     config.include = [
-      "examples/**/*.{ts,tsx,mts}",
+      "registry/**/*.{ts,tsx,mts}",
       ...(config.include as string[])
-        .filter((pattern) => !pattern.startsWith("examples/")),
+        .filter((pattern) => !pattern.startsWith("registry/")),
     ];
   });
   expect(() => assertCompleteExampleCoverage(withBraceGlob)).toThrow(
@@ -316,9 +316,9 @@ test("coverage control rejects a missing MTS include and TypeScript brace glob",
 });
 
 test("Git inventory includes new sources and excludes deleted indexed sources", () => {
-  const tracked = "apps/docs/examples/inventory-control/tracked.ts";
-  const untracked = "apps/docs/examples/inventory-control/new-tool.mts";
-  const deleted = "apps/docs/examples/inventory-control/deleted.tsx";
+  const tracked = "apps/docs/registry/examples/inventory-control/tracked.ts";
+  const untracked = "apps/docs/registry/examples/inventory-control/new-tool.mts";
+  const deleted = "apps/docs/registry/examples/inventory-control/deleted.tsx";
   const runGit: RunGit = (args) => {
     if (args.join(" ") === "rev-parse --show-toplevel") return repoRoot;
     if (args.join(" ") === [
@@ -328,7 +328,7 @@ test("Git inventory includes new sources and excludes deleted indexed sources", 
       "--others",
       "--exclude-standard",
       "--",
-      "apps/docs/examples",
+      "apps/docs/registry/examples",
     ].join(" ")) {
       return `${tracked}\0${untracked}\0${deleted}\0`;
     }
@@ -337,7 +337,7 @@ test("Git inventory includes new sources and excludes deleted indexed sources", 
       "-z",
       "--deleted",
       "--",
-      "apps/docs/examples",
+      "apps/docs/registry/examples",
     ].join(" ")) {
       return `${deleted}\0`;
     }
@@ -407,11 +407,11 @@ test("source-only inventory retains coverage without Git metadata or executable"
 
 test("isolated compiler controls report TS, TSX, test, and MTS tool errors", () => {
   const result = runIsolatedTypecheck({
-    "examples/typecheck-control/example.test.ts":
+    "registry/examples/typecheck-control/example.test.ts":
       'const value: number = "intentional .test.ts error";\nexport { value };\n',
-    "examples/typecheck-control/component.tsx":
+    "registry/examples/typecheck-control/component.tsx":
       'const value: number = "intentional .tsx error";\nexport { value };\n',
-    "examples/typecheck-control/tools/tool.mts":
+    "registry/examples/typecheck-control/tools/tool.mts":
       'const value: number = "intentional .mts tool error";\nexport { value };\n',
   });
 
@@ -423,9 +423,9 @@ test("isolated compiler controls report TS, TSX, test, and MTS tool errors", () 
 
 test("checked-in WGSL declaration accepts artifacts and rejects strings", () => {
   const valid = runIsolatedTypecheck({
-    "examples/typecheck-control/shader.wgsl":
+    "registry/examples/typecheck-control/shader.wgsl":
       "@compute @workgroup_size(1) fn main() {}\n",
-    "examples/typecheck-control/valid.ts": [
+    "registry/examples/typecheck-control/valid.ts": [
       'import shader from "./shader.wgsl";',
       "const version: 2 = shader.version;",
       "const source: string = shader.wgsl;",
@@ -436,9 +436,9 @@ test("checked-in WGSL declaration accepts artifacts and rejects strings", () => 
   expect(valid.status, valid.output).toBe(0);
 
   const invalid = runIsolatedTypecheck({
-    "examples/typecheck-control/shader.wgsl":
+    "registry/examples/typecheck-control/shader.wgsl":
       "@compute @workgroup_size(1) fn main() {}\n",
-    "examples/typecheck-control/invalid.ts": [
+    "registry/examples/typecheck-control/invalid.ts": [
       'import shader from "./shader.wgsl";',
       "const source: string = shader;",
       "export { source };",

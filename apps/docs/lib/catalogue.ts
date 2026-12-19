@@ -1,20 +1,13 @@
 import { exampleComponentLoaders, type ExampleComponentLoader } from './example-components';
-import type { ExampleMetaDefinition } from './example-meta';
-import { examplesMetadata } from './examples-metadata';
+import { isExampleSlug } from './example-slugs';
+import { exampleThumbs } from './example-thumbs.generated';
 import type { ExampleItemMeta, ItemCategory, PrimitiveItemMeta } from './item-meta';
 import { primitivePageLoaders } from './primitive-pages';
-import { isRegistryExamplePageName, registryExamplePageLoaders } from './registry-example-pages';
+import { registryExamplePageLoaders } from './registry-example-pages';
 import { registryExampleMetas, registryPrimitiveMetas } from './registry-metas.generated';
-import type { PrimitiveSlug } from './registry-slugs';
+import { registryExampleSlugs, type PrimitiveSlug } from './registry-slugs';
 
-/**
- * Every item of `apps/docs/examples/` and `apps/docs/registry/`, examples and primitives, in one list.
- * It reads the existing example modules (`examples-metadata.ts`, `example-components.ts`) instead of
- * replacing them: their order, keys and literal shapes are read by `scripts/ingest-examples.mjs`, the
- * examples API and the bundle check. Import it from server code only: it holds every item's metadata,
- * while the client loads a page through `example-components.ts` or `primitive-pages.ts` alone.
- */
-
+/** Server-side view of the generated registry. Clients import only their route's loader table. */
 export type CatalogueKind = 'example' | 'primitive';
 
 export interface CatalogueItemRef {
@@ -39,7 +32,7 @@ interface CatalogueItemBase extends CatalogueItemRef {
 
 export interface ExampleCatalogueItem extends CatalogueItemBase {
   readonly kind: 'example';
-  readonly meta: ExampleMetaDefinition | ExampleItemMeta;
+  readonly meta: ExampleItemMeta;
 }
 
 export interface PrimitiveCatalogueItem extends CatalogueItemBase {
@@ -50,42 +43,29 @@ export interface PrimitiveCatalogueItem extends CatalogueItemBase {
 
 export type CatalogueItem = ExampleCatalogueItem | PrimitiveCatalogueItem;
 
-const registryExamples: readonly ExampleItemMeta[] = registryExampleMetas;
-
 const registryPrimitives: Readonly<Record<PrimitiveSlug, PrimitiveItemMeta>> = registryPrimitiveMetas;
 
 /** An item before `usedBy` is derived; distributes over the union so `kind` still narrows. */
 type Unlinked<T extends CatalogueItem> = T extends CatalogueItem ? Omit<T, 'usedBy'> : never;
 
-const galleryItems = examplesMetadata.map(
-  (meta): Unlinked<ExampleCatalogueItem> => ({
+const exampleItems = registryExampleSlugs.map((slug): Unlinked<ExampleCatalogueItem> => {
+  const meta: ExampleItemMeta = registryExampleMetas[slug];
+  const downloadable = isExampleSlug(slug);
+  return {
     kind: 'example',
-    slug: meta.slug,
+    slug,
     title: meta.title,
     description: meta.description,
     category: meta.category,
-    folder: `examples/${meta.slug}`,
-    preview: { card: meta.thumbnail, hero: meta.hero },
-    loadPage: exampleComponentLoaders[meta.slug],
+    folder: `registry/examples/${slug}`,
+    preview: downloadable
+      ? { card: exampleThumbs[slug]?.card, hero: exampleThumbs[slug]?.hero }
+      : { card: `/registry/${slug}.card.png`, hero: `/registry/${slug}.hero.png` },
+    loadPage: downloadable ? exampleComponentLoaders[slug] : registryExamplePageLoaders[slug],
     uses: meta.uses ?? [],
     meta,
-  }),
-);
-
-const registryExampleItems = registryExamples.map(
-  (meta): Unlinked<ExampleCatalogueItem> => ({
-    kind: 'example',
-    slug: meta.slug,
-    title: meta.title,
-    description: meta.description,
-    category: meta.category,
-    folder: `registry/${meta.slug}`,
-    preview: { card: `/registry/${meta.slug}.card.png`, hero: `/registry/${meta.slug}.hero.png` },
-    loadPage: isRegistryExamplePageName(meta.slug) ? registryExamplePageLoaders[meta.slug] : undefined,
-    uses: meta.uses ?? [],
-    meta,
-  }),
-);
+  };
+});
 
 const primitiveItems = (Object.keys(registryPrimitives) as PrimitiveSlug[]).map(
   (slug): Unlinked<PrimitiveCatalogueItem> => {
@@ -105,7 +85,7 @@ const primitiveItems = (Object.keys(registryPrimitives) as PrimitiveSlug[]).map(
   },
 );
 
-const unlinked: readonly Unlinked<CatalogueItem>[] = [...galleryItems, ...registryExampleItems, ...primitiveItems];
+const unlinked: readonly Unlinked<CatalogueItem>[] = [...exampleItems, ...primitiveItems];
 
 function usedBy(slug: PrimitiveSlug): CatalogueItemRef[] {
   return unlinked
@@ -117,16 +97,25 @@ export const catalogue: readonly CatalogueItem[] = unlinked.map(
   (item) => ({ ...item, usedBy: item.kind === 'primitive' ? usedBy(item.slug) : [] }) as CatalogueItem,
 );
 
+const byKind = {
+  example: new Map<string, ExampleCatalogueItem>(),
+  primitive: new Map<string, PrimitiveCatalogueItem>(),
+};
+for (const item of catalogue) {
+  if (item.kind === 'example') byKind.example.set(item.slug, item);
+  else byKind.primitive.set(item.slug, item);
+}
+
 export function catalogueItemsOf(kind: 'example'): readonly ExampleCatalogueItem[];
 export function catalogueItemsOf(kind: 'primitive'): readonly PrimitiveCatalogueItem[];
 export function catalogueItemsOf(kind: CatalogueKind): readonly CatalogueItem[];
 export function catalogueItemsOf(kind: CatalogueKind): readonly CatalogueItem[] {
-  return catalogue.filter((item) => item.kind === kind);
+  return [...byKind[kind].values()];
 }
 
 export function getCatalogueItem(kind: 'example', slug: string): ExampleCatalogueItem | undefined;
 export function getCatalogueItem(kind: 'primitive', slug: string): PrimitiveCatalogueItem | undefined;
 export function getCatalogueItem(kind: CatalogueKind, slug: string): CatalogueItem | undefined;
 export function getCatalogueItem(kind: CatalogueKind, slug: string): CatalogueItem | undefined {
-  return catalogue.find((item) => item.kind === kind && item.slug === slug);
+  return byKind[kind].get(slug);
 }

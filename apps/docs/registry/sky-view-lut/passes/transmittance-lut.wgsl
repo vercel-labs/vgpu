@@ -1,7 +1,7 @@
 // Entry shader of the transmittance pass (fullscreen effect into the 256 x 64 rgba16float target).
 // Texel (i, j) holds exp(-optical depth) from its (height, zenith cosine) to the top of the
 // atmosphere, integrated with 40 midpoint steps. Extracted from
-// apps/docs/examples/atmosphere/transmittance-lut.wgsl.
+// apps/docs/registry/examples/atmosphere/transmittance-lut.wgsl.
 import { SkyViewLut, skyViewLutMedium, skyViewLutRaySphere, skyViewLutTransmittanceParams } from "../sky-view-lut.wgsl";
 
 @group(0) @binding(0) var<uniform> sky: SkyViewLut;

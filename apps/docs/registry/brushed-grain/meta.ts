@@ -17,7 +17,7 @@ export const meta = {
   },
   sources: [],
   derivation: {
-    extractedFrom: 'apps/docs/registry/liquid-metal-foundry',
+    extractedFrom: 'apps/docs/registry/examples/liquid-metal-foundry',
     equations: [
       'Default: frequency = (192,192,6) / width, in local units.',
       'Straight: t = unit(along), b = (-t.y,t.x), q = (dot(p.xy,b), p.z, dot(p.xy,t)).',

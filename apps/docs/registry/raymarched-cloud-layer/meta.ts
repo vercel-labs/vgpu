@@ -37,7 +37,7 @@ export const meta = {
   derivation: {
     // Extracted from this repository's own example, not written from the paper alone. Kilometres, planet
     // centre at the origin, eye at (0, groundRadius + max(y, 1) / 1000, 0); the caller works in metres, y up.
-    extractedFrom: 'apps/docs/examples/atmosphere',
+    extractedFrom: 'apps/docs/registry/examples/atmosphere',
     equations: [
       'layer: bottom 1.6 km, top 4.2 km; heightFraction hf = saturate((alt - bottom) / (top - bottom)); wind w = 0.03 time (the weather lookup advances by (0.004 w, 0.001 w) UV, so the field moves towards -x at 9.6 m/s and -z at 2.4 m/s)',
       'noise (rgba8unorm, all repeat): shape 128^3 = Perlin-Worley (R) and three Worley octaves at 5, 10, 20 cells (GBA); detail 32^3 = Worley at 2, 4, 8 cells; weather 1024^2 = coverage, cloud type and height scale from Perlin fbm; curl 128^2 = curl of a Perlin fbm. Hashes are integer (pcg3d), so every GPU makes the same textures',
@@ -51,7 +51,7 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Extracted from apps/docs/examples/atmosphere (this repository, MIT) by the repository agents: contract written first and reviewed, then scaffold, shaders and tests written by separate agents against it. The noise passes keep the example\'s arithmetic, with imports and names renamed; the march keeps its constants and drops the temporal lattice, the scene clip and the shadow maps.',
+    'Extracted from apps/docs/registry/examples/atmosphere (this repository, MIT) by the repository agents: contract written first and reviewed, then scaffold, shaders and tests written by separate agents against it. The noise passes keep the example\'s arithmetic, with imports and names renamed; the march keeps its constants and drops the temporal lattice, the scene clip and the shadow maps.',
   // The cost of the item at 1280 x 720 output (view 640 x 360, renderScale 2), measured by `demo/render.ts` on
   // an Apple M5 Max (apple metal-3 apple-m5-max, Metal, macOS 27.2.1, native `vgpu/node` adapter), 2026-12-03,
   // sun 20 degrees, camera 4 m, median of 120 frames after 10 warm-up frames, one frame at a time on an idle GPU.

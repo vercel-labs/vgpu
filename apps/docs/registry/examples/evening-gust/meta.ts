@@ -1,0 +1,43 @@
+import type { ExampleItemMeta } from '../../../lib/item-meta';
+export const meta = {
+  slug: 'evening-gust',
+  title: 'Evening gust',
+  kind: 'example',
+  category: 'terrain',
+  description:
+    'Watch a gust cross a moonlit meadow. Light from paper lanterns falls across a wooden deck and scatters in the mist.',
+  uses: [
+    'ray-primitive-intersections',
+    'depth-point-obscurance',
+    'sky-view-lut',
+    'raymarched-cloud-layer',
+    'simplex-noise',
+    'anisotropic-kuwahara',
+    'card-grass',
+    'bezier-blade-grass',
+    'thickness-translucency',
+    'banded-diffuse-ramp',
+    'warm-cool-tone-shading',
+    'depth-normal-edge-lines',
+    'froxel-volumetric-fog',
+    'stepped-gradient',
+    'pyramid-bloom',
+    'brushed-grain',
+    'filmic-tone-curves',
+  ],
+  dependencies: ['vgpu'],
+  files: {
+    wgsl: 'evening-gust.wgsl',
+    typescript: 'scene.ts',
+    passes: [
+      'passes/plate.wgsl',
+      'passes/field.wgsl',
+      'passes/shadow.wgsl',
+      'passes/depth.wgsl',
+      'passes/shelter.wgsl',
+      'passes/finish.wgsl',
+    ],
+    page: ['page.tsx', 'demo.ts'],
+    tests: ['gpu.test.ts'],
+  },
+} as const satisfies ExampleItemMeta;

@@ -219,7 +219,7 @@ test('all thumbnail entries satisfy the internal contract and stay out of public
   expect(exampleSlugs).toHaveLength(41);
 
   for (const slug of exampleSlugs) {
-    const directory = path.join(docsDir, 'examples', slug);
+    const directory = path.join(docsDir, 'registry', 'examples', slug);
     const [entrySource, rendererSource] = await Promise.all([
       readFile(path.join(directory, 'render-thumbnail.ts'), 'utf8'),
       readFile(path.join(directory, 'renderer.ts'), 'utf8'),

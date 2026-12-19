@@ -4,7 +4,7 @@
  * Source: A. Schneider and N. Vos, "The Real-Time Volumetric Cloudscapes of Horizon: Zero Dawn",
  * SIGGRAPH 2015 (Advances in Real-Time Rendering), with the multiple-scattering octaves of
  * M. Wrenninge, "Oz: The Great and Volumetric" (SIGGRAPH 2013). Extracted from
- * `apps/docs/examples/atmosphere`, without its temporal accumulation.
+ * `apps/docs/registry/examples/atmosphere`, without its temporal accumulation.
  *
  * One `encode(frame, { time, camera })` puts this into the frame the experience owns, after
  * `sky.encode(frame)`:

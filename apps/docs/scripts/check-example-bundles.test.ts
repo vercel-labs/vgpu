@@ -19,12 +19,6 @@ const slugs = [
   'raymarched-fractal',
 ];
 
-// ANCHOR TGEIST-08: `markerRoot` is the only addition to this transplanted suite. It exists to pin
-// the one edit the script needed in this tree (`apps/docs(?:-next)?/examples/<slug>/` instead of a
-// hardcoded `apps/docs/`): the default keeps every original assertion running against the old
-// app's marker shape, and the extra test at the bottom proves the same failure is raised for the
-// shape Turbopack actually emits while the app lives in `apps/docs-next`. Without it, the
-// isolation assertion would pass vacuously here and nothing would notice.
 function writeFixture(options: {
   budgetCoverageMismatch?: boolean;
   foreign?: boolean;
@@ -40,9 +34,9 @@ function writeFixture(options: {
   // A source tree the fixture controls the timestamps of, so the freshness
   // check can be exercised without touching the real one.
   const source = path.join(root, 'source');
-  mkdirSync(path.join(source, 'examples', 'gradient'), { recursive: true });
+  mkdirSync(path.join(source, 'registry', 'examples', 'gradient'), { recursive: true });
   mkdirSync(path.join(source, 'lib'), { recursive: true });
-  const sourceFile = path.join(source, 'examples', 'gradient', 'renderer.ts');
+  const sourceFile = path.join(source, 'registry', 'examples', 'gradient', 'renderer.ts');
   const slugsFile = path.join(source, 'lib', 'example-slugs.ts');
   writeFileSync(sourceFile, 'export const renderer = 1;\n');
   writeFileSync(slugsFile, `export const exampleSlugs = ${JSON.stringify(slugs)} as const;\n`);
@@ -56,8 +50,8 @@ function writeFixture(options: {
 
   for (const slug of slugs) {
     const foreignMarker = options.foreign && slug === 'gradient'
-      ? `${markerRoot}/examples/fluid/renderer.ts`
-      : `${markerRoot}/examples/${slug}/renderer.ts`;
+      ? `${markerRoot}/registry/examples/fluid/renderer.ts`
+      : `${markerRoot}/registry/examples/${slug}/renderer.ts`;
     const padding = options.oversized && slug === 'gradient'
       ? Array.from({ length: 5_000 }, (_, index) => `${index.toString(36).padStart(6, '0')}-${(index * 7919).toString(36)}`).join('|')
       : '';
@@ -77,11 +71,10 @@ function writeFixture(options: {
   // Fresh by default: the source predates the chunks, as it would right after
   // a build. `staleChunks` reverses that, i.e. someone edited and did not build.
   const chunkTime = new Date('2026-01-02T00:00:00Z');
-  const sourceTime = options.staleChunks
-    ? new Date('2026-01-03T00:00:00Z')
-    : new Date('2026-01-01T00:00:00Z');
+  const originalTime = new Date('2026-01-01T00:00:00Z');
+  const sourceTime = options.staleChunks ? new Date('2026-01-03T00:00:00Z') : originalTime;
   utimesSync(sourceFile, sourceTime, sourceTime);
-  utimesSync(slugsFile, sourceTime, sourceTime);
+  utimesSync(slugsFile, originalTime, originalTime);
   for (const name of ['host.js', ...slugs.map((slug) => `${slug}.js`)]) {
     utimesSync(path.join(chunks, name), chunkTime, chunkTime);
   }
@@ -108,10 +101,6 @@ test('fails when one preview chunk contains another example', () => {
   expect(result.stderr).toContain("contains another example's renderer/WGSL: fluid");
 });
 
-// ANCHOR TGEIST-08: same assertion as above, with the marker shape Turbopack emits while this app
-// lives in `apps/docs-next`. This is the test that fails if someone reverts the script's
-// `docs(?:-next)?` back to a hardcoded `apps/docs`, which would turn the isolation check into a
-// no-op in this tree. It keeps passing unchanged after the TGEIST-15 rename.
 test('fails when one preview chunk contains another example in the docs-next tree', () => {
   const result = runFixture(writeFixture({ foreign: true, markerRoot: 'apps/docs-next' }));
 
@@ -139,7 +128,7 @@ test('refuses to grade chunks older than the sources they were built from', () =
   const result = runFixture(writeFixture({ staleChunks: true }));
 
   expect(result.status).toBe(1);
-  expect(result.stderr).toContain('Stale chunks: examples/gradient/renderer.ts');
+  expect(result.stderr).toContain('Stale chunks: registry/examples/gradient/renderer.ts');
   expect(result.stderr).toContain('pnpm --filter docs build');
 });
 

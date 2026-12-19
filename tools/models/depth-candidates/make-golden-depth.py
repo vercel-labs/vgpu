@@ -31,7 +31,7 @@ from PIL import Image
 REPO = Path(__file__).resolve().parents[3]
 MODEL = REPO / "apps/docs/public/models/depth/fastdepth-320x256.onnx"
 SOURCE = REPO / "apps/docs/public/examples/depth-estimation/source.jpg"
-OUT = REPO / "apps/docs/examples/depth-estimation/golden-depth.generated.ts"
+OUT = REPO / "apps/docs/registry/examples/depth-estimation/golden-depth.generated.ts"
 
 MODEL_ID = "fastdepth-320x256"
 WIDTH, HEIGHT = 320, 256

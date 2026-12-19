@@ -29,6 +29,7 @@ frame(gpu, f => {
 | range / lod | 22 / 6 | Metres to fade out completely and switch to two segments. |
 | tolerance | 0.05 | Clip-space padding at the sides and far plane. |
 ## Keep in mind
+- Gusts change the slope, not a free tip. An upward direction sets the bend; the chord and control polygon set the scale. A zero-time step only refreshes visibility after placement.
 - Request two vertex storage slots at init; without them the draw fails with `VGPU-LIMIT-STORAGE-VERTEX` and has no fallback.
 - Encoding is split so you can draw inside your own depth pass; another draw camera reuses the last cull and cannot recover off-camera shadows.
 - Simulate once per frame with 0–0.1 seconds; substeps of at most 1/30 s preserve estimated, not exact, length.
