@@ -32,7 +32,9 @@ ${markdownList(AGENT_INSTRUCTIONS)}
 
 ## Reference
 
-- [CLI reference](${markdownUrl("/docs/cli.md")}): Commands for docs, examples, validation, diagnostics, and snapshots.
+- [CLI reference](${markdownUrl("/docs/cli.md")}): Commands for docs, examples, the registry, validation, diagnostics, and snapshots.
+- [MCP reference](${markdownUrl("/docs/mcp.md")}): Hosted and local MCP tools for docs, examples, and the registry.
+- [Registry](${markdownUrl("/registry")}): Graphics primitives and the example scenes built from them; search them with \`vgpu registry\` when the installed CLI lists it.
 - [Library API reference](${markdownUrl("/docs/reference.md")}): Package map and generated API topic pages.
 - [Interactive examples](${markdownUrl("/examples")}): Live WebGPU examples with read-only source views.
 - [vgpu Examples API](${markdownUrl("/docs/examples-api.md")}): Tokenless, read-only discovery for immutable example artifacts.

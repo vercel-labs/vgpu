@@ -4,6 +4,7 @@ node_modules
 # generated content
 .source
 generated/examples-api
+generated/registry-api
 
 # test and build output
 coverage

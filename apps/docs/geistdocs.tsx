@@ -83,7 +83,7 @@ export const agent = {
     {
       label: "CLI documentation",
       href: "https://vgpu.sh/docs/cli",
-      description: "Commands for docs, examples, diagnostics, and rendering",
+      description: "Commands for docs, examples, the registry, diagnostics, and rendering",
     },
     {
       label: "Examples discovery",
@@ -93,7 +93,7 @@ export const agent = {
     {
       label: "MCP endpoint",
       href: "https://vgpu.sh/api/mcp",
-      description: "Stateless, read-only MCP tools for VGPU documentation and verified examples",
+      description: "Stateless, read-only MCP tools for VGPU documentation, verified examples, and the registry",
     },
   ],
   api: {
@@ -113,7 +113,8 @@ export const agent = {
       {
         name: "vgpu MCP",
         url: "https://vgpu.sh/api/mcp",
-        description: "Stateless modern MCP tools for searching VGPU documentation and verified examples.",
+        description:
+          "Stateless modern MCP tools for searching VGPU documentation, verified examples, and the registry.",
       },
     ],
   },

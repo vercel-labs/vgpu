@@ -133,7 +133,7 @@ export default function RegistryPage() {
         </div>
         <div className="grid content-start gap-3">
           <Command code="npx skills add vercel-labs/vgpu" />
-          <Command code="npx vgpu examples pull gradient --out ./gradient" />
+          <Command code="npx vgpu registry pull example:gradient --out ./gradient" />
         </div>
       </section>
     </main>
