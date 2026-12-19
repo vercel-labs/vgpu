@@ -58,6 +58,8 @@ describe("unmatched Markdown responses", () => {
     "/about",
     "/about/",
     "/cn/contact",
+    "/registry",
+    "/cn/registry/",
     "/examples",
     "/cn/examples/",
     "/examples/triangle-led-front",

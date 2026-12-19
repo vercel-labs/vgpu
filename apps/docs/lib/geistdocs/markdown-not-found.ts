@@ -51,6 +51,7 @@ function isKnownHtmlRoute(pathname: string): boolean {
   return (
     HTML_ROUTE_PATHS.has(pathname) ||
     pathname === "/docs" ||
+    pathname === "/registry" ||
     pathname === "/examples" ||
     (exampleRoute !== null && isExampleSlug(exampleRoute[1])) ||
     (registryRoute !== null && isRegistryExamplePageName(registryRoute[1])) ||

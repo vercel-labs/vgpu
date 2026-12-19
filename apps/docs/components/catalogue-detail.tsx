@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { Carousel } from "@/components/catalogue-carousel";
+import { CatalogueCards } from "@/components/catalogue-cards";
 import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
 import { CatalogueSection, CatalogueSources } from "@/components/catalogue-item-sections";
 import { CatalogueReadme } from "@/components/catalogue-readme";
@@ -9,7 +8,6 @@ import { ExamplePreview } from "@/components/example-preview";
 import { ExampleSourceViewer, type SourceFile } from "@/components/example-source-viewer";
 import type { CatalogueItem } from "@/lib/catalogue";
 import {
-  catalogueItemHref,
   isRegistryCatalogueItem,
   moreItems,
   pageCopy,
@@ -17,58 +15,6 @@ import {
   readRegistrySources,
   resolveCatalogueRefs,
 } from "@/lib/catalogue-pages";
-
-function Cards({
-  items,
-  title,
-  compact = false,
-}: {
-  items: readonly CatalogueItem[];
-  title: string;
-  compact?: boolean;
-}) {
-  const cards = items
-    .map((item) => {
-      const href = catalogueItemHref(item);
-      if (!href) return null;
-      return (
-        <li
-          key={href}
-          className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)]" : "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-5rem)/6)]"}`}
-        >
-          <Link
-            href={href}
-            prefetch={false}
-            className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <div className="relative aspect-video overflow-hidden rounded-lg border border-gray-200 bg-gray-100 group-hover:border-gray-600">
-              {item.preview.card ? (
-                <Image
-                  alt=""
-                  src={item.preview.card}
-                  fill
-                  sizes={compact ? "(max-width: 1023px) 32vw, 200px" : "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 204px"}
-                  className="object-cover"
-                />
-              ) : null}
-            </div>
-            <span className="mt-2 flex items-center gap-1.5 text-copy-13 text-gray-900 group-hover:text-gray-1000">
-              <CatalogueKindIcon kind={item.kind} />
-              <span className="truncate" title={item.title}>
-                {item.title}
-              </span>
-            </span>
-          </Link>
-        </li>
-      );
-    })
-    .filter(Boolean);
-  return cards.length ? (
-    <Carousel title={title} compact={compact}>
-      {cards}
-    </Carousel>
-  ) : null;
-}
 
 export async function CatalogueDetail({
   item,
@@ -108,7 +54,7 @@ export async function CatalogueDetail({
                   : `/preview/${item.slug}`
             }
           />
-          <Cards compact items={related} title={primitive ? "Used by" : "Primitives on this example"} />
+          <CatalogueCards compact items={related} title={primitive ? "Used by" : "Primitives on this example"} />
         </aside>
         <article className="min-w-0 lg:col-start-1 lg:row-start-1">
           <Link
@@ -133,7 +79,7 @@ export async function CatalogueDetail({
               </CatalogueSection>
             </div>
           ) : null}
-          {primitive ? <Cards compact items={uses} title="Uses" /> : null}
+          {primitive ? <CatalogueCards compact items={uses} title="Uses" /> : null}
           {children}
           <details className="mt-4">
             <summary className="cursor-pointer py-3 text-label-14 text-gray-900">Source</summary>
@@ -143,7 +89,7 @@ export async function CatalogueDetail({
           </details>
         </article>
       </div>
-      <Cards items={moreItems(item)} title={primitive ? "More primitives" : "More examples"} />
+      <CatalogueCards items={moreItems(item)} title={primitive ? "More primitives" : "More examples"} />
     </main>
   );
 }
