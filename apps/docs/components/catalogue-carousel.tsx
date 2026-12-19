@@ -1,14 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export function Carousel({
   title,
+  browseHref,
   compact,
   children,
 }: {
   title: string;
+  browseHref?: string;
   compact: boolean;
   children: ReactNode;
 }) {
@@ -38,6 +41,15 @@ export function Carousel({
         <h2 className={compact ? "text-label-13 text-gray-900" : "text-heading-20 tracking-tight"}>
           {title}
         </h2>
+        {browseHref ? (
+          <Link
+            href={browseHref}
+            aria-label={`View all ${browseHref.slice(1)}`}
+            className="ml-auto mr-4 text-copy-14 text-gray-900 hover:underline"
+          >
+            View all
+          </Link>
+        ) : null}
         {edges.start && edges.end ? null : (
           <div className="-mr-2 flex text-gray-900">
             {([-1, 1] as const).map((direction) => (

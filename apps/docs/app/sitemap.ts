@@ -31,6 +31,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       changeFrequency: "weekly",
       priority: 0.8,
+      url: siteUrl("/registry"),
+    },
+    {
+      changeFrequency: "weekly",
+      priority: 0.8,
       url: siteUrl("/examples"),
     },
     ...catalogueItemsOf("example").map((example) => ({

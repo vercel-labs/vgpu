@@ -33,6 +33,10 @@ export const nav = [
     href: "/docs",
   },
   {
+    label: "Registry",
+    href: "/registry",
+  },
+  {
     label: "Examples",
     href: "/examples",
   },
