@@ -5,20 +5,22 @@ description: Install vgpu, render a gradient to a canvas, and load .wgsl files i
 
 # Web
 
-In the browser, vgpu renders with WebGPU straight to a `<canvas>`. Install the package, write a fragment shader, and draw.
+In the browser, vgpu renders with WebGPU straight to a `<canvas>`. Install the packages, write a fragment shader, and draw.
 
 ## Install
 
 ```sh
-npm install vgpu
+npm install vgpu @vgpu/wgsl
 ```
+
+`@vgpu/wgsl` provides the bundler loader and the `.wgsl` types used below. Install it at the release your `vgpu` version depends on: pnpm and Yarn PnP do not expose the copy that `vgpu` installs transitively.
 
 ## Render a gradient
 
-Create a context, wrap your canvas in a [`Surface`](/docs/reference/vgpu/surface#surface), and draw an effect:
+Create a context, wrap your canvas in a [`Surface`](/docs/reference/vgpu/surface#surface), and draw an effect inside a frame:
 
 ```ts
-import { init, effect, surface } from "vgpu";
+import { init, effect, frame, surface } from "vgpu";
 import gradientSource from "./gradient.wgsl";
 
 const gpu = await init();
@@ -26,7 +28,7 @@ const canvas = document.querySelector("canvas")!;
 const canvasSurface = surface(gpu, canvas);
 const gradient = effect(gpu, gradientSource);
 
-gradient.draw(canvasSurface); // renders immediately
+frame(gpu, (currentFrame) => currentFrame.pass(canvasSurface, gradient)); // one pass, submitted immediately
 ```
 
 ```wgsl
@@ -35,6 +37,10 @@ gradient.draw(canvasSurface); // renders immediately
   return vec4f(uv, 0.4, 1.0);
 }
 ```
+
+> Good to know: canvas surfaces are drawn inside `frame(gpu, ...)` or `frameLoop(gpu, ...)`. A one-shot `gradient.draw(canvasSurface)` outside a frame throws `VGPU-SURFACE-NOT-IN-FRAME`.
+
+The `.wgsl` import is prepared at build time by the `@vgpu/wgsl` loader, so set it up for your bundler below before running this. `effect()` takes that prepared `ShaderSource`, not a WGSL string: a raw string throws `VGPU-SHADER-SOURCE-UNPREPARED`.
 
 The entry shader can import reusable functions, structs, aliases, and constants from other `.wgsl` files. Learn the authoring model and pure-module rule in [WGSL modules](/docs/concepts/wgsl-modules).
 
@@ -76,7 +82,7 @@ export default defineConfig({
 
 ## Type .wgsl imports
 
-Create a `wgsl-env.d.ts` in your project so TypeScript types every `.wgsl` import as a string:
+Create a `wgsl-env.d.ts` in your project so TypeScript types every `.wgsl` import as a prepared `ShaderSource`:
 
 ```tsx
 /// <reference types="@vgpu/wgsl/wgsl-types" />
