@@ -19,16 +19,19 @@ Run the CLI without installing it globally:
 npx vgpu
 \`\`\`
 
+Use the installed CLI: \`npx vgpu docs cat getting-started.md\` for setup, \`npx vgpu docs find <symbol>\` for API details. If \`npx vgpu --help\` lists \`registry\`, run \`npx vgpu registry search <effect>\` for a reusable primitive or a complete scene. Search one technique at a time. For older CLIs use \`npx vgpu examples\`.
+
 ## Start here
 
 - [Documentation](/docs)
 - [Getting started](/docs/get-started)
 - [CLI reference](/docs/cli)
 - [MCP reference](/docs/mcp)
+- [Registry](/registry)
 - [Interactive examples](/examples)
 - [Examples API reference](/docs/examples-api)
 
-Agents can connect directly to the hosted, read-only MCP server at [/api/mcp](/api/mcp). The preferred human CLI for discovering and copying examples is \`npx vgpu examples\`. The existing tokenless, read-only examples discovery API is available at [/.well-known/vgpu-examples.json](/.well-known/vgpu-examples.json), with its OpenAPI 3.1 description at [/openapi.json](/openapi.json).
+Agents can connect directly to the hosted, read-only MCP server at [/api/mcp](/api/mcp). The existing tokenless, read-only examples discovery API is available at [/.well-known/vgpu-examples.json](/.well-known/vgpu-examples.json), with its OpenAPI 3.1 description at [/openapi.json](/openapi.json).
 
 ## Agent resources
 
