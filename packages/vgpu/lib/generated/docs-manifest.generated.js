@@ -2801,11 +2801,32 @@ export const docsManifest = {
     },
     {
       "package": "migrations",
+      "symbol": "migration-0.7.0",
+      "repoPath": "docs/migrations/0.7.0.docs.md",
+      "kind": "guide",
+      "virtualPath": "/migrations/0.7.0.docs.md",
+      "content": "---\ntitle: Migrating to 0.7.0\nsummary: Consumer migration instructions for 0.7.0, including its release candidates.\nkeywords: migration, upgrade, breaking changes, 0.7.0\n---\n\n# Migrating to 0.7.0\n\n## From the previous stable release\n\nNo application changes are required from `0.6.0`. Keep existing `vgpu examples`\ncommands and downloaded files. `Texture.readFloats` decodes half floats faster\nwithout changing its signature, component order or `Float32Array` values.\n\nThe new `vgpu registry` commands are optional. Release candidates use\n`https://canary.vgpu.sh` for registry requests. If your MCP client checks the\nexact tool list, allow the additional `registry` tool. Hosted MCP and unconfigured\nstdio remain read-only. Only enable downloads for a trusted local output directory\non macOS or Linux.\n\nIf you copied commands from the shader debugging guide into a repository script,\nreplace `apps/docs/examples/transmission/` with `apps/docs/registry/examples/transmission/`.\nThis is a checkout path, not a change to URLs or installed example layouts.\n\n## From release candidates\n\n`0.7.0-rc.0` is the first candidate in this cycle. There are no earlier\n0.7 candidates to migrate from.\n\n## Verification\n\nRun your project’s typecheck and compare a known `rgba16float` readback with\nits previous values, including negative and fractional components. To check the\nnew workflow, choose an unused output path and run:\n\n```sh\nnpx vgpu registry pull example:realistic-ocean --out ./ocean --dry-run\n```\n\nThe plan should include `primitive:jacobian-foam` and leave `./ocean` absent.\nReview the package requirements before removing `--dry-run`: a pull copies\nsource and dependencies but does not install packages or execute code.\n",
+      "summary": "Consumer migration instructions for 0.7.0, including its release candidates.",
+      "snippet": "npx vgpu registry pull example:realistic-ocean --out ./ocean --dry-run",
+      "anchor": "migration-070",
+      "topic": "0.7.0",
+      "topicTitle": "Migrating to 0.7.0",
+      "keywords": [
+        "migration",
+        "upgrade",
+        "breaking changes",
+        "0.7.0"
+      ],
+      "symbolKind": "function",
+      "websitePath": "/migrations/0.7.0"
+    },
+    {
+      "package": "migrations",
       "symbol": "migrations",
       "repoPath": "docs/migrations/index.docs.md",
       "kind": "guide",
       "virtualPath": "/migrations/index.docs.md",
-      "content": "---\ntitle: Migrations\nsummary: Versioned upgrade instructions for projects using vgpu.\nkeywords: migration, upgrade, breaking changes\n---\n\n# Migrations\n\nRecord your project's current version before upgrading. Read each intervening destination-version guide in ascending version order. Choose the stable or release-candidate starting path that applies to your installed version, then follow the ordered steps and verification. Guides describe the net change to the destination, not a chronological replay of changesets. Packages published before these guides were introduced may not contain them.\n\nUse the CLI from the target project's installed package; do not substitute latest or hosted documentation for a selected RC.\n\n```sh\npnpm exec vgpu docs ls /migrations\n```\n\n<!-- Generated from migration release records. Do not edit. -->\n\n## Available guides\n\n- [0.6.0](/docs/migrations/0.6.0) — `vgpu docs cat /migrations/0.6.0.docs.md`\n- [0.5.0](/docs/migrations/0.5.0) — `vgpu docs cat /migrations/0.5.0.docs.md`\n",
+      "content": "---\ntitle: Migrations\nsummary: Versioned upgrade instructions for projects using vgpu.\nkeywords: migration, upgrade, breaking changes\n---\n\n# Migrations\n\nRecord your project's current version before upgrading. Read each intervening destination-version guide in ascending version order. Choose the stable or release-candidate starting path that applies to your installed version, then follow the ordered steps and verification. Guides describe the net change to the destination, not a chronological replay of changesets. Packages published before these guides were introduced may not contain them.\n\nUse the CLI from the target project's installed package; do not substitute latest or hosted documentation for a selected RC.\n\n```sh\npnpm exec vgpu docs ls /migrations\n```\n\n<!-- Generated from migration release records. Do not edit. -->\n\n## Available guides\n\n- [0.7.0](/docs/migrations/0.7.0) — `vgpu docs cat /migrations/0.7.0.docs.md`\n- [0.6.0](/docs/migrations/0.6.0) — `vgpu docs cat /migrations/0.6.0.docs.md`\n- [0.5.0](/docs/migrations/0.5.0) — `vgpu docs cat /migrations/0.5.0.docs.md`\n",
       "summary": "Versioned upgrade instructions for projects using vgpu.",
       "snippet": "pnpm exec vgpu docs ls /migrations",
       "anchor": "migrations",
