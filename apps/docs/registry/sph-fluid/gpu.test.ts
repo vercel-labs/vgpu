@@ -90,3 +90,68 @@ it('lets an underdense pair fall without tension and preserves the fourth lane',
     gpu.dispose();
   }
 });
+
+it('turns slow outward motion before contact and caps extreme speed on another axis', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST || process.env.VGPU_VALIDATE === 'require') throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const sim = await createSphFluid(gpu, {
+      positions: new Float32Array([1.875, 0.25, 1, 0]),
+      velocities: new Float32Array([1, -4, 512, 0]),
+      size: [2, 3, 4], gravity: [0, 0, 0], restitution: 0.25,
+    });
+    frame(gpu, (f) => sim.encode(f, 1 / 16));
+    expect([...new Float32Array(await sim.positions.read())]).toEqual([1.859375, 0.3125, 1.25, 0]);
+    expect([...new Float32Array(await sim.velocities.read())]).toEqual([-0.25, 1, 4, 0]);
+    // Both reflected components now point inward and must not flip again.
+    frame(gpu, (f) => sim.encode(f, 1 / 16));
+    expect([...new Float32Array(await sim.positions.read())]).toEqual([1.84375, 0.375, 1.5, 0]);
+    sim.dispose();
+
+    // At radius 2 the normal band is 0.5, but the thin z axis permits only 0.125.
+    const thin = await createSphFluid(gpu, {
+      positions: new Float32Array([0.375, 1, 0.25, 7]),
+      velocities: new Float32Array([-1, 512, 512, 9]),
+      size: [4, 4, 0.5], radius: 2, gravity: [0, 0, 0], restitution: 1,
+    });
+    frame(gpu, (f) => thin.encode(f, 1 / 16));
+    expect([...new Float32Array(await thin.positions.read())]).toEqual([0.4375, 1.5, 0.375, 7]);
+    expect([...new Float32Array(await thin.velocities.read())]).toEqual([1, 8, 2, 9]);
+    frame(gpu, (f) => thin.encode(f, 1 / 16));
+    expect([...new Float32Array(await thin.positions.read())]).toEqual([0.5, 2, 0.25, 7]);
+    thin.dispose();
+  } finally {
+    gpu.dispose();
+  }
+});
+
+it('handles inward motion from outside both walls and allows re-entry', async (ctx) => {
+  const gpu = await init().catch((error) => {
+    if (process.env.VGPU_DOCKER_TEST || process.env.VGPU_VALIDATE === 'require') throw error;
+    return ctx.skip(String(error));
+  });
+  try {
+    const dt = 1 / 16;
+    const size = [5, 5, 5] as const;
+    const gravity = [0, 0, 0] as const;
+    const expected = { positions: [-1, 6, -1 / 32, 0], velocities: [1, -1, 1, 0] };
+    const sim = await createSphFluid(gpu, {
+      positions: new Float32Array(expected.positions),
+      velocities: new Float32Array(expected.velocities),
+      size, gravity, restitution: 0.4,
+    });
+    sphReference(expected.positions, expected.velocities, dt, gravity);
+    frame(gpu, (f) => sim.encode(f, dt));
+    // Only z travels far enough to enter the box this step.
+    expect([...expected.positions]).toEqual([-15 / 16, 5 + 15 / 16, 1 / 32, 0]);
+    for (const key of ['positions', 'velocities'] as const) {
+      const actual = new Float32Array(await sim[key].read());
+      expect(actual).toEqual(new Float32Array(expected[key]));
+    }
+    sim.dispose();
+  } finally {
+    gpu.dispose();
+  }
+});

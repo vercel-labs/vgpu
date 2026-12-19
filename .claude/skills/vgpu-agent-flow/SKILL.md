@@ -213,7 +213,7 @@ For each lane that can start:
 
 ## Gallery examples
 
-A new `apps/docs/examples/<slug>` example skips Phases 1–4: write
+A new `apps/docs/registry/examples/<slug>` example skips Phases 1–4: write
 `.context/work/<topic>/briefs/<slug>.md` (idea, quality bar, interactions, constraints, closest
 reference examples) and run one builder session per example in the target checkout:
 

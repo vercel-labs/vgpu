@@ -6,7 +6,7 @@ on the technique, licences of anything an implementation would copy, and names i
 primitive is implemented here.
 
 The registry holds at most 150 primitives (the maintainer raised the cap from 100 on 2026-12-13).
-On 2026-12-17, the registry has 92 primitives, leaving room for 58 (see [Built so far](#built-so-far)).
+As of 2026-12-18, the registry has 93 primitives, leaving room for 57 (see [Built so far](#built-so-far)).
 A primitive follows a paper where one exists. Where an example needs
 something no candidate here gives, it builds an original primitive, with no paper: designed for
 many projects, and shipping everything a paper-based primitive ships (see
@@ -61,22 +61,23 @@ since they need only `pcg-hash` and `improved-perlin-noise` from wave 1. The sty
 
 ### Built so far
 
-Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples. On
-2026-12-17 three additions bring the count from 89 to 92: [implicit viscosity](./implicit-viscosity),
-[card grass](./card-grass) and [length-preserving wind bend](./length-preserving-wind-bend).
+Count one `*/meta.ts` with `kind: 'primitive'` per registry folder, excluding examples.
+The additions since the 89-primitive [stylised rendering](#stylised-rendering) milestone are
+[card grass](./card-grass/README.md) (`crossed-quad-grass`), [implicit viscosity](./implicit-viscosity/README.md),
+[concentric shells](./concentric-shells/README.md) and [length-preserving wind bend](./length-preserving-wind-bend/README.md).
 
 | Group | Before this round | Net change | On `canary` |
 | --- | --- | --- | --- |
 | Primitives that predate this roadmap | 7 | 0 | 7 |
-| Initially cleared candidates | 72 | 1 | 73 |
+| Cleared candidates | 72 | 2 | 74 |
 | Binary `surface-nets` (narrower than the original proposal) | 1 | 0 | 1 |
 | Follow-up rows (`adaptive-cloud-layer`) | 1 | 0 | 1 |
 | [Original primitives](#original-primitives) | 7 | 1 | 8 |
 | Later primitives from a paper (`interior-mapping`, `implicit-viscosity`) | 1 | 1 | 2 |
-| **Built** | **89** | **3** | **92 of 150** |
+| **Built** | **89** | **4** | **93 of 150** |
 
-Three cleared candidates remain in [vegetation](#vegetation): `stochastic-density-lod`,
-`tiled-blade-lod` and `concentric-shells`.
+Two cleared candidates remain unbuilt, both in [vegetation](#vegetation):
+`stochastic-density-lod` and `tiled-blade-lod`.
 
 On 2026-12-17 `scalable-ambient-obscurance` (a cleared candidate) was removed and `depth-point-obscurance`
 (an original primitive) added, which leaves the total unchanged; see
@@ -98,6 +99,8 @@ keeps the initial verdicts; this section and each `meta.ts` hold the current one
 
   | Item | Patents its row tells it apart from |
   | --- | --- |
+  | `boids`, `sph-fluid`, `bezier-blade-grass` | US7616204B2 (motion updates) |
+  | `shoreline-mask` | US8878856B1 |
   | `adaptive-cloud-layer` | US8049752B2; CN118037920A |
   | `interior-mapping` | US10380790B2 / EP3238179B1; US12293452B2 |
   | `cdlod-terrain` | US11978162B2; US11232630B2 |
@@ -105,6 +108,20 @@ keeps the initial verdicts; this section and each `meta.ts` hold the current one
   | `banded-diffuse-ramp` | CN107749077B |
   | `temporal-reprojection-aa` | US10116916; US11216916 |
   | `depth-point-obscurance` | US9111393B2; US8878849B2; US8698805B1 |
+
+- **Patents found by a second search.** On 2026-12-17 every built primitive was searched again in the
+  USPTO full-text database, by the authors of its sources as inventors and by the technique's words in
+  claims. For the four items below it returned patents their rows had not named, or could not confirm
+  what a row relied on; they stay on `canary` with the verdict `unsure`. `shoreline-mask`,
+  `owen-scrambled-sobol`, `mis-path-tracer`, `boids`, `sph-fluid` and `bezier-blade-grass` were changed
+  in response instead, and their rows say how. The search's other results are not recorded in this file.
+
+  | Item | Patent | Filed | What the item implements |
+  | --- | --- | --- | --- |
+  | `blelloch-scan` | US8417735B1; US7877573B1; US7725518B1 | 2007 | Blelloch, 1990 |
+  | `bitonic-sort` | US12541366B2 | 2023 | Batcher, 1968 |
+  | `luma-edge-aa` | US9710894B2 | 2013 | Lottes, white paper, 2009 |
+  | `quadratic-glyph-coverage` | US10373352B1 | 2018 | Lengyel, 2017. Its row relies on the author's announcement of 2026-03-17 that the patent was dedicated to the public domain; that was not confirmed in patent office records. |
 
 - **Published code recorded as not copied.** `ggx-vndf-sampling` carried a transliteration of a
   listing from a paper under CC BY-ND 3.0, a licence that does not allow adaptations; its sampler was
@@ -142,7 +159,7 @@ link that was opened, unless marked); **Exports** (WGSL, TypeScript, passes); **
 primitives); **Size** (S, M, L); **Verdict** (details in the [screening](#the-screening-candidate-by-candidate)).
 
 "Exists in example `<slug>`" means the technique already runs in a gallery example of
-`apps/docs/examples/` and can be extracted from it, as `sky-view-lut` was from `atmosphere`.
+`apps/docs/registry/examples/` and can be extracted from it, as `sky-view-lut` was from `atmosphere`.
 
 The 7 primitives that predate this roadmap are not repeated: `fft-ocean`, `gerstner-waves`, `jacobian-foam`,
 `microfacet-water`, `pyramid-bloom`, `raymarched-cloud-layer`, `sky-view-lut`.
@@ -152,11 +169,11 @@ The 7 primitives that predate this roadmap are not repeated: `fft-ocean`, `gerst
 | Slug | Gives | Source | Exports | Uses | Size | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | `pcg-hash` | Fast, well-distributed integer hashes and uniform floats for per-pixel and per-thread randomness; replaces the hash of `@vgpu/wgsl-std`. | Jarzynski, Olano, [Hash Functions for GPU Rendering](https://jcgt.org/published/0009/03/02/paper.pdf), JCGT 9(3), 2020 | WGSL `pcgHash(u32)`, `pcgHash3d(vec3u)`, `pcgHash4d(vec4u)`, `pcgHashToUnit(u32) -> f32`; TS CPU twins | none | S | clear with attribution |
-| `owen-scrambled-sobol` | Low-discrepancy, seedable sample sequences that converge faster than random numbers in path tracing, prefiltering and AO. | Burley, [Practical Hash-based Owen Scrambling](https://jcgt.org/published/0009/04/01/paper.pdf), JCGT 9(4), 2020; Joe, Kuo, [Sobol direction numbers](https://web.maths.unsw.edu.au/~fkuo/sobol/), 2008 | WGSL `sobolOwen(index, dimension, seed) -> f32`, `sobolOwen2d`, `sobolOwen4d`; TS direction-number table for the first dimensions | none | S | clear with attribution |
+| `owen-scrambled-sobol` | Sobol points with fixed dimension groups and nested coordinate swaps. | Burley, [Practical Hash-based Owen Scrambling](https://jcgt.org/published/0009/04/01/paper.pdf), JCGT 9(4), 2020; Joe, Kuo, [Sobol direction numbers](https://web.maths.unsw.edu.au/~fkuo/sobol/), 2008 | WGSL `sobolOwen(index, dimension, seed) -> f32`, `sobolOwen2d`, `sobolOwen4d`, `sobolOwenGroup`; TS twins | `pcg-hash` | S | unsure |
 | `oklab-color` | A perceptual colour space for gradients, palettes and colour grading without hue shifts. | Ottosson, [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/), 2020 | WGSL `oklabFromLinearSrgb`, `linearSrgbFromOklab`, `oklchFromOklab`, `oklabMix`; TS twins | none | S | clear with attribution |
-| `blelloch-scan` | Prefix sums and stream compaction over storage buffers: the building block of compaction, counting sorts and spatial grids. | Blelloch, [Prefix Sums and Their Applications](https://www.cs.cmu.edu/~guyb/papers/Ble93.pdf), CMU, 1990 | passes: reduce, scan, add; TS `createBlellochScan(gpu, { maxCount })` with `encode(frame, input, output)` | none | M | clear |
+| `blelloch-scan` | Prefix sums and stream compaction over storage buffers: the building block of compaction, counting sorts and spatial grids. | Blelloch, [Prefix Sums and Their Applications](https://www.cs.cmu.edu/~guyb/papers/Ble93.pdf), CMU, 1990 | passes: reduce, scan, add; TS `createBlellochScan(gpu, { maxCount })` with `encode(frame, input, output)` | none | M | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `octahedral-encoding` | Unit vectors in two numbers (normals in a G-buffer) and square maps of the sphere (probes). **(source not opened)** | Cigolle, Donow, Evangelakos, Mara, McGuire, Meyer, A Survey of Efficient Representations for Independent Unit Vectors, JCGT 3(2), 2014, `jcgt.org/published/0003/02/01/` (PDF over the download limit, page rendered empty) | WGSL `octEncode`, `octDecode`, `octWrap` | none | S | clear |
-| `bitonic-sort` | **[Built](./bitonic-sort/meta.ts).** Sort unsigned key/value pairs by key, then value, using a comparison network. | Batcher, [Sorting networks and their applications](https://www.cs.kent.edu/~batcher/sort.pdf), AFIPS 1968, p. 309 | passes: bitonic step; TS `createBitonicSort(gpu, { count })` | none | M | clear |
+| `bitonic-sort` | **[Built](./bitonic-sort/meta.ts).** Sort unsigned key/value pairs by key, then value, using a comparison network. | Batcher, [Sorting networks and their applications](https://www.cs.kent.edu/~batcher/sort.pdf), AFIPS 1968, p. 309 | passes: bitonic step; TS `createBitonicSort(gpu, { count })` | none | M | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `sh-irradiance` | Diffuse light from an environment in nine numbers per colour, for ambient light and probes. | Ramamoorthi, Hanrahan, [An Efficient Representation for Irradiance Environment Maps](https://cseweb.ucsd.edu/~ravir/papers/envmap/envmap.pdf), SIGGRAPH 2001 | WGSL `shIrradiance(coefficients, normal)`, `shBasis9(direction)`, struct `ShL2`; passes: projection of a cube or equirectangular map; TS `createShProjection`, CPU `shProject` | none | M | clear |
 | `depth-pyramid-culling` | A max-depth pyramid and a compute pass that culls instances hidden behind what was drawn. **(source not opened)** | Greene, Kass, Miller, Hierarchical Z-Buffer Visibility, SIGGRAPH 1993 | WGSL `depthPyramidVisible(bounds, ...)`; passes: downsample, cull; TS `createDepthPyramid` | none | M | clear |
 
@@ -194,7 +211,7 @@ The 7 primitives that predate this roadmap are not repeated: `fft-ocean`, `gerst
 | --- | --- | --- | --- | --- | --- | --- |
 | `ray-primitive-intersections` | Ray against triangle, box, sphere and plane, with distances and barycentrics. | Möller, Trumbore, [Fast, Minimum Storage Ray/Triangle Intersection](https://fileadmin.cs.lth.se/cs/Personal/Tomas_Akenine-Moller/pubs/raytri_tam.pdf), JGT 1997; Williams, Barrus, Morley, Shirley, [An Efficient and Robust Ray-Box Intersection Algorithm](https://people.csail.mit.edu/amy/papers/box-jgt.pdf), JGT 2005 | WGSL `rayTriangle`, `rayAabb`, `raySphere`, `rayPlane`, structs `Ray`, `RayHit`; TS CPU twins | none | S | clear |
 | `sah-bvh` | A bounding volume hierarchy built on the CPU with the binned surface area heuristic, and a WGSL traversal for closest and any hit. | Wald, [On fast Construction of SAH-based Bounding Volume Hierarchies](https://www.sci.utah.edu/~wald/Publications/2007/ParallelBVHBuild/fastbuild.pdf), IEEE RT 2007 | TS `buildSahBvh(positions, indices, { bins })` returning a flat node array; WGSL `sahBvhClosestHit`, `sahBvhAnyHit` | `ray-primitive-intersections` | L | clear |
-| `mis-path-tracer` | The core of a progressive path tracer: light and BSDF sampling combined by multiple importance sampling, Russian roulette, accumulation. | Veach, [Robust Monte Carlo Methods for Light Transport Simulation](https://graphics.stanford.edu/papers/veach_thesis/), Stanford, 1997 | WGSL `misPowerHeuristic`, `misPathTracerBounce`; passes: trace, accumulate; TS `createMisPathTracer` | `sah-bvh`, `ray-primitive-intersections`, `ggx-microfacet-brdf`, `ggx-vndf-sampling`, `owen-scrambled-sobol` | L | clear |
+| `mis-path-tracer` | The core of a progressive path tracer: light and BSDF sampling combined by multiple importance sampling, Russian roulette, accumulation. | Veach, [Robust Monte Carlo Methods for Light Transport Simulation](https://graphics.stanford.edu/papers/veach_thesis/), Stanford, 1997 | WGSL `misPowerHeuristic`, `misPathTracerBounce`; passes: trace, accumulate; TS `createMisPathTracer` | `sah-bvh`, `ray-primitive-intersections`, `ggx-microfacet-brdf`, `ggx-vndf-sampling`, `owen-scrambled-sobol` | L | unsure |
 | `sdf-operators` | Distance functions of primitives and their combinations (union, subtraction, smooth blends), and normals from a distance field. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), The Visual Computer, 1996 | WGSL `sdfSphere`, `sdfBox`, `sdfCapsule`, `sdfTorus`, `sdfUnion`, `sdfSmoothUnion`, `sdfSubtract`, `sdfNormal` | none | S | clear |
 | `sphere-tracing` | A robust ray march of a distance field with over-relaxation and hit refinement. Exists in examples `glass-sculpture`, `raymarched-fractal`, `clipping`. | Hart, [Sphere Tracing](https://graphics.stanford.edu/courses/cs348b-20-spring-content/uploads/hart.pdf), 1996 | WGSL `sphereTraceStart`, `sphereTraceStep` around the caller's own distance field (step functions, see [below](#what-a-primitive-must-ship)) | `sdf-operators` | S | clear |
 | `sdf-soft-shadows` | Soft shadows with a penumbra from a single ray through a distance field. | Quilez, [Soft shadows in raymarched SDFs](https://iquilezles.org/articles/rmshadows/), 2010, with a later refinement credited there | WGSL `sdfSoftShadow(...)` | `sdf-operators` | S | clear |
@@ -246,7 +263,7 @@ Ray-traced AO comes from `mis-path-tracer` with one bounce and needs no item of 
 | Slug | Gives | Source | Exports | Uses | Size | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | `filmic-tone-curves` | Tone curves to choose from: extended Reinhard, a filmic curve, and a neutral curve that keeps product colours; replaces the tone map of `@vgpu/wgsl-std`. | Reinhard, Stark, Shirley, Ferwerda, [Photographic Tone Reproduction for Digital Images](https://www-old.cs.utah.edu/docs/techreports/2002/pdf/UUCS-02-001.pdf), 2002; Hable, [Filmic Tonemapping Operators](http://filmicworlds.com/blog/filmic-tonemapping-operators/), 2010; [PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral), 2024 | WGSL `reinhardExtended`, `hableFilmic`, `pbrNeutral`, `toneCurveInverse` where defined | none | S | clear |
-| `luma-edge-aa` | One-pass post-process anti-aliasing on luma edges. Exists in example `anti-aliasing`. | Lottes, [FXAA](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf), white paper, 2009 | WGSL `lumaEdgeAa(...)`; passes: one full-screen pass; TS `createLumaEdgeAa` | none | S | clear |
+| `luma-edge-aa` | One-pass post-process anti-aliasing on luma edges. Exists in example `anti-aliasing`. | Lottes, [FXAA](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf), white paper, 2009 | WGSL `lumaEdgeAa(...)`; passes: one full-screen pass; TS `createLumaEdgeAa` | none | S | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `subpixel-morphological-aa` | Pattern-based edge anti-aliasing in three passes, sharper than the above. | Jimenez, Echevarria, Sousa, Gutierrez, SMAA: Enhanced Subpixel Morphological Antialiasing, Eurographics 2012, [code and textures](https://github.com/iryoku/smaa) | passes: edges, blend weights, blend; TS `createSubpixelMorphologicalAa` with its area and search textures | none | L | clear with attribution |
 | `temporal-reprojection-aa` | Temporal anti-aliasing: jittered frames reprojected and clamped to the neighbourhood; also the accumulator of progressive renders. | Karis, High-Quality Temporal Supersampling, SIGGRAPH 2014 Advances course, [course page](https://advances.realtimerendering.com/s2014/index.html) | passes: resolve; WGSL `temporalClampYCoCg`, jitter sequence; TS `createTemporalReprojectionAa` | none | M | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `bokeh-gather-dof` | Depth of field with shaped bokeh, near and far fields kept apart. | Jimenez, Next Generation Post Processing in Call of Duty: Advanced Warfare, SIGGRAPH 2014 Advances course, [course page](https://advances.realtimerendering.com/s2014/index.html) | passes: circle of confusion, gather, composite; TS `createBokehGatherDof` | none | M | clear |
@@ -275,17 +292,16 @@ The four water primitives on `canary` cover the rest of this family.
 
 | Slug | Gives | Source | Exports | Uses | Size | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bezier-blade-grass` | Every blade of grass as its own curved geometry, placed on any mesh or height field by a compute pass, bent by gravity, wind and spheres that push it, culled by orientation, frustum and distance, and drawn indirectly. | Jahrmann, Wimmer, [Responsive Real-Time Grass Rendering for General 3D Scenes](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/JAHRMANN-2017-RRTG-draft.pdf), I3D 2017 | WGSL `bezierBladePoint`, `bezierBladeTangent`, `bezierBladeValidate` (above ground, middle point from the tip, length kept), `bezierBladeForces`, `bezierBladeShadingNormal`, `bezierBladeRootOcclusion`; passes: place, simulate, cull into indirect arguments; TS `createBezierBladeGrass(gpu, { maxBlades, surface })` | `pcg-hash`, `improved-perlin-noise` | L | clear |
+| `bezier-blade-grass` | Each blade is a quadratic on a height grid. Wind and gravity drive slope; a compute pass builds the curve, culls it and emits indirect draw arguments. | Jahrmann, Wimmer, [Responsive Real-Time Grass Rendering for General 3D Scenes](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/JAHRMANN-2017-RRTG-draft.pdf), I3D 2017 | WGSL `bezierBladePoint`, `bezierBladeTangent`, `bezierBladeValidate` (above ground, middle point from the tip, length kept), `bezierBladeForces`, `bezierBladeShadingNormal`, `bezierBladeRootOcclusion`; passes: place, simulate, cull into indirect arguments; TS `createBezierBladeGrass(gpu, { maxBlades, surface })` | `pcg-hash`, `improved-perlin-noise` | L | unsure |
 | `stochastic-density-lod` | Fewer instances with distance without popping: each instance gets a hashed threshold and is kept, faded or dropped by comparing it with the distance. | Santodomingo, Waskey, Dent (Microsoft), [US7158135B2](https://patents.google.com/patent/US20050156928A1/en), "Efficient scenery object rendering", priority 2002; the distance test of Jahrmann, Wimmer 2017 (above) | WGSL `stochasticDensityKeep(id, distance, near, far) -> f32` (0 dropped, 1 kept, fade between) | `pcg-hash` | S | clear |
 | `tiled-blade-lod` | Grass over a whole terrain in square tiles around the camera; farther rings are twice as large with the same number of blades, and near tiles thin out at the seam. **(source not opened)** | Wohllaib, talk on procedural grass, GDC 2021 Advanced Graphics Summit, [GDC Vault](https://gdcvault.com/play/1027033/Advanced-Graphics-Summit-Procedural-Grass) (abstract read; the video was not watched) | TS tile ring selection; passes: per-tile blade generation into `bezier-blade-grass` buffers | `bezier-blade-grass`, `stochastic-density-lod` | M | clear |
 | `length-preserving-wind-bend` | **[Built](./length-preserving-wind-bend/meta.ts).** Wind on any plant mesh in the vertex shader: a whole-plant bend along the wind that keeps each vertex's distance from the root, plus small leaf and edge flutter from summed triangle waves. | Sousa, Vegetation procedural animation and shading, [GPU Gems 3, chapter 16](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis), 2008 | WGSL `windBendMain(position, wind, bendScale) -> vec3f`, `windDetailFlutter(...)`, `windTriangleWave`, `windSmoothCurve` | `improved-perlin-noise` (an optional wind field) | S | clear |
 | `thickness-translucency` | Light through thin leaves, blades, ears and wax from behind, from a local thickness value and four parameters (distortion, power, scale, ambient). | Barré-Brisebois, Bouchard, [Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look](https://colinbarrebrisebois.com/wp-content/uploads/2022/06/gdc2011-approximatingtranslucency-1.pdf), GDC 2011 | WGSL `thicknessTranslucency(normal, toLight, toEye, thickness, params) -> f32`, struct `ThicknessTranslucencyParams` | none | S | clear |
-| `concentric-shells` | Short grass, moss, lawn at a distance, and fur, as stacked semi-transparent shells offset along the normal and sampling a volume of strands. | Lengyel, Praun, Finkelstein, Hoppe, [Real-Time Fur over Arbitrary Surfaces](https://people.csail.mit.edu/ericchan/bib/pdf/p227-lengyel.pdf), I3D 2001 | WGSL `shellOffset(position, normal, layer, count)`, `shellCoverage(...)`; passes: strand volume bake; TS `createConcentricShells(gpu, { layers })` | `pcg-hash` | M | clear |
+| `concentric-shells` | **[Built](./concentric-shells/meta.ts).** Short grass, moss, lawn at a distance, and fur, as stacked semi-transparent shells offset along the normal and sampling a volume of strands. | Lengyel, Praun, Finkelstein, Hoppe, [Real-Time Fur over Arbitrary Surfaces](https://people.csail.mit.edu/ericchan/bib/pdf/p227-lengyel.pdf), I3D 2001 | WGSL `shellOffset(position, normal, layer, count)`, `shellCoverage(...)`; passes: strand volume bake; TS `createConcentricShells(gpu, { layers })` | `pcg-hash` | M | clear |
 | `crossed-quad-grass` | **[Built as card grass](./card-grass/meta.ts).** The cheapest grass: three crossed alpha-tested quads per clump, only the upper vertices moved by the wind. | Pelzer, [Rendering Countless Blades of Waving Grass](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass), GPU Gems, 2004 | WGSL `crossedQuadVertex(...)`; TS clump mesh builder | `length-preserving-wind-bend` | S | clear |
 
 Grass that parts around a player by moving blades along a ripple animation image is not cleared
-([table](#not-to-be-proposed-again-without-new-evidence)); `bezier-blade-grass` reacts to spheres
-instead.
+([table](#not-to-be-proposed-again-without-new-evidence)); `bezier-blade-grass` uses wind only.
 
 ### Particles and simulation
 
@@ -293,8 +309,8 @@ instead.
 | --- | --- | --- | --- | --- | --- | --- |
 | `stable-fluids` | A grid fluid (advection, pressure projection) that stays stable at any time step. Exists in example `fluid`. | Stam, [Stable Fluids](https://www.dgp.toronto.edu/public_user/stam/reality/Research/pdf/ns.pdf), SIGGRAPH 1999 | passes: advect, divergence, Jacobi, project; TS `createStableFluids` | none | M | clear |
 | `spatial-hash-grid` | Neighbour search for particles in a uniform grid, rebuilt every frame. | Teschner, Heidelberger, Müller, Pomeranets, Gross, [Optimized Spatial Hashing for Collision Detection of Deformable Objects](https://matthias-research.github.io/pages/publications/tetraederCollision.pdf), VMV 2003 | passes: count, scan, scatter; WGSL `spatialHashCell`, neighbour loop helpers; TS `createSpatialHashGrid` | `blelloch-scan` | M | clear |
-| `boids` | Flocks, herds and schools from separation, alignment and cohesion. | Reynolds, [Flocks, Herds, and Schools: A Distributed Behavioral Model](https://www.red3d.com/cwr/papers/1987/boids.html), SIGGRAPH 1987 | WGSL `boidsSteer`; passes: step; TS `createBoids` | `spatial-hash-grid` | M | clear |
-| `sph-fluid` | **[Built](./sph-fluid/meta.ts).** Particle fluid with pressure and viscosity, without surface tension or position-based constraints. | Müller, Charypar, Gross, [Particle-Based Fluid Simulation for Interactive Applications](https://matthias-research.github.io/pages/publications/sca03.pdf), SCA 2003 | WGSL kernels `sphPoly6`, `sphSpikyGradient`, `sphViscosityLaplacian`; passes: density, forces, integrate; TS `createSphFluid` | `spatial-hash-grid` | L | clear |
+| `boids` | Flocks, herds and schools from separation, alignment and cohesion. | Reynolds, [Flocks, Herds, and Schools: A Distributed Behavioral Model](https://www.red3d.com/cwr/papers/1987/boids.html), SIGGRAPH 1987 | WGSL `boidsSteer`; passes: step with current-position wall bands; TS `createBoids` | `spatial-hash-grid` | M | unsure |
+| `sph-fluid` | **[Built](./sph-fluid/meta.ts).** Particle fluid with pressure and viscosity, without surface tension or position-based constraints. | Müller, Charypar, Gross, [Particle-Based Fluid Simulation for Interactive Applications](https://matthias-research.github.io/pages/publications/sca03.pdf), SCA 2003 | WGSL kernels `sphPoly6`, `sphSpikyGradient`, `sphViscosityLaplacian`; passes: density, forces, integrate with current-position wall bands; TS `createSphFluid` | `spatial-hash-grid` | L | unsure |
 | `implicit-viscosity` | **[Built](./implicit-viscosity/meta.ts).** Optional backward Euler drag before SPH advection. | Weiler et al., [A Physically Consistent Implicit Viscosity Solver for SPH Fluids](https://dankoschier.github.io/resources/papers/WKBB18.pdf), 2018, equations 8–10 | TS `createImplicitViscosity`; matrix-free block Jacobi PCG | `sph-fluid`, `spatial-hash-grid` | L | clear |
 
 Cloth and the position-based solvers are not cleared ([table](#not-to-be-proposed-again-without-new-evidence)).
@@ -313,7 +329,7 @@ Cloth and the position-based solvers are not cleared ([table](#not-to-be-propose
 | Slug | Gives | Source | Exports | Uses | Size | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | `msdf-text` | Sharp text at any size from a multi-channel distance atlas made offline. | Chlumský, Shape Decomposition for Multi-Channel Distance Fields, Master's thesis, 2015, [generator and thesis](https://github.com/Chlumsky/msdfgen) | WGSL `msdfMedian`, `msdfCoverage(sample, screenPxRange)`; TS glyph layout from the atlas description | none | M | clear |
-| `quadratic-glyph-coverage` | Text and vector shapes drawn straight from their quadratic outlines, with no atlas, exact at any zoom. | Lengyel, GPU-Centered Font Rendering Directly from Glyph Outlines, JCGT 6(2), 2017, [author's note](https://terathon.com/blog/decade-slug.html) | TS outline to curve and band buffers; WGSL `glyphCoverage(...)` | none | L | clear |
+| `quadratic-glyph-coverage` | Text and vector shapes drawn straight from their quadratic outlines, with no atlas, exact at any zoom. | Lengyel, GPU-Centered Font Rendering Directly from Glyph Outlines, JCGT 6(2), 2017, [author's note](https://terathon.com/blog/decade-slug.html) | TS outline to curve and band buffers; WGSL `glyphCoverage(...)` | none | L | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `loop-blinn-curves` | Filled shapes with cubic and quadratic edges rendered by the fragment shader, resolution-independent. | Loop, Blinn, [Resolution Independent Curve Rendering using Programmable Graphics Hardware](https://www.microsoft.com/en-us/research/wp-content/uploads/2005/01/p1000-loop.pdf), SIGGRAPH 2005 | TS cubic classification and triangulation; WGSL `loopBlinnCoverage` | none | M | clear |
 
 `jump-flood` and `radiance-cascades-2d` (global illumination) are also 2D primitives.
@@ -367,7 +383,7 @@ below are taken.
 | --- | --- | --- | --- | --- | --- | --- |
 | `depth-footprint` | Four depth comparisons over one texel filtered together: compared first, then the bilinear coverage of the samples in front of a reference depth and the weighted sum of their depths, for soft edges and the mean depth of what passes. | original, no paper ([#648](https://github.com/vercel-labs/vgpu/pull/648), on `canary`) | WGSL `depthFootprint`, `depthFootprintGather`; TS CPU twin `depthFootprint` | none | S | clear |
 | `filtered-stripe-mask` | A repeating stripe (light shafts, hatching, bands) averaged exactly over a pixel's footprint, including footprints wider than one repeat, so it fades to its duty cycle instead of aliasing. | original, no paper ([#639](https://github.com/vercel-labs/vgpu/pull/639)) | WGSL `stripeMaskPoint`, `stripeMaskCoverage`, `stripeMaskFootprint`, `stripeMaskFiltered`; TS CPU twins | none | S | clear |
-| `shoreline-mask` | Wet banks, water coverage and moving breaker bands from signed water depth, filtered by the pixel footprint, without a simulation. | original, no paper ([#640](https://github.com/vercel-labs/vgpu/pull/640)) | WGSL `shorelineMask`, `shorelinePhase`, `shorelineCrest`, structs `ShorelineOptions`, `ShorelineMask`; TS `shorelineUniform`, CPU twins | none | S | clear |
+| `shoreline-mask` | Wet banks, water coverage and foam coverage from signed water depth, filtered by the pixel footprint, without a simulation. | original, no paper ([#640](https://github.com/vercel-labs/vgpu/pull/640)) | WGSL `shorelineMask`, structs `ShorelineOptions`, `ShorelineMask`; TS `shorelineUniform`, `shorelineMaskCpu` | none | S | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `wetting-history` | A surface that stays wet after the liquid falls away: on a height grid, a receding film and a slower stain, each the highest past water height lowered at its own rate. | original, no paper ([#641](https://github.com/vercel-labs/vgpu/pull/641)) | WGSL `wettingHistoryStep`, `wettingHistoryCoverage`, `wettingHistoryPack`, `wettingHistoryUnpack`; passes: advance (one full-screen pass); TS `createWettingHistory` | none | M | clear |
 | `stepped-gradient` | Colour ramps quantised to exact levels, and rectangular light bands with a sharp central plateau, with filtered variants for clean band edges. | original, no paper ([#644](https://github.com/vercel-labs/vgpu/pull/644)) | WGSL `steppedGradient`, `steppedGradientRamp`, `steppedGradientBox`, `steppedGradientFiltered`, `steppedGradientBoxFiltered`; TS CPU twins | none | S | clear |
 | `block-cloud-layer` | Drifting banks of opaque, flat-shaded clouds built from stacked boxes: the closest face is traced and lit by a palette from the sun direction. | original, no paper ([#646](https://github.com/vercel-labs/vgpu/pull/646)) | WGSL `blockCloudLayerStart`, `blockCloudLayerStep`, `blockCloudLayerSample`, `blockCloudLayerLight`, structs `BlockCloudLayerBox`, `BlockCloudLayerState`; TS `blockCloudLayerCluster`, `blockCloudLayerPack`, CPU twins | `ray-primitive-intersections` | S | clear |
@@ -391,11 +407,11 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | Slug | Patents | Copied material | Names | Verdict |
 | --- | --- | --- | --- | --- |
 | `pcg-hash` | None found (GPU hash functions for rendering, Jarzynski, Olano); US10417813B2 hashes object-space positions for stable sampling, a different use. | None (functions from the paper). | none | clear with attribution |
-| `owen-scrambled-sobol` | None found (Burley, Disney, "hash-based Owen scrambling"). | Joe–Kuo direction numbers, BSD-style licence, [licence on the authors' page](https://web.maths.unsw.edu.au/~fkuo/sobol/): keep the notice with the table. | none | clear with attribution |
+| `owen-scrambled-sobol` | [US10074212B2](https://patents.google.com/patent/US10074212B2/en) (NVIDIA, progressive light transport, scrambling an index). The pixel key acts on coordinate values; dimension bases are fixed across pixels. | Joe–Kuo direction numbers, BSD-style licence, [licence on the authors' page](https://web.maths.unsw.edu.au/~fkuo/sobol/): keep the notice with the table. | none | unsure |
 | `oklab-color` | None found claiming it; patents found only use it as one colour space among many (US12020306B1, US11869408B2). | Conversion matrices: public domain or MIT, [author's statement](https://bottosson.github.io/posts/oklab/); used under MIT, notice in both installed files (2026-12-17). | none | clear with attribution |
-| `blelloch-scan` | Searched single-pass scans: [US9928033B2](https://patents.google.com/patent/US9928033B2/en) (Nvidia, "single-pass parallel prefix scan with dynamic look back", active, expires 2034-12-05) covers decoupled look-back. The multi-pass work-efficient scan of 1990 is outside it. | None. | none | clear (multi-pass only; never the single-pass look-back) |
+| `blelloch-scan` | Searched single-pass scans: [US9928033B2](https://patents.google.com/patent/US9928033B2/en) (Nvidia, "single-pass parallel prefix scan with dynamic look back", active, expires 2034-12-05) covers decoupled look-back. The multi-pass work-efficient scan of 1990 is outside it. 2026-12-17, USPTO full text by claim wording: [US8417735B1](https://patents.google.com/patent/US8417735B1/en) (Nvidia, filed 2007-12-12), US7877573B1 and US7725518B1 (Nvidia, filed 2007-08-08) describe parallel prefix sums on graphics processors; the report this item implements predates them by 17 years. | None. | none | unsure, built ([awaiting review](#built-items-awaiting-review)); multi-pass only, never the single-pass look-back |
 | `octahedral-encoding` | No patent on the plain octahedral mapping found. Variants are patented: wrapped octahedral normal-map compression (US20250104327A1, 2023) and prediction of octahedral normals in mesh coding (Qualcomm, 2025); EP1527418A1 (2002) is past twenty years. Implement the plain mapping only. | None. | none | clear |
-| `bitonic-sort` | GPU radix sort searched instead: [US7624107B1](https://patents.google.com/patent/US7624107B1/en) (Nvidia, active to 2028-07-03). Batcher’s network uses no radix counting, prefix scan or scatter. | None. | none | clear |
+| `bitonic-sort` | GPU radix sort searched instead: [US7624107B1](https://patents.google.com/patent/US7624107B1/en) (Nvidia, active to 2028-07-03). Batcher’s network uses no radix counting, prefix scan or scatter. 2026-12-17, USPTO full text by claim wording: [US12541366B2](https://patents.google.com/patent/US12541366B2/en) (Imagination Technologies, filed 2023-12-09) describes sorting pairs with CPU vector instructions; the item runs the 1968 network on the graphics processor. | None. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `sh-irradiance` | None found (Ramamoorthi, Hanrahan). Microsoft's precomputed radiance transfer patent US7262770B2 cites the paper; it covers transfer, not irradiance, and was filed in 2002. | None. | none | clear |
 | `depth-pyramid-culling` | US5579455A (Apple; Greene, Kass, Miller), expired 2013-11-26; Greene's US6480205B1 expired 2018; Nvidia US6894689B1 expired 2018 (search results). | None. | none | clear |
 | `improved-perlin-noise` | Not searched separately; the 1985 and 2002 noise is published. Perlin's simplex noise patent is below. | Permutation table from the paper. | none | clear |
@@ -411,7 +427,7 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `perlin-worley-cloud-noise` | None found (Schneider, Guerrilla, Sony, volumetric clouds). | None. | none | clear |
 | `ray-primitive-intersections` | Not searched separately (1997 and 2005 algorithms). | None. | none | clear |
 | `sah-bvh` | None found on binned SAH construction (Wald, Intel). GPU builders are patented: [US9396512B2](https://patents.google.com/patent/US9396512B2/en) (Nvidia, Karras, radix-tree build, active, expires 2033-10-06). This item builds on the CPU. | None. | none | clear (CPU binned build only) |
-| `mis-path-tracer` | Not searched separately (1995 and 1997 publications, older than twenty years). | None. | none | clear |
+| `mis-path-tracer` | [US10074212B2](https://patents.google.com/patent/US10074212B2/en) (NVIDIA, progressive light transport, scrambling an index). The pixel key acts on coordinate values; dimension bases are fixed across pixels. | None. | none | unsure |
 | `sdf-operators` | Not searched separately. | None; distance functions written from their maths, not copied from published shader code. | none | clear |
 | `sphere-tracing` | Not searched separately (1996). | None. | none | clear |
 | `sdf-soft-shadows` | None found on penumbra estimates from distance fields; the soft-shadow patents found work on shadow maps or polygons (US7817823B1, US20180268604A1). | None; the article states no code licence, so the item is written from its description. | none | clear |
@@ -434,7 +450,7 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `dual-quaternion-skinning` | None found (Kavan). | None. | none | clear |
 | `filmic-tone-curves` | None found on rational filmic curves. Dolby's US11025961 claims a display-mapping curve with a one-to-one middle and Hermite-spline toe and shoulder, a different form from these curves; not read in full. | None if written from the formulas. The neutral curve's sample shader is Apache-2.0 (Khronos repository, seen through search): copying it needs its notice. The filmic curve's post states no licence: write it from the formula. | Do not name the item after Khronos. | clear |
 | `rational-film-curve-fit` | 2026-12-12, already in 13 gallery examples (`adaptive-quality`, `agent-radiance-cascades`, `atmosphere`, `black-hole`, `environment-map`, `fft-ocean-surface`, `glass-fractal`, `glass-sculpture`, `kinetic-sculpture`, `optimized-black-hole`, `radiance-cascades`, `raymarched-fractal`, `transmission`): `x(ax + b) / (x(cx + d) + e)` with a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14, clamped. Source: Narkowicz, [a fit of the Academy's reference rendering and output transforms](https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/), 2016-01-06, made by hand from reference images, not from the reference code. None found on the curve (one web search for the rational form); the other rational curves are under `filmic-tone-curves` above. | Five coefficients and a one-line function; the post says its code is "free to use under public domain CC0 or MIT license". No example cites the post: an item should. | Not named after the Academy's colour system (examples call it `aces`, `tonemap_aces`); whether that name is a registered mark was not established, and the fit is not that system's transform. | clear |
-| `luma-edge-aa` | None found on FXAA itself (Lottes, Nvidia); Lottes's Nvidia patents cover sample patterns of MSAA. Nvidia's US11113790B2 claims a combination with ray tracing, not FXAA alone. | None; written from the white paper. | Not named "FXAA": whether the name is a mark was not established. | clear |
+| `luma-edge-aa` | None found on FXAA itself (Lottes, Nvidia); Lottes's Nvidia patents cover sample patterns of MSAA. Nvidia's US11113790B2 claims a combination with ray tracing, not FXAA alone. 2026-12-17, USPTO full text by inventor: [US9710894B2](https://patents.google.com/patent/US9710894B2/en) (Nvidia, Lottes, filed 2013-06-04) describes adjusting a sampling pattern based on a filter; the white paper this item implements was published four years earlier. | None; written from the white paper. | Not named "FXAA": whether the name is a mark was not established. | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `subpixel-morphological-aa` | None found on SMAA or the original morphological AA. | Area and search textures (headers and DDS) and their generation scripts, MIT with no notice required in binaries ([repository](https://github.com/iryoku/smaa)). | none | clear with attribution |
 | `reprojected-cloud-layer` | 2026-12-12: volumetric cloud reprojection, interleaved samples, camera rotation (Schneider, Vos, Guerrilla, Sony). Perfect World Beijing, Peng Tong, Zhou Taosheng, Wang Peng, Xu Dan, *Volume cloud rendering method and device, electronic equipment and storage medium*, [CN118037920A](https://patents.google.com/patent/CN118037920A/en#claims), priority 2020-07-29, pending (no granted expiry): claim 1 describes filling overlapping cloud pixels from the previous frame on camera rotation in a high-definition pipeline. Parent [CN111968214B](https://patents.google.com/patent/CN111968214B/en#claims), active to 2040-07-29 (anticipated), requires scene depth masking. Suzhou Snail, Lü Wenwei and Xu Chen, [CN109035383B](https://patents.google.com/patent/CN109035383B/en#claims), priority 2018-06-26, active to 2038-06-26 (anticipated), uses downsampled scene depth and exponential depth weighting. Scope of the pending claim unresolved. The three claims were read in their English machine translation on Google Patents: the pending claim 1 does not need scene depth (it reprojects the cloud pixels of the previous frame from the camera rotation; the depth map and opaque objects enter only in its claim 3), so a depth-free layer is not outside it, and whether "high-definition rendering pipeline" limits it to one engine's pipeline was not established. | None. | none | unsure |
 | `adaptive-cloud-layer` | 2026-12-12, Google Patents and Justia: Schneider, Vos, Guerrilla, Sony, *Real-Time Volumetric Cloudscapes*; Levoy, UNC, volume ray casting; Bayer, spatial jitter. None found for plain bilinear enlargement, two fixed strides with rollback, base-only density before detail, fixed transmittance cutoff with distance-only light counts, or fixed pixel offsets. [US6674430B1](https://patents.google.com/patent/US6674430B1/en) hardware expired (2019 term); [US7242401B2](https://patents.google.com/patent/US7242401B2/en) octree expired 2025; [US6664961B2](https://patents.google.com/patent/US6664961B2/en) accelerator ceased (2021 term); [US8872826B2](https://patents.google.com/patent/US8872826B2/en) decoupled sampling fee-expired (2032 adjusted term). Yang, Bordoloi, Xie, Siemens, *Systems and methods of determining sampling rates for volume rendering*, [US8049752B2](https://patents.google.com/patent/US8049752B2/en) active to 2030-03-01, priority 2006-07-25: regional variation, regional and accumulated opacity and quality control not used. No scene depth or previous screen pixels. The cache is indexed by world direction, not overlapping camera frames: it refreshes the entire hemisphere on changed position, sun, weather or quantized wind, never projecting screen pixels as in [CN118037920A](https://patents.google.com/patent/CN118037920A/en#claims). | None. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
@@ -448,14 +464,14 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `virtual-pipe-erosion` | None found; Nvidia's US8878856 (water as a height field with particles) is a different method. | None. | none | clear |
 | `stable-fluids` | [US6266071B1](https://patents.google.com/patent/US6266071B1/en) (Silicon Graphics, later Autodesk; Stam, Brinsmead), expired 2018-11-20. | None. | none | clear |
 | `spatial-hash-grid` | Not found for spatial hashing (Teschner). Use global atomic counters and `blelloch-scan`; per-workgroup radix histograms read on US7624107B1 (see `gpu-radix-sort`). | None. | none | clear (no per-workgroup radix passes) |
-| `boids` | Not searched separately (1987). | None. | none | clear |
-| `sph-fluid` | None found for SPH itself (Müller, Charypar, Gross, SPH, 2026-12-12). Excludes the later patented solvers (see `position-based-dynamics`). | None. | none | clear |
+| `boids` | 2026-12-17, position-based dynamics: [US7616204B2](https://patents.google.com/patent/US7616204B2/en) (Nvidia), claim 1 updates an estimated position using multiple constraints. Each boid turns outward velocity components inward in fixed wall bands set by maxSpeed, dt and box size. It advances once using that velocity. | None. | none | unsure |
+| `sph-fluid` | 2026-12-17, position-based dynamics: [US7616204B2](https://patents.google.com/patent/US7616204B2/en) (Nvidia), claim 1 updates an estimated position using multiple constraints. After either viscosity path, a support-based speed cap and current wall band determine the velocity, including restitution. The pass advances once using that velocity. | None. | none | unsure |
 | `marching-cubes` | 2026-12-15: Lorensen and Cline, marching cubes case table. General Electric’s [US4710876A](https://patents.google.com/patent/US4710876A/en) is listed as expired (lifetime; anticipated expiry 2005-06-05). | None; `cases.ts` generates 256 cases from oriented faces and complements. | none | clear |
 | `surface-nets` | 2026-12-15: Gibson / MERL, surface net smoothing of binary data. [US6084593A](https://patents.google.com/patent/US6084593A/en) is listed as expired (lifetime; filed 1998-05-14, anticipated expiry 2018-05-14). Binary masks only. | None. | none | clear |
 | `msdf-text` | None found (Chlumský, multi-channel distance fields). | The generator is MIT ([repository](https://github.com/Chlumsky/msdfgen)); atlases are made offline with it, and its notice comes along only if its code is ported into the helpers. | none | clear |
-| `quadratic-glyph-coverage` | US10373352 (Terathon; Lengyel): its author dedicated it to the public domain on 2026-03-17 by filing a terminal disclaimer (form SB/43), [author's note](https://terathon.com/blog/decade-slug.html). | Reference shaders MIT (same note): keep the notice if copied. | Not named after the author's commercial library. | clear |
+| `quadratic-glyph-coverage` | US10373352 (Terathon; Lengyel): its author dedicated it to the public domain on 2026-03-17 by filing a terminal disclaimer (form SB/43), [author's note](https://terathon.com/blog/decade-slug.html). 2026-12-17: Google Patents listed the patent as active, with no disclaimer among its events; the dedication was not confirmed in patent office records. | Reference shaders MIT (same note): keep the notice if copied. | Not named after the author's commercial library. | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `loop-blinn-curves` | [US7564459B2](https://patents.google.com/patent/US7564459B2/en) (Microsoft; Loop, Blinn), expired 2026-03-25 (seen through search); the surface patent US7466314B2 expired in 2025. | None. | none | clear |
-| `bezier-blade-grass` | None found (Jahrmann, Wimmer, TU Wien, grass blades as Bézier curves, compute shader, indirect draw; and grass-blade rendering patents of Sony Interactive Entertainment, Nvidia, Unity, Epic and Microsoft). Tencent's [US10839587B2](https://patents.google.com/patent/US10839587B2/en) moves grass along a ripple animation image (see `ripple-image-grass-interaction`); this item's sphere displacement and force map are the paper's own and use no ripple image. | None if written from the paper. The authors' demo is BSD-3-Clause ([repository](https://github.com/klejah/ResponsiveGrassDemo)): keep its notice if any of its code (the length correction, for example) is ported. | none | clear (no ripple-image interaction) |
+| `bezier-blade-grass` | 2026-12-17, position-based dynamics: [US7616204B2](https://patents.google.com/patent/US7616204B2/en) (Nvidia), claim 1 updates an estimated position using multiple constraints. The simulation advances a two-component slope, then constructs the control point and tip from an upward direction and a chord length. It stores no tip velocity. The earlier grass search also returned [US10839587B2](https://patents.google.com/patent/US10839587B2/en), interaction via a ripple image; the field here is procedural wind. | None if written from the paper. The authors' demo is BSD-3-Clause ([repository](https://github.com/klejah/ResponsiveGrassDemo)): keep its notice if any of its code (the length correction, for example) is ported. | none | unsure |
 | `stochastic-density-lod` | [US7158135B2](https://patents.google.com/patent/US20050156928A1/en) (Microsoft; pseudo-random per-object LOD thresholds compared with a tile's distance, fading by opacity), expired 2022-07-23 (fee related). | None. | none | clear |
 | `tiled-blade-lod` | None found (Wohllaib, Sucker Punch Productions, Sony Interactive Entertainment, procedural grass blades, tiles). Distance thinning by threshold is the expired US7158135B2 above. | None; the talk's slides were not read and nothing is copied from it. | Not named after the game the talk is about. | clear |
 | `length-preserving-wind-bend` | None found (Sousa, Crytek, vegetation bending, wind). | None; the chapter's listings carry no licence, so the item is written from the formulas. | Not named after the game the chapter is about. | clear |
@@ -476,7 +492,7 @@ An expiry is the "adjusted expiration" on the patent's Google Patents page.
 | `interior-mapping` | 2026-12-14. Bosch, [US10380790B2](https://patents.google.com/patent/US10380790B2/en) / [EP3238179B1](https://patents.google.com/patent/EP3238179B1/en), "Procedural window lighting effects", priority 2014-12-22, active to about 2035-12-22: claims a facade texture with a cutout layer, room and floor boundaries found from the window areas, and a window-lighting layer merged through the cutout. The item takes one opening from the caller and does none of these; the patent cites van Dongen 2008 as prior art. Sony, [US12293452B2](https://patents.google.com/patent/US12293452B2/en), "Room shaders for animated movies", priority 2018-12-05, active to about 2039-12-05: claims rooms copied and rescaled, rooms joined behind windows, and a parallax offset for reflections. The item traces one ray and an optional parallel plane. | None; no textures or code copied. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `depth-footprint` | 2026-12-13: none found (bilinear depth comparisons, the conditional first moment of a texture gather). It has no precision lookup, adaptive bias, history or variance estimate. | None. | none | clear |
 | `filtered-stripe-mask` | 2026-12-13: none found on the box average of a periodic stripe with a variable duty; EP2854108B1 concerns fragment visibility and compositing. Antialiased procedural solid textures: [US6788304B1](https://patents.google.com/patent/US6788304B1/en) expired; no colour table is used. | None. | none | clear |
-| `shoreline-mask` | 2026-12-13: none found (shoreline foam, depth masks, animated breakers); US8947430B1 reconstructs particle surfaces, not scalar masks. | None. | none | clear |
+| `shoreline-mask` | 2026-12-17: [US8878856B1](https://patents.google.com/patent/US8878856B1/en#claims) (NVIDIA), claim 23 describes adding waves shorter than a height grid interval. The mask uses a single depth fade for foam colour. Earlier search: US8947430B1, particle surface reconstruction. | None. | none | unsure, built ([awaiting review](#built-items-awaiting-review)) |
 | `wetting-history` | 2026-12-13: none found (wet surface maps, receding waterline, decaying height textures); US9240063B1 (fluid painting) and US8947430B1 (particle depth smoothing) are not used. | None. | none | clear |
 | `stepped-gradient` | 2026-12-13: none found on the scalar operation (uniform quantisation of shading ramps, posterisation, rectangular light gradients); the image reconstruction of US7639872B1 is not used. | None. | none | clear |
 | `block-cloud-layer` | 2026-12-13: none found for opaque slabs (box and voxel clouds, drifting sky layers); the textured multiple-scattering model of CN104143205A is not used. | None; the slab intersection comes from `ray-primitive-intersections`. | none | clear |
@@ -592,9 +608,9 @@ CC0, and its source is recorded in the example's `meta.ts`.
 | `improved-perlin-noise` | Perlin 2002 | clear | all |
 | `simplex-noise` | Perlin, US6867776B2 (expired) | clear | all |
 | `curl-noise` | Bridson et al. 2007 | clear | all, against the frozen `perlinNoise3Gradient` |
-| `owen-scrambled-sobol` | Burley 2020; Joe, Kuo 2008 | clear with attribution | all |
+| `owen-scrambled-sobol` | Burley 2020; Joe, Kuo 2008 | unsure | all |
 | `oklab-color` | Ottosson 2020 | clear with attribution | all |
-| `blelloch-scan` | Blelloch 1990 | clear | all |
+| `blelloch-scan` | Blelloch 1990 | unsure | all |
 | `ggx-microfacet-brdf` | Walter et al. 2007 (from `microfacet-water`) | clear | all |
 | `ggx-vndf-sampling` | Heitz 2018 | clear | all, against the frozen GGX roughness convention |
 | `ray-primitive-intersections` | Möller, Trumbore 1997; Williams et al. 2005 | clear | all |
@@ -647,7 +663,7 @@ Examples:
 | Slug | Source | Verdict | Built at once with |
 | --- | --- | --- | --- |
 | `sah-bvh` | Wald 2007 | clear | all |
-| `mis-path-tracer` | Veach 1997 | clear | all, against the frozen `sahBvhClosestHit` |
+| `mis-path-tracer` | Veach 1997 | unsure | all, against the frozen `sahBvhClosestHit` |
 | `temporal-reprojection-aa` | Karis 2014 | unsure | all |
 | `sdf-operators` | Hart 1996 | clear | all |
 | `sphere-tracing` | Hart 1996 | clear | all, with step functions (point 2 of [What a primitive must ship](#what-a-primitive-must-ship)) |
@@ -655,7 +671,7 @@ Examples:
 | `jump-flood` | Rong, Tan 2006 | clear | all |
 | `radiance-cascades-2d` | Sannikov 2023 | clear | all, against the frozen distance-field output |
 | `msdf-text` | Chlumský 2015 | clear | all |
-| `quadratic-glyph-coverage` | Lengyel 2017 | clear | all |
+| `quadratic-glyph-coverage` | Lengyel 2017 | unsure | all |
 
 Examples:
 
@@ -712,7 +728,7 @@ exports. Neither depends on the other.
 
 | Slug | Source | Verdict | Exports | Uses |
 | --- | --- | --- | --- | --- |
-| `bezier-blade-grass` | Jahrmann, Wimmer 2017 | clear (no ripple-image interaction) | WGSL blade curve, validation, forces, shading normal and root occlusion; passes place, simulate, cull; TS `createBezierBladeGrass` | `pcg-hash` (placement, per-blade variation), `improved-perlin-noise` (the wind field) |
+| `bezier-blade-grass` | Jahrmann, Wimmer 2017 | unsure | WGSL blade curve, validation, forces, shading normal and root occlusion; passes place, simulate, cull; TS `createBezierBladeGrass` | `pcg-hash` (placement, per-blade variation), `improved-perlin-noise` (the wind field) |
 | `thickness-translucency` | Barré-Brisebois, Bouchard 2011 | clear | WGSL `thicknessTranslucency`, `ThicknessTranslucencyParams` | none |
 
 Why these two: `bezier-blade-grass` is the technique the brief asked about end to end (geometry,
@@ -788,9 +804,9 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
 ## What is still open
 
 - From the 2026-12-17 check: the items in [Built items awaiting review](#built-items-awaiting-review)
-  need a person with legal training. Every other row that says "none found" was searched by keyword
-  only and should be searched again by inventor and assignee; so should patents outside the United
-  States. The 7 primitives that predate this roadmap have no screening in their `meta.ts`.
+  need a person with legal training. The second search of 2026-12-17 (by inventor and by claim wording, USPTO full text) covered
+  United States patents only, read independent claims only, and its results are recorded here just for
+  the rows it changed; patents outside the United States were not searched. The 7 primitives that predate this roadmap have no screening in their `meta.ts`.
 - All 22 wave 5 and 6 primitives are built. The one source mismatch is `surface-nets`:
   direct scalar interpolation stays `unsure` pending a source. Gibson supports the binary version.
 - Of the 12 remaining source flags, only `tiled-blade-lod` is unbuilt. Open its source before
@@ -813,8 +829,8 @@ Ten lanes editing the same lines produce ten merge conflicts. Proposal (not impl
   rows marked “not searched separately” individually; publication date alone is not clearance.
 - Vegetation: grass patents from companies in China (where many game-rendering patents are filed)
   were searched only in English and only one was found (`ripple-image-grass-interaction`); a search in
-  Chinese was not done. The claims of US10839587B2 were not read in full, so whether the force map of
-  `bezier-blade-grass` stays outside them rests on the abstract. The talk behind `tiled-blade-lod` was
+  Chinese was not done. The claims of US10839587B2 were not read in full, so the ripple-image entry rests on the abstract. The built
+  `bezier-blade-grass` uses no force map. The talk behind `tiled-blade-lod` was
   not watched, and the Boulanger, Pattanaik, Bouatouch density scheme (IEEE CG&A 2009) could not be
   opened (the archive blocked automated requests).
 - Stylised rendering: `inverted-hull-outline` still waits on a reading of US9916676B2 (above).

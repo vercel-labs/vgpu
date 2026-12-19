@@ -3,7 +3,7 @@
 // an 8 x 8 grid on the sphere. Psi = L / (1 - F), the geometric series of scattering orders (paper,
 // eq. 5 to 10). Psi is a property of the medium alone: it is integrated for a unit sun whatever
 // `sky.sunIlluminance` holds, and the sky-view pass applies the illuminance once.
-// Extracted from apps/docs/examples/atmosphere/multiscatter-lut.wgsl.
+// Extracted from apps/docs/registry/examples/atmosphere/multiscatter-lut.wgsl.
 import {
   SKY_VIEW_LUT_MULTI_SCATTER_SIZE, SKY_VIEW_LUT_PI, SKY_VIEW_LUT_PLANET_RADIUS_OFFSET,
   SkyViewLut, skyViewLutFromSubUv, skyViewLutIntegrate,

@@ -45,9 +45,15 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) gr
   }
   let a = boidsSteer(separation,alignment,cohesion,boidsGoal(p,school.goal),boidsAvoid(p,school.obstacle,r),school);
   let u = v + school.dt*a;
-  let velocity = u * (school.maxSpeed / max(length(u),school.maxSpeed));
-  let x = p + school.dt*velocity;
-  let hi = school.size;
-  nextP[i] = vec4f(clamp(x,vec3f(0),hi),0);
-  nextV[i] = vec4f(select(velocity,-velocity,(x < vec3f(0)) | (x > hi)),0);
+  let steered = u * (school.maxSpeed / max(length(u), school.maxSpeed));
+  // The band is common to all agents. A quarter-width cap keeps the two
+  // bands disjoint even when maxSpeed is large relative to the box.
+  let limit = min(vec3f(school.maxSpeed), 0.25 * school.size / school.dt);
+  let bounded = clamp(steered, -limit, limit);
+  let band = limit * school.dt * 1.000001; // Allow for f32 rounding of the speed cap.
+  let outward = ((p <= band) & (bounded < vec3f(0))) |
+                ((p >= school.size - band) & (bounded > vec3f(0)));
+  let velocity = select(bounded, -bounded, outward);
+  nextV[i] = vec4f(velocity, 0);
+  nextP[i] = vec4f(p + school.dt * velocity, 0);
 }

@@ -22,7 +22,7 @@ export const verifyExampleTool = tool({
     const root = process.cwd();
     const docs = path.join(root, "apps/docs");
     const commands: [string, string, string][] = [
-      ["vitest", `pnpm exec vitest run apps/docs/examples/${slug} apps/docs/lib/example-foundation.test.ts apps/docs/lib/example-actions.test.ts apps/docs/scripts/validate-example-vocabulary.test.ts`, root],
+      ["vitest", `pnpm exec vitest run apps/docs/registry/examples/${slug} apps/docs/lib/example-foundation.test.ts apps/docs/lib/example-actions.test.ts apps/docs/scripts/validate-example-vocabulary.test.ts`, root],
       ["imports", "node apps/docs/scripts/check-example-imports.mjs", root],
       ["vocabulary", "node apps/docs/scripts/validate-example-vocabulary.mjs", root],
       ["filenames", "pnpm check:filenames", root],
@@ -30,7 +30,7 @@ export const verifyExampleTool = tool({
       ["ingest", "node scripts/ingest-examples.mjs", docs],
     ];
     const checks: Record<string, unknown>[] = [];
-    const exampleDir = path.join(docs, "examples", slug);
+    const exampleDir = path.join(docs, "registry", "examples", slug);
     const shaders = (await readdir(exampleDir, { recursive: true })).filter((file) => String(file).endsWith(".wgsl")).map(String);
     const lint = lintWgslCompat(await Promise.all(shaders.map(async (file) => ({ file, source: await readFile(path.join(exampleDir, file), "utf8") }))));
     checks.push({ check: "wgsl-compat-lint", ok: lint.length === 0, ...(lint.length ? { findings: lint } : { note: `${shaders.length} shaders clean` }) });

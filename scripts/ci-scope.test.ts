@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciScope } from "../.github/workflows/ci-scope.mjs";
+import { ciScope, previewScope } from "../.github/workflows/ci-scope.mjs";
 
 describe("PR CI scope", () => {
   it.each([
@@ -10,7 +10,7 @@ describe("PR CI scope", () => {
     ["apps/docs/app/[lang]/(home)/components/hero.tsx", "site"],
     ["apps/docs/app/[lang]/(home)/components/prism-background/prism-gpu.test.ts", "render"],
     ["apps/docs/components/scene.wgsl", "render"],
-    ["apps/docs/examples/demo/main.ts", "render"],
+    ["apps/docs/registry/examples/demo/main.ts", "render"],
     ["apps/docs/public/registry/a.png", "render"],
     ["apps/docs/registry/a.ts", "render"],
     ["apps/docs/registry/ROADMAP.md", "site"],
@@ -31,8 +31,45 @@ describe("PR CI scope", () => {
   });
 
   it("combines related scopes and falls back for unrelated or empty diffs", () => {
-    expect(ciScope("pull_request", ["docs/a.md", "apps/docs/examples/a.ts"])).toBe("render");
+    expect(ciScope("pull_request", ["docs/a.md", "apps/docs/registry/examples/demo/a.ts"])).toBe("render");
     expect(ciScope("pull_request", ["docs/a.md", "apps/factory/a.ts"])).toBe("full");
     expect(ciScope("pull_request", [])).toBe("full");
+  });
+});
+
+describe("registry preview inputs", () => {
+  const source = "apps/docs/registry/foam/passes/trace.wgsl";
+  it("unions item folders and baselines alongside generated indexes and docs", () => {
+    expect(previewScope("pull_request", [
+      source, "apps/docs/registry/foam/meta.ts", "apps/docs/public/registry/foam.card.png",
+      "apps/docs/public/registry/ocean.hero.png", "apps/docs/registry/ROADMAP.md",
+      "apps/docs/lib/registry-index.generated.ts", "README.md",
+    ])).toBe('["registry/foam","registry/ocean"]');
+  });
+
+  it("keeps both fft-ocean folders distinct and maps each baseline to its owner", () => {
+    const example = "apps/docs/registry/examples/fft-ocean/render-thumbnail.ts";
+    expect(previewScope("pull_request", [example, "apps/docs/lib/examples-source.generated.ts"])).toBe('["registry/examples/fft-ocean"]');
+    expect(previewScope("pull_request", ["apps/docs/public/examples/fft-ocean.hero.png"])).toBe('["registry/examples/fft-ocean"]');
+    expect(previewScope("pull_request", ["apps/docs/public/registry/fft-ocean.card.png"])).toBe('["registry/fft-ocean"]');
+    expect(previewScope("pull_request", [example, "apps/docs/registry/fft-ocean/meta.ts", "apps/docs/public/registry/reef.card.png"])).toBe(
+      '["registry/examples/fft-ocean","registry/examples/reef","registry/fft-ocean"]',
+    );
+  });
+
+  it.each([
+    "apps/docs/registry/thumbnail-support/present.ts", "apps/docs/registry/shared.ts",
+    "apps/docs/registry/examples/shared.ts", "apps/docs/registry/examples/a\nb/meta.ts",
+    "apps/docs/public/examples/unknown.png",
+    "apps/docs/scripts/render-example-thumbs.mjs", "apps/docs/public/registry/unknown.png",
+    "packages/core/src/index.ts", "pnpm-lock.yaml", "apps/docs/registry/a\nb/meta.ts",
+  ])("does not narrow mixed changes with %s", (path) => {
+    expect(previewScope("pull_request", [source, path])).toBe("all");
+  });
+
+  it("keeps pushes, empty diffs and generated-only changes full", () => {
+    expect(previewScope("push", [source])).toBe("all");
+    expect(previewScope("pull_request", [])).toBe("all");
+    expect(previewScope("pull_request", ["apps/docs/lib/registry-metas.generated.ts"])).toBe("all");
   });
 });

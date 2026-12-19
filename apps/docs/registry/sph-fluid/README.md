@@ -23,6 +23,7 @@ fluid.encode(frame, 1 / 120); // inside your frame, before drawing fluid.positio
 | viscositySolver | none | Optional factory replacing explicit drag, e.g. `createImplicitViscosity`; the fluid disposes it |
 
 ## Keep in mind
+- After either viscosity path, each speed component is capped at min(radius, axis size)/(4 dt). In that quarter-radius or narrower wall band, only outward motion bounces. Outside starts return at their inward speed, without snapping.
 - Start half a radius apart and take small steps in seconds; split long frames, especially at high stiffness.
 - Change the gravity, restitution, stiffness and viscosity with `fluid.set({...})`; `fluid.reset()` between frames restores the initial particles but keeps those settings.
 - `fluid.densities` holds one float per particle from before the last integration, or zeros after reset.

@@ -27,24 +27,33 @@ export const meta = {
   derivation: {
     equations: [
       'P(t)=root+2t(1-t)middle+t²tip; width factor 1-t².',
-      'Tip velocity = stiffness(rest-tip) + h(front/4-up) + wind(1-|cos(angle)|)tip.y/h.',
-      'Scale both offsets by 3h/(2 chord + control polygon length).',
+      's = tip.xz / tip.y; drive = front.xz/4 + wind.xz (1−|cos(angle)|) tip.y/h² + unit(tip).xz.',
+      's′ = (s + dt drive)/(1 + dt stiffness); d = unit((s′.x, 1, s′.y)); m = max(0.05, 1 − |d.xz|).',
+      'For chord c, (2c + cm + c|d − m up|)/3 = h. Set middle = cm up, tip = c d.',
     ],
     note: 'Y up, metres, seconds. Wind only on a height grid; symmetric taper about the centreline instead of the one-sided profile of eq. 23; fixed strips replace tessellation. Use the rejection direction in the text of section 6.',
   },
   licence: 'MIT',
-  provenance: 'Independent implementation from sections 5 and 6, without demonstration code.',
+  provenance: 'Original slope dynamics and curve construction. Wind, length estimate and visibility from sections 5 and 6; no demonstration code.',
   screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
+    verdict: 'unsure',
+    checked: '2026-12-17',
     patents: [
       {
+        searched: 'Position-based dynamics, estimated next position, plurality of constraints (roadmap and Google Patents)',
+        result:
+          'US7616204B2 (Nvidia), claim 1 includes updating an estimated next position using multiple constraints. The simulation advances a two-component slope, then constructs the control point and tip from an upward direction and a chord length. It stores no tip velocity.',
+        url: 'https://patents.google.com/patent/US7616204B2/en',
+      },
+      {
         searched: 'Bézier grass blade simulation and indirect drawing',
-        result: 'None found for wind-only blades; US10839587B2 describes a different interaction.',
+        result: 'US10839587B2 describes interaction through a ripple image. These blades use a procedural wind field.',
       },
     ],
     copied: [],
   },
-  // M5 Max, 2026-12-12, 200k blades at 720p, median of 40 GPU timestamp intervals after warmup.
-  frameMs: 1.18,
+  // Apple M5 Max, Node/Metal, 2026-12-17. Wall ms/frame, 1280×720 demo at dt=1/60, including draw.
+  // Median of 12 interleaved runs per build (30 warmups, median of three 120-frame batches, queue drained
+  // per batch). Canary 1.244. Large run-to-run variation; not isolated GPU time.
+  frameMs: 1.312,
 } as const satisfies PrimitiveItemMeta;

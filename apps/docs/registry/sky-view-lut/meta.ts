@@ -30,7 +30,7 @@ export const meta = {
   derivation: {
     // Extracted from this repository's own example, not written from the paper alone. Kilometres, planet
     // centre at the origin, observer at (0, groundRadius + altitude / 1000, 0); the caller works in metres, y up.
-    extractedFrom: 'apps/docs/examples/atmosphere',
+    extractedFrom: 'apps/docs/registry/examples/atmosphere',
     equations: [
       'at h km above the ground: rayleigh = sR exp(-h / HR); mie = sM exp(-h / HM); ozone = aO max(0, 1 - |h - centre| / width); scattering = rayleigh + mie; extinction = scattering + aM exp(-h / HM) + ozone',
       'phases, c = dot(dir, sunDir): Rayleigh 3 / (16 pi) (1 + c^2); Cornette-Shanks Mie 3 / (8 pi) (1 - g^2)(1 + c^2) / ((2 + g^2)(1 + g^2 - 2 g c)^1.5); isotropic 1 / (4 pi)',
@@ -45,7 +45,7 @@ export const meta = {
   },
   licence: 'MIT',
   provenance:
-    'Extracted from apps/docs/examples/atmosphere (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract.',
+    'Extracted from apps/docs/registry/examples/atmosphere (this repository, MIT) by the repository agents in the registry-lane test of 2026-12-02: scaffold and shader written by separate agents against a frozen interface, compared by the native GPU tests against a CPU reference written from the contract.',
   // Median of 120 frames of `encode` when only the sun moves (one 192 x 108 sky-view pass), wall-clock around
   // encode and `gpu.settled()` (`demo/render.ts`), Apple M5 Max (Metal, macOS 27.2.1), measured 2026-12-02.
   frameMs: 0.583 as number | null,

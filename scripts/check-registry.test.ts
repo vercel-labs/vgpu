@@ -8,6 +8,7 @@ import {
   checkDependencies,
   checkExampleReadme,
   checkExampleReadmes,
+  affectedPreviews,
   checkItemImports,
   checkMeta,
   checkReadme,
@@ -40,7 +41,7 @@ afterEach(() => {
 });
 
 test("shared WGSL that exports must declare no resources or entry points", () => {
-  const clean = item({ "a.wgsl": "export struct Params { a: f32 }\nexport fn f() -> f32 { return 1.0; }\n" });
+  const clean = item({ "a.wgsl": "// @group(0) @binding(0) camera\nexport struct Params { a: f32 }\nexport fn f() -> f32 { return 1.0; }\n" });
   expect(checkSharedWgsl(clean).ok).toBe(true);
 
   for (const token of [
@@ -103,7 +104,7 @@ test("meta.ts must exist", () => {
 });
 
 test("meta.slug equals the folder name, and the message names the item", () => {
-  for (const kind of ["example", "primitive", "material"]) {
+  for (const kind of ["example", "primitive"]) {
     expect(checkMeta(join(item({ "x/meta.ts": meta("x", kind) }), "x")).ok).toBe(true);
   }
 
@@ -118,13 +119,13 @@ test("meta.slug equals the folder name, and the message names the item", () => {
   expect(missing.detail).toContain("x/meta.ts has no slug");
 });
 
-test("meta.kind is example, primitive or material, and the message names the item", () => {
-  for (const kind of ["tool", "Primitive", ""]) {
+test("meta.kind is example or primitive, and the message names the item", () => {
+  for (const kind of ["tool", "Primitive", "material", ""]) {
     const result = checkMeta(join(item({ "x/meta.ts": meta("x", kind) }), "x"));
     expect(result.ok).toBe(false);
     expect(result.detail).toContain("x/meta.ts");
     expect(result.detail).toContain(`kind '${kind}'`);
-    expect(result.detail).toContain("example, primitive or material");
+    expect(result.detail).toContain("example or primitive");
   }
 
   const missing = checkMeta(join(item({ "x/meta.ts": 'export const meta = { slug: "x" } as const;\n' }), "x"));
@@ -153,7 +154,9 @@ test("an item needs its render-thumbnail.ts and the committed previews, a card f
   expect(checkThumbnail(exampleDir, previews(["x.card.png", "x.hero.png"])).ok).toBe(true);
   const missingHero = checkThumbnail(exampleDir, previews(["x.card.png"]));
   expect(missingHero.ok).toBe(false);
-  expect(missingHero.detail).toContain("x.hero.png is missing");
+  expect(missingHero.detail).toContain("public/registry/x.hero.png is missing");
+  const download = checkThumbnail(exampleDir, previews(["x.card.png"]), true);
+  expect(download.detail).toContain("public/examples/x.hero.png is missing");
 });
 
 test("a README heading inside a code fence does not count", () => {
@@ -162,7 +165,7 @@ test("a README heading inside a code fence does not count", () => {
   expect(fenced.detail).toContain("## Use");
 });
 
-const exampleMeta = 'export const meta = { slug: "wave", title: "Wave & Foam", files: ["index.tsx"] } as const;\n';
+const exampleMeta = 'export const meta = { slug: "wave", kind: "example", apiOrder: 0, title: "Wave & Foam", files: ["index.tsx"] } as const;\n';
 
 function exampleReadme(overrides: { intro?: string; controls?: string | null; how?: string; run?: string; check?: string; extra?: string } = {}): string {
   const sections = [
@@ -189,7 +192,7 @@ function exampleReadme(overrides: { intro?: string; controls?: string | null; ho
     "",
     "## Check",
     "",
-    overrides.check ?? "```sh\npnpm exec vitest run apps/docs/examples/wave\n```",
+    overrides.check ?? "```sh\npnpm exec vitest run apps/docs/registry/examples/wave\n```",
   );
   if (overrides.extra) sections.push("", overrides.extra);
   return `${sections.join("\n")}\n`;
@@ -210,9 +213,9 @@ test("a registry example README names its live page and does not offer the pull 
   const registry = { gallery: false };
   const offered = checkExampleReadme(example(exampleReadme()), registry);
   expect(offered.ok).toBe(false);
-  expect(offered.detail).toContain("does not serve registry examples yet");
+  expect(offered.detail).toContain("does not serve page-only examples");
 
-  const said = "Live page: `/examples/wave`.\n`npx vgpu examples pull` serves the gallery examples only; it does not serve registry examples yet.";
+  const said = "Live page: `/examples/wave`.\n`npx vgpu examples pull` serves the gallery examples only; it does not serve page-only examples.";
   expect(checkExampleReadme(example(exampleReadme({ run: said })), registry).ok).toBe(true);
   expect(checkExampleReadme(example(exampleReadme({ run: "`npx vgpu examples pull` does not serve it yet." })), registry).detail).toContain("/examples/wave");
 });
@@ -281,12 +284,15 @@ test("an example README names the pull command and live page, three to six passe
 test("the list of examples without a README only shrinks and holds no stale entries", () => {
   const readme = exampleReadme().replace(/wave/g, "a");
   const root = item({
-    "a/meta.ts": exampleMeta.replace('"wave"', '"a"'),
-    "a/README.md": readme,
-    "b/meta.ts": "export const meta = {} as const;\n",
-    "b/README.md": "# B\n\nAn older README.\n\n## Architecture\n",
-    "c/meta.ts": "export const meta = {} as const;\n",
-    "not-an-example/notes.txt": "x",
+    "registry/examples/a/index.tsx": "",
+    "registry/examples/a/meta.ts": exampleMeta.replace('"wave"', '"a"'),
+    "registry/examples/a/README.md": readme,
+    "registry/examples/b/meta.ts": meta("b", "example"),
+    "registry/examples/b/page.tsx": "",
+    "registry/examples/b/README.md": "# B\n\nAn older README.\n\n## Architecture\n",
+    "registry/examples/c/meta.ts": meta("c", "example"),
+    "registry/examples/c/page.tsx": "",
+    "registry/not-an-example/notes.txt": "x",
   });
   const byName = (pending: string[]) => Object.fromEntries(checkExampleReadmes(root, pending).map(({ name, result }) => [name, result]));
 
@@ -317,7 +323,7 @@ test("the list of examples without a README only shrinks and holds no stale entr
   expect(twice[1].result.detail).toContain("listed twice");
 });
 
-test("every gallery example has a README of the example shape, except the listed ones", () => {
+test("every example has a README of the example shape, except the listed ones", () => {
   const failures = checkExampleReadmes()
     .filter(({ result }) => !result.ok)
     .map(({ name, result }) => `${name}: ${result.detail}`);
@@ -338,27 +344,82 @@ interface Item {
 function catalogue(root: string, entries: [folder: string, kind: string, meta: Record<string, unknown>][]): Item[] {
   return entries.map(([folder, kind, meta]) => ({
     folder,
-    slug: folder.split("/")[1],
+    slug: basename(folder),
     kind,
     dir: join(root, folder),
-    meta: { slug: folder.split("/")[1], ...meta },
+    meta: { slug: basename(folder), ...meta },
   }));
 }
 
 const roles = (extra: Record<string, unknown> = {}) => ({ wgsl: "x.wgsl", typescript: "x.ts", ...extra });
 
-test("loadItems reads both folders; a gallery example's folder makes it an example", async () => {
+test("preview selection follows WGSL and demo-only TS imports through cycles", () => {
   const root = item({
-    "examples/a/meta.ts": 'export const meta = { slug: "a", files: ["index.tsx"] } as const;\n',
-    "registry/p/meta.ts": 'import type { X } from "../../lib/x";\nexport const meta = { slug: "p", kind: "primitive", uses: [] } as const satisfies X;\n',
-    "registry/page-support/renderer.ts": "export {};\n",
+    "registry/a/x.wgsl": 'import { b } from "../b/x.wgsl";',
+    "registry/b/x.wgsl": 'import { a } from "../a/x.wgsl";',
+    "registry/c/demo/view.ts": 'import shader from "../../b/x.wgsl?raw";',
+    "registry/examples/d/render-thumbnail.ts": 'export { renderThumbnail } from "../../c/demo/view";',
+    "registry/examples/a/render-thumbnail.ts": "export {};",
+  });
+  const items = catalogue(root, [
+    ["registry/examples/d", "example", {}],
+    ["registry/c", "primitive", {}],
+    ["registry/b", "primitive", {}],
+    ["registry/a", "primitive", {}],
+    ["registry/examples/a", "example", {}],
+  ]);
+  expect(affectedPreviews(items, ["registry/a"])).toEqual(items.slice(0, 4));
+  expect(affectedPreviews(items, ["registry/examples/a"])).toEqual([items[4]]);
+  expect(affectedPreviews(items, ["registry/examples/d", "registry/examples/a"])).toEqual([items[0], items[4]]);
+  expect(affectedPreviews(items, ["registry/a", "registry/removed"])).toEqual(items);
+  expect(affectedPreviews(items, [])).toEqual(items);
+  writeFileSync(join(root, "registry/examples/a/render-thumbnail.ts"), 'import "@/registry/a/x.wgsl";');
+  expect(affectedPreviews(items, ["registry/a"])).toEqual(items);
+});
+
+test("discovery keeps same-slug examples and primitives distinct and checks both README contracts", async () => {
+  const root = item({
+    "registry/examples/wave/meta.ts": exampleMeta,
+    "registry/examples/wave/index.tsx": "export {};",
+    "registry/examples/wave/README.md": exampleReadme(),
+    "registry/examples/foam/meta.ts": 'export const meta = { slug: "foam", kind: "example", files: ["page.tsx"] };',
+    "registry/examples/foam/page.tsx": "export {};",
+    "registry/examples/foam/README.md": exampleReadme({ run: "Live page: /examples/foam" }),
+    "registry/wave/meta.ts": 'import type { X } from "../../lib/x";\nexport const meta = { slug: "wave", kind: "primitive", uses: [] } as const satisfies X;\n',
+    "registry/wave/page.tsx": "export {};",
+    "registry/page-support/renderer.ts": "export {};",
   });
   const items = await loadItems(root);
-  expect(items.map(({ folder, slug, kind }) => ({ folder, slug, kind }))).toEqual([
-    { folder: "examples/a", slug: "a", kind: "example" },
-    { folder: "registry/p", slug: "p", kind: "primitive" },
-  ]);
-  expect(items[1].dir).toBe(join(root, "registry/p"));
+  expect(items).toHaveLength(3);
+  expect(items.find((item) => item.slug === "foam")?.apiOrder).toBeUndefined();
+  expect(items).toContainEqual(expect.objectContaining({ folder: "registry/examples/wave", kind: "example", apiOrder: 0, hasPage: true }));
+  expect(items).toContainEqual(expect.objectContaining({ folder: "registry/wave", kind: "primitive", dir: join(root, "registry/wave") }));
+  const results = checkExampleReadmes(root);
+  expect(results).toHaveLength(2);
+  expect(results.every(({ result }) => result.ok)).toBe(true);
+  writeFileSync(join(root, "registry/examples/wave/README.md"), exampleReadme({ run: "/examples/wave" }));
+  expect(checkExampleReadmes(root).find(({ name }) => name === "wave")?.result.detail).toContain("examples pull wave");
+});
+
+test("downloads must declare an ordered files array", async () => {
+  const root = item({
+    "registry/examples/wave/meta.ts": exampleMeta.replace('["index.tsx"]', "{}"),
+    "registry/examples/wave/index.tsx": "",
+  });
+  await expect(loadItems(root)).rejects.toThrow("pair apiOrder with an ordered files array");
+});
+
+test("API ordering ignores comments and rejects duplicate positions, gaps and non-integers", () => {
+  const root = item({
+    "registry/examples/wave/meta.ts": exampleMeta,
+    "registry/examples/foam/meta.ts": `// kind: 'primitive', apiOrder: 13\n${exampleMeta.replace('"wave"', '"foam"').replace('apiOrder: 0', 'apiOrder: 1')}`,
+  });
+  const slugs = registryIndexStatus(root).find((file) => file.path === "lib/example-slugs.ts")!;
+  expect(slugs.content).toContain("  'wave',\n  'foam',");
+  for (const order of ["0", "2", "1.5", "'1'"]) {
+    writeFileSync(join(root, "registry/examples/foam/meta.ts"), exampleMeta.replace('"wave"', '"foam"').replace('apiOrder: 0', `apiOrder: ${order}`));
+    expect(() => registryIndexStatus(root)).toThrow(/apiOrder/);
+  }
 });
 
 test("the committed registry index matches a fresh run of pnpm registry:index", () => {
@@ -372,14 +433,16 @@ test("the registry index is stale when a folder is added, and the generator chec
   const root = item({
     "registry/b-prim/meta.ts": meta("b-prim", "primitive"),
     "registry/b-prim/page.tsx": "export {};\n",
-    "registry/a-ex/meta.ts": meta("a-ex", "example"),
-    "registry/a-ex/page.tsx": "export {};\n",
+    "registry/examples/a-ex/meta.ts": meta("a-ex", "example"),
+    "registry/examples/a-ex/page.tsx": "export {};\n",
+    "registry/examples/wave/meta.ts": exampleMeta,
+    "registry/examples/wave/index.tsx": "export {};",
     "registry/no-meta/readme.md": "",
   });
   const stale = checkRegistryIndex(root);
   expect(stale.ok).toBe(false);
   expect(stale.detail).toContain(
-    "lib/registry-index.generated.ts and lib/registry-metas.generated.ts and lib/registry-example-pages.generated.ts are stale",
+    "lib/registry-index.generated.ts and lib/registry-metas.generated.ts and lib/registry-example-pages.generated.ts",
   );
 
   const status = registryIndexStatus(root);
@@ -388,13 +451,19 @@ test("the registry index is stale when a folder is added, and the generator chec
     writeFileSync(entry.file, entry.content);
   }
   expect(checkRegistryIndex(root).ok).toBe(true);
-  const [index, metas, examplePages] = status.map((entry) => entry.content);
+  const files = Object.fromEntries(status.map(({ path, content }) => [path, content]));
+  const index = files["lib/registry-index.generated.ts"];
+  const metas = files["lib/registry-metas.generated.ts"];
+  const examplePages = files["lib/registry-example-pages.generated.ts"];
+  expect(files["lib/example-slugs.ts"]).toContain("export const exampleSlugs = [\n  'wave',\n] as const;");
+  expect(files["lib/example-components.ts"]).toContain("../registry/examples/wave");
+  expect(examplePages).not.toContain("'wave':");
   expect(index).toContain("export const registryPrimitiveSlugs = [\n  'b-prim',\n] as const;");
-  expect(index).toContain("export const registryExampleSlugs = [\n  'a-ex',\n] as const;");
+  expect(index).toContain("export const registryExampleSlugs = [\n  'wave',\n  'a-ex',\n] as const;");
   expect(index).toContain("'b-prim': () => import('../registry/b-prim/page'),");
-  expect(metas).toContain("import { meta as bPrimMeta } from '../registry/b-prim/meta';");
-  expect(metas).toContain("export const registryExampleMetas = [aExMeta]");
-  expect(examplePages).toContain("'a-ex': () => import('../registry/a-ex/page'),");
+  expect(metas).toContain("import { meta as primitive_b_prim } from '../registry/b-prim/meta';");
+  expect(metas).toContain("'a-ex': example_a_ex,");
+  expect(examplePages).toContain("'a-ex': () => import('../registry/examples/a-ex/page'),");
   expect(index).not.toContain("'a-ex': () => import");
 
   mkdirSync(join(root, "registry/c"));
@@ -408,21 +477,21 @@ test("the registry index is stale when a folder is added, and the generator chec
 
 test("every slug in uses names a primitive", () => {
   const base: [string, string, Record<string, unknown>][] = [
-    ["examples/g", "example", {}],
+    ["registry/examples/g", "example", {}],
     ["registry/p", "primitive", {}],
     ["registry/q", "primitive", { uses: ["p"] }],
   ];
-  expect(checkUses(catalogue("/r", [...base, ["registry/e", "example", { uses: ["p", "q"] }]])).ok).toBe(true);
+  expect(checkUses(catalogue("/r", [...base, ["registry/examples/e", "example", { uses: ["p", "q"] }]])).ok).toBe(true);
 
-  const example = checkUses(catalogue("/r", [...base, ["registry/e", "example", { uses: ["g"] }]]));
+  const example = checkUses(catalogue("/r", [...base, ["registry/examples/e", "example", { uses: ["g"] }]]));
   expect(example.ok).toBe(false);
-  expect(example.detail).toContain("registry/e (example) uses 'g', which is an example, not a primitive");
+  expect(example.detail).toContain("registry/examples/e (example) uses 'g', which is an example, not a primitive");
 
-  const unknown = checkUses(catalogue("/r", [...base, ["examples/h", "example", { uses: ["nothing"] }]]));
+  const unknown = checkUses(catalogue("/r", [...base, ["registry/examples/h", "example", { uses: ["nothing"] }]]));
   expect(unknown.ok).toBe(false);
-  expect(unknown.detail).toContain("examples/h (example) uses 'nothing', which is no item");
+  expect(unknown.detail).toContain("registry/examples/h (example) uses 'nothing', which is no item");
 
-  const notAList = checkUses(catalogue("/r", [...base, ["registry/e", "example", { uses: "p" }]]));
+  const notAList = checkUses(catalogue("/r", [...base, ["registry/examples/e", "example", { uses: "p" }]]));
   expect(notAList.ok).toBe(false);
   expect(notAList.detail).toContain("not a list");
 });
@@ -432,7 +501,7 @@ test("uses has no cycle among primitives", () => {
     ["registry/a", "primitive", { uses: ["b"] }],
     ["registry/b", "primitive", { uses: ["c"] }],
     ["registry/c", "primitive", {}],
-    ["registry/e", "example", { uses: ["a", "b"] }],
+    ["registry/examples/e", "example", { uses: ["a", "b"] }],
   ]);
   expect(checkUsesAcyclic(chain).ok).toBe(true);
 
@@ -452,7 +521,7 @@ test("uses has no cycle among primitives", () => {
 test("a registry item installs its wgsl, passes and typescript, and any file given no role but the conventional ones", () => {
   const [registry, gallery] = catalogue("/r", [
     ["registry/p", "primitive", { files: roles({ passes: ["passes/a.wgsl"], demo: ["demo/x.ts"], page: ["page.tsx", "view.ts"], tests: ["probe.wgsl"] }) }],
-    ["examples/g", "example", { files: ["index.tsx", "renderer.ts"] }],
+    ["registry/examples/g", "example", { files: ["index.tsx", "renderer.ts"] }],
   ]);
   for (const path of ["x.wgsl", "x.ts", "passes/a.wgsl", "unlisted.ts"]) expect(isInstalled(registry, path), path).toBe(true);
   for (const path of ["demo/x.ts", "demo/unlisted.ts", "page.tsx", "view.ts", "probe.wgsl", "render-thumbnail.ts", "meta.ts", "a.test.ts"]) {
@@ -469,12 +538,12 @@ function tree(files: Record<string, string>, meta: { e?: Record<string, unknown>
     "registry/p/x.wgsl": "export fn p() -> f32 { return 1.0; }\n",
     "registry/q/x.wgsl": "export fn q() -> f32 { return 1.0; }\n",
     "registry/page-support/canvas.ts": "export {};\n",
-    "examples/g/index.tsx": "export {};\n",
+    "registry/examples/g/index.tsx": "export {};\n",
     ...files,
   });
   const items = catalogue(root, [
-    ["examples/g", "example", { files: ["index.tsx"] }],
-    ["registry/e", "example", { files: roles({ demo: ["demo/render.ts"] }), ...meta.e }],
+    ["registry/examples/g", "example", { files: ["index.tsx"] }],
+    ["registry/examples/e", "example", { files: roles({ demo: ["demo/render.ts"] }), ...meta.e }],
     ["registry/p", "primitive", { files: roles(), ...meta.p }],
     ["registry/q", "primitive", { files: roles() }],
   ]);
@@ -483,42 +552,42 @@ function tree(files: Record<string, string>, meta: { e?: Record<string, unknown>
 
 test("an installed file imports another item only when it is a primitive declared in uses, in TypeScript and WGSL", () => {
   const declared = tree(
-    { "registry/e/x.ts": 'import { a } from "../p/x";\n', "registry/e/x.wgsl": 'import { q } from "../q/x.wgsl";\n' },
+    { "registry/examples/e/x.ts": 'import { a } from "../../p/x";\n', "registry/examples/e/x.wgsl": 'import { q } from "../../q/x.wgsl";\n' },
     { e: { uses: ["p", "q"] } },
   );
   const ok = checkItemImports(declared.e, declared.items);
   expect(ok.ok, ok.detail).toBe(true);
   expect(ok.detail).toContain("p, q");
 
-  const undeclaredTs = tree({ "registry/e/x.ts": 'import { a } from "../p/x";\n' });
+  const undeclaredTs = tree({ "registry/examples/e/x.ts": 'import { a } from "../../p/x";\n' });
   const ts = checkItemImports(undeclaredTs.e, undeclaredTs.items);
   expect(ts.ok).toBe(false);
-  expect(ts.detail).toContain("registry/e/x.ts imports registry/p without declaring 'p' in uses");
+  expect(ts.detail).toContain("registry/examples/e/x.ts imports registry/p without declaring 'p' in uses");
 
-  const undeclaredWgsl = tree({ "registry/e/passes/a.wgsl": 'import { q } from "../../q/x.wgsl";\n' }, { e: { files: roles({ passes: ["passes/a.wgsl"] }) } });
+  const undeclaredWgsl = tree({ "registry/examples/e/passes/a.wgsl": 'import { q } from "../../../q/x.wgsl";\n' }, { e: { files: roles({ passes: ["passes/a.wgsl"] }) } });
   const wgsl = checkItemImports(undeclaredWgsl.e, undeclaredWgsl.items);
   expect(wgsl.ok).toBe(false);
-  expect(wgsl.detail).toContain("registry/e/passes/a.wgsl imports registry/q without declaring 'q' in uses");
+  expect(wgsl.detail).toContain("registry/examples/e/passes/a.wgsl imports registry/q without declaring 'q' in uses");
 
-  const example = tree({ "registry/e/x.ts": 'import "../../examples/g/index";\n' });
+  const example = tree({ "registry/examples/e/x.ts": 'import "../g/index";\n' });
   const toExample = checkItemImports(example.e, example.items);
   expect(toExample.ok).toBe(false);
-  expect(toExample.detail).toContain("imports examples/g (example), which is not a primitive");
+  expect(toExample.detail).toContain("imports registry/examples/g (example), which is not a primitive");
 
   const primitiveToPrimitive = tree({ "registry/p/x.ts": 'export { q } from "../q/x";\n' });
   expect(checkItemImports(primitiveToPrimitive.p, primitiveToPrimitive.items).ok).toBe(false);
 });
 
 test("an installed file imports nothing outside the item folders, and every declared primitive is imported", () => {
-  const support = tree({ "registry/e/x.ts": 'import "../page-support/canvas";\n' });
+  const support = tree({ "registry/examples/e/x.ts": 'import "../../page-support/canvas";\n' });
   const outside = checkItemImports(support.e, support.items);
   expect(outside.ok).toBe(false);
-  expect(outside.detail).toContain("registry/e/x.ts is installed and imports ../page-support/canvas, outside every item folder");
+  expect(outside.detail).toContain("registry/examples/e/x.ts is installed and imports ../../page-support/canvas, outside every item folder");
 
-  const alias = tree({ "registry/e/x.ts": 'import "@/lib/site";\n' });
+  const alias = tree({ "registry/examples/e/x.ts": 'import "@/lib/site";\n' });
   expect(checkItemImports(alias.e, alias.items).ok).toBe(false);
 
-  const unused = tree({ "registry/e/demo/render.ts": 'import "../../p/x";\n' }, { e: { uses: ["p"] } });
+  const unused = tree({ "registry/examples/e/demo/render.ts": 'import "../../../p/x";\n' }, { e: { uses: ["p"] } });
   const declaredOnly = checkItemImports(unused.e, unused.items);
   expect(declaredOnly.ok).toBe(false);
   expect(declaredOnly.detail).toContain("declares 'p' in uses, but no installed file imports it");
@@ -526,22 +595,22 @@ test("an installed file imports nothing outside the item folders, and every decl
 
 test("demos, pages, tests and thumbnails may import any primitive, and an example only when it is derivation.extractedFrom", () => {
   const free = tree({
-    "registry/e/demo/render.ts": 'import "../../p/x";\nimport "../../page-support/canvas";\n',
-    "registry/e/render-thumbnail.ts": 'import "../q/x";\n',
-    "registry/e/a.test.ts": 'import "../q/x";\n',
-    "registry/e/page.tsx": 'import "../p/x";\n',
+    "registry/examples/e/demo/render.ts": 'import "../../../p/x";\nimport "../../../page-support/canvas";\n',
+    "registry/examples/e/render-thumbnail.ts": 'import "../../q/x";\n',
+    "registry/examples/e/a.test.ts": 'import "../../q/x";\n',
+    "registry/examples/e/page.tsx": 'import "../../p/x";\n',
   });
   const result = checkItemImports(free.e, free.items);
   expect(result.ok, result.detail).toBe(true);
 
-  const example = tree({ "registry/p/a.test.ts": 'import "../../examples/g/index";\n' });
+  const example = tree({ "registry/p/a.test.ts": 'import "../examples/g/index";\n' });
   const toExample = checkItemImports(example.p, example.items);
   expect(toExample.ok).toBe(false);
-  expect(toExample.detail).toContain("registry/p/a.test.ts imports examples/g (example)");
+  expect(toExample.detail).toContain("registry/p/a.test.ts imports registry/examples/g (example)");
 
   const extracted = tree(
-    { "registry/p/a.test.ts": 'import "../../examples/g/index";\n' },
-    { p: { derivation: { extractedFrom: "apps/docs/examples/g", equations: [] } } },
+    { "registry/p/a.test.ts": 'import "../examples/g/index";\n' },
+    { p: { derivation: { extractedFrom: "apps/docs/registry/examples/g", equations: [] } } },
   );
   expect(checkItemImports(extracted.p, extracted.items).ok).toBe(true);
 });
@@ -581,5 +650,5 @@ test("registry examples need a live page but not a gallery pull command", () => 
 test("registry examples with Run use the full example README contract, not the primitive headings", () => {
   const dir = join(item({ "x/meta.ts": meta("x", "example"), "x/README.md": "# x\n\nScene.\n\n## Run\n" }), "x");
   expect(checkReadme(dir).detail).toContain("## How it works");
-  expect(checkReadme(join(process.cwd(), "apps/docs/registry/courtyard")).ok).toBe(true);
+  expect(checkReadme(join(process.cwd(), "apps/docs/registry/examples/courtyard")).ok).toBe(true);
 });

@@ -36,9 +36,11 @@ export function sphReference(p: number[], v: number[], dt: number, gravity: read
   for (let i = 0; i < p.length; i++) {
     if (i % 4 === 3) continue;
     const speed = v[i]! + dt * (gravity[i % 4]! + a[i]!);
-    const next = p[i]! + dt * speed;
-    p[i] = Math.min(5, Math.max(0, next));
-    v[i] = p[i] === next ? speed : -0.4 * speed;
+    const reach = h / 4; // The reference box is five units wide on every axis.
+    const clearance = speed < 0 ? p[i]! : 5 - p[i]!;
+    const incident = Math.sign(speed) * Math.min(Math.abs(speed), reach / dt);
+    v[i] = clearance <= reach * 1.000001 ? -0.4 * incident : incident;
+    p[i] = p[i]! + dt * v[i]!;
   }
   return density;
 }

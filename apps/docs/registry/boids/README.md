@@ -29,6 +29,7 @@ flock.reset(); // restore the original points and velocities
 flock.dispose(); // recreate to change count or box size
 ```
 ## Keep in mind
+- Boids turn before contact, within maxSpeed × dt of a wall. A step is also limited to a quarter of each box dimension. Agents starting outside move back at their inward speed, not by snapping to the wall.
 - Advance once per submitted frame with elapsed seconds in (0, 0.1]; cancelling loses the step.
 - Read both buffers again after encoding because they swap each step.
 - This variation uses a weighted sum and equal neighbour votes over a full sphere, with no acceleration budget or view cone.

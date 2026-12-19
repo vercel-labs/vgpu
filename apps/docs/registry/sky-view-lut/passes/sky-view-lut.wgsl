@@ -2,7 +2,7 @@
 // The sky seen by the observer at `sky.observerHeight`, latitude folded at the horizon (v = 0.5),
 // the sun in the +x, y plane of the table. rgb: luminance (single scattering with phases plus the
 // multi-scatter term, 30 steps); alpha: mean transmittance along the ray.
-// Extracted from apps/docs/examples/atmosphere/sky-view-lut.wgsl; the observer comes from the uniform
+// Extracted from apps/docs/registry/examples/atmosphere/sky-view-lut.wgsl; the observer comes from the uniform
 // instead of the example's Camera.
 import { SkyViewLut, skyViewLutIntegrate, skyViewLutSkyViewParams } from "../sky-view-lut.wgsl";
 

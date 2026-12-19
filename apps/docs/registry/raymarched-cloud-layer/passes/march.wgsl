@@ -1,6 +1,6 @@
 // Entry shader of the march pass (fullscreen effect into the view target, rgba16float, cleared to
 // (0, 0, 0, 1)). Every texel is marched every frame: premultiplied in-scattered radiance in rgb,
-// transmittance of the cloud layer in a. Extracted from apps/docs/examples/atmosphere/clouds-march.wgsl
+// transmittance of the cloud layer in a. Extracted from apps/docs/registry/examples/atmosphere/clouds-march.wgsl
 // with the example's temporal lattice, jitter, scene clip and aerial table left out (contract
 // section 1). No depth texture is read.
 import { SkyViewLut } from "../../sky-view-lut/sky-view-lut.wgsl";

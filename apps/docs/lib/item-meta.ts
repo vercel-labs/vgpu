@@ -1,15 +1,7 @@
 import type { PrimitiveSlug } from './registry-slugs';
 
-/**
- * The metadata of one item, example or primitive: what its `meta.ts` exports. Registry items
- * (`apps/docs/registry/<slug>/meta.ts`) declare `satisfies ExampleItemMeta` or
- * `satisfies PrimitiveItemMeta`; the gallery examples (`apps/docs/examples/<slug>/meta.ts`) are checked
- * against `GalleryExampleMeta` through `ExampleMetaDefinition` in `examples-metadata.ts`.
- * `catalogue.ts` lists every item of both folders.
- */
-
-/** What an item is. Slugs are unique within a kind. `material` is reserved: no item has it yet. */
-export type ItemKind = 'example' | 'primitive' | 'material';
+/** Examples and primitives share the registry. Only examples can opt into the ordered download API. */
+export type ItemKind = 'example' | 'primitive';
 
 /**
  * The family of an item, whatever its kind. A closed list: add a value here when an item needs it. The
@@ -142,6 +134,8 @@ interface ItemMetaBase {
 /** A complete scene with its own page. */
 export interface ExampleItemMeta extends ItemMetaBase {
   readonly kind: 'example';
+  /** Zero-based position in the stable v1 download API. Absent for scenes without a download. */
+  readonly apiOrder?: number;
   /** Words from the controlled vocabulary of the examples API (`lib/examples-api/vocabulary/`). */
   readonly tags?: readonly string[];
   /** What the page needs or offers (`compute-shader`, `controls`, `pointer-orbit`), same vocabulary. */
@@ -167,12 +161,9 @@ export interface PrimitiveItemMeta extends ItemMetaBase {
 
 export type ItemMeta = ExampleItemMeta | PrimitiveItemMeta;
 
-/**
- * A gallery example's `meta.ts`: its folder gives the kind, and the published examples API reads its
- * tags, capabilities and ordered file list (`index.tsx` first; `scripts/ingest-examples.mjs`).
- */
-export interface GalleryExampleMeta extends Omit<ExampleItemMeta, 'kind' | 'files' | 'tags' | 'capabilities'> {
-  readonly kind?: 'example';
+/** The download API needs an ordered public file list (`index.tsx` first) and vocabulary. */
+export interface DownloadableExampleMeta extends ExampleItemMeta {
+  readonly apiOrder: number;
   readonly tags: readonly string[];
   readonly capabilities: readonly string[];
   readonly files: readonly string[];
