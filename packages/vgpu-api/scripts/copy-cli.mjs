@@ -9,7 +9,7 @@ const { version } = JSON.parse(readFileSync(resolve(packageDir, "package.json"),
 
 rmSync(outputDir, { recursive: true, force: true });
 mkdirSync(outputDir, { recursive: true });
-// packages/vgpu/package.json keeps these two out of the @vgpu/cli tarball via `files` negations:
+// packages/vgpu/package.json keeps these tools out of the @vgpu/cli tarball via `files` negations:
 // they are repo-only tools (the geistdocs content target and its parity gate) that nothing in bin/
 // or lib/ imports — they only ever run from a checkout. This copy feeds `dist/cli` of the published
 // `vgpu` package, and npm's `files` negations do not reach through a recursive copy, so the same
@@ -17,6 +17,7 @@ mkdirSync(outputDir, { recursive: true });
 const devOnlyCliFiles = new Set([
   resolve(cliDir, "lib/docs/generate/generate-geistdocs.js"),
   resolve(cliDir, "lib/docs/generate/check-docs-content.mjs"),
+  resolve(cliDir, "lib/docs/generate/check-drift.js"),
 ]);
 
 cpSync(resolve(cliDir, "bin"), resolve(outputDir, "bin"), { recursive: true });

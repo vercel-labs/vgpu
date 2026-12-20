@@ -108,11 +108,13 @@ export function createRegistryService({
           (!Array.isArray(input.ids) || !input.ids.length || input.ids.length > 50)
         )
           throw usage('Supply 1–50 registry IDs');
-        const index = await source.index({ signal });
-        const items = new Map(index.items.map((item) => [item.id, item]));
+        const page = operation === 'search' && source.search ? await source.search(input, { signal }) : undefined;
+        const index = page ?? await source.index({ signal });
         const result = { schemaVersion: 1, operation, vgpuVersion: index.vgpuVersion };
         if (source.version && source.version !== index.vgpuVersion)
           result.warning = `Registry built with vgpu ${index.vgpuVersion}; check compatibility with your installed ${source.version} before integrating.`;
+        if (page) return { ...result, ...page };
+        const items = new Map(index.items.map((item) => [item.id, item]));
         if (operation === 'search') return { ...result, ...searchRegistry(input, items) };
         if (operation === 'show')
           return {
