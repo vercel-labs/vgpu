@@ -117,6 +117,10 @@ preparation. Future guides and regular API/topic documentation remain checked.
 Run `pnpm migrations:check` before opening the PR. The `release-impact` check validates the PR
 description and new changesets, including on description edits. It executes trusted policy code
 and reads candidate Git blobs as data, never running candidate code with write permissions.
+It evaluates only PRs whose head branch lives in this repository or whose author is an org member
+or collaborator. Any other PR fails the check before the candidate is checked out; it fails rather
+than skips because a skipped job satisfies a required check. `main-policy` already rejects every
+fork PR before checkout, so neither `pull_request_target` workflow reads a non-member's commits.
 
 The required `release-impact` check is the Actions job itself. Do not replace it with a check
 created through the Checks API using `GITHUB_TOKEN`: after multiple executions on the same commit,
