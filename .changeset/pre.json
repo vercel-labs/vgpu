@@ -18,6 +18,7 @@
   "changesets": [
     "read-floats-half-float-table",
     "registry-agent-workflow",
+    "registry-search-api",
     "unified-registry-debugging-paths"
   ]
 }
