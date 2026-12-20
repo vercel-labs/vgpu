@@ -110,6 +110,19 @@ describe("commit-scoped release impact", () => {
     expect(workflow).toMatch(/^        run: node \.release-impact\/trusted\/scripts\/check-release-impact\.mjs \.release-impact\/candidate$/m);
   });
 
+  it("rejects non-member PRs before any checkout", () => {
+    const workflow = readFileSync(new URL("../.github/workflows/release-impact.yml", import.meta.url), "utf8");
+    const gate = workflow.indexOf("- name: Reject non-member PRs before candidate checkout");
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(workflow.indexOf("uses: actions/checkout@"));
+    const step = workflow.slice(gate, workflow.indexOf("- name: Checkout trusted policy"));
+    expect(step).toContain("PR_AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}");
+    expect(step).toContain("PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}");
+    expect(step).toContain("OWNER | MEMBER | COLLABORATOR) exit 0 ;;");
+    expect(step).toContain('[ "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY" ]');
+    expect(step).toMatch(/\n {10}exit 1\n/);
+  });
+
   it("leaves check reporting to Actions with read-only token permissions", () => {
     const workflow = readFileSync(new URL("../.github/workflows/release-impact.yml", import.meta.url), "utf8");
     expect(workflow).toContain("  contents: read");
