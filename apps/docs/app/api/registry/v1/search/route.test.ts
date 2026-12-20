@@ -15,7 +15,7 @@ vi.mock('../../../../../lib/registry-api/store', () => ({
       tags: [],
       aliases: id.endsWith('foam') ? ['whitecaps'] : [],
       exports: [],
-      uses: [],
+      uses: id === 'example:sea' ? ['primitive:foam'] : [],
       canPull: false,
       manifestSha256: 'a'.repeat(64),
     }));
@@ -36,7 +36,7 @@ beforeEach(() => vi.clearAllMocks());
 test('bounds untrusted requests and handles CORS preflight without inference', async () => {
   expect(OPTIONS().headers.get('access-control-allow-methods')).toContain('POST');
   for (const input of [
-    {},
+    { cursor: 'invalid' },
     { query: ' ' },
     { query: 'a'.repeat(201) },
     { query: 'x', limit: 0 },
@@ -78,6 +78,9 @@ test('shares the catalogue, respects filters, rejects weak matches and degrades 
   ]);
   expect(all).toMatchObject({ match: 'semantic', results: [{ id: 'example:sea' }] });
   expect(filtered).toMatchObject({ match: 'semantic', results: [{ id: 'primitive:foam' }] });
+  expect(await run({ query: 'crest', uses: 'primitive:foam' })).toMatchObject({
+    results: [{ id: 'example:sea' }],
+  });
   expect(embedMany).toHaveBeenCalledTimes(1);
   vi.mocked(embed).mockResolvedValueOnce({ embedding: [-1, 0] } as Awaited<ReturnType<typeof embed>>);
   expect(await run({ query: 'unrelated' })).toMatchObject({ match: 'none', results: [] });
@@ -98,4 +101,20 @@ test('the deployment switch stops inference without disabling keyword results', 
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test('browses and pages with CLI defaults, filters and version metadata', async () => {
+  const first = await run({ limit: 1 });
+  expect(first).toMatchObject({
+    vgpuVersion: '1',
+    total: 3,
+    results: [{ id: 'example:sea', matchedOn: [] }],
+  });
+  const second = await run({ cursor: first.nextCursor });
+  expect(second.results.map((r: { id: string }) => r.id)).toEqual(['primitive:foam']);
+  expect((await request({ cursor: first.nextCursor, limit: 2 })).status).toBe(400);
+  expect(await run({ uses: 'foam' })).toMatchObject({ total: 1, results: [{ id: 'example:sea' }] });
+  expect((await request({ uses: 'primitive:missing' })).status).toBe(404);
+  expect((await request({ uses: 'example:sea' })).status).toBe(400);
+  expect(embed).not.toHaveBeenCalled();
 });
