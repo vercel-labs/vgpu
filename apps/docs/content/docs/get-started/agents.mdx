@@ -37,7 +37,7 @@ Use the full ID returned by search. If `canPull` is false, use `npx vgpu registr
 
 ### Search the registry over HTTP
 
-The [registry page](/registry) uses `POST /api/registry/v1/search`. Unlike the CLI and MCP, this endpoint can find related items by meaning when no keyword results match. Submit public descriptions only: unmatched queries go to Vercel AI Gateway for embedding. Set `semantic` to `false` for keyword matching only.
+The registry page uses `POST /api/registry/v1/search`. Unlike the CLI and MCP, this endpoint can find related items by meaning when no keyword results match. Submit public descriptions only: unmatched queries go to Vercel AI Gateway for embedding. Set `semantic` to `false` for keyword matching only.
 
 ```js
 const response = await fetch("/api/registry/v1/search", {
