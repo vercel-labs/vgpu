@@ -29,11 +29,27 @@ npx vgpu registry show primitive:jacobian-foam
 npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
 ```
 
-Search returns only items matching every query word. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
+CLI search returns only items matching every query word. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
 
 Use the full ID returned by search. If `canPull` is false, use `npx vgpu registry show <id>` to list files and `npx vgpu registry cat <id> <path>` to read one. Otherwise, review the preview and remove `--dry-run` to copy the source.
 
 `pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, use its `examples` commands rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
+
+### Search the registry over HTTP
+
+The [registry page](/registry) uses `POST /api/registry/v1/search`. Unlike the CLI and MCP, this endpoint can find related items by meaning when no keyword results match. Submit public descriptions only: unmatched queries go to Vercel AI Gateway for embedding. Set `semantic` to `false` for keyword matching only.
+
+```js
+const response = await fetch("/api/registry/v1/search", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ query: "oil slick colors", kind: "primitive", limit: 6 }),
+});
+if (!response.ok) throw new Error(`Registry search failed: ${response.status}`);
+const { match, results } = await response.json();
+```
+
+Send a JSON object of at most 4096 bytes. `query` is required (1–200 characters including a letter A–Z or a digit). Optional filters are `kind` (`primitive` or `example`) and `category` (an exact catalogue category). `limit` defaults to 12 and accepts 1–50. The response includes `schemaVersion: 1`, `match` (`keyword`, `semantic`, or `none`) and `results` with qualified IDs, titles, summaries, kind, category and pull availability. Semantic suggestions are limited to three. If embeddings are unavailable, `semanticUnavailable: true` accompanies an empty result. Retry with a shorter term.
 
 ## Install the skill
 

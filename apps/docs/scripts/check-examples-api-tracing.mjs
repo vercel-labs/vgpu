@@ -30,6 +30,7 @@ const ROUTES = [
   'api/examples/v1/revisions/[revision]/[...artifact]',
   'api/mcp',
   'api/registry/v1/[...artifact]',
+  'api/registry/v1/search',
 ];
 const MAX_TRACE_BYTES = 250_000_000;
 const FORBIDDEN_APP_PREFIXES = ['public/'];
@@ -67,7 +68,9 @@ for (const route of ROUTES) {
   }
   const traceDirectory = dirname(tracePath);
   const resolvedFiles = [...new Set(trace.files.map((file) => resolve(traceDirectory, file)))];
-  const trees = route === 'api/mcp' ? [examples, registry] : [route.startsWith('api/registry/') ? registry : examples];
+  const trees = route === 'api/registry/v1/search'
+    ? [{ ...registry, files: ['index.json'] }]
+    : route === 'api/mcp' ? [examples, registry] : [route.startsWith('api/registry/') ? registry : examples];
   for (const { name, root, files } of trees) {
     const traced = new Set(resolvedFiles.map((file) => relative(root, file)));
     const missing = files.filter((artifact) => !traced.has(artifact));

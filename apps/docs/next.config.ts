@@ -60,7 +60,9 @@ const config: NextConfig = {
     "/api/examples/v1/revisions/**": ["./generated/examples-api/**/*"],
     // The registry catalogue (scripts/generate-registry-api.mjs) is read the same way: by its own
     // catch-all route and, without a loopback request, by the hosted MCP.
-    "/api/registry/v1/**": ["./generated/registry-api/**/*"],
+    // Match the catch-all [...artifact] without treating brackets as a glob character class.
+    "/api/registry/v1/*artifact*": ["./generated/registry-api/**/*"],
+    "/api/registry/v1/search": ["./generated/registry-api/index.json"],
     "/api/mcp": ["./generated/examples-api/**/*", "./generated/registry-api/**/*"],
   },
   // The artifact reader probes from process.cwd() so it works in both monorepo and deployed
@@ -72,6 +74,8 @@ const config: NextConfig = {
     "/api/examples/v1/latest.json": ["./public/**/*"],
     "/api/examples/v1/revisions/**": ["./public/**/*"],
     "/api/registry/v1/**": ["./public/**/*"],
+    // Search only reads the index, never the generated source and manifests.
+    "/api/registry/v1/search": ["./generated/registry-api/primitive/**/*", "./generated/registry-api/example/**/*"],
     "/api/mcp": ["./public/**/*"],
   },
 
