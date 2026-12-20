@@ -4,10 +4,11 @@ import Link from "next/link";
 import { CatalogueCards } from "@/components/catalogue-cards";
 import { CopyButton } from "@/components/copy-button";
 import { translations } from "@/geistdocs";
-import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
+import { catalogue, catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
 import { catalogueItemHref } from "@/lib/catalogue-pages";
 import type { PrimitiveSlug } from "@/lib/registry-slugs";
 import { siteUrl } from "@/lib/site";
+import { RegistrySearch } from "./registry-search";
 import { Breakdown } from "./breakdown";
 
 const title = "Registry";
@@ -89,10 +90,17 @@ function Command({ code }: { code: string }) {
   );
 }
 
+const searchCards = Object.fromEntries(
+  catalogue.flatMap((item) => {
+    const href = catalogueItemHref(item);
+    return href ? [[`${item.kind}:${item.slug}`, { href, image: item.preview.card }]] : [];
+  }),
+);
+
 export default function RegistryPage() {
   return (
     <main className="mx-auto max-w-[1160px] px-5 pb-32 sm:px-8">
-      <header className="py-14 text-center sm:py-20">
+      <header className="pt-14 text-center sm:pt-20">
         <h1
           className={`${GeistSerifRegular.className} text-[clamp(2rem,14vw,8rem)] leading-none tracking-[-0.015em]`}
         >
@@ -102,6 +110,7 @@ export default function RegistryPage() {
           {description}
         </p>
       </header>
+      <RegistrySearch cards={searchCards} />
       <Breakdown scenes={featuredScenes()} />
       <CatalogueCards
         title="Explore examples"
