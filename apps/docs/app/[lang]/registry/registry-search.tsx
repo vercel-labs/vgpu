@@ -6,7 +6,6 @@ import { CataloguePreviewCard } from "@/components/catalogue-preview-card";
 import type { CatalogueKind } from "@/lib/catalogue";
 
 type SearchResponse = {
-  match: "keyword" | "semantic" | "none";
   semanticUnavailable?: boolean;
   results: { id: string; title: string; kind: CatalogueKind }[];
 };
@@ -51,14 +50,13 @@ export function RegistrySearch({ cards }: { cards: Record<string, { href: string
       const data: SearchResponse = await response.json();
       if (request.signal.aborted) return;
       setResult(data);
-      if (data.match === "semantic") setStatus("Related matches");
-      else if (data.match === "keyword") setStatus("Keyword matches");
-      else
-        setStatus(
-          data.semanticUnavailable
-            ? "No keyword matches. Related search is unavailable. Try a shorter term."
+      setStatus(
+        data.results.length
+          ? ""
+          : data.semanticUnavailable
+            ? "Try a shorter term or search again later."
             : "No matches. Try a shorter term like water or fog.",
-        );
+      );
     } catch {
       if (!request.signal.aborted) setStatus("Search failed. Try again or browse below.");
     } finally {
@@ -66,6 +64,7 @@ export function RegistrySearch({ cards }: { cards: Record<string, { href: string
     }
   }
 
+  const count = result?.results.length ?? 0;
   return (
     <section className="mt-7 mb-14 sm:mb-20" aria-label="Registry search">
       <form role="search" aria-label="Registry" onSubmit={submit} className="mx-auto max-w-xl">
@@ -74,7 +73,6 @@ export function RegistrySearch({ cards }: { cards: Record<string, { href: string
           <input
             ref={input}
             aria-label="Search registry"
-            aria-describedby="registry-privacy"
             autoComplete="off"
             maxLength={200}
             value={query}
@@ -107,15 +105,12 @@ export function RegistrySearch({ cards }: { cards: Record<string, { href: string
             <ArrowRight size={19} />
           </button>
         </div>
-        <p id="registry-privacy" className="mt-3 text-center text-xs text-gray-900">
-          Unmatched searches use AI Gateway to find related items.
-        </p>
       </form>
-      <p role="status" className="mt-8 text-sm font-medium empty:hidden">
-        {status}
+      <p role="status" className={status ? "mt-8 text-sm font-medium" : "sr-only"}>
+        {count ? `${count} ${count === 1 ? "result" : "results"}` : status}
       </p>
       {result?.results.length ? (
-        <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+        <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
           {result.results.map(
             (item) =>
               cards[item.id] && (
