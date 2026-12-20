@@ -1,4 +1,6 @@
-import { searchRegistry } from '@vgpu/cli/lib/registry/search.js';
+import { clientAddress, createWindow } from '../../../../../lib/registry-api/search-limits';
+import { RegistryError } from '@vgpu/cli/lib/registry/errors.js';
+import { resolveItem, searchRegistry } from '@vgpu/cli/lib/registry/search.js';
 import { createRegistrySource } from '@vgpu/cli/lib/registry/source.js';
 import { z } from 'zod';
 import { readRegistryArtifact } from '../../../../../lib/registry-api/store';
@@ -13,10 +15,17 @@ const schema = z.strictObject({
     .trim()
     .min(1)
     .max(200)
-    .regex(/[a-z0-9]/i),
+    .regex(/[a-z0-9]/i)
+    .optional(),
+  uses: z.string().min(1).max(140).optional(),
+  cursor: z
+    .string()
+    .max(4096)
+    .regex(/^[\w-]+$/)
+    .optional(),
   kind: z.enum(['example', 'primitive']).optional(),
   category: z.string().trim().min(1).max(80).optional(),
-  limit: z.number().int().min(1).max(50).default(12),
+  limit: z.number().int().min(1).max(50).optional(),
   semantic: z.boolean().default(true),
 });
 const headers = {
@@ -24,6 +33,7 @@ const headers = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
 };
 export function OPTIONS() {
   return new Response(null, { status: 204, headers });
@@ -34,49 +44,72 @@ function error(status: number, message: string) {
 
 async function load() {
   const source = createRegistrySource({ read: readRegistryArtifact });
-  const { items }: { items: SearchItem[] } = await source.index();
-  return { items: new Map(items.map((item) => [item.id, item])), related: createSemanticSearch(items) };
+  const { items, vgpuVersion }: { items: SearchItem[]; vgpuVersion: string } = await source.index();
+  return {
+    vgpuVersion,
+    items: new Map(items.map((item) => [item.id, item])),
+    related: createSemanticSearch(items),
+  };
 }
 let catalogue: ReturnType<typeof load> | undefined;
 
-async function search(input: z.infer<typeof schema>, signal: AbortSignal) {
+async function search(input: z.infer<typeof schema>, signal: AbortSignal, address?: string) {
   catalogue ??= load().catch((cause) => {
     catalogue = undefined;
     throw cause;
   });
-  const { items, related } = await catalogue;
+  const { items, related, vgpuVersion } = await catalogue;
   const { semantic, ...options } = input;
-  const { results, total } = searchRegistry(options, items);
-  const ids: string[] = results.map((row: { id: string }) => row.id);
-  let semanticUnavailable = false;
-  if (!total && semantic) {
-    const eligible = new Set<string>();
-    for (const item of items.values()) {
-      if (input.kind && item.kind !== input.kind) continue;
-      if (input.category && item.category !== input.category) continue;
-      eligible.add(item.id);
-    }
-    if (eligible.size) {
-      const suggestions = await related(input.query, eligible, signal).catch(() => null);
-      if (suggestions) ids.push(...suggestions.slice(0, input.limit));
-      else semanticUnavailable = true;
-    }
+  // A cursor carries its own original limit and filters. Do not inject defaults
+  // into continuations or forward cursor contents to the embedding provider.
+  if (!options.cursor) options.limit ??= 12;
+  const { results, total, nextCursor } = searchRegistry(options, items);
+  const base = { schemaVersion: 1, vgpuVersion, total, nextCursor, results };
+  if (total || !semantic || !input.query || input.cursor) {
+    return Response.json({ ...base, match: total ? 'keyword' : 'none' }, { headers });
   }
+  const dependency = input.uses && resolveItem(input.uses, items).id;
+  const eligible = new Set<string>();
+  for (const item of items.values()) {
+    if (input.kind && item.kind !== input.kind) continue;
+    if (input.category && item.category !== input.category) continue;
+    if (dependency && !item.uses.includes(dependency)) continue;
+    eligible.add(item.id);
+  }
+  const suggestions = eligible.size
+    ? await related(input.query, eligible, signal, address).catch(() => null)
+    : [];
+  const matches = (suggestions ?? []).slice(0, options.limit).map((id) => {
+    const { kind, title, category, summary, canPull, blockedReason } = items.get(id)!;
+    return { id, kind, title, category, summary, canPull, blockedReason, matchedOn: ['semantic'] };
+  });
   return Response.json(
     {
-      schemaVersion: 1,
-      match: total ? 'keyword' : ids.length ? 'semantic' : 'none',
-      ...(semanticUnavailable && { semanticUnavailable }),
-      results: ids.map((id) => {
-        const { kind, title, category, summary, canPull, blockedReason } = items.get(id)!;
-        return { id, kind, title, category, summary, canPull, blockedReason };
-      }),
+      ...base,
+      results: matches,
+      total: matches.length,
+      match: matches.length ? 'semantic' : 'none',
+      ...(suggestions === null && { semanticUnavailable: true }),
     },
     { headers },
   );
 }
 
+const take = createWindow(120, 1200);
+
 export async function POST(request: Request) {
+  const address = clientAddress(request.headers);
+  const retry = take(address);
+  if (retry)
+    return Response.json(
+      { error: { message: 'Too many searches' } },
+      {
+        status: 429,
+        headers: { ...headers, 'Retry-After': String(retry) },
+      },
+    );
+  if (Number(request.headers.get('content-length')) > 4096)
+    return error(413, 'Search input exceeds 4096 bytes');
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return error(415, 'Expected application/json');
   }
@@ -98,7 +131,13 @@ export async function POST(request: Request) {
     const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)));
     const input = schema.safeParse(body);
     if (!input.success) return error(400, 'Invalid query or search options');
-    return search(input.data, request.signal).catch(() => error(503, 'Registry unavailable'));
+    return search(input.data, request.signal, address).catch((cause: unknown) => {
+      if (cause instanceof RegistryError) {
+        if (cause.exitCode === 2) return error(400, 'Invalid search options or cursor');
+        if (cause.exitCode === 3) return error(404, 'Unknown registry dependency');
+      }
+      return error(503, 'Registry unavailable');
+    });
   } catch {
     return error(400, 'Invalid JSON');
   }

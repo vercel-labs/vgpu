@@ -29,7 +29,7 @@ npx vgpu registry show primitive:jacobian-foam
 npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
 ```
 
-CLI search returns only items matching every query word. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
+Use public search terms only. Check `vgpu registry --help` for your version’s search behavior. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
 
 Use the full ID returned by search. If `canPull` is false, use `npx vgpu registry show <id>` to list files and `npx vgpu registry cat <id> <path>` to read one. Otherwise, review the preview and remove `--dry-run` to copy the source.
 
@@ -37,7 +37,7 @@ Use the full ID returned by search. If `canPull` is false, use `npx vgpu registr
 
 ### Search the registry over HTTP
 
-The registry page uses `POST /api/registry/v1/search`. Unlike the CLI and MCP, this endpoint can find related items by meaning when no keyword results match. Submit public descriptions only: unmatched queries go to Vercel AI Gateway for embedding. Set `semantic` to `false` for keyword matching only.
+The registry page uses `POST /api/registry/v1/search`. This endpoint can find related items by meaning when no keyword results match. Submit public descriptions only: unmatched queries go to Vercel AI Gateway for embedding. Set `semantic` to `false` for keyword matching only.
 
 ```js
 const response = await fetch("/api/registry/v1/search", {
@@ -49,7 +49,9 @@ if (!response.ok) throw new Error(`Registry search failed: ${response.status}`);
 const { match, results } = await response.json();
 ```
 
-Send a JSON object of at most 4096 bytes. `query` is required (1–200 characters including a letter A–Z or a digit). Optional filters are `kind` (`primitive` or `example`) and `category` (an exact catalogue category). `limit` defaults to 12 and accepts 1–50. The response includes `schemaVersion: 1`, `match` (`keyword`, `semantic`, or `none`) and `results` with qualified IDs, titles, summaries, kind, category and pull availability. Semantic suggestions are limited to three. If embeddings are unavailable, `semanticUnavailable: true` accompanies an empty result. Retry with a shorter term.
+Send a JSON object of at most 4096 bytes. Omit `query` to browse, or use 1–200 characters including a letter A–Z or a digit. Filter by `kind` (`primitive` or `example`), `category` (exact name), or `uses` (a primitive ID). `limit` defaults to 12 and accepts 1–50. To continue, send `nextCursor` as `cursor` without changing filters. Restart if the catalogue changed. On HTTP 429, wait for `Retry-After` seconds.
+
+The response includes `schemaVersion: 1`, `vgpuVersion`, `total`, `match` (`keyword`, `semantic`, or `none`) and `results` with qualified IDs, titles, summaries, kind, category and pull availability. Semantic suggestions are limited to three. If embeddings are unavailable, `semanticUnavailable: true` accompanies an empty result. Retry with a shorter term.
 
 ## Install the skill
 

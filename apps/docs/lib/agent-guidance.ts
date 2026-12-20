@@ -8,7 +8,7 @@ export const AGENT_USE_CASES = [
 
 export const AGENT_INSTRUCTIONS = [
   "Use `vgpu docs cat getting-started.md` for setup and `vgpu docs find <symbol>` for API questions.",
-  "If the project-local `vgpu --help` lists `registry`, use `vgpu registry search` to find a technique or scene. Every word must match; try one noun if nothing matches. If the command is unavailable, keep to `vgpu examples` without upgrading the project.",
+  "If the project-local `vgpu --help` lists `registry`, use `vgpu registry search` to find a technique or scene. Use public terms only; try one noun if nothing matches. If the command is unavailable, keep to `vgpu examples` without upgrading the project.",
   "Before copying registry source, read its required inputs with `vgpu registry show <id>` and preview with `vgpu registry pull <id> --out <new-directory> --dry-run`; pull only into a new directory, then install the listed packages yourself and verify by rendering.",
   "Use the examples API without authentication; verify the published SHA-256 values before using artifacts.",
   "Use the public MCP server with automatic or modern protocol negotiation for current stable documentation, example discovery, and read-only registry lookup.",

@@ -1,3 +1,4 @@
+import { createWindow } from './search-limits';
 import { embed, embedMany, gateway } from 'ai';
 
 export type SearchItem = {
@@ -7,6 +8,7 @@ export type SearchItem = {
   summary: string;
   aliases: string[];
   tags: string[];
+  uses: string[];
   category: string;
   canPull: boolean;
   blockedReason?: string;
@@ -36,19 +38,13 @@ async function buildIndex(items: SearchItem[]) {
 export function createSemanticSearch(items: SearchItem[]) {
   let index: ReturnType<typeof buildIndex> | undefined;
   let retryAt = 0;
-  let windowEnd = 0;
-  let remaining = 0;
+  const take = createWindow(15, 60);
   let active = 0;
-  return async (query: string, eligible: Set<string>, signal: AbortSignal) => {
+  return async (query: string, eligible: Set<string>, signal: AbortSignal, address?: string) => {
     signal.throwIfAborted();
     if (process.env.VGPU_REGISTRY_SEMANTIC === 'off') return null;
     const now = Date.now();
-    if (now >= windowEnd) {
-      remaining = 60;
-      windowEnd = now + 60_000;
-    }
-    if (now < retryAt || active >= 8 || !remaining) return null;
-    remaining--;
+    if (now < retryAt || active >= 8 || take(address)) return null;
     active++;
     try {
       index ??= buildIndex(items).catch((error) => {
