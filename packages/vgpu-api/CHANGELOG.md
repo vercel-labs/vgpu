@@ -1,5 +1,19 @@
 # vgpu
 
+## 0.7.0-rc.1
+
+### Patch Changes
+
+- 59a143c: Fetch one page from the registry search API instead of downloading the full catalogue. Like the website, `vgpu registry search` automatically tries semantic suggestions when no keywords match.
+
+  [Migration guide](https://github.com/vercel-labs/vgpu/blob/v0.7.0-rc.1/docs/migrations/0.7.0.docs.md).
+
+  - @vgpu/core@0.7.0-rc.1
+  - @vgpu/wgsl@0.7.0-rc.1
+  - @vgpu/wgsl-std@0.7.0-rc.1
+  - @vgpu/adapter-node@0.7.0-rc.1
+  - @vgpu/adapter-mock@0.7.0-rc.1
+
 ## 0.7.0-rc.0
 
 ### Minor Changes
