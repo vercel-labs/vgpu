@@ -61,6 +61,7 @@ const config: NextConfig = {
     // The registry catalogue (scripts/generate-registry-api.mjs) is read the same way: by its own
     // catch-all route and, without a loopback request, by the hosted MCP.
     "/api/registry/v1/**": ["./generated/registry-api/**/*"],
+    "/api/search-preview": ["./generated/registry-api/index.json"],
     "/api/mcp": ["./generated/examples-api/**/*", "./generated/registry-api/**/*"],
   },
   // The artifact reader probes from process.cwd() so it works in both monorepo and deployed
@@ -72,6 +73,7 @@ const config: NextConfig = {
     "/api/examples/v1/latest.json": ["./public/**/*"],
     "/api/examples/v1/revisions/**": ["./public/**/*"],
     "/api/registry/v1/**": ["./public/**/*"],
+    "/api/search-preview": ["./public/**/*"],
     "/api/mcp": ["./public/**/*"],
   },
 
