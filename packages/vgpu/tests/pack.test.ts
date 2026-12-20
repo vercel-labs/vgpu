@@ -17,6 +17,7 @@ test("dry-run pack includes bundled docs artifact", () => {
   const files = pack.files.map((file) => file.path);
 
   expect(files).toContain("bin/vgpu.js");
+  expect(files).not.toContain("lib/docs/generate/check-drift.js");
   expect(files).toContain("lib/generated/docs-manifest.generated.js");
 });
 

@@ -415,7 +415,9 @@ npx vgpu registry search --uses primitive:jacobian-foam
 | `--cursor` | `<token>`, the `nextCursor` of the previous page |
 | `--pretty` | none |
 
-Without a query, `search` browses the catalogue. Every word of a query must match the item. An exact ID or slug ranks first, followed by matches in the slug, effect aliases such as `whitecaps`, exported names, title, tags, category, summary, and related primitives and scenes. Each row of `results` has `id`, `kind`, `title`, `category`, `summary`, `matchedOn` (the fields that matched), `canPull`, and a `blockedReason` when the item cannot be pulled. The response also reports `total` and, when more results remain, `nextCursor`.
+`search` posts the query and filters to the registry and fetches one page, not the full catalogue. Use public terms only: if no item matches every word, the registry automatically sends the query to Vercel AI Gateway for embedding. Without a query it browses without using embeddings.
+
+`match` is `keyword`, `semantic` (up to three suggestions) or `none`. If embeddings are unavailable, `semanticUnavailable: true` accompanies an empty result. For keyword results, `matchedOn` lists matching fields; suggestions use `semantic`. An exact ID or slug ranks first, followed by matches in the slug, effect aliases such as `whitecaps`, exported names, title, tags, category, summary, and related primitives and scenes. Each row of `results` has `id`, `kind`, `title`, `category`, `summary`, `matchedOn`, `canPull`, and a `blockedReason` when the item cannot be pulled. The response also reports `total` and, when more results remain, `nextCursor`.
 
 Pass `nextCursor` to `--cursor` with the same query and filters. A cursor stops working when the catalogue changes; restart the search without it. A search with no matches succeeds with an empty `results` array.
 

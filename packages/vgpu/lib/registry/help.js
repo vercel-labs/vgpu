@@ -10,7 +10,8 @@ Usage:
   vgpu registry pull <id>... --out <new-directory> [--dry-run] [--pretty]
 
 Commands:
-  search   Ranked summaries. Without a query it browses. 8 results by default, 1-50 per page;
+  search   Sends public search terms to the registry. Unmatched queries go to AI Gateway.
+           Ranked summaries. Without a query it browses. 8 results by default, 1-50 per page;
            pass the returned nextCursor to --cursor for the next page.
   show     One integration brief: exports, inputs, call order, uses, usedBy, packages and files.
            --full adds the complete manifest.

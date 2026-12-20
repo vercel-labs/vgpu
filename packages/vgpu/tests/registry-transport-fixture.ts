@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { searchRegistry } from "../lib/registry/search.js";
 import { sha256 } from "../lib/examples/hashing.js";
 
 export const registryFixtureSource = "export const foam = 1;\nfoam.encode(frame);\n";
@@ -26,7 +27,7 @@ export function registryFixtureObjects() {
     objects.set(`${kind}/${slug}/manifest.json`, manifest);
     return {
       id, kind, slug, title: slug, summary: "Water", category: "water",
-      aliases, exports, uses, canPull: true, manifestSha256: sha256(manifest),
+      aliases, exports, uses, tags: [], canPull: true, manifestSha256: sha256(manifest),
     };
   });
   objects.set("index.json", Buffer.from(JSON.stringify({ schemaVersion: 1, vgpuVersion: "0.0.0-fixture", items })));
@@ -36,11 +37,20 @@ export function registryFixtureObjects() {
 export async function startRegistryFixture() {
   const objects = registryFixtureObjects();
   const requests: string[] = [];
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     const prefix = "/api/registry/v1/";
     const path = request.url?.startsWith(prefix) ? request.url.slice(prefix.length) : undefined;
     const body = request.method === "GET" && path ? objects.get(path) : undefined;
     requests.push(`${request.method} ${request.url}`);
+    if (request.method === "POST" && path === "search") {
+      let input = "";
+      for await (const chunk of request) input += chunk;
+      const { schemaVersion, vgpuVersion, items } = JSON.parse(objects.get("index.json")!.toString());
+      const page = searchRegistry(JSON.parse(input), new Map(items.map((item: {id: string}) => [item.id, item])));
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({schemaVersion, vgpuVersion, match: "keyword", ...page}));
+      return;
+    }
     if (!body) {
       response.statusCode = 404;
       response.end();

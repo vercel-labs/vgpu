@@ -247,6 +247,7 @@ test.runIf(["linux", "darwin"].includes(process.platform))(
         results: [expect.objectContaining({ id: "primitive:foam" })],
       });
 
+      expect(fixture.requests).toEqual(["POST /api/registry/v1/search"]);
       const cat = await run(["cat", "example:sea", "main.ts"]);
       expect(cat).toEqual({ code: 0, stdout: Buffer.from(registryFixtureSource) });
 
@@ -279,7 +280,8 @@ test.runIf(["linux", "darwin"].includes(process.platform))(
 
       const missing = await run(["show", "primitive:absent"]);
       expect(missing.code).toBe(3);
-      expect(fixture.requests.every((request) => request.startsWith("GET /api/registry/v1/"))).toBe(true);
+      expect(fixture.requests[0]).toBe("POST /api/registry/v1/search");
+      expect(fixture.requests.slice(1).every((request) => request.startsWith("GET /api/registry/v1/"))).toBe(true);
     } finally {
       await fixture.close();
       await rm(root, { recursive: true, force: true });
@@ -292,4 +294,29 @@ test("only release candidates use the canary registry; stable stays on productio
   await run(["search"], { version: "0.7.0-rc.0" });
   await run(["search"], { version: "0.7.0" });
   expect(calls.map(({ source }) => source.baseUrl)).toEqual(["https://canary.vgpu.sh", "https://vgpu.sh"]);
+});
+
+test("remote search sends only page fields, using the same automatic fallback as the site", async () => {
+  const calls: unknown[] = [];
+  const fetchImpl = async (url: string, init: RequestInit) => {
+    calls.push([url, init.method, init.redirect, JSON.parse(String(init.body))]);
+    return Response.json({ schemaVersion: 1, vgpuVersion: "0.7.0", match: "none", total: 0, results: [] });
+  };
+  const run = (args: string[]) => runRegistry(["search", ...args], { version: "0.7.0", env: {}, fetchImpl } as never);
+  for (const args of [["waves", "--pretty"], [], ["--cursor", "abc"]]) expect((await run(args)).code).toBe(0);
+  const prefix = ["https://vgpu.sh/api/registry/v1/search", "POST", "error"];
+  expect(calls).toEqual([[...prefix, { query: "waves", limit: 8 }], [...prefix, { limit: 8 }], [...prefix, { cursor: "abc" }]]);
+});
+
+test("rejects invalid search data and maps typed errors without fetching the index", async () => {
+  for (const [status, code] of [[200, 5], [400, 2], [404, 4], [429, 4], [503, 4]]) {
+    let calls = 0;
+    const result = await runRegistry(["search", "water"], {env: {}, fetchImpl: async () => {
+      calls++;
+      return Response.json({unexpected: "private provider message"}, {status});
+    }});
+    expect(result.code).toBe(code);
+    expect(result.stderr).not.toContain("private provider message");
+    expect(calls).toBe(1);
+  }
 });

@@ -140,7 +140,7 @@ The `docs` and `examples` `read` operations accept an optional UTF-16 `offset` a
 
 ### `registry`
 
-Search and reuse registry primitives and example scenes without executing their code. The operations and results match the [`vgpu registry` commands](cli.docs.md#registry).
+Search and reuse registry primitives and example scenes without executing their code. See the corresponding [`vgpu registry` commands](cli.docs.md#registry). MCP search matches keywords in the catalogue without sending queries to AI Gateway.
 
 | Operation | Purpose | Main input | CLI equivalent |
 | --- | --- | --- | --- |

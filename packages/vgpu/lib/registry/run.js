@@ -138,6 +138,7 @@ export async function runRegistry(
     const input = INPUTS[command](parsed.positional, parsed.options);
 
     const source = createSource({
+      remoteSearch: command === "search",
       baseUrl: env.VGPU_REGISTRY_BASE_URL || registryOrigin(version),
       fetchImpl,
       version,

@@ -39,6 +39,7 @@ test("the vgpu tarball includes the full internal CLI", () => {
   expect(files).toContain("dist/cli/bin/vgpu.js");
   expect(files).toContain("dist/cli/lib/generated/docs-manifest.generated.js");
   expect(files).toContain("dist/cli/lib/registry/run.js");
+  expect(files).not.toContain("dist/cli/lib/docs/generate/check-drift.js");
   expect(files).toContain("dist/cli/lib/examples/run.js");
   expect(files).toContain("dist/cli/lib/examples/local-service.js");
   expect(files).toContain("dist/cli/lib/examples/service.js");

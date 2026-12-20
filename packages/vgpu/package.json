@@ -34,6 +34,7 @@
     "lib",
     "!lib/docs/generate/generate-geistdocs.js",
     "!lib/docs/generate/check-docs-content.mjs",
+    "!lib/docs/generate/check-drift.js",
     "README.md",
     "LICENSE"
   ],
