@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CatalogueDetail } from "@/components/catalogue-detail";
 import { translations } from "@/geistdocs";
 import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
-import { SITE_OG_IMAGE_PATH, siteUrl } from "@/lib/site";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 
 // The page of a registry primitive, laid out like `/examples/<slug>`: the primitive's raw output live
 // in one canvas (the page `/preview/primitives/<slug>` mounts, with no controls), the items that use
@@ -28,13 +28,13 @@ export async function generateMetadata({ params }: PrimitivePageProps): Promise<
     title: item.title,
     description: item.description,
     alternates: { canonical: siteUrl(`/primitives/${item.slug}`), types: { "text/markdown": siteUrl(`/primitives/${item.slug}.md`) } },
-    openGraph: {
+    openGraph: pageOpenGraph({
       type: "article",
       title: item.title,
       description: item.description,
-      url: siteUrl(`/primitives/${item.slug}`),
-      images: [siteUrl(item.preview.card ?? SITE_OG_IMAGE_PATH)],
-    },
+      path: `/primitives/${item.slug}`,
+      image: item.preview.card,
+    }),
   };
 }
 

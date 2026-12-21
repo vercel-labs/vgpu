@@ -4,7 +4,7 @@ import { getMDXComponents } from "@/components/geistdocs/mdx-components";
 import { config } from "@/lib/geistdocs/config";
 import { geistdocsSource } from "@/lib/geistdocs/source";
 import { titleAnchorId } from "@/lib/title-anchor.mjs";
-import { SITE_OG_IMAGE_PATH, siteUrl } from "@/lib/site";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 
 const docsPage = createDocsPage({
   config,
@@ -19,7 +19,8 @@ const docsPage = createDocsPage({
   },
   metadata: ({ metadata, page }) => {
     const data = page.data as typeof page.data & { canonical?: string };
-    const canonical = siteUrl(data.canonical ?? page.url);
+    const canonicalPath = data.canonical ?? page.url;
+    const canonical = siteUrl(canonicalPath);
     return {
       ...metadata,
       alternates: {
@@ -30,13 +31,12 @@ const docsPage = createDocsPage({
           "text/markdown": siteUrl(`${page.url}.md`),
         },
       },
-      openGraph: {
+      openGraph: pageOpenGraph({
         type: "article",
         title: data.title,
         description: data.description,
-        url: canonical,
-        images: [siteUrl(SITE_OG_IMAGE_PATH)],
-      },
+        path: canonicalPath,
+      }),
     };
   },
   source: geistdocsSource,

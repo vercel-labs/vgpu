@@ -9,7 +9,7 @@ import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
 import { getExample } from "@/lib/examples-registry";
 import { buildExamplePrompt, buildV0OpenUrl } from "@/lib/example-actions";
 import { buildExampleSourceMarkdown } from "@/lib/example-readme";
-import { localizedSitePath, SITE_OG_IMAGE_PATH, siteUrl } from "@/lib/site";
+import { localizedSitePath, pageOpenGraph, siteUrl } from "@/lib/site";
 
 interface ExampleDetailPageProps {
   params: Promise<{ lang: string; slug: string }>;
@@ -32,13 +32,13 @@ export async function generateMetadata({
       title: item.title,
       description: item.description,
       alternates: { canonical: siteUrl(`/examples/${item.slug}`), types: { "text/markdown": siteUrl(`/examples/${item.slug}.md`) } },
-      openGraph: {
+      openGraph: pageOpenGraph({
         type: "article",
         title: item.title,
         description: item.description,
-        url: siteUrl(`/examples/${item.slug}`),
-        images: [siteUrl(item.preview.hero ?? SITE_OG_IMAGE_PATH)],
-      },
+        path: `/examples/${item.slug}`,
+        image: item.preview.hero,
+      }),
     };
   }
 
@@ -51,15 +51,13 @@ export async function generateMetadata({
         "text/markdown": siteUrl(`/examples/${example.meta.slug}.md`),
       },
     },
-    openGraph: {
+    openGraph: pageOpenGraph({
       type: "article",
       title: example.meta.title,
       description: example.meta.description,
-      url: siteUrl(`/examples/${example.meta.slug}`),
-      images: example.meta.hero
-        ? [siteUrl(example.meta.hero)]
-        : [siteUrl(SITE_OG_IMAGE_PATH)],
-    },
+      path: `/examples/${example.meta.slug}`,
+      image: example.meta.hero,
+    }),
   };
 }
 

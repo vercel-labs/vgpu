@@ -2,7 +2,7 @@ import { GalleryBrowser } from "@/components/gallery-browser";
 import { translations } from "@/geistdocs";
 // The same gallery as `/examples`, over the registry primitives in catalogue order.
 import { primitiveGalleryItems } from "@/lib/gallery-items";
-import { siteUrl } from "@/lib/site";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 
 const title = "Primitives";
 const description =
@@ -12,7 +12,7 @@ export const metadata = {
   title,
   description,
   alternates: { canonical: siteUrl("/primitives"), types: { "text/markdown": siteUrl("/primitives.md") } },
-  openGraph: { type: "website", title, description, url: siteUrl("/primitives") },
+  openGraph: pageOpenGraph({ type: "website", title, description, path: "/primitives" }),
 };
 
 export const generateStaticParams = () => Object.keys(translations).map((lang) => ({ lang }));
