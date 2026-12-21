@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { siteUrl } from "@/lib/site";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 
 const title = "About";
 const description = "About vgpu, its maintainers, source, package, and open-source license.";
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: siteUrl("/about") },
-  openGraph: { type: "article", title, description, url: siteUrl("/about") },
+  openGraph: pageOpenGraph({ type: "article", title, description, path: "/about" }),
 };
 
 export default function AboutPage() {

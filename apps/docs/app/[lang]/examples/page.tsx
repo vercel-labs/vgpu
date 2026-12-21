@@ -5,7 +5,7 @@ import { translations } from "@/geistdocs";
 // `/primitives`. The search and filters run on the client over this static data; every picture is a
 // committed preview.
 import { exampleGalleryItems } from "@/lib/gallery-items";
-import { siteUrl } from "@/lib/site";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 
 const title = "Examples";
 const description =
@@ -15,7 +15,7 @@ export const metadata = {
   title,
   description,
   alternates: { canonical: siteUrl("/examples"), types: { "text/markdown": siteUrl("/examples.md") } },
-  openGraph: { type: "website", title, description, url: siteUrl("/examples") },
+  openGraph: pageOpenGraph({ type: "website", title, description, path: "/examples" }),
 };
 
 export const generateStaticParams = () => Object.keys(translations).map((lang) => ({ lang }));

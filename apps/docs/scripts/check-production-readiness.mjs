@@ -576,6 +576,22 @@ async function checkTrustPages(baseUrl) {
   console.log("  ok  About and Contact trust pages");
 }
 
+// Next.js replaces a layout's `openGraph` wholesale when a page sets its own, so a page that forgets
+// the image ships a text-only share card. Every indexable section page must carry the full set.
+async function checkShareMetadata(baseUrl) {
+  for (const path of ["/docs", "/examples", "/primitives", "/registry", "/about", "/contact"]) {
+    const response = await request(baseUrl, path, { headers: { Accept: "text/html" } });
+    const html = await response.text();
+    assert(response.status === 200, `${path}: status ${response.status}`);
+    for (const property of ["og:title", "og:description", "og:url", "og:site_name", "og:image"]) {
+      assert(html.includes(`property="${property}"`), `${path}: ${property} is missing`);
+    }
+    assert(html.includes(`property="og:url" content="${CANONICAL_ORIGIN}${path}"`), `${path}: og:url is not canonical`);
+    assert(html.includes('name="twitter:card" content="summary_large_image"'), `${path}: Twitter card is not summary_large_image`);
+  }
+  console.log("  ok  Open Graph image and site name on section pages");
+}
+
 async function main() {
   const server = await startServer();
   try {
@@ -588,6 +604,7 @@ async function main() {
     await checkMcp(server.baseUrl);
     await checkCanonicalMachineFiles(server.baseUrl);
     await checkTrustPages(server.baseUrl);
+    await checkShareMetadata(server.baseUrl);
   } finally {
     server.stop();
   }
