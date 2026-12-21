@@ -24,7 +24,11 @@ const appDirectory = resolve(import.meta.dirname, '..');
 
 const serverDirectory = resolve(appDirectory, '.next/server/app');
 
+const MARKDOWN_INDEXES = ['[lang]/registry.md', '[lang]/examples.md', '[lang]/primitives.md', '[lang]/sitemap.md'];
+const MARKDOWN_DETAILS = ['[lang]/examples.md/[slug]', '[lang]/primitives.md/[slug]'];
 const ROUTES = [
+  ...MARKDOWN_INDEXES,
+  ...MARKDOWN_DETAILS,
   '.well-known/vgpu-examples.json',
   'api/examples/v1/latest.json',
   'api/examples/v1/revisions/[revision]/[...artifact]',
@@ -68,9 +72,14 @@ for (const route of ROUTES) {
   }
   const traceDirectory = dirname(tracePath);
   const resolvedFiles = [...new Set(trace.files.map((file) => resolve(traceDirectory, file)))];
-  const trees = route === 'api/registry/v1/search'
-    ? [{ ...registry, files: ['index.json'] }]
-    : route === 'api/mcp' ? [examples, registry] : [route.startsWith('api/registry/') ? registry : examples];
+  let trees;
+  if (route === 'api/registry/v1/search' || MARKDOWN_INDEXES.includes(route)) {
+    trees = [{ ...registry, files: ['index.json'] }];
+  } else if (MARKDOWN_DETAILS.includes(route)) {
+    trees = [{ ...registry, files: registry.files.filter(file => file === 'index.json' || file.endsWith('/manifest.json')) }];
+  } else {
+    trees = route === 'api/mcp' ? [examples, registry] : [route.startsWith('api/registry/') ? registry : examples];
+  }
   for (const { name, root, files } of trees) {
     const traced = new Set(resolvedFiles.map((file) => relative(root, file)));
     const missing = files.filter((artifact) => !traced.has(artifact));

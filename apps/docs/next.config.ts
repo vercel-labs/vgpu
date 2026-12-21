@@ -55,6 +55,8 @@ const config: NextConfig = {
   // out: `[revision]` and `[...artifact]` would parse as character classes and match nothing.
   // `check:examples-api-tracing` fails the build if any artifact-backed route loses the tree.
   outputFileTracingIncludes: {
+    "/*/{registry,examples,primitives,sitemap}.md": ["./generated/registry-api/index.json"],
+    "/*/{examples,primitives}.md/*": ["./generated/registry-api/index.json", "./generated/registry-api/*/*/manifest.json"],
     "/.well-known/vgpu-examples.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/latest.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/revisions/**": ["./generated/examples-api/**/*"],
@@ -70,6 +72,9 @@ const config: NextConfig = {
   // routes exclude unrelated CDN assets. Keep the generated tree above and prevent large models,
   // videos, and images under public/ from being copied into every artifact-backed function.
   outputFileTracingExcludes: {
+    // The Markdown pages need metadata, not preview assets or downloadable files.
+    "/*/{registry,examples,primitives,sitemap}.md": ["./public/**/*", "./generated/registry-api/*/*/**/*"],
+    "/*/{examples,primitives}.md/*": ["./public/**/*", "./generated/registry-api/*/*/files/**/*"],
     "/.well-known/vgpu-examples.json": ["./public/**/*"],
     "/api/examples/v1/latest.json": ["./public/**/*"],
     "/api/examples/v1/revisions/**": ["./public/**/*"],

@@ -1,3 +1,4 @@
+import { registrySearchOperation } from "../registry-api/openapi";
 import discoverySchema from "./schemas/v1/discovery.schema.json";
 import errorSchema from "./schemas/v1/error.schema.json";
 import indexSchema from "./schemas/v1/index.schema.json";
@@ -117,14 +118,15 @@ function optionsOperation(operationId: string, description: string, parameters: 
 export const openApiDocument = {
   openapi: "3.1.0",
   info: {
-    title: "vgpu Examples Discovery API",
+    title: "vgpu Examples and Registry API",
     version: "1.0.0",
-    description: "Tokenless, read-only discovery for immutable vgpu example indexes, manifests, and hypermedia-linked source artifacts. Prefer `npx vgpu examples` for compatibility and integrity checks.",
+    description: "Search the current shader registry and discover immutable vgpu example indexes, manifests, and hypermedia-linked source artifacts. Prefer `npx vgpu examples` for compatibility and integrity checks.",
     license: { name: "MIT", url: "https://github.com/vercel-labs/vgpu/blob/main/LICENSE" },
   },
   servers: [{ url: siteUrl("/").replace(/\/$/u, ""), description: "Canonical production origin" }],
   security: [],
   paths: {
+    "/api/registry/v1/search": { post: registrySearchOperation },
     "/.well-known/vgpu-examples.json": {
       get: getOperation("discoverExamplesApi", "Discover supported examples API contracts and the current index pointer.", "ExamplesDiscovery"),
       head: headOperation("headExamplesDiscovery", "Check discovery availability and validators without downloading its JSON body."),

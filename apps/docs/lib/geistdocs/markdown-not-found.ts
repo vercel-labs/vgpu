@@ -1,4 +1,5 @@
 import { createNotFoundResponse, shouldServeMarkdown } from "@vercel/agent-readability";
+import { isPrimitivePageName } from "../primitive-pages";
 import { isExampleSlug } from "../example-slugs";
 import { isRegistryExamplePageName } from "../registry-example-pages";
 import { localizedSitePath } from "../site";
@@ -42,6 +43,7 @@ function localizedPathname(
 }
 
 function isKnownHtmlRoute(pathname: string): boolean {
+  const primitive = pathname.match(/^\/primitives\/([^/]+)$/u);
   const exampleRoute = pathname.match(
     /^\/examples\/([^/]+)(?:\/(?:download|v0\.json))?$/u,
   );
@@ -52,6 +54,8 @@ function isKnownHtmlRoute(pathname: string): boolean {
     HTML_ROUTE_PATHS.has(pathname) ||
     pathname === "/docs" ||
     pathname === "/registry" ||
+    pathname === "/primitives" ||
+    (primitive !== null && isPrimitivePageName(primitive[1])) ||
     pathname === "/examples" ||
     (exampleRoute !== null && isExampleSlug(exampleRoute[1])) ||
     (registryRoute !== null && isRegistryExamplePageName(registryRoute[1])) ||

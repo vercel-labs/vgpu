@@ -14,7 +14,7 @@ const description =
 export const metadata = {
   title,
   description,
-  alternates: { canonical: siteUrl("/examples") },
+  alternates: { canonical: siteUrl("/examples"), types: { "text/markdown": siteUrl("/examples.md") } },
   openGraph: { type: "website", title, description, url: siteUrl("/examples") },
 };
 

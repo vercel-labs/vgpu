@@ -27,8 +27,9 @@ Use the installed CLI: \`npx vgpu docs cat getting-started.md\` for setup, \`npx
 - [Getting started](/docs/get-started)
 - [CLI reference](/docs/cli)
 - [MCP reference](/docs/mcp)
-- [Registry](/registry)
-- [Interactive examples](/examples)
+- [Registry](/registry.md)
+- [Primitives](/primitives.md)
+- [Interactive examples](/examples.md)
 - [Examples API reference](/docs/examples-api)
 
 Agents can connect directly to the hosted, read-only MCP server at [/api/mcp](/api/mcp). The existing tokenless, read-only examples discovery API is available at [/.well-known/vgpu-examples.json](/.well-known/vgpu-examples.json), with its OpenAPI 3.1 description at [/openapi.json](/openapi.json).

@@ -5,6 +5,7 @@ import {
 import { precompute } from "flags/next";
 import { NextResponse } from "next/server";
 import { homepageFlags } from "@/flags";
+import { registryExampleSlugs } from "@/lib/registry-slugs";
 import { exampleSlugs } from "@/lib/example-slugs";
 import { config as geistdocsConfig } from "@/lib/geistdocs/config";
 import { trackMdRequest } from "@/lib/geistdocs/md-tracking";
@@ -54,16 +55,18 @@ const proxy = createProxy({
   markdownRoutes: [
     { from: "/", to: "/[lang]/index.md" },
     { from: "/docs/*path", to: "/[lang]/llms.mdx/*path" },
-    ...exampleSlugs.flatMap((slug) => [
-      {
-        from: `/examples/${slug}` as const,
-        to: `/[lang]/examples.md/${slug}` as const,
-      },
-      {
-        from: `/examples/${slug}/source` as const,
-        to: `/[lang]/examples.md/${slug}/source` as const,
-      },
-    ]),
+    { from: "/registry", to: "/[lang]/registry.md" },
+    { from: "/primitives/*path", to: "/[lang]/primitives.md/*path" },
+    { from: "/examples", to: "/[lang]/examples.md" },
+    // Never capture /download or /v0.json. Only gallery examples expose /source.
+    ...registryExampleSlugs.map((slug) => ({
+      from: `/examples/${slug}` as const,
+      to: `/[lang]/examples.md/${slug}` as const,
+    })),
+    ...exampleSlugs.map((slug) => ({
+      from: `/examples/${slug}/source` as const,
+      to: `/[lang]/examples.md/${slug}/source` as const,
+    })),
   ],
 });
 

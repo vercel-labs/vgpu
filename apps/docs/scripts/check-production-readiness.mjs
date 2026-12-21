@@ -185,13 +185,6 @@ async function checkMarkdown(baseUrl) {
     assert(missingPageBody.includes(expected), `missing page Markdown: recovery body is missing ${expected}`);
   }
 
-  const examplesHtml = await request(baseUrl, "/examples", { headers: { Accept: "text/markdown" } });
-  assert(examplesHtml.status === 200, `examples Markdown preference fallback: status ${examplesHtml.status}`);
-  assert(
-    examplesHtml.headers.get("content-type")?.includes("text/html"),
-    "examples Markdown preference fallback: valid app page was replaced",
-  );
-
   const examplePage = await request(baseUrl, "/examples/gradient", { headers: { Accept: "text/html" } });
   const examplePageBody = await examplePage.text();
   assert(examplePage.status === 200, `example HTML: status ${examplePage.status}`);
@@ -289,6 +282,52 @@ async function checkMarkdown(baseUrl) {
   console.log("  ok  homepage/docs Markdown negotiation and useful 404 recovery");
 }
 
+async function checkRegistryMarkdown(baseUrl) {
+  const { items } = await (await request(baseUrl, "/api/registry/v1/index.json")).json();
+  const sitemap = await (await request(baseUrl, "/sitemap.md")).text();
+  const accept = { headers: { Accept: "text/markdown" } };
+  async function verify(path) {
+    const [explicit, negotiated] = await Promise.all([
+      request(baseUrl, `${path}.md`), request(baseUrl, path, accept),
+    ]);
+    assertMarkdownResponse(explicit, `${path}.md`);
+    assertMarkdownResponse(negotiated, path);
+    const body = await explicit.text();
+    assert(body === await negotiated.text(), `${path}: negotiated content differs`);
+    assert(explicit.headers.get("link")?.includes(`<${CANONICAL_ORIGIN}${path}>; rel="canonical"`), `${path}: canonical missing`);
+    assert(sitemap.includes(`${CANONICAL_ORIGIN}${path}.md`), `${path}: missing from sitemap`);
+    return body;
+  }
+  const registry = await verify("/registry");
+  const galleries = { example: await verify("/examples"), primitive: await verify("/primitives") };
+  for (const item of items) {
+    const path = `/${item.kind}s/${item.slug}`;
+    const body = await verify(path);
+    for (const index of [registry, galleries[item.kind]]) {
+      assert(index.includes(`${path}.md`), `${item.id}: missing from index`);
+    }
+    assert(body.includes(`vgpu registry show ${item.id}`), `${item.id}: missing show command`);
+    assert(body.includes(`vgpu registry pull ${item.id} `) === item.canPull, `${item.id}: wrong pull policy`);
+    if (!item.canPull) {
+      assert(body.includes(item.blockedReason), `${item.id}: missing restriction`);
+      assert(!body.includes("vgpu examples pull "), `${item.id}: conflicting legacy download`);
+    }
+    for (const id of item.uses) assert(body.includes(`/primitives/${id.split(":")[1]}.md`), `${item.id}: missing ${id}`);
+  }
+  for (const path of ["/registry", "/examples", "/primitives", "/examples/realistic-ocean", "/primitives/jacobian-foam"]) {
+    const html = await request(baseUrl, path, { headers: { Accept: "text/html" } });
+    assert(html.status === 200 && (await html.text()).includes(`type="text/markdown" href="${CANONICAL_ORIGIN}${path}.md"`), `${path}: missing Markdown alternate`);
+    const agent = await request(baseUrl, path, { headers: { "User-Agent": "GPTBot/1.0" } });
+    assertMarkdownResponse(agent, `agent ${path}`);
+    await agent.text();
+  }
+  const localized = await request(baseUrl, "/cn/primitives/jacobian-foam.mdx");
+  assertMarkdownResponse(localized, "localized primitive");
+  assert((await localized.text()).includes("/cn/examples/realistic-ocean.md"), "localized dependency link missing");
+  assertMarkdownResponse(await request(baseUrl, "/primitives/no-such-primitive", accept), "unknown primitive", 404);
+  console.log(`  ok  registry Markdown, negotiation, sitemap and pull policy for ${items.length} items`);
+}
+
 async function checkHtmlNotFound(baseUrl) {
   const response = await request(baseUrl, "/definitely-missing-agent-readiness", { headers: { Accept: "text/html" } });
   const html = await response.text();
@@ -311,6 +350,7 @@ async function checkApi(baseUrl) {
     "OpenAPI: Link is not CORS-exposed",
   );
 
+  assert(document.paths["/api/registry/v1/search"]?.post?.operationId === "searchRegistry", "OpenAPI: registry search missing");
   const catalog = await request(baseUrl, "/.well-known/api-catalog");
   const catalogBody = await catalog.json();
   assert(catalog.status === 200, `API catalog: status ${catalog.status}`);
@@ -541,6 +581,7 @@ async function main() {
   try {
     await checkHomepage(server.baseUrl);
     await checkMarkdown(server.baseUrl);
+    await checkRegistryMarkdown(server.baseUrl);
     await checkHtmlNotFound(server.baseUrl);
     await checkApi(server.baseUrl);
     await checkAgentResources(server.baseUrl);

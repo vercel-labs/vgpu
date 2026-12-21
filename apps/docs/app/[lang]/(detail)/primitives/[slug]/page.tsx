@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: PrimitivePageProps): Promise<
   return {
     title: item.title,
     description: item.description,
-    alternates: { canonical: siteUrl(`/primitives/${item.slug}`) },
+    alternates: { canonical: siteUrl(`/primitives/${item.slug}`), types: { "text/markdown": siteUrl(`/primitives/${item.slug}.md`) } },
     openGraph: {
       type: "article",
       title: item.title,

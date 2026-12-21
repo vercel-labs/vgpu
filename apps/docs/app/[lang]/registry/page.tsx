@@ -17,7 +17,7 @@ const description =
 export const metadata = {
   title,
   description,
-  alternates: { canonical: siteUrl("/registry") },
+  alternates: { canonical: siteUrl("/registry"), types: { "text/markdown": siteUrl("/registry.md") } },
   openGraph: { type: "website", title, description, url: siteUrl("/registry") },
 };
 export const generateStaticParams = () => Object.keys(translations).map((lang) => ({ lang }));
