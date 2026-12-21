@@ -1,5 +1,21 @@
 # docs
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [caef491]
+- Updated dependencies [4c7a8a6]
+- Updated dependencies [59a143c]
+- Updated dependencies [a248c0c]
+  - @vgpu/core@0.7.0
+  - vgpu@0.7.0
+  - @vgpu/adapter-mock@0.7.0
+  - @vgpu/adapter-node@0.7.0
+  - @vgpu/cli@0.2.5
+  - @vgpu/wgsl@0.7.0
+  - @vgpu/wgsl-std@0.7.0
+
 ## 0.1.10-rc.1
 
 ### Patch Changes

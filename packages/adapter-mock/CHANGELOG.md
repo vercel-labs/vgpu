@@ -1,5 +1,12 @@
 # @vgpu/adapter-mock
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [caef491]
+  - @vgpu/core@0.7.0
+
 ## 0.7.0-rc.1
 
 ### Patch Changes

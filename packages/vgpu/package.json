@@ -1,6 +1,6 @@
 {
   "name": "@vgpu/cli",
-  "version": "0.2.5-rc.0",
+  "version": "0.2.5",
   "description": "Official VGPU CLI for docs, doctor, and WGSL utilities.",
   "keywords": [
     "webgpu",
