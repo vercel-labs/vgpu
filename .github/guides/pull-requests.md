@@ -13,8 +13,8 @@ external PR as `development` to make it mergeable.
 ## 1. Confirm scope, origin, and target
 
 Review the entire diff against the intended base. Normal development targets `canary`. Only the
-documented stable promotion and web-only production lanes target `main`. Preserve the branch name
-assigned to the workspace unless the user explicitly asks to change it.
+documented stable promotion, web-only production, and CI synchronization lanes target `main`.
+Preserve the branch name assigned to the workspace unless the user explicitly asks to change it.
 
 Use the [PR template](../pull_request_template.md). Identify `maintainer-adoption` with source links
 or `maintainer-original` with the internal request/issue. Record the confirmed need, triage outcome,
@@ -31,6 +31,7 @@ no default and no inference from the branch/title.
 | Feature, fix, docs, tests, or internal refactor. | `development` |
 | New RC/stable package version prepared on `canary`. | `release` |
 | Stable promotion to `main`, or synchronization of versions already accounted for on the target. | `development`, subject to the production lane's policy. |
+| CI synchronization of workflow files from `canary` to `main`. | `development`, subject to the production lane's policy. |
 
 Type is independent of impact. A release-preparation PR normally declares impact `none`. New public
 package versions on `canary` cannot be labeled `development`. Release preparation must advance the

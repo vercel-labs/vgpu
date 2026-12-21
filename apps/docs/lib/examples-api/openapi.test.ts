@@ -33,7 +33,8 @@ describe("examples OpenAPI document", () => {
       }
     }
 
-    expect(operationIds.size).toBe(12);
+    expect(operationIds.has("searchRegistry")).toBe(true);
+    expect(operationIds.size).toBe(13);
     expect(JSON.stringify(openApiDocument.paths)).not.toContain("{artifact}");
     expect(openApiDocument.components.responses.MethodNotAllowed).toBeTruthy();
   });

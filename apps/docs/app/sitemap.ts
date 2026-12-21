@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { source } from "@/lib/geistdocs/source";
-import { examplesMetadata } from "@/lib/examples-metadata";
+import { catalogueItemsOf } from "@/lib/catalogue";
 import { siteUrl } from "@/lib/site";
 
 export const revalidate = false;
@@ -31,9 +31,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       changeFrequency: "weekly",
       priority: 0.8,
+      url: siteUrl("/registry"),
+    },
+    {
+      changeFrequency: "weekly",
+      priority: 0.8,
       url: siteUrl("/examples"),
     },
-    ...examplesMetadata.map((example) => ({
+    ...catalogueItemsOf("example").map((example) => ({
       changeFrequency: "monthly" as const,
       priority: 0.7,
       url: siteUrl(`/examples/${example.slug}`),

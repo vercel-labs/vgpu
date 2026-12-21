@@ -51,7 +51,7 @@ Because the digest covers *physical* bytes, line endings are pinned in `.gitattr
 
 1. If the example uses only APIs already released under npm `latest`, create `site/<name>` from the current `main`. If it needs unreleased code, make the change on a normal branch from `canary` and include it in that package release instead.
 2. Edit the example source, then run `node apps/docs/scripts/ingest-examples.mjs` if the source export needs to be refreshed.
-3. Commit the source change and refreshed source export. A `site/*` PR may change only `apps/docs/**`. Do not commit `apps/docs/generated/examples-api`; it is ignored build output.
+3. Commit the source change and refreshed source export. A `site/*` PR may change only `apps/docs/**`, plus the root `pnpm-lock.yaml` entries a docs dependency change needs (see "Web-only production updates" in the repository's `CONTRIBUTING.md`). Do not commit `apps/docs/generated/examples-api`; it is ignored build output.
 4. Target the PR at `main` for a web-only update or `canary` for an unreleased-API update. Use a merge commit for a `site/*` PR. After a web-only production deployment, merge `main` back into `canary` with a merge commit (or exact fast-forward), never squash or rebase.
 
 For the web-only path, the docs `prebuild` step generates and publishes the new artifact tree; no npm release is required.

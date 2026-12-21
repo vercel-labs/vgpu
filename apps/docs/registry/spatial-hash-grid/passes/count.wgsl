@@ -1,0 +1,13 @@
+import { SpatialHashGridParams, spatialHashCell, spatialHashIndex } from "../spatial-hash-grid.wgsl";
+@group(0) @binding(0) var<uniform> grid: SpatialHashGridParams;
+@group(0) @binding(1) var<storage, read> positions: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> counts: array<atomic<u32>>;
+@group(0) @binding(3) var<storage, read_write> slots: array<u32>;
+@compute @workgroup_size(128)
+fn cs_main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) groups: vec3u) {
+  let i = id.x + id.y * groups.x * 128u;
+  if (i >= arrayLength(&slots)) { return; }
+  let c = spatialHashCell(positions[i].xyz, grid.dimensions, grid.cellSize);
+  let key = spatialHashIndex(c, grid.dimensions);
+  slots[i] = atomicAdd(&counts[key], 1u);
+}

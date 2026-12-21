@@ -16,16 +16,20 @@ describe("llms.txt index", () => {
     for (const guidance of [
       "Render to a canvas in the browser or headless through Dawn in Node.js",
       "Import and compose .wgsl shader modules like TypeScript",
-      "Prefer `npx vgpu examples` for discovering and copying examples.",
+      "vgpu docs cat getting-started.md",
     ]) {
       expect(body).toContain(guidance);
     }
+    expect(body).toContain("vgpu registry search");
     expect(body.length).toBeLessThan(30_000);
     for (const expected of [
       "/docs/get-started/agents.md",
       "/docs/get-started/web.md",
       "/docs/get-started/node.md",
       "/docs/cli.md",
+      "/registry.md",
+      "/primitives.md",
+      "/examples.md",
       "/docs/examples-api.md",
       "/agents.md",
       "/openapi.json",

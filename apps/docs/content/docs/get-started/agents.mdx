@@ -13,7 +13,45 @@ vgpu is an agent-first library. Start with the CLI for documentation versioned w
 npx vgpu
 ```
 
-That's the whole instruction. The command prints its own guide — starting with the agent get-started, `vgpu docs cat getting-started.md` — plus the tools to explore and search every reference page, guide, and error code. Your agent takes it from there.
+No skill is required. Use `npx vgpu docs cat getting-started.md` for setup, `npx vgpu docs find <symbol>` for API questions, and the registry for shader code. Run these commands inside the project with `vgpu` installed.
+
+For a pinned project, use `npm exec --no -- vgpu --version` to check the local CLI without downloading a replacement. If the local package is missing, restore the locked dependencies first. Bare `npx vgpu` may download a different version.
+
+For browser projects, `npx vgpu docs cat nextjs.md` covers the WGSL loaders for Vite, webpack and Next.js. For image inputs, see [uploading an image or pixels](/docs/get-started/web#upload-an-image-or-pixels). Check the rendered image and interaction in the browser (`npx vgpu docs cat browser-testing.md`).
+
+## Reuse a technique or a scene
+
+The [registry](https://vgpu.sh/registry) holds graphics primitives and the example scenes built from them. When the `vgpu` CLI installed in your project lists `registry` in `npx vgpu --help`, an agent can search it by the effect it needs, read what the host renderer must supply, and preview the files before writing anything:
+
+```bash
+npx vgpu registry search whitecaps --kind primitive
+npx vgpu registry show primitive:jacobian-foam
+npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
+```
+
+Use public search terms only. Check `vgpu registry --help` for your version’s search behavior. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
+
+Use the full ID returned by search. If `canPull` is false, use `npx vgpu registry show <id>` to list files and `npx vgpu registry cat <id> <path>` to read one. Otherwise, review the preview and remove `--dry-run` to copy the source.
+
+`pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, use its `examples` commands rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
+
+### Search the registry over HTTP
+
+The registry page uses `POST /api/registry/v1/search`. This endpoint can find related items by meaning when no keyword results match. Submit public descriptions only: unmatched queries go to Vercel AI Gateway for embedding. Set `semantic` to `false` for keyword matching only.
+
+```js
+const response = await fetch("/api/registry/v1/search", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ query: "oil slick colors", kind: "primitive", limit: 6 }),
+});
+if (!response.ok) throw new Error(`Registry search failed: ${response.status}`);
+const { match, results } = await response.json();
+```
+
+Send a JSON object of at most 4096 bytes. Omit `query` to browse, or use 1–200 characters including a letter A–Z or a digit. Filter by `kind` (`primitive` or `example`), `category` (exact name), or `uses` (a primitive ID). `limit` defaults to 12 and accepts 1–50. To continue, send `nextCursor` as `cursor` without changing filters. Restart if the catalogue changed. On HTTP 429, wait for `Retry-After` seconds.
+
+The response includes `schemaVersion: 1`, `vgpuVersion`, `total`, `match` (`keyword`, `semantic`, or `none`) and `results` with qualified IDs, titles, summaries, kind, category and pull availability. Semantic suggestions are limited to three. If embeddings are unavailable, `semanticUnavailable: true` accompanies an empty result. Retry with a shorter term.
 
 ## Install the skill
 
@@ -33,8 +71,8 @@ Use `add-mcp` to detect installed MCP clients and add the hosted VGPU server glo
 npx -y add-mcp https://vgpu.sh/api/mcp -g
 ```
 
-The installer lets you review its detected clients before writing their configuration. The server requires no authentication and gives the agent two read-only tools: `docs` for searching and resolving the VGPU documentation, and `examples` for finding and reading verified example source. The hosted server follows the stable release on vgpu.sh; use the local CLI or local stdio server when you need documentation for an installed prerelease.
+The installer lets you review its detected clients before writing their configuration. The server requires no authentication and gives the agent read-only tools: `docs` for searching and resolving the VGPU documentation, `examples` for finding and reading verified example source, and `registry` for finding primitives and example scenes by effect and reading their verified source. The hosted server follows the stable release on vgpu.sh; use the local CLI or local stdio server when you need documentation for an installed prerelease.
 
-If the agent needs to download an example, run `npx -y vgpu mcp --project-from-cwd` locally on Linux or macOS. Filesystem writes remain disabled until you explicitly select an output boundary. See the [MCP reference](/docs/mcp) for hosted HTTP details, local stdio setup, safe download destinations, and editor-specific guidance.
+If the agent needs to download an example or registry source, run `npx -y vgpu mcp --project-from-cwd` locally on Linux or macOS. Filesystem writes remain disabled until you explicitly select an output boundary. See the [MCP reference](/docs/mcp) for hosted HTTP details, local stdio setup, safe download destinations, and editor-specific guidance.
 
 Everything the hosted server exposes is also readable on this site. Package-versioned CLI docs remain authoritative for the exact `vgpu` version installed in a project.

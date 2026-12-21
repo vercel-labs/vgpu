@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // run on bare node, with no TS toolchain), so the gate and the app can never
 // disagree about what the redirect table is.
 import { loadDocsRedirects } from "./lib/docs-redirects.mjs";
-import { homepageLinkHeader } from "./lib/site";
+import { homepageLinkHeader, IS_CANARY_SITE } from "./lib/site";
 
 const withMDX = createMDX();
 
@@ -55,19 +55,32 @@ const config: NextConfig = {
   // out: `[revision]` and `[...artifact]` would parse as character classes and match nothing.
   // `check:examples-api-tracing` fails the build if any artifact-backed route loses the tree.
   outputFileTracingIncludes: {
+    "/*/{registry,examples,primitives,sitemap}.md": ["./generated/registry-api/index.json"],
+    "/*/{examples,primitives}.md/*": ["./generated/registry-api/index.json", "./generated/registry-api/*/*/manifest.json"],
     "/.well-known/vgpu-examples.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/latest.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/revisions/**": ["./generated/examples-api/**/*"],
-    "/api/mcp": ["./generated/examples-api/**/*"],
+    // The registry catalogue (scripts/generate-registry-api.mjs) is read the same way: by its own
+    // catch-all route and, without a loopback request, by the hosted MCP.
+    // Match the catch-all [...artifact] without treating brackets as a glob character class.
+    "/api/registry/v1/*artifact*": ["./generated/registry-api/**/*"],
+    "/api/registry/v1/search": ["./generated/registry-api/index.json"],
+    "/api/mcp": ["./generated/examples-api/**/*", "./generated/registry-api/**/*"],
   },
   // The artifact reader probes from process.cwd() so it works in both monorepo and deployed
   // layouts. Next's static tracer consequently treats the whole app root as reachable unless the
   // routes exclude unrelated CDN assets. Keep the generated tree above and prevent large models,
   // videos, and images under public/ from being copied into every artifact-backed function.
   outputFileTracingExcludes: {
+    // The Markdown pages need metadata, not preview assets or downloadable files.
+    "/*/{registry,examples,primitives,sitemap}.md": ["./public/**/*", "./generated/registry-api/*/*/**/*"],
+    "/*/{examples,primitives}.md/*": ["./public/**/*", "./generated/registry-api/*/*/files/**/*"],
     "/.well-known/vgpu-examples.json": ["./public/**/*"],
     "/api/examples/v1/latest.json": ["./public/**/*"],
     "/api/examples/v1/revisions/**": ["./public/**/*"],
+    "/api/registry/v1/**": ["./public/**/*"],
+    // Search only reads the index, never the generated source and manifests.
+    "/api/registry/v1/search": ["./generated/registry-api/primitive/**/*", "./generated/registry-api/example/**/*"],
     "/api/mcp": ["./public/**/*"],
   },
 
@@ -94,6 +107,11 @@ const config: NextConfig = {
           },
         ],
       },
+      // canary.vgpu.sh documents unreleased APIs; robots.txt blocks crawling and this header keeps
+      // any page reached through an outside link out of search indexes.
+      ...(IS_CANARY_SITE
+        ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }]
+        : []),
     ];
   },
 

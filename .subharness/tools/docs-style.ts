@@ -1,5 +1,7 @@
 // House style for vgpu documentation, distilled from the polished concept guides
 // (docs/topics/concepts-*.docs.md) so the writer does not have to re-derive it every session.
+// The rules on canvas formats and frame()/frameLoop() in snippets are not repeated here: they are in
+// gpuRules (shared.ts), which the writer also receives.
 
 export const docsStyleGuide = `
 # vgpu docs style
@@ -40,7 +42,6 @@ The primary reader is an AI agent that copies examples literally; the second rea
 - Short trailing comments explain intent, not syntax: "// the offscreen result becomes the post input", "// call it when your component unmounts".
 - Follow each snippet with 1–2 sentences on what happened or the rule it demonstrates.
 - WGSL inside template strings uses fs_main / vs_main and realistic but tiny shaders.
-- Never hardcode a canvas format: use \`navigator.gpu.getPreferredCanvasFormat()\` or \`canvasSurface.format\`. Multi-pass and surface rendering goes through \`frame(gpu)\` / \`frameLoop(gpu)\`.
 - Partial or historical snippets that should not compile use a \`ts illustrative\` fence; everything else is plain \`ts\`.
 
 ## Symbol docs (co-located *.docs.md)

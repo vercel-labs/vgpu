@@ -82,7 +82,7 @@ models, and the gate page verifies the files it is served against that file — 
 integrity check on one copy, which is a genuine and useful guarantee, just not a
 reproducibility claim.
 
-> Note for a future reader: `apps/docs/examples/air-painting/convert-model/README.md`
+> Note for a future reader: `apps/docs/registry/examples/air-painting/convert-model/README.md`
 > asserts that "`tf2onnx` output is deterministic for a fixed input file and a
 > fixed toolchain". On this evidence that assertion is wrong. The MoveNet digest
 > may still happen to hold if that graph allocates a stable number of generated

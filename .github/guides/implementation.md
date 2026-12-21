@@ -13,8 +13,9 @@ the triage and plan are recorded. It does not authorize external actions on its 
 - Verify the baseline. Normal development starts from current `canary`; inspect any existing diff
   before resuming it. A clean isolated checkout is appropriate when the workspace contains an
   unrelated or external patch. Do not rename/reset a user's branch as a shortcut.
-- If the task prepares a release, promotion, or web-only production change, first read its guide
-  from [AGENTS.md](../../AGENTS.md). That lane defines the baseline and ancestry requirements.
+- If the task prepares a release, promotion, web-only production change, or CI synchronization,
+  first read its guide from [AGENTS.md](../../AGENTS.md). That lane defines the baseline and
+  ancestry requirements.
 
 ## 2. Implement the recorded plan
 

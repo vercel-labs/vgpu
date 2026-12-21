@@ -1,12 +1,12 @@
 {
   "name": "docs",
   "description": "vgpu documentation site (geistdocs).",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "scripts": {
-    "predev": "node scripts/prepare-prism-gpu-benchmarks.mjs && node scripts/prepare-ort-assets.mjs && node scripts/prepare-depth-models.mjs && node scripts/ingest-examples.mjs && pnpm run examples-api:generate",
+    "predev": "node scripts/prepare-prism-gpu-benchmarks.mjs && node scripts/prepare-ort-assets.mjs && node scripts/prepare-depth-models.mjs && node scripts/ingest-examples.mjs && pnpm run examples-api:generate && pnpm run registry-api:generate",
     "dev": "next dev",
-    "prebuild": "pnpm run build:workspace && node scripts/prepare-prism-gpu-benchmarks.mjs && node scripts/prepare-ort-assets.mjs && node scripts/prepare-depth-models.mjs && node scripts/ingest-examples.mjs && pnpm run examples-api:generate",
+    "prebuild": "pnpm run build:workspace && node scripts/prepare-prism-gpu-benchmarks.mjs && node scripts/prepare-ort-assets.mjs && node scripts/prepare-depth-models.mjs && node scripts/ingest-examples.mjs && pnpm run examples-api:generate && pnpm run registry-api:generate",
     "build": "next build",
     "start": "next start",
     "postinstall": "fumadocs-mdx",
@@ -20,6 +20,8 @@
     "depth:models:check": "node scripts/prepare-depth-models.mjs --check",
     "check:example-imports": "node scripts/check-example-imports.mjs",
     "examples-api:generate": "node scripts/generate-examples-api.mjs",
+    "$comment:registry-api": "`registry-api:generate` writes generated/registry-api (index.json, one manifest per item and its files as <path>.raw) from the registry metadata; /api/registry/v1 and the hosted MCP serve that tree, so it runs in predev and prebuild. Add `-- --check` to build it in memory and list the inspect-only items without writing.",
+    "registry-api:generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-registry-api.mjs",
     "$comment:tgeist-ml-assets": "TGEIST-ML-ASSETS: `check:ml-asset-smoke` starts `next start` on the production build and GETs every committed ONNX model + /ort/manifest.json + the staged depth models, asserting 200, no x-middleware-rewrite (the i18n proxy rewriting the asset to /en/... before it reaches the static file) and byte-identical content. Closes the gate hole TGEIST-14 found: `next build` and `thumbs:check` both pass with these assets 404ing under the proxy.",
     "check:ml-asset-smoke": "node scripts/check-ml-asset-smoke.mjs",
     "$comment:tgeist-examples-static": "TGEIST-EXAMPLES-STATIC: sibling of check:ml-asset-smoke, same failure mode, different asset class. `check:example-static-asset-smoke` starts `next start` on the production build and GETs every file committed under public/examples/** (the <slug>.card.png / <slug>.hero.png thumbnails and depth-estimation/source.jpg), asserting 200, no x-middleware-rewrite, and byte-identical content -- plus re-asserting a few /examples/[slug] page routes are still proxied (still localized), so an over-broad fix can't silently swallow the pages instead of just the assets. See the ANCHOR TGEIST-EXAMPLES-STATIC comment in proxy.ts.",
@@ -44,8 +46,10 @@
     "$comment:tgeist-14": "TGEIST-14 (gate G6): same three commands as the old app, same script (scripts/render-example-thumbs.mjs is byte-identical to apps/docs'), pointed at THIS app's public/examples baselines -- which are the byte-identical PNGs transplanted from apps/docs, i.e. the pixel contract is shared, not re-baselined. They only produce meaningful pixels on a GPU-capable runtime (the docker-gpu job / infra/test-docker), never on a plain CI runner. `thumbs` rewrites the baselines (--update, never run in CI), `thumbs:check` compares against them, `render:proof` dumps 160x90 proofs to artifacts/example-renders for the CI artifact upload.",
     "thumbs": "node scripts/render-example-thumbs.mjs --update",
     "thumbs:check": "node scripts/render-example-thumbs.mjs --check",
+    "$comment:registry-thumbs": "registry:thumbs renders the previews of the shader registry (registry/<item>/render-thumbnail.ts -> public/registry/<item>.card.png, plus .hero.png for kind 'example') with the same script as the examples, writing the committed files by default; add -- --only <item>, -- --check or -- --preview-dir <dir>. The committed files are the CI container's renders: the registry-previews lane's artifact registry-thumb-comparison holds <item>.<size>.actual.png for each checked preview (see registry/README.md).",
+    "registry:thumbs": "node scripts/render-example-thumbs.mjs --collection registry",
     "render:proof": "node scripts/render-example-thumbs.mjs --proof-dir ../../artifacts/example-renders",
-    "debug:glass-fractal": "node --experimental-strip-types examples/glass-fractal/tools/hero-fractal-preview.mts"
+    "debug:glass-fractal": "node --experimental-strip-types registry/examples/glass-fractal/tools/hero-fractal-preview.mts"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.282",
@@ -80,6 +84,7 @@
     "fumadocs-core": "16.2.2",
     "fumadocs-mdx": "14.0.4",
     "fumadocs-ui": "16.2.2",
+    "geist": "1.10.0",
     "jotai": "^2.15.2",
     "lil-gui": "^0.21.0",
     "lucide-react": "^0.555.0",

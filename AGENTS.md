@@ -27,24 +27,29 @@ conditions apply; the linked steps are mandatory, not optional reference materia
 | Preparing/reviewing an RC or stable release, changing package versions for release, or publishing packages. | [Releases](.github/guides/releases.md) |
 | Promoting a published stable release to `main`, or synchronizing it back to `canary`. | [Stable promotion and back-merge](CONTRIBUTING.md#publish-stable-from-canary-then-promote-it-to-main) |
 | Preparing a web-only production change. | [Web-only production updates](CONTRIBUTING.md#web-only-production-updates) |
+| Bringing workflow files from `canary` to `main` without a release. | [CI synchronization to main](CONTRIBUTING.md#ci-synchronization-to-main) |
 | Submitting an external PR or changing its type/checks/merge policy. | [Contribution policy rollout](CONTRIBUTING.md#contribution-policy-rollout) |
 
 Normal development targets `canary`. The linked production/release workflows define the exceptions.
 
 ## Agent team
 
-Repository specialists (researchers, API designer, planner, implementer, implementer-simple, writer,
-PR writer, reviewer, fixer) are defined in `.subharness/agents/` and run through the `subharness` CLI. The lead workflow —
-research, API design, human-validated decisions, planning, parallel implementation, integration —
-is in `.claude/skills/vgpu-agent-flow/SKILL.md`. Pipeline artifacts live in the gitignored
-`.context/work/<topic>/`.
+The repository's agents are defined in `.subharness/agents/` and run through the `subharness` CLI;
+`pnpm exec subharness list` prints them. The lead workflow — research, API design, human-validated
+decisions, planning, parallel implementation, integration — is in
+`.claude/skills/vgpu-agent-flow/SKILL.md`, with the table of all agents: what each is for and who
+starts it. Pipeline artifacts live in the gitignored `.context/work/<topic>/`.
 
 When the user asks to explain a problem, issue, PR, or feature as an infographic, use
 [visual-explainer](.claude/skills/visual-explainer/SKILL.md). It defines the shared narrative and
 visual style for personal PDF explanations and PR descriptions composed of Markdown and small
 SVGs. The PR writer also reads this skill; it owns PR-specific structure, while the lead publishes.
 
-For Blender assets, `asset-author` (Astra) delegates runtime integration and visual critique to
-`asset-runtime` and `asset-critic` (Opus 5.5). Follow the
-[asset iteration lane](.claude/skills/vgpu-agent-flow/references/asset-iteration.md) for concept
-handoffs, actual render comparisons, measured budgets, and evidence-based workflow improvements.
+Read before the matching work:
+
+- Blender assets: the [asset iteration lane](.claude/skills/vgpu-agent-flow/references/asset-iteration.md),
+  for concept handoffs, actual render comparisons, measured budgets, and evidence-based workflow
+  improvements.
+- Web asset delivery: [asset production](.claude/skills/vgpu-agent-flow/references/asset-production.md).
+- Rendering performance or device utilization:
+  [performance measurement](.claude/skills/vgpu-agent-flow/references/performance-measurement.md).

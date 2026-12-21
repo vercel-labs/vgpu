@@ -95,7 +95,7 @@ async function syncSources(): Promise<void> {
     expected=/tmp/vgpu-source-expected.$$
     actual=/tmp/vgpu-source-actual.$$
     trap 'rm -f "$expected" "$actual"' 0 HUP INT TERM
-    for scope in apps/docs/examples apps/docs/public/examples; do
+    for scope in apps/docs/registry/examples apps/docs/public/examples; do
       [ -d "$scope" ] || continue
       LC_ALL=C find "$scope" -type f | LC_ALL=C sort > "$actual"
       LC_ALL=C grep "^$scope/" ${manifest} | LC_ALL=C sort > "$expected" || :

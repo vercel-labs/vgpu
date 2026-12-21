@@ -365,7 +365,7 @@ test("server readiness aborts and cleans up a stalled response at its deadline",
   assert.ok(Date.now() - startedAt < 1000);
 });
 
-test("a renderer stalled after its initial output fails the settle check", async () => {
+test("a renderer stalled after its initial output fails the activity check", async () => {
   const scenario = SCENARIOS[2];
   const fake = fakeScenarioPage(scenario);
   const artifactDir = await mkdtemp(join(tmpdir(), "vgpu-browser-smoke-"));
@@ -374,8 +374,15 @@ test("a renderer stalled after its initial output fails the settle check", async
       "https://example.test",
       artifactDir,
       scenario,
-      { launch: async () => fake.page, settle: async () => {} }
+      {
+        launch: async () => fake.page,
+        settle: async () => {},
+        activityTimeoutMs: 40,
+        pollIntervalMs: 5,
+      }
     );
+    // The stalled page was polled until the deadline, not judged on one sample.
+    assert.ok(fake.state.observationCount >= 4);
     assert.equal(result.ok, false);
     assert.match(
       result.failures.join("\n"),
@@ -385,6 +392,37 @@ test("a renderer stalled after its initial output fails the settle check", async
       result.failures.join("\n"),
       /texture acquisitions did not increase/u
     );
+  } finally {
+    await rm(artifactDir, { recursive: true, force: true });
+  }
+});
+
+test("a frame that lands after the settle but before the activity deadline passes", async () => {
+  const scenario = SCENARIOS[2];
+  // Observation 1 is the initial one; the renderer shows no new frame at the settle
+  // (observation 2) and presents its next frame two polls later.
+  const fake = fakeScenarioPage(scenario, {
+    onObservation(state) {
+      if (state.observationCount !== 4) return;
+      state.observation.smoke.submissions += 2;
+      state.observation.smoke.canvases[0].currentTextures += 1;
+    },
+  });
+  const artifactDir = await mkdtemp(join(tmpdir(), "vgpu-browser-smoke-"));
+  try {
+    const result = await browserSmoke.runScenario(
+      "https://example.test",
+      artifactDir,
+      scenario,
+      {
+        launch: async () => fake.page,
+        settle: async () => {},
+        activityTimeoutMs: 5000,
+        pollIntervalMs: 1,
+      }
+    );
+    assert.deepEqual(result.failures, []);
+    assert.equal(result.ok, true);
   } finally {
     await rm(artifactDir, { recursive: true, force: true });
   }
@@ -420,7 +458,7 @@ test("a light hero that ignores pointer input still fails the activity check", a
   const artifactDir = await mkdtemp(join(tmpdir(), "vgpu-browser-smoke-"));
   try {
     const result = await browserSmoke.runScenario("https://example.test", artifactDir, scenario, {
-      launch: async () => fake.page, settle: async () => {},
+      launch: async () => fake.page, settle: async () => {}, activityTimeoutMs: 0,
     });
     assert.equal(result.ok, false);
     assert.match(result.failures.join("\n"), /texture acquisitions did not increase/u);

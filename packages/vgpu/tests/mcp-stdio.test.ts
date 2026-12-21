@@ -1,11 +1,12 @@
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/client/stdio";
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { startExamplesFixture } from "./examples-fixture.js";
+import { registryFixtureSource, startRegistryFixture } from "./registry-transport-fixture.js";
 
 const cliPath = fileURLToPath(new URL("../bin/vgpu.js", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -46,12 +47,48 @@ async function connectStdio({
   return client;
 }
 
-test("bare vgpu mcp serves docs and read-only examples over stdio", async () => {
+test("bare vgpu mcp serves docs, read-only examples and a read-only registry over stdio", async () => {
   const client = await connectStdio();
   const listed = await client.listTools();
-  expect(listed.tools.map((tool) => tool.name).sort()).toEqual(["docs", "examples"]);
+  expect(listed.tools.map((tool) => tool.name).sort()).toEqual(["docs", "examples", "registry"]);
   expect(JSON.stringify(listed.tools.find((tool) => tool.name === "examples")?.inputSchema))
     .not.toContain('"download"');
+  const registry = listed.tools.find((tool) => tool.name === "registry");
+  expect(registry?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
+  const registrySchema = JSON.stringify(registry?.inputSchema);
+  expect(registrySchema).not.toContain('"download"');
+  expect(registrySchema).not.toContain('"destination"');
+});
+
+test("bare vgpu mcp reads the registry origin without any write capability", async () => {
+  const root = await temporaryDirectory("vgpu-mcp-registry-bare-");
+  const fixture = await startRegistryFixture();
+  cleanups.push(fixture.close);
+  const client = await connectStdio({ cwd: root, env: { VGPU_REGISTRY_BASE_URL: fixture.origin } });
+
+  const search = await client.callTool({ name: "registry", arguments: { operation: "search", query: "whitecaps" } });
+  expect(search.isError).not.toBe(true);
+  expect(search.structuredContent).toMatchObject({
+    schemaVersion: 1,
+    operation: "search",
+    results: [expect.objectContaining({ id: "primitive:foam" })],
+  });
+
+  const read = await client.callTool({
+    name: "registry",
+    arguments: { operation: "read", id: "example:sea", path: "main.ts" },
+  });
+  expect(read.content).toEqual([{ type: "text", text: registryFixtureSource }]);
+  expect(read.structuredContent).toMatchObject({ operation: "read", id: "example:sea", path: "main.ts", truncated: false });
+
+  const plan = await client.callTool({ name: "registry", arguments: { operation: "plan", ids: ["example:sea"] } });
+  expect(plan.structuredContent).toMatchObject({ operation: "plan", destinationChecked: false, written: false });
+
+  const download = await client
+    .callTool({ name: "registry", arguments: { operation: "download", ids: ["example:sea"], destination: "sea" } })
+    .then((result) => result.isError === true, () => true);
+  expect(download).toBe(true);
+  expect(await readdir(root)).toEqual([]);
 });
 
 test("vgpu mcp does not advertise download when the platform cannot publish safely", async () => {
@@ -72,6 +109,10 @@ test("vgpu mcp does not advertise download when the platform cannot publish safe
   const schema = JSON.stringify(examples?.inputSchema);
   expect(schema).toContain('"offline"');
   expect(schema).not.toContain('"download"');
+  const registry = (await client.listTools()).tools.find((tool) => tool.name === "registry");
+  expect(registry?.annotations?.readOnlyHint).toBe(true);
+  expect(JSON.stringify(registry?.inputSchema)).not.toContain('"download"');
+  expect(JSON.stringify(registry?.inputSchema)).not.toContain('"destination"');
 });
 
 test.runIf(supportsDownload)(
@@ -136,5 +177,59 @@ test.runIf(supportsDownload)(
     });
     expect(await readFile(join(canonicalRoot, "downloaded", "example.ts"), "utf8"))
       .toBe(fixture.source.toString("utf8"));
+  },
+);
+
+test.runIf(supportsDownload)(
+  "a scoped vgpu mcp previews and downloads registry source beneath its output directory only",
+  async () => {
+    const root = await temporaryDirectory("vgpu-mcp-registry-scoped-");
+    const output = join(root, "output");
+    await mkdir(output);
+    const fixture = await startRegistryFixture();
+    cleanups.push(fixture.close);
+    const client = await connectStdio({
+      args: ["--output-dir", output],
+      cwd: root,
+      env: { VGPU_REGISTRY_BASE_URL: fixture.origin },
+    });
+    const registry = (await client.listTools()).tools.find((tool) => tool.name === "registry");
+    expect(registry?.annotations?.readOnlyHint).toBe(false);
+    expect(JSON.stringify(registry?.inputSchema)).toContain('"download"');
+
+    for (const destination of ["../escaped", join(root, "absolute")]) {
+      const refused = await client
+        .callTool({ name: "registry", arguments: { operation: "download", ids: ["example:sea"], destination } })
+        .then((result) => result.isError === true, () => true);
+      expect(refused, destination).toBe(true);
+    }
+
+    const plan = await client.callTool({
+      name: "registry",
+      arguments: { operation: "plan", ids: ["example:sea"], destination: "sea" },
+    });
+    expect(plan.isError).not.toBe(true);
+    expect(plan.structuredContent).toMatchObject({
+      operation: "plan",
+      resolved: ["example:sea", "primitive:foam"],
+      canApply: true,
+      destinationChecked: true,
+      written: false,
+    });
+    expect(await readdir(output)).toEqual([]);
+
+    const downloaded = await client.callTool({
+      name: "registry",
+      arguments: { operation: "download", ids: ["example:sea"], destination: "sea" },
+    });
+    expect(downloaded.isError).not.toBe(true);
+    expect(downloaded.structuredContent).toMatchObject({
+      operation: "download",
+      destination: join(await realpath(output), "sea"),
+      written: true,
+    });
+    expect(await readFile(join(output, "sea", "examples", "sea", "main.ts"), "utf8")).toBe(registryFixtureSource);
+    expect(await readFile(join(output, "sea", "foam", "main.ts"), "utf8")).toBe(registryFixtureSource);
+    expect((await readdir(root)).sort()).toEqual(["output"]);
   },
 );

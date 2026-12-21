@@ -24,7 +24,10 @@ describe("RFC 9727 API catalog", () => {
       linkset: expect.arrayContaining([
         expect.objectContaining({
           anchor: "https://vgpu.sh/.well-known/api-catalog",
-          item: [{ href: "https://vgpu.sh/.well-known/vgpu-examples.json", type: "application/json" }],
+          item: [
+            { href: "https://vgpu.sh/.well-known/vgpu-examples.json", type: "application/json" },
+            { href: "https://vgpu.sh/api/registry/v1/search", type: "application/json" },
+          ],
         }),
         expect.objectContaining({
           anchor: "https://vgpu.sh/.well-known/vgpu-examples.json",

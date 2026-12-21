@@ -28,6 +28,12 @@ const READY_TIMEOUT_MS = 120_000;
 const RENDER_TIMEOUT_MS = 90_000;
 const POLL_INTERVAL_MS = 250;
 const SETTLE_TIME_MS = 2000;
+// On a software WebGPU adapter one frame can take longer than the settle. Measured in the CI
+// environment (Ubuntu 22.04, the pinned Chromium), Particle Orbit presents its next frame
+// 0.03-2.4 s after the initial observation (median about 1.3 s), so a fixed 2 s window fails
+// intermittently.
+// Keep polling for a new frame until this deadline before calling the renderer stalled.
+const ACTIVITY_TIMEOUT_MS = 10_000;
 const SCREENSHOT_REGIONS = Object.freeze({
   hero: Object.freeze({ x: 0.6, y: 0.2, width: 0.35, height: 0.6 }),
   "particle-orbit": Object.freeze({
@@ -499,7 +505,8 @@ async function waitForRendering(page, scenario, events) {
 function continuedActivityFailures(
   scenario,
   initialObservation,
-  settledObservation
+  settledObservation,
+  windowMs
 ) {
   const initialSmoke = initialObservation?.smoke;
   const settledSmoke = settledObservation?.smoke;
@@ -507,7 +514,7 @@ function continuedActivityFailures(
   const failures = [];
   if ((settledSmoke.submissions ?? 0) <= (initialSmoke.submissions ?? 0)) {
     failures.push(
-      `GPU queue submissions did not increase during the ${SETTLE_TIME_MS} ms settle ` +
+      `GPU queue submissions did not increase within ${windowMs} ms of the first frames ` +
         `(${initialSmoke.submissions ?? 0} -> ${settledSmoke.submissions ?? 0})`
     );
   }
@@ -521,15 +528,15 @@ function continuedActivityFailures(
     : undefined;
   if (initialCanvas && !settledCanvas) {
     failures.push(
-      `${scenario.kind} canvas could not be matched across the settle window`
+      `${scenario.kind} canvas could not be matched across the activity window`
     );
   } else if (
     initialCanvas &&
     (settledCanvas.currentTextures ?? 0) <= (initialCanvas.currentTextures ?? 0)
   ) {
     failures.push(
-      `${scenario.kind} canvas texture acquisitions did not increase during the ` +
-        `${SETTLE_TIME_MS} ms settle (${
+      `${scenario.kind} canvas texture acquisitions did not increase within ` +
+        `${windowMs} ms of the first frames (${
           initialCanvas.currentTextures ?? 0
         } -> ` +
         `${settledCanvas.currentTextures ?? 0})`
@@ -577,7 +584,12 @@ export async function runScenario(
   baseUrl,
   artifactDir,
   scenario,
-  { launch = launchChrome, settle = () => delay(SETTLE_TIME_MS) } = {}
+  {
+    launch = launchChrome,
+    settle = () => delay(SETTLE_TIME_MS),
+    activityTimeoutMs = ACTIVITY_TIMEOUT_MS,
+    pollIntervalMs = POLL_INTERVAL_MS,
+  } = {}
 ) {
   const screenshotPath = join(artifactDir, `${scenario.id}.png`);
   const events = { consoleErrors: [], logErrors: [], pageExceptions: [] };
@@ -614,6 +626,7 @@ export async function runScenario(
     await page.send("Page.navigate", { url: targetUrl });
     await waitForCommittedDocument(page, targetUrl);
     const initialObservation = await waitForRendering(page, scenario, events);
+    const activityDeadline = Date.now() + activityTimeoutMs;
     // The light hero intentionally stops presenting when its scene is unchanged.
     // Exercise its real pointer path so continued rendering is required even at rest.
     if (scenario.kind === "hero") {
@@ -623,12 +636,19 @@ export async function runScenario(
     }
     // Let the interaction and startup transitions render; catch later-frame errors.
     await settle();
-    observation = await collectObservation(page, events);
-    activityFailures = continuedActivityFailures(
-      scenario,
-      initialObservation,
-      observation
-    );
+    // A slow frame is not a stalled renderer: after the settle, wait for the first new frame
+    // until the activity deadline. Rendering that never resumes still fails.
+    for (;;) {
+      observation = await collectObservation(page, events);
+      activityFailures = continuedActivityFailures(
+        scenario,
+        initialObservation,
+        observation,
+        activityTimeoutMs
+      );
+      if (activityFailures.length === 0 || Date.now() >= activityDeadline) break;
+      await delay(pollIntervalMs);
+    }
   } catch (error) {
     thrown = error instanceof Error ? error.message : String(error);
     if (page) {

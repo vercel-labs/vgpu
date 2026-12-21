@@ -1,0 +1,95 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { CatalogueCards } from "@/components/catalogue-cards";
+import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
+import { CatalogueSection, CatalogueSources } from "@/components/catalogue-item-sections";
+import { CatalogueReadme } from "@/components/catalogue-readme";
+import { ExamplePreview } from "@/components/example-preview";
+import { ExampleSourceViewer, type SourceFile } from "@/components/example-source-viewer";
+import type { CatalogueItem } from "@/lib/catalogue";
+import {
+  isRegistryCatalogueItem,
+  moreItems,
+  pageCopy,
+  readCatalogueReadme,
+  readRegistrySources,
+  resolveCatalogueRefs,
+} from "@/lib/catalogue-pages";
+
+export async function CatalogueDetail({
+  item,
+  files,
+  children,
+}: {
+  item: CatalogueItem;
+  files?: readonly SourceFile[];
+  children?: ReactNode;
+}) {
+  const [readme, sources] = await Promise.all([
+    readCatalogueReadme(item),
+    files ?? (isRegistryCatalogueItem(item) ? readRegistrySources(item) : []),
+  ]);
+  const { title, markdown } = pageCopy(item, readme);
+  const primitive = item.kind === "primitive";
+  const uses = resolveCatalogueRefs(item.uses.map((slug) => ({ kind: "primitive", slug })));
+  const related = primitive ? resolveCatalogueRefs(item.usedBy) : uses;
+  const papers = item.meta.sources;
+
+  return (
+    <main className="mx-auto max-w-[1360px] px-4 pt-6 pb-24 sm:px-8 lg:pt-8">
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2 xl:gap-16">
+        <aside
+          className={`min-w-0 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 ${
+            related.length ? "[--preview-height:calc(100svh-20rem)]" : "[--preview-height:calc(100svh-7rem)]"
+          }`}
+        >
+          <ExamplePreview
+            slug={item.slug}
+            title={item.title}
+            src={
+              primitive
+                ? `/preview/primitives/${item.slug}`
+                : item.kind === "example" && item.meta.apiOrder === undefined
+                  ? `/preview/examples/${item.slug}`
+                  : `/preview/${item.slug}`
+            }
+          />
+          <CatalogueCards compact items={related} title={primitive ? "Used by" : "Primitives on this example"} />
+        </aside>
+        <article className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <Link
+            href={primitive ? "/primitives" : "/examples"}
+            className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-gray-alpha-400 px-3 py-1 text-copy-13 text-gray-900 transition-colors hover:border-gray-alpha-600 hover:text-gray-1000 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <CatalogueKindIcon decorative kind={item.kind} className="text-current" />
+            {primitive ? "Primitives" : "Examples"}
+          </Link>
+          <h1 className="mb-4 text-heading-32 sm:text-heading-40 tracking-tighter text-gray-1000 [overflow-wrap:anywhere]">
+            {title}
+          </h1>
+          {markdown ? (
+            <CatalogueReadme markdown={markdown} />
+          ) : (
+            <p className="text-copy-16 text-gray-900">{item.description}</p>
+          )}
+          {papers?.length ? (
+            <div className="mt-10">
+              <CatalogueSection title="Sources">
+                <CatalogueSources sources={papers} />
+              </CatalogueSection>
+            </div>
+          ) : null}
+          {primitive ? <CatalogueCards compact items={uses} title="Uses" /> : null}
+          {children}
+          <details className="mt-4">
+            <summary className="cursor-pointer py-3 text-label-14 text-gray-900">Source</summary>
+            <div className="pb-4">
+              <ExampleSourceViewer files={sources} />
+            </div>
+          </details>
+        </article>
+      </div>
+      <CatalogueCards items={moreItems(item)} title={primitive ? "More primitives" : "More examples"} />
+    </main>
+  );
+}

@@ -21,17 +21,13 @@ function fencedSource(code: string, language: string): string {
   return `${fence}${language}\n${normalizedCode}${fence}`;
 }
 
-export function buildExampleReadme(example: ExampleRecord): string {
+export function buildExampleReadme(example: ExampleRecord, canPull: boolean): string {
   const { description, slug, title } = example.meta;
   const files = example.sources
     .map(({ name }) => `- ${inlineCode(name)}`)
     .join("\n");
 
-  return `# ${title}
-
-${description}
-
-## Download
+  const download = canPull ? `## Download
 
 Download the complete verified example source:
 
@@ -39,7 +35,13 @@ Download the complete verified example source:
 npx vgpu examples pull ${slug} --out ./${slug}
 \`\`\`
 
-## Explore
+` : "";
+
+  return `# ${title}
+
+${description}
+
+${download}## Explore
 
 - [Interactive example](${siteUrl(`/examples/${slug}`)})
 - [Fullscreen preview](${siteUrl(`/preview/${slug}`)})

@@ -1,13 +1,18 @@
-// How to build an apps/docs gallery example, distilled for the example-builder specialist so it does
-// not have to rediscover the contract, the registration points, or the verification loop each run.
+// How to build an apps/docs gallery example, written down so the example agents do not have to
+// rediscover the contract, the registration points, or the verification loop on every run.
 // The lead revises this file after every example from the builder's retrospective.
+//
+// Two blocks. exampleContract is what a finished example must satisfy and how to look at it running:
+// both the example-builder and the example-reviewer receive it. exampleBuilderNotes is how to get
+// there (the builder's other tools, facts about the Motion library, thumbnails, builds and budgets):
+// only the example-builder receives it.
 
-export const examplePlaybook = `
+export const exampleContract = `
 # Building a vgpu docs gallery example
 
 Paths below are relative to apps/docs unless they start at the repo root.
 
-## Deliverable: examples/<slug>/
+## Deliverable: registry/examples/<slug>/
 - index.tsx — \`'use client'\`; \`export function Example()\` plus the literal line
   \`export default Example;\` (a test greps for it). Canonical body: a \`relative h-full w-full
   overflow-hidden bg-black\` root div, a \`block h-full w-full touch-none\` canvas, and a useEffect that
@@ -39,8 +44,11 @@ Paths below are relative to apps/docs unless they start at the repo root.
   demo's subject (e.g. Motion-animated cards, a draggable orb). No titles, eyebrows, taglines, hint
   or instruction text, legends or badges over the canvas — the page around the example already has
   the title and description. Instructions go in aria-labels / sr-only text.
-- meta.ts — \`export const meta = { slug, title, description, tags, capabilities, files, thumb? } as const;\`
-  with plain string/array literals (ingest reads the AST; no concatenation). \`description\` is ONE
+- meta.ts — \`export const meta = { kind: 'example', apiOrder, slug, title, description, tags, capabilities, files, thumb? } as const;\`
+  with plain literals (ingest reads the AST; no concatenation). \`apiOrder\` is the zero-based download
+  index. Append new downloadable examples at the next index; never renumber existing examples.
+  Other registry scenes omit \`apiOrder\` and group files by role instead of using an ordered array.
+  For downloadable examples, \`description\` is ONE
   sentence of at most ~25 words saying what the viewer sees and which libraries do what (it renders
   as the lede under the title on the example page); implementation detail belongs in the code. \`files\` = published
   sources in reading order, index.tsx first, must include renderer.ts, must NOT include
@@ -59,12 +67,12 @@ Paths below are relative to apps/docs unless they start at the repo root.
 - Tests (*.test.ts only, node environment — no jsdom, so keep React thin and test stores and pure
   modules; stub window/rAF/ResizeObserver/document with vi.stubGlobal): renderer.test.ts using the
   house pattern that routes vgpu free functions to per-test GPU doubles (copy
-  examples/gradient/renderer.test.ts; spiral-galaxy/renderer.test.ts shows a lil-gui fake and a
-  frame() mock that runs its callback). Cover: late init after dispose, init failure rejects ready
+  registry/examples/gradient/renderer.test.ts; registry/examples/spiral-galaxy/renderer.test.ts
+  shows a lil-gui fake and a frame() mock that runs its callback). Cover: late init after dispose, init failure rejects ready
   and disposes, dispose idempotent and releases listeners/GUI/Motion callbacks, thumbnail waits for
   both drains. lib/example-foundation.test.ts imports every index.tsx graph in Node, so module top
   levels must not touch window/document. Run tests from the repo root
-  (\`pnpm exec vitest run apps/docs/examples/<slug>\`); apps/docs has no vitest config of its own. In
+  (\`pnpm exec vitest run apps/docs/registry/examples/<slug>\`); apps/docs has no vitest config of its own. In
   vitest a .wgsl import is \`{ wgsl, functionExports, version }\` and module-level names are mangled
   (\`_vgsl_<hash>__NAME\`) — a test that checks WGSL constants against TypeScript must match that
   prefix. Keep constants shared by TS and WGSL in one place (a uniform, or a test that pins them).
@@ -72,16 +80,14 @@ Paths below are relative to apps/docs unless they start at the repo root.
   stay real for tests and the thumbnail.
 
 ## Registration
-1. lib/example-slugs.ts — append the slug (order = gallery order).
-2. lib/example-components.ts — \`'<slug>': () => import('../examples/<slug>/index'),\`.
-3. lib/examples-metadata.ts — import the meta; add it to \`rawMetadata\` and
-   \`'<slug>': withThumbnails(rawMetadata['<slug>'])\` to \`exampleMetadataBySlug\`.
-4. lib/example-foundation.test.ts — bump \`expect(exampleSlugs).toHaveLength(N)\`.
-5. scripts/example-chunk-budgets.json — \`examples.<slug>\` gzip bytes plus a \`$comment:<slug>\` (how
+1. Run \`pnpm registry:index\` from the repo root to regenerate registration from meta.ts. Do not
+   edit the slug, loader, or metadata lists by hand.
+2. lib/example-foundation.test.ts — bump \`expect(exampleSlugs).toHaveLength(N)\`.
+3. scripts/example-chunk-budgets.json — \`examples.<slug>\` gzip bytes plus a \`$comment:<slug>\` (how
    it was measured, what dominates). Put it in the same commit as the example: the checker requires
    exact slug coverage, so a commit without it fails CI.
-6. public/examples/<slug>.card.png + .hero.png (see Thumbnails).
-7. \`node scripts/ingest-examples.mjs\` regenerates lib/examples-source.generated.ts and
+4. public/examples/<slug>.card.png + .hero.png (rendered by the builder; its notes have a Thumbnails section).
+5. \`node scripts/ingest-examples.mjs\` regenerates lib/examples-source.generated.ts and
    lib/example-thumbs.generated.ts (the thumbs entry appears only once both PNGs exist). Re-run after
    any change to published files or PNGs; commit both outputs.
 
@@ -92,9 +98,11 @@ Paths below are relative to apps/docs unless they start at the repo root.
   focused element per shot, eval/rects/gui results, and perf.
   - Viewports that matter: fullscreen 1280×720, the gallery detail page's 16:9 iframe 832×468 (most
     visitors see this), a phone 390×844 with \`touch: true\` and \`pointer: "touch"\` steps.
-  - Performance: default dpr is 1; run a \`perf\` step at \`dpr: 2\`. \`frameMs\` is vsync-capped;
-    compare \`gpuP95MedianMs\` (GPU submit→done p95, median of 3 warmed-up windows) — GPU clocks
-    (DVFS) move single windows by ~2×. Screenshots default to CSS size; \`scale: 1\` on a clip gives
+  - Performance: match the target viewport/DPR and keep them fixed. A \`perf\` step reports
+    \`frameMs\` (display-paced intervals), callback CPU time and \`queueCompletionP95MedianMs\`
+    (queue completion latency, including queueing and callback scheduling). None measures GPU
+    execution or utilization. Read .claude/skills/vgpu-agent-flow/references/performance-measurement.md
+    for scoped CPU/GPU measurements and controlled comparisons. Screenshots default to CSS size; \`scale: 1\` on a clip gives
     device pixels.
   - Animation: a \`burst\` (e.g. 12 frames every 50 ms) shows a gesture or transition in one image;
     \`gui\` sets lil-gui controllers by label (option controllers by option label) to compare variants
@@ -107,45 +115,10 @@ Paths below are relative to apps/docs unless they start at the repo root.
   - Idle choreographies that pause while the pointer is over the demo never run after a mouse step:
     capture idle before any pointer step, or in its own call.
   - Humans can run the same capture: \`node .subharness/tools/preview/cli.ts <slug> --dpr 2 --steps '<json>'\`.
-- render_thumbnail — card + hero through render-thumbnail.ts on the local GPU in ~2 s, into
-  .context/thumbs/<slug>/, with determinism (\`repeat: 2\`), what changed since the previous preview,
-  and a coarse Metal-vs-committed-Mesa difference (~5–10% is normal). Use it to pick the thumbnail
-  moment; only the Mesa check decides baselines.
-- \`node .subharness/tools/thumbs/mesa.ts <slug> [--update]\` (Bash; background it) — CI's exact
-  thumbnail renderer: the pinned linux/amd64 Mesa lavapipe image from infra/snapshots/Dockerfile, in
-  a long-lived container that keeps its install and build. It takes a few minutes the first time
-  (image build + amd64 install), ~15–30 s after. Without --update it runs
-  \`thumbs:check\` against your PNGs and saves diffs to .context/thumbs/<slug>/ on failure.
-  (\`pnpm thumbs:docker\` is broken: its image runs the test suite, which needs git.) If it reports
-  "Cannot connect to the Docker daemon", start Docker Desktop with \`open -a Docker\` and poll
-  \`docker info\` for up to a few minutes; if it still will not start, commit your Metal-rendered PNGs,
-  and say in the report that the Mesa check is pending so the lead runs it (Metal renders often pass
-  the 2% check, but not always).
-- verify_example — the pre-commit checklist in one call (10–20 s): a WGSL compatibility-mode lint,
-  focused vitest, import boundaries, vocabulary, filenames, apps/docs typecheck, ingest (commit what
-  it regenerates), budget entry and PNGs present, and tree hygiene.
-- bundle_report — after \`pnpm --filter docs build\`: every route's gzip vs budget in one pass (the repo
-  checker stops at the first failure), the target route's chunks with gzip size, content hints and
-  sharing routes (for the \`$comment\`), the delta against the latest green canary CI run, and a
-  proposed budget entry. Manual fallback: run scripts/check-example-bundles.mjs with
-  \`VGPU_EXAMPLE_BUDGETS_FILE\` pointing at a copy with loosened baselines, and read CI's numbers with
-  \`gh api repos/vercel-labs/vgpu/actions/jobs/<docs-app-build job id>/logs\`.
 - Shell: the Bash tool's working directory persists between calls — use absolute paths or
   \`cd <root> && ...\` in every command.
 
-## Motion (installed: motion 12.43.0 in apps/docs)
-- React API: \`motion/react\` (motion.div, layout, layoutId, LayoutGroup, AnimatePresence, drag props,
-  useMotionValue, useSpring, useVelocity, useTransform, useAnimate, useReducedMotion, MotionConfig,
-  LazyMotion/m). Vanilla: \`motion\` (animate + sequences/controls, spring, stagger, frame/cancelFrame,
-  frameData, motionValue, springValue, hover, press, inView, scroll, transform, mix). Declarations
-  (repo root): node_modules/.pnpm/motion-dom@12.43.0/node_modules/motion-dom/dist/index.d.ts
-  (primitives) and node_modules/.pnpm/framer-motion@12.43.0*/node_modules/framer-motion/dist/index.d.ts
-  (React). WebFetch motion.dev docs when behaviour is unclear.
-- Size: motion/react with layout, drag and presence cost ~45 KB gzip in liquid-layout; vanilla
-  \`motion\` core ~25 KB (spring-choreography). Use vanilla \`motion\` when no React-only feature is
-  needed. Drag exists only in motion/react (no vanilla drag gesture in 12.43). Every new route that
-  imports Motion re-splits the shared Motion chunks and moves the other Motion routes' gzip by a few
-  KB (spring-choreography moved liquid-layout +2.9 KB) — check their headroom with bundle_report.
+## Motion integration rules
 - Per-frame bridge: never push per-frame values through React state. Read motion values (\`.get()\`,
   \`.getVelocity()\`) or DOM rects inside one frame callback and write vgpu uniforms/storage there.
 - One clock: drive vgpu from Motion's frameloop instead of frameLoop — \`frame.render(tick, true)\`
@@ -155,21 +128,6 @@ Paths below are relative to apps/docs unless they start at the repo root.
   after a hidden tab), then \`frame(gpu, ...)\`. Cancel with \`cancelFrame(tick)\` on dispose. Wrap
   the tick so a throwing frame disposes once and rethrows via \`queueMicrotask\` — otherwise it throws
   every frame. (docs/topics/external-ticker.docs.md shows the pattern with \`frame.update\`.)
-- Gestures and layout facts: \`getBoundingClientRect()\` read in postRender includes that frame's
-  FLIP transforms, but for a rotated element it is the axis-aligned box (un-rotate with its \`rotate\`
-  value). A mouse drag ends with a \`click\` on the dragged element (set a flag in onDragStart, clear
-  it in onClick). Motion's press synthesises pointer events for Enter; Space goes straight to
-  onClick. Hover ignores touch pointers. During a layoutId handoff both elements exist at once — key
-  registries by id and let an unmount remove only its own handle. \`MotionConfig reducedMotion="user"\`
-  skips transform/layout animations but still runs opacity.
-- Drag and inertia facts (motion 12.43): \`dragConstraints={ref}\` rescales the position on every
-  window/element resize from stale measurements and walks the element into a corner over a few
-  resizes — pass object constraints computed from measured bounds and rescale yourself in a layout
-  effect. Motion finishes a non-spring animation immediately when its keyframes do not change
-  (\`canAnimate\`), so \`animate(x, x.get(), { type: 'inertia', velocity })\` does nothing; pass two
-  different keyframes (inertia derives its target from velocity × power anyway). Inertia with
-  min/max hands over to a bounce spring (bounceStiffness/bounceDamping): the value overshoots the
-  bound and springs back — there is no restitution/reflection.
 
 ## DOM content, idle choreography, and controls
 - An idle/autoplay choreography (so the gallery card is alive) must pause while the pointer is over
@@ -185,10 +143,11 @@ Paths below are relative to apps/docs unless they start at the repo root.
   fires for folders (compare its argument with the root). If a moving subject (an orb) can rest under
   the panel, fade the panel while they overlap. Never build custom HTML/React control panels.
 
-## GPU rules
-- Never hardcode a canvas format; compile/prewarm output effects with \`{ colors: [output.format] }\`.
-- CI renders thumbnails on Mesa lavapipe (a CPU renderer) in compatibility mode: no textureLoad on
-  depth textures, integer hashes (pcg) instead of fract(sin(x) * k), default limits unless meta.thumb
+## GPU rules for examples
+- Compile/prewarm output effects with \`{ colors: [output.format] }\`; the canvas format is never
+  hardcoded ("GPU rules for all vgpu code", above).
+- CI renders thumbnails on Mesa lavapipe (a CPU renderer) in compatibility mode: the compat rules
+  for shaders in "GPU rules for all vgpu code", above, apply, and limits are the defaults unless meta.thumb
   requests more (storage buffers in the vertex stage need
   \`requiredLimits: { maxStorageBuffersInVertexStage: 1 }\` in both init() and meta.thumb, like
   spiral-galaxy).
@@ -222,11 +181,71 @@ Paths below are relative to apps/docs unless they start at the repo root.
   \`pnpm exec vgpu docs cat concepts-frames.md\` (also concepts-passes, concepts-effects,
   concepts-draws, external-ticker, performance-patterns) — and API pages by path —
   \`pnpm exec vgpu docs cat /vgpu/draw.docs.md\` (compute, effect, target, uniforms, surface, clock,
-  texture). \`vgpu docs find <term>\` maps symbols to pages; a bare \`draw\` is "Symbol not found". References: examples/fluid (compute solver, pointer input),
-  examples/spiral-galaxy (compute particles, instanced quads, HDR bloom chain, lil-gui, thorough tests),
-  examples/liquid-layout (Motion + DOM + frame.postRender clock, store pattern, idle choreography),
-  examples/spring-choreography (Motion spring/stagger LUTs, animate() timeline controls, 262k–1M
+  texture). \`vgpu docs find <term>\` maps symbols to pages; a bare \`draw\` is "Symbol not found". References: registry/examples/fluid (compute solver, pointer input),
+  registry/examples/spiral-galaxy (compute particles, instanced quads, HDR bloom chain, lil-gui, thorough tests),
+  registry/examples/liquid-layout (Motion + DOM + frame.postRender clock, store pattern, idle choreography),
+  registry/examples/spring-choreography (Motion spring/stagger LUTs, animate() timeline controls, 262k–1M
   compute particles, triangle-strip sparks, deterministic superposition).
+`.trim();
+
+export const exampleBuilderNotes = `
+# Builder notes: tools, Motion facts, thumbnails and budgets
+
+Paths below are relative to apps/docs unless they start at the repo root.
+
+## Builder tools
+- render_thumbnail — card + hero through render-thumbnail.ts on the local GPU in ~2 s, into
+  .context/thumbs/<slug>/, with determinism (\`repeat: 2\`), what changed since the previous preview,
+  and a coarse Metal-vs-committed-Mesa difference (~5–10% is normal). Use it to pick the thumbnail
+  moment; only the Mesa check decides baselines.
+- \`node .subharness/tools/thumbs/mesa.ts <slug> [--update]\` (Bash; background it) — CI's exact
+  thumbnail renderer: the pinned linux/amd64 Mesa lavapipe image from infra/snapshots/Dockerfile, in
+  a long-lived container that keeps its install and build. It takes a few minutes the first time
+  (image build + amd64 install), ~15–30 s after. Without --update it runs
+  \`thumbs:check\` against your PNGs and saves diffs to .context/thumbs/<slug>/ on failure.
+  (\`pnpm thumbs:docker\` is broken: its image runs the test suite, which needs git.) If it reports
+  "Cannot connect to the Docker daemon", start Docker Desktop with \`open -a Docker\` and poll
+  \`docker info\` for up to a few minutes; if it still will not start, commit your Metal-rendered PNGs,
+  and say in the report that the Mesa check is pending so the lead runs it (Metal renders often pass
+  the 2% check, but not always).
+- verify_example — the pre-commit checklist in one call (10–20 s): a WGSL compatibility-mode lint,
+  focused vitest, import boundaries, vocabulary, filenames, apps/docs typecheck, ingest (commit what
+  it regenerates), budget entry and PNGs present, and tree hygiene.
+- bundle_report — after \`pnpm --filter docs build\`: every route's gzip vs budget in one pass (the repo
+  checker stops at the first failure), the target route's chunks with gzip size, content hints and
+  sharing routes (for the \`$comment\`), the delta against the latest green canary CI run, and a
+  proposed budget entry. Manual fallback: run scripts/check-example-bundles.mjs with
+  \`VGPU_EXAMPLE_BUDGETS_FILE\` pointing at a copy with loosened baselines, and read CI's numbers with
+  \`gh api repos/vercel-labs/vgpu/actions/jobs/<docs-app-build job id>/logs\`.
+
+## Motion (installed: motion 12.43.0 in apps/docs)
+- React API: \`motion/react\` (motion.div, layout, layoutId, LayoutGroup, AnimatePresence, drag props,
+  useMotionValue, useSpring, useVelocity, useTransform, useAnimate, useReducedMotion, MotionConfig,
+  LazyMotion/m). Vanilla: \`motion\` (animate + sequences/controls, spring, stagger, frame/cancelFrame,
+  frameData, motionValue, springValue, hover, press, inView, scroll, transform, mix). Declarations
+  (repo root): node_modules/.pnpm/motion-dom@12.43.0/node_modules/motion-dom/dist/index.d.ts
+  (primitives) and node_modules/.pnpm/framer-motion@12.43.0*/node_modules/framer-motion/dist/index.d.ts
+  (React). WebFetch motion.dev docs when behaviour is unclear.
+- Size: motion/react with layout, drag and presence cost ~45 KB gzip in liquid-layout; vanilla
+  \`motion\` core ~25 KB (spring-choreography). Use vanilla \`motion\` when no React-only feature is
+  needed. Drag exists only in motion/react (no vanilla drag gesture in 12.43). Every new route that
+  imports Motion re-splits the shared Motion chunks and moves the other Motion routes' gzip by a few
+  KB (spring-choreography moved liquid-layout +2.9 KB) — check their headroom with bundle_report.
+- Gestures and layout facts: \`getBoundingClientRect()\` read in postRender includes that frame's
+  FLIP transforms, but for a rotated element it is the axis-aligned box (un-rotate with its \`rotate\`
+  value). A mouse drag ends with a \`click\` on the dragged element (set a flag in onDragStart, clear
+  it in onClick). Motion's press synthesises pointer events for Enter; Space goes straight to
+  onClick. Hover ignores touch pointers. During a layoutId handoff both elements exist at once — key
+  registries by id and let an unmount remove only its own handle. \`MotionConfig reducedMotion="user"\`
+  skips transform/layout animations but still runs opacity.
+- Drag and inertia facts (motion 12.43): \`dragConstraints={ref}\` rescales the position on every
+  window/element resize from stale measurements and walks the element into a corner over a few
+  resizes — pass object constraints computed from measured bounds and rescale yourself in a layout
+  effect. Motion finishes a non-spring animation immediately when its keyframes do not change
+  (\`canAnimate\`), so \`animate(x, x.get(), { type: 'inertia', velocity })\` does nothing; pass two
+  different keyframes (inertia derives its target from velocity × power anyway). Inertia with
+  min/max hands over to a bounce spring (bounceStiffness/bounceDamping): the value overshoots the
+  bound and springs back — there is no restitution/reflection.
 
 ## Thumbnails
 - Pick the moment with render_thumbnail (fast, local GPU). Then run the Mesa tool once: without

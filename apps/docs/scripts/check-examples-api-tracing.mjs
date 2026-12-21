@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fails the build when an artifact-backed route loses the prebuild-generated examples tree or
+ * Fails the build when an artifact-backed route loses the prebuild-generated examples or registry tree or
  * traces an unsafe deployment bundle.
  *
  * The route handlers read the tree with `fs` at request time, so Next's static tracing cannot see
@@ -21,14 +21,20 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const appDirectory = resolve(import.meta.dirname, '..');
-const treeRoot = resolve(appDirectory, 'generated/examples-api');
+
 const serverDirectory = resolve(appDirectory, '.next/server/app');
 
+const MARKDOWN_INDEXES = ['[lang]/registry.md', '[lang]/examples.md', '[lang]/primitives.md', '[lang]/sitemap.md'];
+const MARKDOWN_DETAILS = ['[lang]/examples.md/[slug]', '[lang]/primitives.md/[slug]'];
 const ROUTES = [
+  ...MARKDOWN_INDEXES,
+  ...MARKDOWN_DETAILS,
   '.well-known/vgpu-examples.json',
   'api/examples/v1/latest.json',
   'api/examples/v1/revisions/[revision]/[...artifact]',
   'api/mcp',
+  'api/registry/v1/[...artifact]',
+  'api/registry/v1/search',
 ];
 const MAX_TRACE_BYTES = 250_000_000;
 const FORBIDDEN_APP_PREFIXES = ['public/'];
@@ -44,12 +50,15 @@ async function walk(directory) {
   return files.flat();
 }
 
-const artifacts = (await walk(treeRoot)).map((path) => relative(treeRoot, path)).sort();
-if (artifacts.length === 0) {
-  console.error('::error::No generated examples-api artifacts found. Run node apps/docs/scripts/generate-examples-api.mjs.');
-  process.exit(1);
+async function artifactTree(name) {
+  const root = resolve(appDirectory, 'generated', name);
+  const files = (await walk(root)).map((path) => relative(root, path)).filter(path => path !== '.vgpu-registry').sort();
+  if (!files.length) throw new Error(`No generated ${name} artifacts found. Run the docs prebuild.`);
+  return { name, root, files };
 }
 
+const examples = await artifactTree('examples-api');
+const registry = await artifactTree('registry-api');
 let failed = false;
 for (const route of ROUTES) {
   const tracePath = resolve(serverDirectory, route, 'route.js.nft.json');
@@ -63,19 +72,26 @@ for (const route of ROUTES) {
   }
   const traceDirectory = dirname(tracePath);
   const resolvedFiles = [...new Set(trace.files.map((file) => resolve(traceDirectory, file)))];
-  const traced = new Set(
-    resolvedFiles.map((file) => relative(treeRoot, file)).filter((file) => !file.startsWith('..')),
-  );
-  const missing = artifacts.filter((artifact) => !traced.has(artifact));
-  if (missing.length > 0) {
-    failed = true;
-    console.error(
-      `::error::/${route} bundles ${traced.size}/${artifacts.length} examples-api artifacts. ` +
-        `Missing ${missing.length}, first: ${missing.slice(0, 3).join(', ')}. ` +
-        'Check that an outputFileTracingIncludes key in apps/docs/next.config.ts still matches this route.',
-    );
+  let trees;
+  if (route === 'api/registry/v1/search' || MARKDOWN_INDEXES.includes(route)) {
+    trees = [{ ...registry, files: ['index.json'] }];
+  } else if (MARKDOWN_DETAILS.includes(route)) {
+    trees = [{ ...registry, files: registry.files.filter(file => file === 'index.json' || file.endsWith('/manifest.json')) }];
   } else {
-    console.log(`/${route}: ${traced.size}/${artifacts.length} examples-api artifacts bundled`);
+    trees = route === 'api/mcp' ? [examples, registry] : [route.startsWith('api/registry/') ? registry : examples];
+  }
+  for (const { name, root, files } of trees) {
+    const traced = new Set(resolvedFiles.map((file) => relative(root, file)));
+    const missing = files.filter((artifact) => !traced.has(artifact));
+    if (missing.length > 0) {
+      failed = true;
+      console.error(
+        `::error::/${route} is missing ${missing.length}/${files.length} ${name} artifacts. ` +
+          `First: ${missing.slice(0, 3).join(', ')}. Check outputFileTracingIncludes in apps/docs/next.config.ts.`,
+      );
+    } else {
+      console.log(`/${route}: ${files.length}/${files.length} ${name} artifacts bundled`);
+    }
   }
 
   const appRelativeFiles = resolvedFiles.map((file) => relative(appDirectory, file).replaceAll('\\', '/'));
@@ -113,4 +129,4 @@ for (const route of ROUTES) {
 }
 
 if (failed) process.exit(1);
-console.log(`All ${ROUTES.length} examples routes bundle the complete artifact tree.`);
+console.log(`All ${ROUTES.length} routes bundle their complete artifact trees.`);

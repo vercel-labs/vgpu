@@ -1,5 +1,55 @@
 # vgpu
 
+## 0.7.0
+
+### Minor Changes
+
+- 4c7a8a6: Use `vgpu registry search`, `show`, `cat` and `pull` to find shader techniques and scenes, inspect source, and copy a verified tree including its primitive dependencies. The `registry` MCP tool supports the same workflow, with downloads limited to explicitly configured local sessions.
+
+### Patch Changes
+
+- 59a143c: Fetch one page from the registry search API instead of downloading the full catalogue. Like the website, `vgpu registry search` automatically tries semantic suggestions when no keywords match.
+
+  [Migration guide](https://github.com/vercel-labs/vgpu/blob/v0.7.0/docs/migrations/0.7.0.docs.md).
+
+- a248c0c: Update the shader debugging guide bundled with the CLI and MCP to point to the transmission example in `apps/docs/registry/examples/`.
+- Updated dependencies [caef491]
+  - @vgpu/core@0.7.0
+  - @vgpu/adapter-mock@0.7.0
+  - @vgpu/adapter-node@0.7.0
+  - @vgpu/wgsl@0.7.0
+  - @vgpu/wgsl-std@0.7.0
+
+## 0.7.0-rc.1
+
+### Patch Changes
+
+- 59a143c: Fetch one page from the registry search API instead of downloading the full catalogue. Like the website, `vgpu registry search` automatically tries semantic suggestions when no keywords match.
+
+  [Migration guide](https://github.com/vercel-labs/vgpu/blob/v0.7.0-rc.1/docs/migrations/0.7.0.docs.md).
+
+  - @vgpu/core@0.7.0-rc.1
+  - @vgpu/wgsl@0.7.0-rc.1
+  - @vgpu/wgsl-std@0.7.0-rc.1
+  - @vgpu/adapter-node@0.7.0-rc.1
+  - @vgpu/adapter-mock@0.7.0-rc.1
+
+## 0.7.0-rc.0
+
+### Minor Changes
+
+- 4c7a8a6: Use `vgpu registry search`, `show`, `cat` and `pull` to find shader techniques and scenes, inspect source, and copy a verified tree including its primitive dependencies. The `registry` MCP tool supports the same workflow, with downloads limited to explicitly configured local sessions.
+
+### Patch Changes
+
+- a248c0c: Update the shader debugging guide bundled with the CLI and MCP to point to the transmission example in `apps/docs/registry/examples/`.
+- Updated dependencies [caef491]
+  - @vgpu/core@0.7.0-rc.0
+  - @vgpu/adapter-mock@0.7.0-rc.0
+  - @vgpu/adapter-node@0.7.0-rc.0
+  - @vgpu/wgsl@0.7.0-rc.0
+  - @vgpu/wgsl-std@0.7.0-rc.0
+
 ## 0.6.0
 
 ### Minor Changes

@@ -1,3 +1,4 @@
+import { siteUrl } from "./lib/site";
 import type { GeistdocsAgentReadinessConfig } from "@vercel/geistdocs/config";
 import { VgpuWordmark } from "./components/vgpu-wordmark";
 import { AGENT_INSTRUCTIONS, AGENT_USE_CASES } from "./lib/agent-guidance";
@@ -33,8 +34,16 @@ export const nav = [
     href: "/docs",
   },
   {
+    label: "Registry",
+    href: "/registry",
+  },
+  {
     label: "Examples",
     href: "/examples",
+  },
+  {
+    label: "Primitives",
+    href: "/primitives",
   },
 ];
 
@@ -75,7 +84,12 @@ export const agent = {
     {
       label: "CLI documentation",
       href: "https://vgpu.sh/docs/cli",
-      description: "Commands for docs, examples, diagnostics, and rendering",
+      description: "Commands for docs, examples, the registry, diagnostics, and rendering",
+    },
+    {
+      label: "Registry",
+      href: siteUrl("/registry.md"),
+      description: "Browse example scenes and primitives, including inputs and pull restrictions",
     },
     {
       label: "Examples discovery",
@@ -85,16 +99,16 @@ export const agent = {
     {
       label: "MCP endpoint",
       href: "https://vgpu.sh/api/mcp",
-      description: "Stateless, read-only MCP tools for VGPU documentation and verified examples",
+      description: "Stateless, read-only MCP tools for VGPU documentation, verified examples, and the registry",
     },
   ],
   api: {
     openApiUrl: "https://vgpu.sh/openapi.json",
     openApiSpecs: [
       {
-        label: "Examples API",
+        label: "Examples and registry API",
         url: "https://vgpu.sh/openapi.json",
-        description: "OpenAPI 3.1 for examples discovery, indexes, and manifests",
+        description: "OpenAPI 3.1 for registry search, examples discovery, indexes, and manifests",
       },
     ],
     errorsUrl: "https://vgpu.sh/docs/examples-api#errors",
@@ -105,7 +119,8 @@ export const agent = {
       {
         name: "vgpu MCP",
         url: "https://vgpu.sh/api/mcp",
-        description: "Stateless modern MCP tools for searching VGPU documentation and verified examples.",
+        description:
+          "Stateless modern MCP tools for searching VGPU documentation, verified examples, and the registry.",
       },
     ],
   },

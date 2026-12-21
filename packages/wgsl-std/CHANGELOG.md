@@ -1,5 +1,11 @@
 # @vgpu/wgsl-std
 
+## 0.7.0
+
+## 0.7.0-rc.1
+
+## 0.7.0-rc.0
+
 ## 0.6.0
 
 ### Minor Changes
