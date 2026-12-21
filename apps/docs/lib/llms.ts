@@ -34,16 +34,17 @@ ${markdownList(AGENT_INSTRUCTIONS)}
 
 - [CLI reference](${markdownUrl("/docs/cli.md")}): Commands for docs, examples, the registry, validation, diagnostics, and snapshots.
 - [MCP reference](${markdownUrl("/docs/mcp.md")}): Hosted and local MCP tools for docs, examples, and the registry.
-- [Registry](${markdownUrl("/registry")}): Graphics primitives and the example scenes built from them; search them with \`vgpu registry\` when the installed CLI lists it.
+- [Registry](${markdownUrl("/registry.md")}): Graphics primitives and the example scenes built from them; search them with \`vgpu registry\` when the installed CLI lists it.
 - [Library API reference](${markdownUrl("/docs/reference.md")}): Package map and generated API topic pages.
-- [Interactive examples](${markdownUrl("/examples")}): Live WebGPU examples with read-only source views.
+- [Primitives](${markdownUrl("/primitives.md")}): Reusable techniques, inputs and dependencies.
+- [Interactive examples](${markdownUrl("/examples.md")}): Live WebGPU examples with read-only source views.
 - [vgpu Examples API](${markdownUrl("/docs/examples-api.md")}): Tokenless, read-only discovery for immutable example artifacts.
 
 ## Machine interfaces
 
 - [Agent readiness manifest](${markdownUrl("/agents.md")}): Product identity, CLI, package, and API discovery metadata.
-- [OpenAPI 3.1 description](${siteUrl("/openapi.json")}): Typed examples API operations and response schemas.
-- [API catalog](${siteUrl("/.well-known/api-catalog")}): RFC 9727 discovery for the examples API.
+- [OpenAPI 3.1 description](${siteUrl("/openapi.json")}): Registry search and examples API operations and response schemas.
+- [API catalog](${siteUrl("/.well-known/api-catalog")}): RFC 9727 discovery for registry search and the examples API.
 - [Markdown sitemap](${markdownUrl("/sitemap.md")}): Complete page index.
 
 ## Optional

@@ -1,3 +1,4 @@
+import { siteUrl } from "./lib/site";
 import type { GeistdocsAgentReadinessConfig } from "@vercel/geistdocs/config";
 import { VgpuWordmark } from "./components/vgpu-wordmark";
 import { AGENT_INSTRUCTIONS, AGENT_USE_CASES } from "./lib/agent-guidance";
@@ -86,6 +87,11 @@ export const agent = {
       description: "Commands for docs, examples, the registry, diagnostics, and rendering",
     },
     {
+      label: "Registry",
+      href: siteUrl("/registry.md"),
+      description: "Browse example scenes and primitives, including inputs and pull restrictions",
+    },
+    {
       label: "Examples discovery",
       href: "https://vgpu.sh/.well-known/vgpu-examples.json",
       description: "Tokenless discovery document for the read-only examples API",
@@ -100,9 +106,9 @@ export const agent = {
     openApiUrl: "https://vgpu.sh/openapi.json",
     openApiSpecs: [
       {
-        label: "Examples API",
+        label: "Examples and registry API",
         url: "https://vgpu.sh/openapi.json",
-        description: "OpenAPI 3.1 for examples discovery, indexes, and manifests",
+        description: "OpenAPI 3.1 for registry search, examples discovery, indexes, and manifests",
       },
     ],
     errorsUrl: "https://vgpu.sh/docs/examples-api#errors",

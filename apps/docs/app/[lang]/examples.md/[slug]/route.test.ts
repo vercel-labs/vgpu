@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+// The public artifact tree is built by prebuild, after standalone unit tests.
+vi.mock("../../../../lib/registry-api/store", () => ({
+  readRegistryArtifact: async (path: string) => new TextEncoder().encode(JSON.stringify(
+    path === "index.json" ? { items: [{ id: "example:gradient", kind: "example", slug: "gradient", uses: [], exports: [], canPull: true }] }
+      : { inputs: [], integration: [], packages: ["vgpu"], notices: [], files: [] },
+  )),
+}));
 
 import { GET, generateStaticParams } from "./route";
 
@@ -32,6 +39,7 @@ describe("example Markdown", () => {
     const params = generateStaticParams();
 
     expect(params).toContainEqual({ lang: "en", slug: "gradient" });
+    expect(params).toContainEqual({ lang: "en", slug: "realistic-ocean" });
     expect(params).toContainEqual({ lang: "cn", slug: "three-tsl" });
   });
 
