@@ -1,5 +1,11 @@
 # @vgpu/wgsl
 
+## 0.7.0
+
+### Patch Changes
+
+- @vgpu/wgsl-std@0.7.0
+
 ## 0.7.0-rc.1
 
 ### Patch Changes
