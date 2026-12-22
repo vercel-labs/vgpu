@@ -31,7 +31,10 @@ vi.mock('@/lib/examples-registry', async () => import('./examples-registry'));
 vi.mock('@/lib/site', () => ({
   localizedSitePath: (pathname: string, lang: string) =>
     lang === 'en' ? pathname : `/${lang}${pathname}`,
-  SITE_OG_IMAGE_PATH: '/og.png',
+  pageOpenGraph: ({ path, image }: { path: string; image?: string }) => ({
+    url: path,
+    images: [image ?? '/og.png'],
+  }),
   siteUrl: (pathname: string) => pathname,
 }));
 
