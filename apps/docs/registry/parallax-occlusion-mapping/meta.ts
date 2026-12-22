@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'parallax-occlusion-mapping', title: 'Parallax occlusion mapping', kind: 'primitive', category: 'shading',
-  description: 'Trace a view ray through a height map and estimate how much light reaches the intersection.',
+  description:
+    'Real depth on a flat surface from a height map, with self-shadowing, for bricks, stones and tiles.',
   dependencies: [],
   files: {
     wgsl: 'parallax-occlusion-mapping.wgsl', typescript: 'parallax-occlusion-mapping.ts',

@@ -5,7 +5,8 @@ export const meta = {
   title: 'Marching cubes',
   kind: 'primitive',
   category: 'geometry',
-  description: 'Extract a triangle mesh from a sampled 3D field. createMarchingCubes compacts the vertices and writes indirect draw arguments without a CPU readback.',
+  description:
+    'Turn a 3D density field into a triangle mesh on the GPU, for metaballs, caves and scanned volumes.',
   dependencies: ['vgpu'],
   uses: ['blelloch-scan'],
   thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 1 } },

@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'sky',
   description:
-    'A clear daytime sky from a formula fitted to simulated measurements: the colour of the sky in any direction for a sun from the horizon to the zenith, a haze (turbidity 1 to 10) and a ground albedo, in linear sRGB. No passes or textures: the state is built on the CPU from the authors\' coefficient tables (3-clause BSD, notice kept) and the sky is one formula per pixel. A second sky to compare with sky-view-lut.',
+    'A realistic clear daytime sky from a single formula, with adjustable sun and haze. Nothing to precompute.',
   dependencies: [],
   files: {
     wgsl: 'hosek-wilkie-sky.wgsl',

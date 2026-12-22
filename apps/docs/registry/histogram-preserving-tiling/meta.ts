@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'histogram-preserving-tiling', title: 'Histogram-preserving tiling', kind: 'primitive', category: 'noise',
-  description: 'Blend three translated patches of a scalar map while retaining its distribution of light and dark values.',
+  description: 'Tile a small texture over a large surface without obvious repeats or washed-out contrast.',
   dependencies: ['vgpu'], uses: ['pcg-hash'],
   files: {
     wgsl: 'histogram-preserving-tiling.wgsl', typescript: 'histogram-preserving-tiling.ts',

@@ -6,8 +6,7 @@ export const meta = {
   title: 'Charlie sheen',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'A sheen lobe for cloth and velvet: the soft rim of light that fabric fibres catch at grazing angles. WGSL functions for the Charlie distribution, its Smith visibility and the dimming of the layer below, plus a table of Smith Lambda and the sheen albedo that the item computes itself, its upload, and CPU twins of every function.',
+  description: 'The soft glow fabric catches at grazing angles, for cloth and velvet materials.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'charlie-sheen.wgsl',

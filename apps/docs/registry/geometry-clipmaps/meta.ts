@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'geometry-clipmaps', title: 'Geometry clipmaps', kind: 'primitive', category: 'terrain',
-  description: 'Nested terrain grids follow the camera, trading distant triangles for detail underfoot.',
+  description:
+    'Nested terrain grids that follow the camera: full detail underfoot, fewer triangles in the distance.',
   dependencies: ['vgpu'], uses: [],
   files: {
     wgsl: 'clipmap.wgsl', typescript: 'clipmap.ts',

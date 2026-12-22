@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'post',
   description:
-    'HDR bloom from a downsample/upsample pyramid: a 13-tap downsample with optional firefly suppression, a 3 x 3 tent upsample added level by level, and a composite. WGSL filter functions with no bindings, internal pass shaders, and TypeScript that creates the targets and encodes the passes into the experience\'s own frame.',
+    'A soft glow around the bright parts of an HDR image, with an option to calm flickering sparkles.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'pyramid-bloom.wgsl',

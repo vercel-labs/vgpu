@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'luma-edge-aa', title: 'Luma edge AA', category: 'post', kind: 'primitive',
-  description: 'Smooth stair steps by following each edge in both directions, with a second blend for detail just one pixel wide.',
+  description:
+    'Fast post-process anti-aliasing: finds jagged edges by brightness and smooths them along their length.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'luma-edge-aa.wgsl', typescript: 'luma-edge-aa.ts', passes: ['passes/filter.wgsl'],

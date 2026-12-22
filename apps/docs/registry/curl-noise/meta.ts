@@ -8,7 +8,7 @@ export const meta = {
   category: 'noise',
   uses: ['improved-perlin-noise'],
   description:
-    'Divergence-free velocity fields for smoke, dust and particles: the curl of three Perlin noise potentials, so the flow has no sources or sinks and particles swirl without bunching up, moving with time. A WGSL function with no bindings, plus the same function in TypeScript.',
+    'A swirling flow field that moves smoke, dust and particles naturally, without them bunching up.',
   dependencies: [],
   files: {
     wgsl: 'curl-noise.wgsl',

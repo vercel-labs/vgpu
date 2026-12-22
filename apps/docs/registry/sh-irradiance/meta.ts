@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Diffuse light from an environment in nine numbers per colour: a compute pass that projects an equirectangular environment onto the spherical harmonics up to band 2, and WGSL functions that turn those nine coefficients into the irradiance for any normal, for ambient light and light probes. Functions with no uniforms, the pass and its TypeScript factory, and CPU twins of every function.',
+    'Soft ambient light from any environment map, compressed into nine numbers per colour channel.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'sh-irradiance.wgsl',
