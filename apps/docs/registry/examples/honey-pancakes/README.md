@@ -4,7 +4,7 @@ A wobbling pour of honey lands on pancakes and spills onto a plate.
 The scene turns moving drops into one surface that catches the window light.
 
 ## Run
-Open `/examples/honey-pancakes` or mount `page.tsx` in the docs preview host. Inspect only: `npx vgpu registry show example:honey-pancakes`.
+Open `/examples/honey-pancakes` or mount `page.tsx` in the docs preview host. Pull: `npx vgpu registry pull example:honey-pancakes --out ./honey-pancakes`.
 
 ## Controls
 | Control | Effect |

@@ -4,7 +4,7 @@ A vermilion octopus rolls its arms over a turquoise reef. Switch from ink to sof
 
 ## Run
 Live page: `/examples/undertow` or `/preview/examples/undertow`.
-Inspect only: `npx vgpu registry show example:undertow`.
+Pull: `npx vgpu registry pull example:undertow --out ./undertow`.
 
 ## Controls
 | Control | What it changes |
