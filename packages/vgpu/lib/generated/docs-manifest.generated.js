@@ -2822,11 +2822,32 @@ export const docsManifest = {
     },
     {
       "package": "migrations",
+      "symbol": "migration-0.7.1",
+      "repoPath": "docs/migrations/0.7.1.docs.md",
+      "kind": "guide",
+      "virtualPath": "/migrations/0.7.1.docs.md",
+      "content": "---\ntitle: Migrating to 0.7.1\nsummary: Consumer migration instructions for 0.7.1, including its release candidates.\nkeywords: migration, upgrade, breaking changes, 0.7.1\n---\n\n# Migrating to 0.7.1\n\n## From the previous stable release\n\n**0.7.1 removes the `vgpu examples` CLI command.** Update scripts and agent prompts that used it in 0.7.0 or earlier. Rendering code, the `examples` MCP tool and the v1 examples HTTP API are unchanged. Existing `vgpu registry` calls, including `--kind example` and `--kind primitive`, still work.\n\n### Search the live registry\n\nReplace `vgpu examples search ocean` with `vgpu registry search ocean --examples`. Omit the flag for a mix of scenes and techniques, or use `--primitives` for techniques alone.\n\nUse public terms only. Unlike the old local search, registry search sends queries to the registry and may send unmatched terms to Vercel AI Gateway. Search terms separately instead of using `--any`. Pages default to eight results, with a maximum of 50. Continue with `vgpu registry search --cursor <nextCursor>` when a cursor is returned.\n\n### Inspect and copy a scene\n\nKeep the full `results[].id`, including `example:`. Check `canPull` before downloading. For an inspect-only item, use `show` and `cat` only.\n\n```sh\nvgpu registry show example:gradient\nvgpu registry cat example:gradient index.tsx\nvgpu registry pull example:gradient --out ./scene --dry-run\n```\n\nRemove `--dry-run` to write to a new directory. Replace references to `scene/index.tsx` with `scene/examples/gradient/index.tsx`. Keep the sibling primitive directories alongside `examples/` so relative imports resolve.\n\nThere is no registry equivalent of `--force`, `--offline`, `--revision` or the old cache commands. Keep a local copy for offline work. If you need pinned revisions or v1 manifest metadata, use the versioned examples HTTP API rather than registry search.\n\n## From release candidates\n\nThere were no published 0.7.1 release candidates. Users of the 0.7.0 candidates who used `vgpu examples` should follow the same steps as 0.7.0 users.\n\n## Verification\n\nRun `vgpu --version` and check for `0.7.1`. Search `water` with `vgpu registry search water`, then repeat with each filter separately. Verify mixed results by default and only the requested ID prefix with a filter. Run the gradient preview above and verify that it lists `examples/gradient/index.tsx` without writing files. The retired command exits with code 2 and a migration hint.\n",
+      "summary": "Consumer migration instructions for 0.7.1, including its release candidates.",
+      "snippet": "vgpu registry show example:gradient\nvgpu registry cat example:gradient index.tsx\nvgpu registry pull example:gradient --out ./scene --dry-run",
+      "anchor": "migration-071",
+      "topic": "0.7.1",
+      "topicTitle": "Migrating to 0.7.1",
+      "keywords": [
+        "migration",
+        "upgrade",
+        "breaking changes",
+        "0.7.1"
+      ],
+      "symbolKind": "function",
+      "websitePath": "/migrations/0.7.1"
+    },
+    {
+      "package": "migrations",
       "symbol": "migrations",
       "repoPath": "docs/migrations/index.docs.md",
       "kind": "guide",
       "virtualPath": "/migrations/index.docs.md",
-      "content": "---\ntitle: Migrations\nsummary: Versioned upgrade instructions for projects using vgpu.\nkeywords: migration, upgrade, breaking changes\n---\n\n# Migrations\n\nRecord your project's current version before upgrading. Read each intervening destination-version guide in ascending version order. Choose the stable or release-candidate starting path that applies to your installed version, then follow the ordered steps and verification. Guides describe the net change to the destination, not a chronological replay of changesets. Packages published before these guides were introduced may not contain them.\n\nUse the CLI from the target project's installed package; do not substitute latest or hosted documentation for a selected RC.\n\n```sh\npnpm exec vgpu docs ls /migrations\n```\n\n<!-- Generated from migration release records. Do not edit. -->\n\n## Available guides\n\n- [0.7.0](/docs/migrations/0.7.0) — `vgpu docs cat /migrations/0.7.0.docs.md`\n- [0.6.0](/docs/migrations/0.6.0) — `vgpu docs cat /migrations/0.6.0.docs.md`\n- [0.5.0](/docs/migrations/0.5.0) — `vgpu docs cat /migrations/0.5.0.docs.md`\n",
+      "content": "---\ntitle: Migrations\nsummary: Versioned upgrade instructions for projects using vgpu.\nkeywords: migration, upgrade, breaking changes\n---\n\n# Migrations\n\nRecord your project's current version before upgrading. Read each intervening destination-version guide in ascending version order. Choose the stable or release-candidate starting path that applies to your installed version, then follow the ordered steps and verification. Guides describe the net change to the destination, not a chronological replay of changesets. Packages published before these guides were introduced may not contain them.\n\nUse the CLI from the target project's installed package; do not substitute latest or hosted documentation for a selected RC.\n\n```sh\npnpm exec vgpu docs ls /migrations\n```\n\n<!-- Generated from migration release records. Do not edit. -->\n\n## Available guides\n\n- [0.7.1](/docs/migrations/0.7.1) — `vgpu docs cat /migrations/0.7.1.docs.md`\n- [0.7.0](/docs/migrations/0.7.0) — `vgpu docs cat /migrations/0.7.0.docs.md`\n- [0.6.0](/docs/migrations/0.6.0) — `vgpu docs cat /migrations/0.6.0.docs.md`\n- [0.5.0](/docs/migrations/0.5.0) — `vgpu docs cat /migrations/0.5.0.docs.md`\n",
       "summary": "Versioned upgrade instructions for projects using vgpu.",
       "snippet": "pnpm exec vgpu docs ls /migrations",
       "anchor": "migrations",
