@@ -37,7 +37,7 @@ const MILESTONES: { id: string; test: RegExp }[] = [
   { id: "read the docs (vgpu docs)", test: /vgpu\s+docs\b/ },
   { id: "ran vgpu doctor", test: /vgpu\s+doctor\b/ },
   { id: "validated WGSL (vgpu check)", test: /vgpu\s+check\b/ },
-  { id: "looked at examples", test: /vgpu\s+examples\b/ },
+  { id: "looked at examples", test: /vgpu\s+(?:examples\b|registry\s+(?:search|show|cat|pull)\b)/ },
 ];
 
 /**

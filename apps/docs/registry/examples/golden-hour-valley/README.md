@@ -4,7 +4,7 @@ The camera glides between mountain spurs as the sun lights the mist through gaps
 
 ## Run
 Live page: `/examples/golden-hour-valley`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:golden-hour-valley --out ./golden-hour-valley`
 
 ## Controls
 | Control or gesture | What it changes |

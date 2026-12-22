@@ -175,7 +175,7 @@ function exampleReadme(overrides: { intro?: string; controls?: string | null; ho
     "",
     "## Run",
     "",
-    overrides.run ?? "```sh\nnpx vgpu examples pull wave --out ./wave\n```\n\nLive page: `/examples/wave`.",
+    overrides.run ?? "```sh\nnpx vgpu registry pull example:wave --out ./wave\n```\n\nLive page: `/examples/wave`.",
     "",
   ];
   if (overrides.controls !== null) {
@@ -209,15 +209,10 @@ test("an example README of the documented shape passes, with or without its opti
   expect(checkExampleReadme(example(uses)).ok).toBe(true);
 });
 
-test("a registry example README names its live page and does not offer the pull command, which does not serve it", () => {
-  const registry = { gallery: false };
-  const offered = checkExampleReadme(example(exampleReadme()), registry);
-  expect(offered.ok).toBe(false);
-  expect(offered.detail).toContain("does not serve page-only examples");
-
-  const said = "Live page: `/examples/wave`.\n`npx vgpu examples pull` serves the gallery examples only; it does not serve page-only examples.";
-  expect(checkExampleReadme(example(exampleReadme({ run: said })), registry).ok).toBe(true);
-  expect(checkExampleReadme(example(exampleReadme({ run: "`npx vgpu examples pull` does not serve it yet." })), registry).detail).toContain("/examples/wave");
+test("a scene can offer registry inspection instead of a download but never the legacy CLI", () => {
+  const run = "Live page: `/examples/wave`. Inspect with `npx vgpu registry show example:wave`.";
+  expect(checkExampleReadme(example(exampleReadme({ run }))).ok).toBe(true);
+  expect(checkExampleReadme(example(exampleReadme({ run: run + " npx vgpu examples pull wave" }))).ok).toBe(false);
 });
 
 test("an example README must exist and stay within 40 lines", () => {
@@ -266,7 +261,7 @@ test("an example README has the required sections, no others, in the documented 
 test("an example README names the pull command and live page, three to six passes and a check command", () => {
   const run = checkExampleReadme(example(exampleReadme({ run: "Open the page." })));
   expect(run.ok).toBe(false);
-  expect(run.detail).toContain("`npx vgpu examples pull wave`");
+  expect(run.detail).toContain("`npx vgpu registry pull example:wave`");
   expect(run.detail).toContain("/examples/wave");
 
   const two = checkExampleReadme(example(exampleReadme({ how: "- `a.wgsl` moves it.\n- `b.wgsl` shades it." })));
@@ -384,7 +379,7 @@ test("discovery keeps same-slug examples and primitives distinct and checks both
     "registry/examples/wave/README.md": exampleReadme(),
     "registry/examples/foam/meta.ts": 'export const meta = { slug: "foam", kind: "example", files: ["page.tsx"] };',
     "registry/examples/foam/page.tsx": "export {};",
-    "registry/examples/foam/README.md": exampleReadme({ run: "Live page: /examples/foam" }),
+    "registry/examples/foam/README.md": exampleReadme({ run: "Live page: /examples/foam. npx vgpu registry show example:foam" }),
     "registry/wave/meta.ts": 'import type { X } from "../../lib/x";\nexport const meta = { slug: "wave", kind: "primitive", uses: [] } as const satisfies X;\n',
     "registry/wave/page.tsx": "export {};",
     "registry/page-support/renderer.ts": "export {};",
@@ -398,7 +393,7 @@ test("discovery keeps same-slug examples and primitives distinct and checks both
   expect(results).toHaveLength(2);
   expect(results.every(({ result }) => result.ok)).toBe(true);
   writeFileSync(join(root, "registry/examples/wave/README.md"), exampleReadme({ run: "/examples/wave" }));
-  expect(checkExampleReadmes(root).find(({ name }) => name === "wave")?.result.detail).toContain("examples pull wave");
+  expect(checkExampleReadmes(root).find(({ name }) => name === "wave")?.result.detail).toContain("registry pull example:wave");
 });
 
 test("downloads must declare an ordered files array", async () => {
@@ -636,15 +631,17 @@ test("a registry item's dependencies are exactly the packages its installed file
   expect(unused.detail).toContain("dependencies lists pngjs, which no installed file imports");
 });
 
-test("registry examples need a live page but not a gallery pull command", () => {
+test("registry examples need a live page and a matching qualified ID", () => {
   const dir = item({});
   const slug = basename(dir);
   const readme = `# Field\n\nA field.\n## Run\n/examples/${slug}\n## How it works\n- a\n- b\n- c\n## Keep in mind\nSize.\n## Check\n\`\`\`sh\ntest\n\`\`\``;
   writeFileSync(join(dir, "README.md"), readme);
-  expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(true);
   expect(checkExampleReadme(dir).ok).toBe(false);
-  writeFileSync(join(dir, "README.md"), readme.replace(`/examples/${slug}`, ""));
-  expect(checkExampleReadme(dir, { gallery: false }).ok).toBe(false);
+  const complete = readme.replace("## Run", `## Run\nnpx vgpu registry show example:${slug}`);
+  writeFileSync(join(dir, "README.md"), complete);
+  expect(checkExampleReadme(dir).ok).toBe(true);
+  writeFileSync(join(dir, "README.md"), complete.replace(`/examples/${slug}`, ""));
+  expect(checkExampleReadme(dir).ok).toBe(false);
 });
 
 test("registry examples with Run use the full example README contract, not the primitive headings", () => {

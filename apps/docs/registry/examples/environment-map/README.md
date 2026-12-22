@@ -4,7 +4,7 @@ A mirror-metal cube spinning in an open sky with clouds, a low sun and dark grou
 
 ## Run
 ```sh
-npx vgpu examples pull environment-map --out ./environment-map
+npx vgpu registry pull example:environment-map --out ./environment-map
 ```
 
 Live page: `/examples/environment-map`.

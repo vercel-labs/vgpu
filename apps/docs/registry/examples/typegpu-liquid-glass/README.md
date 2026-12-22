@@ -4,7 +4,7 @@ A glass logo over moving streams of coloured light, which it bends and magnifies
 
 ## Run
 ```sh
-npx vgpu examples pull typegpu-liquid-glass --out ./typegpu-liquid-glass
+npx vgpu registry show example:typegpu-liquid-glass
 ```
 
 Live page: `/examples/typegpu-liquid-glass`.

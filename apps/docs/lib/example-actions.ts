@@ -72,10 +72,11 @@ export function buildExamplePrompt(example: ExampleRecord): string {
 
   return `Use the “${title}” vgpu example as a starting point for my project.
 
-Pull the complete, verified source into the current workspace with:
+Inspect the registry entry first. If canPull is false, stop and explain the restriction. Otherwise preview the download and remove --dry-run to copy the verified files into a new directory:
 
 \`\`\`bash
-npx vgpu examples pull ${slug} --out ./${slug}
+npx vgpu registry show example:${slug}
+npx vgpu registry pull example:${slug} --out ./${slug} --dry-run
 \`\`\`
 
 Then inspect the downloaded files, install any required dependencies, and integrate the example into the existing app. Preserve its WebGPU behavior and resource cleanup, adapt only what the project needs, and explain the changes you make.`;
@@ -128,7 +129,7 @@ export default function Page() {
       },
     ],
     meta: {
-      command: `npx vgpu examples pull ${slug} --out ./${slug}`,
+      command: `npx vgpu registry show example:${slug}`,
       source: siteUrl(`/examples/${slug}/source.md`),
     },
   } as const;

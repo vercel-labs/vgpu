@@ -5,7 +5,7 @@ Move around it to see reflections and shadows settle as the camera stops.
 
 ## Run
 Open `/examples/path-traced-sculpture` or `/preview/examples/path-traced-sculpture` in the docs app.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Inspect only: `npx vgpu registry show example:path-traced-sculpture`.
 
 ## Controls
 | Control or gesture | What it changes |

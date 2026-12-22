@@ -92,38 +92,38 @@ const stages = [
   },
   {
     id: "examples",
-    label: "examples",
+    label: "registry",
     detail: "pull a reference",
     initialPhase: "pending",
     finalPhase: "pulled",
     timeline: [
       {
         kind: "command",
-        command: "npx vgpu examples",
+        command: "npx vgpu registry",
         output: [
-          "Inspect canonical gallery source (never executes code)",
-          "Commands: search · show · cat · pull · cache",
+          "Find reusable techniques and scenes",
+          "Commands: search · show · cat · pull",
         ],
         holdMs: 600,
       },
       {
         kind: "command",
-        command: 'npx vgpu examples search "black hole" --limit 1 --pretty',
+        command: 'npx vgpu registry search "black hole" --examples --limit 1',
         output: [
           "1 result",
-          "black-hole · Black Hole",
-          "6 files · webgpu · multi-pass",
-          "revision baa4b04c…",
+          "example:black-hole · Black Hole",
+          "match: keyword · canPull: true",
+          "next: registry show example:black-hole",
         ],
         phase: "found",
         holdMs: 700,
       },
       {
         kind: "command",
-        command: "npx vgpu examples cat black-hole index.tsx",
+        command: "npx vgpu registry cat example:black-hole index.tsx",
         output: [
           "import { createRenderer } from './renderer';",
-          "const renderer = createRenderer({ canvas, onError });",
+          "const renderer = createRenderer({ canvas });",
         ],
         phase: "source",
         holdMs: 700,
@@ -131,11 +131,11 @@ const stages = [
       {
         kind: "command",
         command:
-          "npx vgpu examples pull black-hole --out ./black-hole --pretty",
+          "npx vgpu registry pull example:black-hole --out ./black-hole --pretty",
         output: [
-          "id: black-hole",
-          "files: 6 · bytes: 25246",
-          "aggregateSha256: fbeb1a1c…",
+          "example:black-hole",
+          "files: 9 · bytes: 21830",
+          "written: true",
         ],
         phase: "pulled",
         holdMs: 950,
@@ -612,15 +612,15 @@ function ExamplesProof({ phase }: { phase: string }) {
           <h3 className="text-pretty text-xl text-gray-1000">Black Hole</h3>
           <p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-gray-900">
             {pulled
-              ? "Six source files are pinned to one revision and ready in the agent's workspace."
+              ? "The agent verified all nine files and copied them into its workspace."
               : source
               ? "The agent is inspecting the canonical entry point before pulling the complete source."
-              : "The canonical gallery returned one matching WebGPU reference."}
+              : "The registry lists Black Hole as the first matching scene."}
           </p>
         </div>
         <div className="font-mono text-[10px] leading-5 text-gray-800">
-          <p>6 files</p>
-          <p>25.2 KB</p>
+          <p>9 files</p>
+          <p>21.8 KB</p>
           <p className="text-green-800 dark:text-[#00ca52]">
             {pulled
               ? "integrity verified"

@@ -4,7 +4,7 @@ Clay, copper, silver and chalk spheres share a soft light. Watch grain settle as
 
 ## Run
 Live page: `/examples/still-life`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Inspect only: `npx vgpu registry show example:still-life`.
 
 ## Controls
 | Control or gesture | What it changes |

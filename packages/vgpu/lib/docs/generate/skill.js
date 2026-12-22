@@ -115,7 +115,7 @@ Search for the effect, not just an API name. Prefer a primitive for an existing 
 an example for a complete scene. Keep the qualified ID from the result: the same slug can name both.
 
 \`\`\`sh
-pnpm exec vgpu registry search "<effect>"
+pnpm exec vgpu registry search "<effect>"  # both kinds; optionally --examples or --primitives
 pnpm exec vgpu registry show <id>
 pnpm exec vgpu registry cat <id> <path>
 pnpm exec vgpu registry pull <id> --out <new-directory> --dry-run
@@ -124,7 +124,7 @@ pnpm exec vgpu registry pull <id> --out <new-directory> --dry-run
 Check required inputs, packages, notices and file conflicts. Inspect only the source you need.
 When authorized, pull without \`--dry-run\` into a new directory, compare the written paths with
 the preview, then verify imports and render in the target project. Never overwrite existing work.
-If the installed CLI lacks \`registry\`, use its \`examples\` commands for the supported gallery subset.
+If the installed CLI lacks \`registry\`, browse https://vgpu.sh/registry instead.
 Do not upgrade the project just to access the registry.
 `;
 

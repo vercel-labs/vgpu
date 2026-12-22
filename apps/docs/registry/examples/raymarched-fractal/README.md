@@ -4,7 +4,7 @@ A Sierpiński tetrahedron (a pyramid made of smaller and smaller pyramids) lit f
 
 ## Run
 ```sh
-npx vgpu examples pull raymarched-fractal --out ./raymarched-fractal
+npx vgpu registry pull example:raymarched-fractal --out ./raymarched-fractal
 ```
 
 Live page: `/examples/raymarched-fractal`.

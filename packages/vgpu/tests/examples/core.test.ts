@@ -1,34 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runExamples } from "../../lib/examples/run.js";
 import { searchExamples } from "../../lib/examples/search.js";
 import { assertSafeRelativePath, assertUniquePaths } from "../../lib/examples/paths.js";
 import { pullExample } from "../../lib/examples/pull.js";
 
 const hash = "a".repeat(64);
-
-describe("examples grammar", () => {
-  test("documents safe canonical commands", async () => {
-    const result = await runExamples(["--help"]);
-    expect(result).toMatchObject({ code: 0 });
-    expect(result.stdout).toContain("npx vgpu examples");
-    expect(result.stdout).toContain("never executes code");
-    expect(result.stdout).not.toContain("--base-url");
-  });
-
-  test.each([
-    ["get", "x"], ["file", "x", "a.ts"], ["search"],
-    ["search", "x", "--limit", "0"], ["cat", "x", "a.ts", "--pretty"],
-    ["pull", "x"], ["show", "x", "--offline", "--offline"],
-  ])("rejects malformed grammar %#", async (...args: string[]) => {
-    const result = await runExamples(args);
-    expect(result.code).toBe(2);
-    expect(result.stdout).toBeUndefined();
-    expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-USAGE");
-  });
-});
 
 test("search is deterministic, weighted, and aliases raymarch morphology", () => {
   const index = { examples: [

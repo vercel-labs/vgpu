@@ -4,7 +4,7 @@ An open sea under a low sun that you orbit with the pointer. It shows wave heigh
 
 ## Run
 ```sh
-npx vgpu examples pull fft-ocean-surface --out ./fft-ocean-surface
+npx vgpu registry pull example:fft-ocean-surface --out ./fft-ocean-surface
 ```
 
 Live page: `/examples/fft-ocean-surface`.

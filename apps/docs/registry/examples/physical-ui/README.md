@@ -4,7 +4,7 @@ A scrolling control panel of keys, sliders, switches and a knob that look moulde
 
 ## Run
 ```sh
-npx vgpu examples pull physical-ui --out ./physical-ui
+npx vgpu registry pull example:physical-ui --out ./physical-ui
 ```
 
 Live page: `/examples/physical-ui`.
