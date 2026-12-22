@@ -114,7 +114,6 @@ export const registryExampleSlugs = [
   'instanced-rendering',
   'batch-rendering',
   'fft-ocean',
-  'fft-ocean-surface',
   'raymarched-fractal',
   'glass-fractal',
   'environment-map',
