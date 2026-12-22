@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 
 import { checkDependencies, checkItemImports, isInstalled, loadItems } from "../../../scripts/check-registry.mjs";
+import { isActiveRegistryItem } from "../lib/retired-examples.mjs";
 import { authoredItems, reviewedFiles } from "../lib/registry-api/authored.mjs";
 
 const docsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -313,7 +314,7 @@ function checkAuthored(built) {
  * each path relative to generated/registry-api to its bytes.
  */
 export async function buildRegistryApi({ root = docsRoot } = {}) {
-  const items = await loadItems(root);
+  const items = (await loadItems(root)).filter(isActiveRegistryItem);
   const licence = repositoryLicence();
   const vgpuVersion = JSON.parse(readFileSync(join(repoRoot, "packages/vgpu-api/package.json"), "utf8")).version;
   const built = items.map((item) => ({ id: qualified(item), item, ...inventory(item, items) }));

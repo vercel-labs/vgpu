@@ -4,6 +4,8 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { getCatalogueItem } from './catalogue';
 import { catalogueItemHref } from './catalogue-pages';
+import { buildDocsRedirects } from './docs-redirects.mjs';
+import { retiredExamples } from './retired-examples.mjs';
 import { exampleComponentLoaders } from './example-components';
 import { isExampleSlug } from './example-slugs';
 import { registryExamplePageLoaders } from './registry-example-pages';
@@ -22,14 +24,26 @@ function registryExamplesOnDisk(): string[] {
     .sort();
 }
 
-describe('every registry example on disk opens in the gallery and on its page', () => {
+describe('registry example pages', () => {
   const slugs = registryExamplesOnDisk();
 
   test('the registry has examples to check', () => {
     expect(slugs.length).toBeGreaterThan(0);
   });
 
-  test.each(slugs)('%s has a live page, a gallery card and a detail page', (slug) => {
+  test.each(slugs)('%s has a live gallery entry or a redirect to its replacement', (slug) => {
+    const replacement = Reflect.get(retiredExamples, slug);
+    if (replacement) {
+      expect(isExampleSlug(slug)).toBe(true);
+      expect(getCatalogueItem('example', slug)).toBeUndefined();
+      expect(getCatalogueItem('example', replacement)?.loadPage).toBeDefined();
+      expect(buildDocsRedirects([])).toContainEqual({
+        source: `/examples/${slug}`,
+        destination: `/examples/${replacement}`,
+        permanent: true,
+      });
+      return;
+    }
     const downloadable = isExampleSlug(slug);
     const page = downloadable ? 'index.tsx' : 'page.tsx';
     expect(existsSync(path.join(docsRoot, 'registry', 'examples', slug, page))).toBe(true);

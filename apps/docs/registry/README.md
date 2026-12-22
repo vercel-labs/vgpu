@@ -104,12 +104,14 @@ from `apps/docs/lib/item-meta.ts`, so a wrong or missing field fails `pnpm typec
 | `otherCostsMs` | optional | Other measured times, named by what they time (`null` when not measured). |
 
 An example needs `slug`, `title`, `description`, `kind: 'example'` and `files`. Use `page.tsx`
-for its live scene. The website lists every example at `/examples/<slug>`.
+for its live scene. The website lists active examples at `/examples/<slug>`.
 
 A downloadable example also declares `apiOrder` (zero-based), `tags`, `capabilities` and an
 ordered `files` array starting with `index.tsx`, its live entry. Keep existing positions and file
 order stable: they are part of the frozen v1 API. Never add a scene to that API implicitly.
 Downloads retain `/preview/<slug>`; other examples use `/preview/examples/<slug>`.
+To retire a v1 scene from the live registry, map its slug to its replacement in
+`lib/retired-examples.mjs` and run `pnpm registry:index`. Keep its v1 files and metadata intact.
 
 For items with role-based files, `files` has one key per role: `wgsl` (the shared WGSL), `passes`, `typescript`, `demo`, `page` and
 `tests`. The roles `wgsl`, `passes` and `typescript` are installed with the item; `demo`, `page` and

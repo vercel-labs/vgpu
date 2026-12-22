@@ -1,16 +1,18 @@
 import DynamicLink from "fumadocs-core/dynamic-link";
-import { exampleMetadataBySlug } from "@/lib/examples-metadata";
+import { getCatalogueItem } from "@/lib/catalogue";
+import type { RegistryExampleSlug } from "@/lib/registry-slugs";
 import { ExampleCard } from "./example-card";
 
-const examplePool = [
-  exampleMetadataBySlug["fft-ocean-surface"],
-  exampleMetadataBySlug["radiance-cascades"],
-  exampleMetadataBySlug.transmission,
-  exampleMetadataBySlug["raymarched-fractal"],
-  exampleMetadataBySlug["black-hole"],
-  exampleMetadataBySlug["nextjs-flare"],
-  exampleMetadataBySlug["depth-estimation"],
-];
+const featuredSlugs = [
+  "realistic-ocean",
+  "radiance-cascades",
+  "transmission",
+  "raymarched-fractal",
+  "black-hole",
+  "nextjs-flare",
+  "depth-estimation",
+] satisfies RegistryExampleSlug[];
+const examplePool = featuredSlugs.flatMap((slug) => getCatalogueItem("example", slug) ?? []);
 
 function selectExamples(count: number) {
   const shuffled = [...examplePool];
