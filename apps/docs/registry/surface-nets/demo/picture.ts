@@ -13,6 +13,7 @@ import { releaseTarget } from '../../page-support/release-target';
 import { createPresent } from '../../thumbnail-support/present';
 import { createSurfaceNets, type SurfaceNets } from '../surface-nets';
 import shader from './mesh.wgsl';
+import { NO_ORBIT, type PageOrbitView } from '../../page-support/orbit';
 
 export async function createSurfaceNetsView(gpu: Gpu) {
   const samples = Uint32Array.from({ length: 33 ** 3 }, (_, i) => {
@@ -52,7 +53,8 @@ export async function createSurfaceNetsView(gpu: Gpu) {
       views.push({ net, mesh });
     }
     return {
-      encode(frame: Frame, output: Target | Surface, time: number) {
+      orbit: { pitch: [-0.9, 0.9], zoom: [0.7, 1.5] } as const,
+      encode(frame: Frame, output: Target | Surface, time: number, _deltaSeconds = 0, orbit: PageOrbitView = NO_ORBIT) {
         const [w, h] = output.size;
         if (linear.size[0] !== w || linear.size[1] !== h) linear.resize(output.size);
         const wide = w >= h;
@@ -60,7 +62,7 @@ export async function createSurfaceNetsView(gpu: Gpu) {
         views.forEach(({ net, mesh }, i) => {
           net.encode(frame, mask);
           const shift = wide ? [i - 0.5, 0] : [0, 0.5 - i];
-          mesh.set({ camera: { scale: [radius / w, radius / h], shift, angle: 0.78 + 0.52 * Math.sin(time * 0.65) } });
+          mesh.set({ camera: { scale: [radius / w, radius / h], shift, angle: 0.78 + 0.52 * Math.sin(time * 0.65), orbit: [orbit.yaw, orbit.pitch, orbit.zoom] } });
         });
         frame.pass({ target: linear, clear: [0.004, 0.009, 0.02, 1], clearDepth: 1 }, (pass) => {
           for (const { mesh } of views) pass.draw(mesh);

@@ -8,6 +8,7 @@
  *
  * Browser-safe: it imports only `vgpu` and the items.
  */
+import { NO_ORBIT, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import type { Frame, Gpu, Surface, Target } from 'vgpu';
 
 import { PREVIEW, PREVIEW_TIME, createCloudsPicture, type Capture } from './picture';
@@ -26,7 +27,9 @@ export const CLOUDS_VIEW_TIME = PREVIEW_TIME;
 
 export interface CloudsView {
   /** Draws the sky and the clouds of `time` page seconds over the whole `output`. */
-  encode(frame: Frame, output: Target | Surface, time: number): void;
+  encode(frame: Frame, output: Target | Surface, time: number, deltaSeconds?: number, orbit?: PageOrbitView): void;
+  /** The page looks around from the camera: see `../../page-support/orbit.ts`. */
+  readonly orbit: PageOrbitOptions;
   dispose(): void;
 }
 
@@ -34,7 +37,8 @@ export async function createCloudsView(gpu: Gpu, output: Target | Surface): Prom
   let size: readonly [number, number] = [...output.size];
   const picture = await createCloudsPicture(gpu, size, CLOUDS_VIEW);
   return {
-    encode(frame, current, time) {
+    orbit: { mode: 'look', pitch: [-0.28, 1.1] },
+    encode(frame, current, time, _deltaSeconds, orbit = NO_ORBIT) {
       // The shader tone maps and applies gamma itself: the output must not encode again.
       if (current.format.endsWith('-srgb')) throw new Error(`raymarched-cloud-layer view: the output format ${current.format} would encode the display values twice.`);
       // The canvas resizes itself before the frame; the clouds' texture and the camera follow it.
@@ -42,6 +46,8 @@ export async function createCloudsView(gpu: Gpu, output: Target | Surface): Prom
         size = [...current.size];
         picture.resize(size);
       }
+      // Look-mode yaw turns left, the capture's yaw turns right.
+      picture.aim((orbit.pitch * 180) / Math.PI, (-orbit.yaw * 180) / Math.PI);
       picture.encode(frame, current, CLOUDS_VIEW_TIME + time * CLOUDS_TIME_SCALE);
     },
     dispose() {

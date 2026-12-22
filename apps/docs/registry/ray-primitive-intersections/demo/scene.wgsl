@@ -4,12 +4,15 @@
 // tetrahedron of four triangles (`rayTriangle`, coloured by its barycentric weights u, v, 1 - u - v); a
 // shadow ray towards the sun, with tMax = infinity and tMin a small offset, darkens what it blocks.
 // The camera circles the scene with time.
+import { orbitEye } from "../../page-support/orbit.wgsl";
 import { Ray, RayHit, rayAabb, rayAt, rayPlane, raySphere, rayTriangle } from "../ray-primitive-intersections.wgsl";
 
 struct Scene {
   size: vec2f,
   time: f32,
   _pad: f32,
+  // The page's orbit offset (yaw, pitch, zoom); (0, 0, 1) on the card.
+  orbit: vec3f,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -90,8 +93,8 @@ fn sky(direction: vec3f) -> vec3f {
 
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let angle = -0.55 + scene.time * 0.15;
-  let eye = vec3f(4.2 * sin(angle), 2.3, 4.2 * cos(angle) - 0.2);
   let focus = vec3f(0.0, 0.45, -0.25);
+  let eye = orbitEye(vec3f(4.2 * sin(angle), 2.3, 4.2 * cos(angle) - 0.2), focus, scene.orbit);
   let forward = normalize(focus - eye);
   let right = normalize(cross(forward, vec3f(0.0, 1.0, 0.0)));
   let up = cross(right, forward);

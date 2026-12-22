@@ -1,11 +1,11 @@
 import { encodeRadiance } from "./radiance.wgsl";
-import { Plant, swaying, lightClip, sunlight, lensShift } from "./wind.wgsl";
+import { Plant, swaying, lightClip, sunlight, lensShift, eye, orbitedEye, authoredFrame } from "./wind.wgsl";
 import { noise } from "./noise.wgsl";
 import { ThicknessTranslucencyParams, thicknessTranslucency } from "../../thickness-translucency/thickness-translucency.wgsl";
 
 @group(0) @binding(0) var<uniform> weather: vec4f;
 @group(0) @binding(1) var shadows: texture_2d<f32>;
-const eye = vec3f(0, 1.42, 5.5);
+@group(0) @binding(2) var<uniform> orbit: vec4f;
 struct Vertex {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -14,8 +14,9 @@ struct Vertex {
 }
 @vertex fn vs_main(v: Plant) -> Vertex {
   let p = swaying(v, weather);
-  let d = eye.z-p.z;
-  let clip = vec4f((p.x*2.25 + d*lensShift(weather.w))/weather.w, (p.y-eye.y)*2.25+0.15*d, d-0.1, d);
+  let c = authoredFrame(p, orbit);
+  let d = eye.z-c.z;
+  let clip = vec4f((c.x*2.25 + d*lensShift(weather.w))/weather.w, (c.y-eye.y)*2.25+0.15*d, d-0.1, d);
   return Vertex(clip, p, v.tint.rgb, vec3f(v.variation.zw, v.point.y));
 }
 
@@ -38,7 +39,7 @@ fn visibility(p: vec3f) -> f32 {
 
 @fragment fn fs_main(v: Vertex) -> @location(0) vec4f {
   let p = v.world;
-  let toEye = normalize(eye-p);
+  let toEye = normalize(orbitedEye(orbit)-p);
   let n = normalize(cross(dpdy(p),dpdx(p)));
   let sun = visibility(p);
   var color = v.color;
@@ -66,7 +67,7 @@ fn visibility(p: vec3f) -> f32 {
   }
   let sky = vec3f(0.125,0.225,0.38)*(0.7+0.3*n.y);
   let light = sky*ao + vec3f(2.75,1.72,0.74)*sun*(wrapped+transmission);
-  let d = eye.z-p.z;
+  let d = eye.z-authoredFrame(p, orbit).z;
   let fog = 1.0-exp(-0.0027*max(0.0,d-3.0)*max(0.0,d-3.0));
   let radiance = mix(color*light,vec3f(0.46,0.36,0.31),fog);
   return vec4f(encodeRadiance(radiance),d/24.0);

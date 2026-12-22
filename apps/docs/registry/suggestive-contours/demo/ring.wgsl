@@ -1,5 +1,6 @@
 import { SuggestiveContourCurvature, suggestiveContourValue, suggestiveContourTest } from "../suggestive-contours.wgsl";
-struct Camera { angle: f32, aspect: f32 }
+// `orbit` is the page's (yaw, pitch, zoom); (0, 0, 1) is the card's view. The ring's up axis is +z.
+struct Camera { angle: f32, aspect: f32, orbit: vec3f }
 @group(0) @binding(0) var<uniform> camera: Camera;
 struct Sample {
   @location(0) point: vec3f,
@@ -15,10 +16,12 @@ struct Vertex {
   @location(2) strength: f32,
 }
 @vertex fn vs_main(p: Sample) -> Vertex {
-  let right = vec3f(cos(camera.angle),sin(camera.angle),0);
-  let eye = normalize(vec3f(right.y,-right.x,0.51));
+  let turn = camera.angle + camera.orbit.x;
+  let right = vec3f(cos(turn),sin(turn),0);
+  let rise = clamp(atan(0.51) + camera.orbit.y, -1.5, 1.5);
+  let eye = vec3f(cos(rise)*vec2f(right.y,-right.x),sin(rise));
   let up = cross(eye,right);
-  let extent = max(1.31,1.72/camera.aspect);
+  let extent = max(1.31,1.72/camera.aspect)*camera.orbit.z;
   let xy = vec2f(dot(p.point,right)/camera.aspect,dot(p.point,up))/extent;
   let clip = vec4f(xy,0.5-0.25*dot(eye,p.point),1);
   let c = SuggestiveContourCurvature(p.first.xyz,p.first.w,p.second.xyz,p.second.w,p.tensor);

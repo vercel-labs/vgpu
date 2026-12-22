@@ -64,9 +64,9 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0
 const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
 
 /** The camera of a capture: `rayRight` and `rayUp` are scaled by the field of view and the aspect ratio, as the item expects. */
-export function cameraOf(capture: Capture, aspect: number): RaymarchedCloudLayerCamera {
-  const yaw = capture.yaw ?? 0;
-  const forward = direction(capture.pitch, yaw);
+export function cameraOf(capture: Capture, aspect: number, aim: { pitch: number; turn: number } = NO_AIM): RaymarchedCloudLayerCamera {
+  const yaw = (capture.yaw ?? 0) + aim.turn;
+  const forward = direction(capture.pitch + aim.pitch, yaw);
   const right = cross(forward, [0, 1, 0]);
   const rightLength = Math.hypot(...right);
   const unitRight: Vec3 = [right[0] / rightLength, right[1] / rightLength, right[2] / rightLength];
@@ -74,6 +74,9 @@ export function cameraOf(capture: Capture, aspect: number): RaymarchedCloudLayer
   const tanHalf = Math.tan(rad(FIELD_OF_VIEW) / 2);
   return { position: [0, CAMERA_HEIGHT, 0], rayForward: forward, rayRight: scale(unitRight, tanHalf * aspect), rayUp: scale(up, tanHalf) };
 }
+
+/** No look offset: the capture's own camera. */
+const NO_AIM = Object.freeze({ pitch: 0, turn: 0 });
 
 export const sunDirectionOf = (capture: Capture): Vec3 => direction(capture.sunElevation, (capture.yaw ?? 0) + capture.sunOffset);
 
@@ -99,7 +102,22 @@ export async function createCloudsPicture(gpu: Gpu, size: readonly [number, numb
       cloudSampler: clouds.sampler,
     },
   });
+  let aim: { pitch: number; turn: number } = NO_AIM;
   let camera = cameraOf(capture, aspect);
+  function writeCamera() {
+    camera = cameraOf(current, aspect, aim);
+    view.set({
+      sky: skyViewLutUniform(sky),
+      camera: {
+        rayForward: camera.rayForward,
+        exposure: current.exposure,
+        rayRight: camera.rayRight,
+        _pad0: 0,
+        rayUp: camera.rayUp,
+        _pad1: 0,
+      },
+    });
+  }
   const picture = {
     sky,
     clouds,
@@ -111,18 +129,13 @@ export async function createCloudsPicture(gpu: Gpu, size: readonly [number, numb
       current = next;
       sky.set({ sunDirection: sunDirectionOf(next) });
       clouds.set({ coverage: next.coverage, detail: next.detail });
-      camera = cameraOf(next, aspect);
-      view.set({
-        sky: skyViewLutUniform(sky),
-        camera: {
-          rayForward: camera.rayForward,
-          exposure: next.exposure,
-          rayRight: camera.rayRight,
-          _pad0: 0,
-          rayUp: camera.rayUp,
-          _pad1: 0,
-        },
-      });
+      writeCamera();
+    },
+    /** Turns the camera `turn` degrees right and `pitch` degrees up from the capture's, leaving the sun where it is. */
+    aim(pitch: number, turn: number): void {
+      if (pitch === aim.pitch && turn === aim.turn) return;
+      aim = { pitch, turn };
+      writeCamera();
     },
     /** Rebuilds the clouds' texture and the camera for pictures of `next` size (the page's canvas resizing). */
     resize(next: readonly [number, number]): void {

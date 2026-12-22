@@ -28,9 +28,9 @@ export function direction(elevation: number, azimuth: number): Vec3 {
   return [Math.cos(rad(elevation)) * Math.cos(rad(azimuth)), Math.sin(rad(elevation)), Math.cos(rad(elevation)) * Math.sin(rad(azimuth))];
 }
 
-/** The `SkyDemoCamera` uniform: a camera at the observer that looks towards the sun's azimuth. */
-export function camera(aspect: number, exposure: number, pitch = PITCH) {
-  const forward = direction(pitch, SUN_AZIMUTH);
+/** The `SkyDemoCamera` uniform: a camera at the observer that looks towards the sun's azimuth, turned `turn` degrees to the right. */
+export function camera(aspect: number, exposure: number, pitch = PITCH, turn = 0) {
+  const forward = direction(pitch, SUN_AZIMUTH + turn);
   const world: Vec3 = [0, 1, 0];
   const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const right = cross(forward, world);
@@ -67,11 +67,11 @@ export async function createSkyPicture(gpu: Gpu, aspect: number, elevation: numb
     /**
      * Moves the sun to `elevation` degrees and sets the exposure, for pictures of aspect ratio
      * `viewAspect` (default: the one given at creation) and a camera pitched `pitch` degrees up
-     * (default `PITCH`); the caller encodes `sky` then draws `view`.
+     * (default `PITCH`) and turned `turn` degrees right of the sun; the caller encodes `sky` then draws `view`.
      */
-    set(elevationDegrees: number, exposure: number, viewAspect = aspect, pitch = PITCH): void {
+    set(elevationDegrees: number, exposure: number, viewAspect = aspect, pitch = PITCH, turn = 0): void {
       sky.set({ sunDirection: direction(elevationDegrees, SUN_AZIMUTH) });
-      view.set({ sky: skyViewLutUniform(sky), camera: camera(viewAspect, exposure, pitch) });
+      view.set({ sky: skyViewLutUniform(sky), camera: camera(viewAspect, exposure, pitch, turn) });
     },
     dispose(): void {
       view.dispose();

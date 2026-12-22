@@ -1,6 +1,7 @@
 import { parallaxOcclusionStart, parallaxOcclusionStep, parallaxOcclusionOffset,
   parallaxSelfShadowStart, parallaxSelfShadowStep, parallaxSelfShadow } from "../parallax-occlusion-mapping.wgsl";
-struct View { size: vec2f, time: f32 }
+// `orbit` is the page's (yaw, pitch, zoom): it turns the view direction over the slab and scales it.
+struct View { size: vec2f, time: f32, orbit: vec3f }
 @group(0) @binding(0) var<uniform> view: View;
 
 // Nested contours cut into a flat slab. The colour is the refined depth times visibility.
@@ -12,8 +13,13 @@ fn heightAt(p: vec2f) -> f32 {
 }
 
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
-  let uv = (frag.xy - view.size * 0.5) * vec2f(3.1, 5.1) / view.size.y;
-  let eye = normalize(vec3f(0.45 * sin(view.time * 0.42), 1, 0.61));
+  let uv = (frag.xy - view.size * 0.5) * vec2f(3.1, 5.1) / view.size.y * view.orbit.z;
+  let authored = vec3f(0.45 * sin(view.time * 0.42), 1, 0.61);
+  // Around the slab normal (+z) by yaw; elevation by pitch, kept off grazing so the march stays short.
+  let azimuth = atan2(authored.y, authored.x) - view.orbit.x;
+  let elevation = clamp(atan2(authored.z, length(authored.xy)) + view.orbit.y, 0.2, 1.5);
+  let turned = vec3f(cos(elevation) * vec2f(cos(azimuth), sin(azimuth)), sin(elevation));
+  let eye = select(turned, normalize(authored), all(view.orbit == vec3f(0, 0, 1)));
   var ray = parallaxOcclusionStart(eye, 0.55, 12u, 48u);
   while (!ray.done) {
     ray = parallaxOcclusionStep(ray, heightAt(uv + ray.offset));

@@ -9,6 +9,7 @@
  */
 import type { Frame, Gpu, Surface, Target } from 'vgpu';
 
+import { NO_ORBIT, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import { CAPTURES, createSkyPicture } from './picture';
 
 /**
@@ -56,7 +57,9 @@ export function exposureAt(elevation: number): number {
 
 export interface SkyView {
   /** Draws the sky with the sun of `time` seconds over the whole `output`. */
-  encode(frame: Frame, output: Target | Surface, time: number): void;
+  encode(frame: Frame, output: Target | Surface, time: number, deltaSeconds?: number, orbit?: PageOrbitView): void;
+  /** The page looks around from the observer: see `../../page-support/orbit.ts`. */
+  readonly orbit: PageOrbitOptions;
   dispose(): void;
 }
 
@@ -64,11 +67,14 @@ export async function createSkyView(gpu: Gpu, output: Target | Surface): Promise
   const [width, height] = output.size;
   const picture = await createSkyPicture(gpu, width / height, sunElevation(0));
   return {
-    encode(frame, current, time) {
+    orbit: { mode: 'look', pitch: [-0.3, 1.2] },
+    encode(frame, current, time, _deltaSeconds, orbit = NO_ORBIT) {
       // The shader tone maps and applies gamma itself: the output must not encode again.
       if (current.format.endsWith('-srgb')) throw new Error(`sky-view-lut view: the output format ${current.format} would encode the display values twice.`);
       const elevation = sunElevation(time);
-      picture.set(elevation, exposureAt(elevation), current.size[0] / current.size[1], PITCH);
+      // Look-mode yaw turns left, the picture's azimuth turns right.
+      const degrees = 180 / Math.PI;
+      picture.set(elevation, exposureAt(elevation), current.size[0] / current.size[1], PITCH + orbit.pitch * degrees, -orbit.yaw * degrees);
       picture.sky.encode(frame);
       frame.pass(current, picture.view);
     },
