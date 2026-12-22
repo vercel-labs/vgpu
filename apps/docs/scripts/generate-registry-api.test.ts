@@ -70,6 +70,14 @@ beforeAll(async () => {
 });
 
 describe('registry catalogue publication', () => {
+  it('retires only the old surface scene, including its published files', () => {
+    expect(items.has('example:fft-ocean-surface')).toBe(false);
+    expect([...artifacts.keys()].some((key) => key.startsWith('example/fft-ocean-surface/'))).toBe(false);
+    expect(items.get('example:realistic-ocean')?.title).toBe('Realistic ocean');
+    expect(items.get('example:fft-ocean')?.title).toBe('Particles ocean');
+    expect(items.get('primitive:fft-ocean')?.title).toBe('FFT ocean');
+  });
+
   it('documents the right command for each scene, including inspect-only dependencies', () => {
     for (const item of items.values()) {
       if (item.kind !== 'example') continue;
