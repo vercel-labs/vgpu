@@ -2,7 +2,11 @@
 // expanding gas asks for in `wanted` (per second), and the curl of the flow with its length for the swirl.
 import { FireSmokeGrid, FireSmokeGas, FireSmokeEmitter, fireSmokeBurn, fireSmokeCool, fireSmokeEmitterMask } from "../fire-smoke-solver.wgsl";
 import { simplexNoise4 } from "../../simplex-noise/simplex-noise.wgsl";
-struct Emitters { count: u32, time: f32, pad0: f32, pad1: f32, items: array<FireSmokeEmitter, 16> }
+struct Emitters {
+  count: u32, time: f32, wicks: u32, wickFuel: f32,
+  wickSmoke: f32, wickTemperature: f32, pad0: f32, pad1: f32,
+  items: array<FireSmokeEmitter, 16>,
+}
 @group(0) @binding(0) var<uniform> grid: FireSmokeGrid;
 @group(0) @binding(1) var<uniform> medium: FireSmokeGas;
 @group(0) @binding(2) var<uniform> emitters: Emitters;
@@ -11,6 +15,7 @@ struct Emitters { count: u32, time: f32, pad0: f32, pad1: f32, items: array<Fire
 @group(0) @binding(5) var<storage, read> open: array<u32>;
 @group(0) @binding(6) var gasOut: texture_storage_3d<rgba16float, write>;
 @group(0) @binding(7) var curlOut: texture_storage_3d<rgba16float, write>;
+// Comes in as what the wicks give each cell (bits of a whole number), leaves as the expansion.
 @group(0) @binding(8) var<storage, read_write> wanted: array<f32>;
 
 fn centre(q: vec3i) -> vec3f {
@@ -36,6 +41,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     s.z = min(s.z + e.fuel * m * dt, 1.0);
     s.y += e.smoke * m * dt;
     s.x = mix(s.x, max(s.x, e.temperature), 1.0 - exp(-12.0 * m * dt));
+  }
+  if (emitters.wicks > 0u) {
+    let m = min(f32(bitcast<u32>(wanted[index])) / 65536.0, 1.0);
+    s.z = min(s.z + emitters.wickFuel * m * dt, 1.0);
+    s.y += emitters.wickSmoke * m * dt;
+    s.x = mix(s.x, max(s.x, emitters.wickTemperature), 1.0 - exp(-12.0 * m * dt));
   }
   // Fuel ignites from the flame beside it or from the emitter's own heat.
   let burnt = fireSmokeBurn(medium, s.z, dt) * smoothstep(250.0, 450.0, s.x);

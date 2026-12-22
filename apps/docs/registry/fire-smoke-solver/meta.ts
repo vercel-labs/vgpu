@@ -11,7 +11,7 @@ export const meta = {
   files: {
     wgsl: 'fire-smoke-solver.wgsl',
     typescript: 'fire-smoke-solver.ts',
-    passes: ['passes/clear.wgsl', 'passes/open.wgsl', 'passes/trace.wgsl', 'passes/correct.wgsl', 'passes/react.wgsl', 'passes/force.wgsl', 'passes/divergence.wgsl', 'passes/smooth.wgsl', 'passes/restrict.wgsl', 'passes/prolong.wgsl', 'passes/project.wgsl', 'passes/grid-level.wgsl'],
+    passes: ['passes/clear.wgsl', 'passes/open.wgsl', 'passes/trace.wgsl', 'passes/correct.wgsl', 'passes/wicks.wgsl', 'passes/react.wgsl', 'passes/force.wgsl', 'passes/divergence.wgsl', 'passes/smooth.wgsl', 'passes/restrict.wgsl', 'passes/prolong.wgsl', 'passes/project.wgsl', 'passes/grid-level.wgsl'],
     page: ['page.tsx', 'demo/view.ts', 'demo/view.wgsl'],
     tests: ['gpu.test.ts', 'reference.ts', 'ball.wgsl', 'smooth-probe.wgsl'],
   },

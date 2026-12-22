@@ -22,6 +22,7 @@ import restrictShader from './passes/restrict.wgsl';
 import prolongShader from './passes/prolong.wgsl';
 import projectShader from './passes/project.wgsl';
 import openShader from './passes/open.wgsl';
+import wicksShader from './passes/wicks.wgsl';
 
 export type Vec3 = readonly [number, number, number];
 export type FireSmokeSide = '-x' | '+x' | '-y' | '+y' | '-z' | '+z';
@@ -47,6 +48,28 @@ export interface FireSmokeEmitter {
   readonly unrest?: number;
   /** Size of those patches, metres. Default half of the largest radius. */
   readonly scale?: number;
+}
+
+/** What every wick gives off at full strength. The same units as an emitter's. */
+export interface FireSmokeWickRates {
+  /** Fuel added per second; a cell holds at most 1. Default 6. */
+  readonly fuel?: number;
+  /** Smoke added per second. Default 0. */
+  readonly smoke?: number;
+  /** Kelvin above the surroundings a wick heats its gas to. Default 900. */
+  readonly temperature?: number;
+  /** 0 gives evenly, 1 in patches that come and go. Default 0.5. */
+  readonly unrest?: number;
+  /** Size of those patches, metres. Default six cells. */
+  readonly scale?: number;
+}
+
+/** Points that burn: a surface, a wire, a swarm. Space them a cell apart or closer and they act as one flame. */
+export interface FireSmokeWicks extends FireSmokeWickRates {
+  /** `array<vec4f>`: position in metres, then strength from 0 to 1. Write it whenever the points move or change. */
+  readonly points: StorageBuffer;
+  /** How many of them to use. Default all that fit in the buffer. */
+  readonly count?: number;
 }
 
 export interface FireSmokeGasOptions {
@@ -90,6 +113,7 @@ export interface FireSmokeSolverOptions {
   /** A 3D texture of `size` whose red channel is above one half inside solids. The gas flows round them. */
   readonly solid?: Texture;
   readonly emitters?: readonly FireSmokeEmitter[];
+  readonly wicks?: FireSmokeWicks;
   readonly gas?: FireSmokeGasOptions;
   /** Passes over the stack of pressure grids per step, 1 to 8. Default 2. */
   readonly cycles?: number;
@@ -104,7 +128,7 @@ export interface FireSmokeSolver {
   readonly sampler: GPUSampler;
   /** The value of a `FireSmokeGrid` uniform. */
   readonly grid: FireSmokeGridValue;
-  set(values: { readonly emitters?: readonly FireSmokeEmitter[]; readonly gas?: FireSmokeGasOptions }): void;
+  set(values: { readonly emitters?: readonly FireSmokeEmitter[]; readonly wicks?: FireSmokeWickRates; readonly gas?: FireSmokeGasOptions }): void;
   /** Advance by `dt` seconds, above 0 and at most 0.25. Once per frame, or more than once for smaller steps. */
   encode(frame: Frame, dt: number): void;
   /** Read the solid texture again, after the caller redrew it. */
@@ -163,6 +187,13 @@ function emitterValue(e: FireSmokeEmitter, i: number) {
     scale: number(`${at}.scale`, e.scale ?? 0.5 * Math.max(...radius), 1e-6, 1e6),
   };
 }
+function wickValue(w: FireSmokeWickRates, cell: number) {
+  return {
+    fuel: number('wicks.fuel', w.fuel ?? 6, 0, 1e4), smoke: number('wicks.smoke', w.smoke ?? 0, 0, 1e4),
+    temperature: number('wicks.temperature', w.temperature ?? 900, 0, 3000), unrest: number('wicks.unrest', w.unrest ?? 0.5, 0, 1),
+    scale: number('wicks.scale', w.scale ?? 6 * cell, 1e-6, 1e6),
+  };
+}
 const NO_EMITTER = emitterValue({ center: [0, 0, 0], radius: [1, 1, 1], temperature: 0 }, 0);
 
 export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOptions): Promise<FireSmokeSolver> {
@@ -189,6 +220,12 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
     emitters = list.map(emitterValue);
   }
   setEmitters(options.emitters ?? []);
+  let wickOptions: FireSmokeWickRates = { ...options.wicks };
+  let wicks = wickValue(wickOptions, cell);
+  const wickCount = options.wicks ? options.wicks.count ?? Math.floor(options.wicks.points.size / 16) : 0;
+  if (options.wicks && !(Number.isInteger(wickCount) && wickCount >= 1 && 16 * wickCount <= options.wicks.points.size)) {
+    fail('wicks.count', `must be a whole number from 1 to ${Math.floor(options.wicks.points.size / 16)}`, wickCount);
+  }
 
   const textures: Texture[] = [];
   const kernels: Compute[] = [];
@@ -243,6 +280,11 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
     const trace = own(compute(gpu, traceShader, { label: 'fire-smoke-trace', set: { velocity, gas, samp, velocityOut: velocityHat, gasOut: gasHat } }));
     const correct = own(compute(gpu, correctShader, { label: 'fire-smoke-correct', set: { velocity, gas, velocityHat, gasHat, samp, velocityOut: velocityMoved, gasOut: gasMoved } }));
     const react = own(compute(gpu, reactShader, { label: 'fire-smoke-react', set: { gas: gasMoved, velocity: velocityMoved, open, gasOut: gas, curlOut: curl, wanted } }));
+    const wickSets = options.wicks ? { points: options.wicks.points, given: wanted } : undefined;
+    const clearWicks = wickSets && own(compute(gpu, wicksShader, { label: 'fire-smoke-wicks-clear', entry: 'clear', set: { given: wanted } }));
+    const giveWicks = wickSets && own(compute(gpu, wicksShader, { label: 'fire-smoke-wicks', entry: 'give', set: wickSets }));
+    // At most 65535 groups fit along one axis.
+    const line = (n: number): [number, number] => { const g = Math.ceil(n / 64), x = Math.min(g, 65535); return [x, Math.ceil(g / x)]; };
     const force = own(compute(gpu, forceShader, { label: 'fire-smoke-force', set: { velocity: velocityMoved, gas, curl, velocityOut: velocityHat } }));
     const divergence = own(compute(gpu, divergenceShader, { label: 'fire-smoke-divergence', set: { level: levelValue(0), velocity: velocityHat, open, wanted, rhs } }));
     const project = own(compute(gpu, projectShader, { label: 'fire-smoke-project', set: { level: levelValue(0), velocity: velocityHat, open, pressure, velocityOut: velocity } }));
@@ -270,6 +312,11 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
           gasOptions = next;
         }
         if (values.emitters) setEmitters(values.emitters);
+        if (values.wicks) {
+          const next = { ...wickOptions, ...values.wicks };
+          wicks = wickValue(next, cell);
+          wickOptions = next;
+        }
       },
       updateSolid() { active(); stale = true; },
       reset() { active(); blank = true; },
@@ -281,7 +328,8 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
           time = 0;
         }
         const grid = { origin, cell, size, dt };
-        const emitterSet = { count: emitters.length, time, pad0: 0, pad1: 0,
+        const emitterSet = { count: emitters.length, time, wicks: wickCount, wickFuel: wicks.fuel,
+          wickSmoke: wicks.smoke, wickTemperature: wicks.temperature, pad0: 0, pad1: 0,
           items: Array.from({ length: MAX_EMITTERS }, (_, i) => emitters[i] ?? NO_EMITTER) };
         time += dt;
         trace.set({ grid, medium: gasUniform });
@@ -289,6 +337,7 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
         react.set({ grid, medium: gasUniform, emitters: emitterSet });
         force.set({ grid, medium: gasUniform, emitters: emitterSet });
         divergence.set({ grid });
+        giveWicks?.set({ grid, wicks: { count: wickCount, time: emitterSet.time, unrest: wicks.unrest, scale: wicks.scale } });
         const cellGroups = groups(size), faceGroups = groups(faces);
         frame.computePass({ label: 'fire-smoke-solver' }, (pass) => {
           if (stale) levels.forEach((l, i) => pass.dispatch(opens[i]!, ...groups(l.size)));
@@ -297,6 +346,10 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
           blank = false;
           pass.dispatch(trace, ...faceGroups);
           pass.dispatch(correct, ...faceGroups);
+          if (clearWicks && giveWicks) {
+            pass.dispatch(clearWicks, ...line(cells));
+            pass.dispatch(giveWicks, ...line(wickCount));
+          }
           pass.dispatch(react, ...cellGroups);
           pass.dispatch(force, ...faceGroups);
           pass.dispatch(divergence, ...cellGroups);

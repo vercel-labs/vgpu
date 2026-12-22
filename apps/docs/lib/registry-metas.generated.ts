@@ -33,6 +33,7 @@ import { meta as primitive_fft_ocean } from '../registry/fft-ocean/meta';
 import { meta as primitive_filmic_tone_curves } from '../registry/filmic-tone-curves/meta';
 import { meta as primitive_filtered_stripe_mask } from '../registry/filtered-stripe-mask/meta';
 import { meta as primitive_fire_smoke_solver } from '../registry/fire-smoke-solver/meta';
+import { meta as primitive_fire_spread } from '../registry/fire-spread/meta';
 import { meta as primitive_flow_xdog_lines } from '../registry/flow-xdog-lines/meta';
 import { meta as primitive_froxel_volumetric_fog } from '../registry/froxel-volumetric-fog/meta';
 import { meta as primitive_geometry_clipmaps } from '../registry/geometry-clipmaps/meta';
@@ -199,6 +200,7 @@ export const registryPrimitiveMetas = {
   'filmic-tone-curves': primitive_filmic_tone_curves,
   'filtered-stripe-mask': primitive_filtered_stripe_mask,
   'fire-smoke-solver': primitive_fire_smoke_solver,
+  'fire-spread': primitive_fire_spread,
   'flow-xdog-lines': primitive_flow_xdog_lines,
   'froxel-volumetric-fog': primitive_froxel_volumetric_fog,
   'geometry-clipmaps': primitive_geometry_clipmaps,
