@@ -71,11 +71,14 @@ export async function createInstancedBvh(gpu: Gpu, options: InstancedBvhOptions)
         const shadow = mode === 'any';
         const output = shadow ? batch.blocked : batch.hits;
         const name = shadow ? 'blocked' : 'hits';
-        if (!Number.isSafeInteger(count) || count < 0 || count > 64 * limits.maxComputeWorkgroupsPerDimension) {
+        const maxAxis = limits.maxComputeWorkgroupsPerDimension;
+        if (!Number.isSafeInteger(count) || count < 0 || count > Math.min(0xffffffff, 64 * maxAxis * maxAxis)) {
           fail('count must be a nonnegative integer within the device dispatch limit');
         }
         if (rays && rays === output) fail(`rays and ${name} must not alias`);
         if (buffers.includes(rays)) fail('rays must not alias a scene table');
+        if (rays && rays.size % 4 !== 0) fail('rays size must be a multiple of 4 bytes');
+        if (output && output.size % 4 !== 0) fail(`${name} size must be a multiple of 4 bytes`);
         if (!rays || rays.size < 32 * count) fail(`rays needs ${32 * count} bytes for ${count} rays`);
         const bytes = count * (shadow ? 4 : 24);
         if (!output || output.size < bytes) fail(`${name} needs ${bytes} bytes for ${count} rays`);
@@ -84,7 +87,12 @@ export async function createInstancedBvh(gpu: Gpu, options: InstancedBvhOptions)
         if ((shadow ? batch.hits : batch.blocked) !== undefined) fail(`expected only ${name} for ${mode}`);
         if (!count) return;
         query.set({ rays, results: output, batch: { count, shadow: Number(shadow) } });
-        frame.computePass((pass) => pass.dispatch(query, Math.ceil(count / 64)));
+        const groups = Math.ceil(count / 64);
+        const rows = Math.ceil(groups / maxAxis);
+        frame.computePass((pass) => {
+          if (rows === 1) pass.dispatch(query, groups);
+          else pass.dispatch(query, Math.ceil(groups / rows), rows);
+        });
       },
       dispose,
     };

@@ -23,6 +23,14 @@ export function fail(message: string): never {
   throw new RangeError(`instanced-bvh: ${message}`);
 }
 
+// `map` skips holes and destructuring null throws a TypeError, so check every slot first.
+function checkEntries(list: readonly unknown[], field: string) {
+  for (let i = 0; i < list.length; i++) {
+    const entry = list[i];
+    if (!(i in list) || typeof entry !== 'object' || entry === null) fail(`${field}[${i}] must be an object`);
+  }
+}
+
 function checkId(id: number, field: string) {
   if (!Number.isInteger(id) || id < 0 || id >= 0xffffffff) fail(`${field} must be an unsigned ID below 0xffffffff`);
 }
@@ -52,6 +60,10 @@ function pose(matrix: ArrayLike<number>, root: Float32Array) {
   } catch {
     fail('world and its inverse must be finite and invertible in float32');
   }
+  // A nonsingular input can round to a singular inverse in the GPU record.
+  const [a, b, c, , d, e, f, , g, h, i] = inverse;
+  const determinant = a! * (e! * i! - f! * h!) - d! * (b! * i! - c! * h!) + g! * (b! * f! - c! * e!);
+  if (!determinant) fail('world inverse is singular in float32');
   const box = new Float32Array(6);
   for (let i = 0; i < 3; i++) {
     let lo = m[12 + i]!;
@@ -66,7 +78,7 @@ function pose(matrix: ArrayLike<number>, root: Float32Array) {
     box[i + 3] = hi;
   }
   if (!box.every(Number.isFinite)) fail('world produces nonfinite bounds');
-  return { inverse, box };
+  return { inverse, box, translation: m.subarray(12, 15) };
 }
 
 // One immutable, mesh-local preorder tree per mesh. Triangle IDs use the first
@@ -113,6 +125,8 @@ function packMeshes(meshes: readonly InstancedBvhMesh[], limit: number) {
 
 export function buildInstancedBvh(options: InstancedBvhOptions, limit: number) {
   if (!Array.isArray(options?.meshes) || !Array.isArray(options.instances)) fail('expected meshes and instances arrays');
+  checkEntries(options.meshes, 'meshes');
+  checkEntries(options.instances, 'instances');
   const { ranges, meshNodes, triangles } = packMeshes(options.meshes, limit);
   const count = options.instances.length;
   if (Math.max(1, count) * recordWords * 4 > limit) fail('instances exceed the device binding limit');
@@ -125,8 +139,9 @@ export function buildInstancedBvh(options: InstancedBvhOptions, limit: number) {
     const mesh = ranges.get(meshId);
     if (!mesh) fail(`unknown meshId ${meshId}`);
     slots.set(instanceId, slot);
-    const { inverse, box } = pose(world, mesh.root);
+    const { inverse, box, translation } = pose(world, mesh.root);
     matrices.set(inverse, recordWords * slot);
+    matrices.set(translation, recordWords * slot + 21);
     instances.set([instanceId, meshId, mesh.nodeBase, mesh.nodeCount, mesh.triangleBase], recordWords * slot + 16);
     return { slot, box, root: mesh.root };
   });
@@ -192,8 +207,9 @@ export function buildInstancedBvh(options: InstancedBvhOptions, limit: number) {
       staged.set(slot, pose(change.world, leaves[slot]!.root));
     }
     if (!staged.size) return false;
-    for (const [slot, { inverse, box }] of staged) {
+    for (const [slot, { inverse, box, translation }] of staged) {
       matrices.set(inverse, slot * recordWords);
+      matrices.set(translation, slot * recordWords + 21);
       leaves[slot]!.box = box;
     }
     refit(0);

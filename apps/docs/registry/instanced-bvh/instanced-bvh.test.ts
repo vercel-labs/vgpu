@@ -51,6 +51,10 @@ it('rejects invalid scenes with a RangeError naming instanced-bvh and the field'
     ['indices', { meshes: [{ ...tri(7), indices: Uint32Array.of(0, 1, 3) }], instances: [] }],
     ['indices', { meshes: [{ ...tri(7), indices: Uint32Array.of(0, 1) }], instances: [] }],
     ['indices', { meshes: [{ ...tri(7), indices: [0, 1, 2] }], instances: [] }],
+    ['meshes', { meshes: [null], instances: [] }],
+    ['meshes', { meshes: [tri(7), , tri(8)], instances: [] }], // sparse
+    ['instances', { meshes: [tri(7)], instances: [null] }],
+    ['instances', { meshes: [tri(7)], instances: [{ instanceId: 1, meshId: 7 }, , { instanceId: 2, meshId: 7 }] }], // sparse
     ['instanceId', { meshes: [tri(7)], instances: [{ instanceId: 0xffffffff, meshId: 7 }] }],
     ['instanceId', { meshes: [tri(7)], instances: [{ instanceId: -1, meshId: 7 }] }],
     ['instanceId', { meshes: [tri(7)], instances: [{ instanceId: 3, meshId: 7 }, { instanceId: 3, meshId: 7 }] }],
@@ -61,6 +65,7 @@ it('rejects invalid scenes with a RangeError naming instanced-bvh and the field'
     ['world', withWorld(at(0, 0))], // singular
     ['world', withWorld(at(12, NaN))],
     ['world', withWorld(at(12, 1e39))], // finite in f64, infinite in f32
+    ['world', withWorld(Object.assign(identity(), { 0: 13000000, 4: 13000001, 1: 13000003, 5: 13000004 }))], // f32 inverse is singular
     ['world', withWorld(Object.assign(identity(), { 0: 1e-39, 5: 1e-39, 10: 1e-39 }))], // f32 inverse overflows
     ['world', withWorld(Object.assign(identity(), { 0: 3e38, 5: 3e38, 12: 2e38 }))], // world bounds overflow f32
   ];
@@ -164,6 +169,35 @@ it('checks batches before encoding: one compute pass per batch, none for zero ra
   query.encode(frame, { mode: 'closest', rays, hits, count: 1 });
   query.encode(frame, { mode: 'any', rays, blocked, count: 2 });
   expect(passes.map((p) => p.dispatches.length)).toEqual([1, 1, 1]);
+  query.dispose();
+});
+
+it('rejects unaligned ray and result buffers, naming the field', async () => {
+  const query = await createInstancedBvh(gpu, scene());
+  const { frame, passes } = recordingFrame();
+  const bad: [RegExp, object][] = [
+    [/rays size.*4/, { rays: storage(gpu, 33, 'read'), hits: storage(gpu, 24, 'read-write'), count: 1 }],
+    [/hits size.*4/, { rays: storage(gpu, 32, 'read'), hits: storage(gpu, 26, 'read-write'), count: 1 }],
+    [/blocked size.*4/, { mode: 'any', rays: storage(gpu, 32, 'read'), blocked: storage(gpu, 6, 'read-write'), count: 1 }],
+  ];
+  for (const [message, batch] of bad) {
+    expect(() => query.encode(frame, batch as never)).toThrow(RangeError);
+    expect(() => query.encode(frame, batch as never)).toThrow(message);
+  }
+  expect(passes).toEqual([]);
+  query.dispose();
+});
+
+it('dispatches large batches in two dimensions within the device limit', async () => {
+  const maxAxis = 2;
+  Object.defineProperty(gpu.gpu, 'limits', {
+    value: { ...(gpu.gpu.limits as object), maxComputeWorkgroupsPerDimension: maxAxis },
+  });
+  const query = await createInstancedBvh(gpu, scene());
+  const count = 193; // Four workgroups on a device limited to two per axis.
+  const { frame, passes } = recordingFrame();
+  query.encode(frame, { rays: storage(gpu, 32 * count, 'read'), hits: storage(gpu, 24 * count, 'read-write'), count });
+  expect(passes.map((p) => p.dispatches)).toEqual([[[2, 2]]]);
   query.dispose();
 });
 

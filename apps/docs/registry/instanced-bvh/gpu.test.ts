@@ -300,6 +300,29 @@ it('breaks exact ties by (instanceId, triangleId), keeps IDs above 2^24 and neve
   }
 });
 
+it('preserves local offsets at large translations and does not clip long parallel rays', async (context) => {
+  if (!gpu) return context.skip(reason);
+  const query = await createInstancedBvh(gpu, {
+    meshes: [tri(7)],
+    instances: [{ instanceId: 1, meshId: 7 }, { instanceId: 2, meshId: 7, world: translate(1e7, 0, 0, [3, 1, 1]) }],
+  });
+  try {
+    const rays = [
+      ray([10000001, 0.5, 1], [0, 0, -1]),
+      ray([0.25, 0.25, 1], [0, 0, -(2 ** -100)], 0, 2 ** 101),
+      ray([-1, 0.25, 1], [0, 0, -(2 ** -100)], 0, 2 ** 101),
+    ];
+    const result = await packed(query, rays);
+    expect(await fused(query, rays)).toEqual(result);
+    expect(result.hits.map((h) => h.instanceId)).toEqual([2, 1, NONE]);
+    expect(result.hits[0]!.u).toBeCloseTo(1 / 3, 6);
+    expect(result.hits[1]!.t).toBe(2 ** 100);
+    expect(result.blocked).toEqual([1, 1, 0]);
+  } finally {
+    query.dispose();
+  }
+});
+
 it('misses everything with zero instances or no meshes', async (context) => {
   if (!gpu) return context.skip(reason);
   const rays = [ray([0.25, 0.25, 2], [0, 0, -1]), ray([0, 0, 0], [1, 0, 0], 0, 3)];

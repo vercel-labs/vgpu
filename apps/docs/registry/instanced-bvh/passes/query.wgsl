@@ -11,8 +11,8 @@ struct Batch { count: u32, shadow: u32 }
 @group(0) @binding(5) var<storage, read_write> results: array<u32>;
 @group(0) @binding(6) var<uniform> batch: Batch;
 
-@compute @workgroup_size(64) fn cs_main(@builtin(global_invocation_id) tid: vec3u) {
-  let i = tid.x;
+@compute @workgroup_size(64) fn cs_main(@builtin(global_invocation_id) tid: vec3u, @builtin(num_workgroups) groups: vec3u) {
+  let i = tid.x + tid.y * (64u * groups.x);
   if (i >= batch.count) { return; }
   var s = instancedBvhStart(rays[i], arrayLength(&topNodes), batch.shadow != 0u);
   while (!s.done) {
