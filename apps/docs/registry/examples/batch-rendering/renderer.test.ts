@@ -2,6 +2,11 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ init: vi.fn() }));
 const sceneFns = vi.hoisted(() => ({
+  CAMERA: {
+    rig: { yaw: 1, pitch: 0.5, distance: 29 },
+    spin: -0.06,
+    limits: { minPitch: -1, maxPitch: 1.4, minDistance: 14, maxDistance: 64 },
+  },
   createBlit: vi.fn(),
   createScene: vi.fn(),
   renderScene: vi.fn(),
@@ -31,7 +36,10 @@ function deferred<T>() {
 function setup() {
   const canvas = {
     getBoundingClientRect: () => ({ width: 320, height: 180 }),
-  } as HTMLCanvasElement;
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: "" },
+  } as unknown as HTMLCanvasElement;
   const unsubscribeResize = vi.fn();
   let resizeCallback:
     | ((event: { width: number; height: number; dpr: number }) => void)
@@ -146,7 +154,8 @@ test("releases superseded resize targets but leaves the active target to gpu.dis
     env.blits[2],
     env.targets[2],
     env.canvasSurface,
-    2.4
+    2.4,
+    expect.objectContaining({ pitch: expect.any(Number), distance: expect.any(Number) })
   );
 
   renderer.dispose();

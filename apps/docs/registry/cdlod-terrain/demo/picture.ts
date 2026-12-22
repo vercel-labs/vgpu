@@ -1,4 +1,5 @@
 import { draw, geometry, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import type { PageOrbitView } from '../../page-support/orbit';
 import { releaseTarget } from '../../page-support/release-target';
 import { createPresent } from '../../thumbnail-support/present';
 import { selectCdlod } from '../cdlod';
@@ -24,7 +25,9 @@ export async function createCdlodView(gpu: Gpu, output: Surface | Target) {
   const terrain = draw(gpu, { shader, geometry: patches });
   const present = createPresent(gpu);
   return {
-    encode(frame: Frame, current: Surface | Target, time: number) {
+    // Drag turns the overview and tilts it; the tilt range keeps the terrain readable as a map.
+    orbit: { pitch: [-0.44, 0.6], zoom: [0.45, 1.6] } as const,
+    encode(frame: Frame, current: Surface | Target, time: number, _delta?: number, orbit?: PageOrbitView) {
       const [w, h] = current.size;
       if (w !== scene.size[0] || h !== scene.size[1]) scene.resize(current.size);
       // Observe the moving LOD center from above, independently of the selection camera.
@@ -32,7 +35,9 @@ export async function createCdlodView(gpu: Gpu, output: Surface | Target) {
       const selected = selectCdlod(eye, 1024, depth, [-16, 16]);
       selected.forEach(({ x, z, size, level, band }, i) => data.set([x, z, size, level, ...band], 6 * i));
       patches.buffers[0]!.write(data.subarray(0, selected.length * 6));
-      terrain.set({ view: { eye: [...eye], aspect: w / h } });
+      terrain.set({
+        view: { eye: [...eye], aspect: w / h, heading: orbit?.yaw ?? 0, tilt: 0.56 + (orbit?.pitch ?? 0), zoom: orbit?.zoom ?? 1 },
+      });
       frame.pass({ target: scene, clear: [0.01, 0.02, 0.04, 1] }, (pass) => {
         pass.draw(terrain, { instances: selected.length });
       });

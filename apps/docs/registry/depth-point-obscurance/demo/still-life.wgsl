@@ -1,4 +1,5 @@
-struct View { size: vec2f, time: f32 }
+import { orbitEye } from "../../page-support/orbit.wgsl";
+struct View { size: vec2f, time: f32, orbit: vec3f }
 @group(0) @binding(0) var<uniform> view: View;
 
 fn stepBox(p: vec3f, halfSize: vec3f) -> f32 {
@@ -22,7 +23,7 @@ fn scene(p: vec3f) -> f32 {
 }
 
 @fragment fn fs_main(@builtin(position) pixel: vec4f) -> @location(0) f32 {
-  let eye = vec3f(1.5 + 0.5 * sin(view.time * 0.25), 2.63, 4.5);
+  let eye = orbitEye(vec3f(1.5 + 0.5 * sin(view.time * 0.25), 2.63, 4.5), vec3f(0, 0.62, 0), view.orbit);
   let forward = normalize(vec3f(0, 0.62, 0) - eye);
   let right = normalize(cross(forward, vec3f(0,1,0)));
   let xy = (pixel.xy - view.size * 0.5) * vec2f(1.0, -1.0) / view.size.y;

@@ -1,18 +1,20 @@
 import { clock, frameLoop, init, surface, type Gpu } from "vgpu";
 
-import { createScene, renderScene } from "./scene";
+import { orbitControls, type OrbitControls } from "./orbit-controls";
+import { CAMERA, createScene, renderScene } from "./scene";
 
 export function createRenderer(canvas: HTMLCanvasElement) {
   let disposed = false;
   let failed = false;
   let gpu: Gpu | undefined;
   let loop: { stop(): void } | undefined;
+  let controls: OrbitControls | undefined;
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     const failures: unknown[] = [];
-    for (const cleanup of [() => loop?.stop(), () => gpu?.dispose()]) {
+    for (const cleanup of [() => loop?.stop(), () => controls?.dispose(), () => gpu?.dispose()]) {
       try {
         cleanup();
       } catch (error) {
@@ -50,10 +52,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (disposed) return;
 
     const time = clock(nextGpu);
+    const orbit = orbitControls(canvas, CAMERA.rig, CAMERA);
+    controls = orbit;
     loop = frameLoop(nextGpu, (currentFrame) => {
       if (disposed) return;
       try {
-        renderScene(currentFrame, scene, output, time.time);
+        renderScene(currentFrame, scene, output, time.time, orbit.update(time.deltaTime));
       } catch (error) {
         fail(error);
       }

@@ -7,6 +7,7 @@
  *
  * Browser-safe: it imports only `vgpu` and the items.
  */
+import { NO_ORBIT, lookDirection, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import { effect, target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 
 import { releaseTarget } from '../../page-support/release-target';
@@ -53,12 +54,14 @@ export function sunMap(sun: Vec3) {
   return { uniform: { centre: c, radius: R, right, range: MAP_RANGE, up, size: MAP_SIZE, toward: sun, _pad0: 0 }, viewProjection };
 }
 
-function cameraFor(width: number, height: number): FroxelVolumetricFogCamera {
-  return { position: [0, 1.7, 0], forward: [Math.cos(rad(12)), Math.sin(rad(12)), 0], up: [0, 1, 0], verticalFov: rad(55), aspect: width / height };
+function cameraFor(width: number, height: number, orbit: PageOrbitView = NO_ORBIT): FroxelVolumetricFogCamera {
+  return { position: [0, 1.7, 0], forward: lookDirection([Math.cos(rad(12)), Math.sin(rad(12)), 0], orbit), up: [0, 1, 0], verticalFov: rad(55), aspect: width / height };
 }
 
 export interface SunView {
-  encode(frame: Frame, output: Target | Surface, time: number): void;
+  encode(frame: Frame, output: Target | Surface, time: number, deltaSeconds?: number, orbit?: PageOrbitView): void;
+  /** The page looks around from the camera among the stones: see `../../page-support/orbit.ts`. */
+  readonly orbit: PageOrbitOptions;
   dispose(): void;
 }
 
@@ -82,13 +85,14 @@ export async function createSunView(gpu: Gpu, output: Target | Surface): Promise
   });
   const present = createPresent(gpu);
   return {
-    encode(frame, current, time) {
+    orbit: { mode: 'look', yaw: [-1.1, 1.1], pitch: [-0.1, 0.6] },
+    encode(frame, current, time, _deltaSeconds, orbit = NO_ORBIT) {
       const [width, height] = current.size;
       if (display.size[0] !== width || display.size[1] !== height) display.resize(current.size);
       const sun = sunAt(time);
       const light = sunMap(sun);
       sky.set({ sunDirection: sun });
-      fog.set({ camera: cameraFor(width, height), shadow: { map, viewProjection: light.viewProjection, bias: BIAS } });
+      fog.set({ camera: cameraFor(width, height, orbit), shadow: { map, viewProjection: light.viewProjection, bias: BIAS } });
       shadowPass.set({ sunMap: light.uniform });
       frame.pass(map, shadowPass);
       sky.encode(frame);

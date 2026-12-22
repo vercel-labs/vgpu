@@ -1,4 +1,5 @@
-struct Camera { scale: vec2f, shift: vec2f, angle: f32 }
+// `orbit` is the page's (yaw, pitch, zoom), the same for both panels; (0, 0, 1) is the card's view.
+struct Camera { scale: vec2f, shift: vec2f, angle: f32, orbit: vec3f }
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(0) @binding(1) var<storage, read> positions: array<vec4f>;
 @group(0) @binding(2) var<storage, read> indices: array<u32>;
@@ -12,11 +13,13 @@ struct Vertex {
 @vertex fn vs_main(@builtin(vertex_index) i: u32) -> Vertex {
   var out: Vertex;
   if (i >= count[0]) { return out; }
-  let p = (positions[indices[i]].xyz - 16.0) / 16.0;
-  let a = camera.angle;
+  let source = (positions[indices[i]].xyz - 16.0) / 16.0;
+  let yaw = camera.orbit.x;
+  let p = vec3f(cos(yaw)*source.x + sin(yaw)*source.z, source.y, cos(yaw)*source.z - sin(yaw)*source.x);
+  let a = camera.angle + camera.orbit.y;
   let q = vec3f(p.x, cos(a)*p.y - sin(a)*p.z, sin(a)*p.y + cos(a)*p.z);
   let v = vec3f(0.8*q.x - 0.6*q.y, 0.6*q.x + 0.8*q.y, q.z);
-  out.clip = vec4f(camera.shift + camera.scale*v.xy, 0.5 - 0.45*v.z, 1.0);
+  out.clip = vec4f(camera.shift + camera.scale*v.xy/camera.orbit.z, 0.5 - 0.45*v.z, 1.0);
   out.point = v;
   out.bary[i%3u] = 1.0;
   return out;

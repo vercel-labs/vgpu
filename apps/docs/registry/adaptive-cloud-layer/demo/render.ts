@@ -54,7 +54,7 @@ try {
             draws.push(() => frame(gpu, one => one.pass({ ...arg, timer: clock.span(name) }, body)));
           };
           f.pass = record as Frame['pass'];
-          picture.encode(f, output, 100+i/60, speed*i/60);
+          picture.look(f, output, 100+i/60, speed*i/60);
         });
         for (const draw of draws) {
           draw();

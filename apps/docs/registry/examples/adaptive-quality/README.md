@@ -12,12 +12,16 @@ Live page: `/examples/adaptive-quality`.
 ## Controls
 | Control or gesture | What it changes |
 | --- | --- |
+| Drag | Orbit around the cloud; the sky and stars stay fixed to the world as you turn |
+| Wheel or pinch | Move closer or further |
+| Arrow keys, + and - | Orbit and zoom when the canvas has focus |
 | AUTO | Starts on High and may drop to Low once, when a signal asks for it |
 | HIGH, LOW | Forces that tier; the signals stop |
 
 ## How it works
 - `quality-controller.ts` builds the new tier off-screen and compiles its shaders before it replaces the old one, so the old tier stays on screen until the new one is ready.
 - High (`scene.ts`): `field.wgsl` raymarches the cloud in 48 steps into an HDR (high dynamic range) target.
+- `orbit-controls.ts` turns pointer input into an `orbitRig` eased with `smoothRig`; `field.wgsl` builds each pixel's ray from its yaw, pitch and distance and marches the same 5 units around the pivot from any distance.
 - High, then: `bloom-extract.wgsl` keeps the bright parts at half resolution, `bloom-blur.wgsl` blurs them horizontally and vertically, and `composite.wgsl` adds the glow and tone maps to the canvas.
 - Low: `field.wgsl` alone, with 16 steps, tone mapped in the shader and drawn straight to the canvas.
 - In Auto, after the first High frame, `quality-signals.ts` starts three checks: the GPU tier, the battery, and the presented frame rate (`frame-health.ts`). The first that asks for Low wins.

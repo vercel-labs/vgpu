@@ -1,5 +1,7 @@
 import { cdlodMorph } from "../cdlod.wgsl";
-struct View { eye: vec3f, aspect: f32 }
+// `heading`, `tilt` and `zoom` turn the oblique overview: radians around +Y, how much depth
+// lifts up the screen, and a scale on the framing (the page's orbit; the card uses 0, 0.56, 1).
+struct View { eye: vec3f, aspect: f32, heading: f32, tilt: f32, zoom: f32 }
 struct Tile {
   @location(0) origin: vec2f,
   @location(1) side: f32,
@@ -30,9 +32,12 @@ fn vs_main(@builtin(vertex_index) i: u32, tile: Tile) -> Vertex {
   let local = cdlodMorph(grid,d,tile.band);
   let xz = tile.origin + local*stepSize;
   let world = vec3f(xz.x,height(xz),xz.y);
-  let extent = min(225.0,470.0/view.aspect);
-  let screen = vec2f(world.x/view.aspect,world.y*2.0-0.56*world.z)/extent;
-  let clip = vec4f(screen,0.5-(world.z+world.y)*0.0008,1.0);
+  let c = cos(view.heading);
+  let s = sin(view.heading);
+  let turned = vec2f(c*world.x+s*world.z, c*world.z-s*world.x);
+  let extent = min(225.0,470.0/view.aspect)*view.zoom;
+  let screen = vec2f(turned.x/view.aspect,world.y*2.0-view.tilt*turned.y)/extent;
+  let clip = vec4f(screen,0.5-(turned.y+world.y)*0.0008,1.0);
   let bary = array(vec3f(1,0,0),vec3f(0,1,0),vec3f(0,0,1));
   // Show the continuous level, not a discontinuous color change when nodes split.
   let blend = 1.0-cdlodMorph(vec2u(1),d,tile.band).x;

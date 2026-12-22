@@ -1,10 +1,11 @@
 import { SahBvhNode, SahBvhTriangle, SahBvhHit } from "../types.wgsl";
 import { Ray } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
+import { orbitEye } from "../../page-support/orbit.wgsl";
 import { sahBvhStart, sahBvhStep, sahBvhTriangleStep } from "../sah-bvh.wgsl";
 @group(0) @binding(0) var<storage, read> nodes: array<SahBvhNode>;
 @group(0) @binding(1) var<storage, read> order: array<u32>;
 @group(0) @binding(2) var<storage, read> triangles: array<SahBvhTriangle>;
-struct Camera { size: vec2f, time: f32 }
+struct Camera { size: vec2f, time: f32, orbit: vec3f }
 @group(0) @binding(3) var<uniform> camera: Camera;
 
 
@@ -24,10 +25,11 @@ fn trace(ray: Ray, stopEarly: bool) -> SahBvhHit {
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let uv = (frag.xy - 0.5 * camera.size) / camera.size.y;
   let angle = 0.55 + 0.35 * sin(0.4 * camera.time);
-  let forward = vec3f(sin(angle), 0., -cos(angle));
-  let right = vec3f(cos(angle), 0., sin(angle));
-  let up = vec3f(0., 1., 0.);
-  let origin = -forward * 6. + up * 0.22;
+  let pivot = vec3f(0., 0.22, 0.);
+  let origin = orbitEye(pivot - vec3f(sin(angle), 0., -cos(angle)) * 6., pivot, camera.orbit);
+  let forward = normalize(pivot - origin);
+  let right = normalize(cross(forward, vec3f(0., 1., 0.)));
+  let up = cross(right, forward);
   let h = trace(Ray(origin, 0., normalize(forward * 1.49 + uv.x * right - uv.y * up), 20.), false);
   // Misses can visit many nodes too. Keep those stripes off the background.
   let background = vec3f(.0024,.005,.017);

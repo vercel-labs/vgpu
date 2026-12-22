@@ -1,3 +1,4 @@
+import { NO_ORBIT, type PageOrbitView } from '../../page-support/orbit';
 import { draw, geometry, target, type Gpu, type Surface, type Target, type Frame } from 'vgpu';
 import { createPresent } from '../../thumbnail-support/present';
 import { releaseTarget } from '../../page-support/release-target';
@@ -49,10 +50,11 @@ export async function createView(gpu: Gpu, output: Target | Surface) {
   const lines = draw(gpu, { geometry: mesh, shader });
   const present = createPresent(gpu);
   return {
-    encode(frame: Frame, current: Target | Surface, time: number) {
+    orbit: { pitch: [-1.2, 0.9], zoom: [0.6, 1.5] } as const,
+    encode(frame: Frame, current: Target | Surface, time: number, _deltaSeconds = 0, orbit: PageOrbitView = NO_ORBIT) {
       const [width, height] = current.size;
       if (width !== scene.size[0] || height !== scene.size[1]) scene.resize(current.size);
-      lines.set({ camera: { angle: 0.22 * time + 0.27, aspect: width / height } });
+      lines.set({ camera: { angle: 0.22 * time + 0.27, aspect: width / height, orbit: [orbit.yaw, orbit.pitch, orbit.zoom] } });
       frame.pass({ target: scene, clear: [0.96, 0.94, 0.89, 1] }, (pass) => {
         pass.draw(lines);
       });

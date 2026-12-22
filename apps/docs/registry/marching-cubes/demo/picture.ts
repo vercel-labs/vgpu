@@ -1,4 +1,5 @@
 import { compute, draw, storage, target, type Frame, type Gpu, type StorageBuffer, type Surface, type Target } from 'vgpu';
+import { NO_ORBIT, type PageOrbitView } from '../../page-support/orbit';
 import { releaseTarget } from '../../page-support/release-target';
 import { createPresent } from '../../thumbnail-support/present';
 import { createMarchingCubes } from '../marching-cubes';
@@ -30,11 +31,12 @@ export async function createMarchingCubesView(gpu: Gpu, output: Target | Surface
   }
   return {
     dispose,
-    encode(frame: Frame, current: Target | Surface, time: number) {
+    orbit: { pitch: [-0.9, 0.9], zoom: [0.5, 1.6] } as const,
+    encode(frame: Frame, current: Target | Surface, time: number, _deltaSeconds = 0, orbit: PageOrbitView = NO_ORBIT) {
       const [w, h] = current.size;
       if (linear.size[0] !== w || linear.size[1] !== h) linear.resize(current.size);
       const scale = Math.min(w / 20, h / 12);
-      surface.set({ view: { scale: [scale / w, scale / h] } });
+      surface.set({ view: { scale: [scale / w, scale / h], orbit: [orbit.yaw, orbit.pitch, orbit.zoom] } });
       fill.set({ motion: { time } });
       frame.computePass(pass => pass.dispatch(fill, Math.ceil(samples / 64)));
       mesh.encode(frame, field);

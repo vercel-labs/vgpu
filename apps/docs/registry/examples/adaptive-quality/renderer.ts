@@ -1,9 +1,10 @@
 import { clock, frameLoop, init, surface, type FrameLoopHandle, type Gpu, type Surface } from 'vgpu';
 
 import { tierDpr, type QualityPreference, type QualityState, type QualityTier } from './quality';
+import { orbitControls, type OrbitControls } from './orbit-controls';
 import { createQualityController, type QualityController } from './quality-controller';
 import type { QualitySignals } from './quality-signals';
-import { createScene, type Scene } from './scene';
+import { CAMERA, createScene, type Scene } from './scene';
 
 export interface RendererOptions {
   readonly canvas: HTMLCanvasElement;
@@ -30,6 +31,7 @@ export function createRenderer(options: RendererOptions): Renderer {
   let output: Surface | undefined;
   let controller: QualityController<Scene> | undefined;
   let loop: FrameLoopHandle | undefined;
+  let orbit: OrbitControls | undefined;
   let observer: ResizeObserver | undefined;
   let resizeFrame = 0;
   let pendingResize = false;
@@ -141,6 +143,7 @@ export function createRenderer(options: RendererOptions): Renderer {
     observer?.disconnect();
     if (typeof window !== 'undefined') window.removeEventListener('resize', onWindowResize);
     loop?.stop();
+    orbit?.dispose();
     controller?.destroy();
     gpu?.dispose();
     listeners.clear();
@@ -179,11 +182,13 @@ export function createRenderer(options: RendererOptions): Renderer {
     window.addEventListener('resize', onWindowResize);
 
     const time = clock(gpu);
+    const controls = orbitControls(canvas, CAMERA.rig, CAMERA);
+    orbit = controls;
     loop = frameLoop(gpu, (currentFrame) => {
       const scene = qualityController.active;
       if (disposed || !scene) return;
       if (pendingResize) applyResize();
-      scene.render(currentFrame, time.time);
+      scene.render(currentFrame, time.time, controls.update(time.deltaTime));
       signals?.recordFrame({
         deltaMs: time.deltaTime * 1_000,
         active: signalsWanted() && document.visibilityState === 'visible',

@@ -4,6 +4,8 @@ import type { Texture } from 'vgpu/core';
 import { box } from 'vgpu/scene';
 
 import { cameraMatrices } from './camera';
+import type { OrbitRig } from 'vgpu/scene';
+import { rigEye, rigFocus } from './orbit-controls';
 import cubeWgsl from './cube.wgsl';
 
 /** Size of the committed clip, and the fallback when no video is available. */
@@ -143,19 +145,26 @@ export function uploadTestPattern(gpu: Gpu, scene: VideoCubeScene): void {
   );
 }
 
+/** Straight-on view of the cube; it spins by itself, so the camera does not. */
+export const CAMERA = {
+  rig: { yaw: 0, pitch: 0, distance: 2.6 },
+  limits: { minPitch: -1.35, maxPitch: 1.35, minDistance: 1.5, maxDistance: 6 },
+} as const;
+
 export function renderScene(
   currentFrame: Frame,
   scene: VideoCubeScene,
   output: Target,
   time: number,
+  view?: OrbitRig
 ): void {
   const camera = cameraMatrices({
     fov: 38,
     aspect: output.size[0] / Math.max(1, output.size[1]),
     near: 0.1,
     far: 20,
-    position: [0, 0, 2.6],
-    target: [0, 0, 0],
+    position: view ? rigEye(view) : [0, 0, CAMERA.rig.distance],
+    target: view ? rigFocus(view) : [0, 0, 0],
   });
   scene.cube.set({
     scene: {
