@@ -681,6 +681,36 @@ describe("web-only authorization", () => {
     );
   });
 
+  it("selects the exact main merge among PRs containing the candidate", () => {
+    const open = { state: "open", merged_at: null };
+    const pullRequests = [
+      pullRequest("site/first", { number: 41, ...open }),
+      pullRequest("site/new-example"),
+      pullRequest("site/second", { number: 43, ...open }),
+      pullRequest("site/closed", { number: 44, merged_at: null }),
+      pullRequest("site/later", { number: 45, merge_commit_sha: prHeadSha }),
+      pullRequest("sync/other", { number: 46, base: { ref: "canary" } }),
+    ];
+    expect(evaluateSite({ pullRequests })).toEqual(evaluateSite({}));
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          pullRequests: pullRequests.filter((pr) => pr.number !== 42),
+        }),
+      "found 0"
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          pullRequests: [
+            ...pullRequests,
+            pullRequest("site/duplicate", { number: 47 }),
+          ],
+        }),
+      "found 2"
+    );
+  });
+
   it("rejects rebase-style multi-commit pushes and direct or fork commits", () => {
     expectPolicyError(
       () =>

@@ -424,6 +424,29 @@ export function normalizeGraphqlPullRequest(pullRequest) {
   };
 }
 
+// Until main is synced to the default branch, GitHub also returns open PRs
+// that contain the candidate. Only the PR that introduced it can authorize it.
+export function selectMainMerge(pullRequests, candidateSha) {
+  requireCondition(
+    Array.isArray(pullRequests),
+    "GitHub returned invalid associated PR data."
+  );
+  const matches = pullRequests.filter(
+    (pullRequest) =>
+      pullRequest?.state === "closed" &&
+      Boolean(pullRequest.merged_at) &&
+      pullRequest.base?.ref === "main" &&
+      pullRequest.merge_commit_sha === candidateSha
+  );
+
+  requireCondition(
+    matches.length === 1,
+    `Expected exactly one merged PR into main for merge commit ${candidateSha}; found ${matches.length}.`
+  );
+
+  return matches[0];
+}
+
 export function selectAssociatedPullRequest({
   candidateSha,
   pullRequests,
@@ -431,38 +454,16 @@ export function selectAssociatedPullRequest({
   firstParentSha,
   parents,
 }) {
-  requireCondition(
-    Array.isArray(pullRequests),
-    "GitHub returned invalid associated PR data."
-  );
   requireCondition(Array.isArray(parents), "Invalid candidate parent data.");
   requireCondition(
     parents.length === 2,
     `The main commit must be a two-parent PR merge commit; received ${parents.length} parent(s).`
   );
 
-  const matches = pullRequests.filter(
-    (pullRequest) =>
-      pullRequest.state === "closed" &&
-      Boolean(pullRequest.merged_at) &&
-      pullRequest.base?.ref === "main"
-  );
-
-  requireCondition(
-    matches.length === 1,
-    `Expected exactly one merged PR into main for this commit; found ${matches.length}.`
-  );
-
-  const pullRequest = matches[0];
+  const pullRequest = selectMainMerge(pullRequests, candidateSha);
   requireCondition(
     pullRequest.head?.repo?.full_name === repository,
     `The main PR must use a branch in ${repository}, not a fork.`
-  );
-  requireCondition(
-    pullRequest.merge_commit_sha === candidateSha,
-    `PR #${pullRequest.number} merge commit is ${
-      pullRequest.merge_commit_sha ?? "unknown"
-    }, expected ${candidateSha}.`
   );
   requireCondition(
     pullRequest.base?.sha === firstParentSha,

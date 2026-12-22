@@ -23,6 +23,7 @@ import {
   requireCurrentMainTip,
   requireSha,
   requireUnchangedStableRefs,
+  selectMainMerge,
   selectPublishedPackages,
   validateCiWorkflowJobs,
   validateCiWorkflowRun,
@@ -194,10 +195,10 @@ async function githubPaginated(github, path, property, description) {
       `${path}${separator}per_page=100&page=${page}`,
       `${description} (page ${page})`
     );
-    const pageItems = response?.[property];
+    const pageItems = property === null ? response : response?.[property];
     if (!Array.isArray(pageItems)) {
       throw new ProductionAuthorizationError(
-        `${description} returned an invalid '${property}' collection.`
+        `${description} returned an invalid '${property ?? "top-level"}' collection.`
       );
     }
     items.push(...pageItems);
@@ -593,23 +594,16 @@ async function main() {
         `Reading first-parent authorization run ${parentAuthorizationRunId}`
       )
     : null;
-  const associatedPullRequests = await github.get(
-    `/commits/${encodeURIComponent(candidateSha)}/pulls?per_page=100`,
-    `Reading PR associated with ${candidateSha}`
+  const associatedPullRequests = await githubPaginated(
+    github,
+    `/commits/${encodeURIComponent(candidateSha)}/pulls`,
+    null,
+    `Reading PRs associated with ${candidateSha}`
   );
-  if (
-    !Array.isArray(associatedPullRequests) ||
-    associatedPullRequests.length !== 1
-  ) {
-    throw new ProductionAuthorizationError(
-      `Expected exactly one PR associated with ${candidateSha}; found ${
-        Array.isArray(associatedPullRequests)
-          ? associatedPullRequests.length
-          : "invalid data"
-      }.`
-    );
-  }
-  const pullRequestNumber = associatedPullRequests[0]?.number;
+  const pullRequestNumber = selectMainMerge(
+    associatedPullRequests,
+    candidateSha
+  ).number;
   if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0) {
     throw new ProductionAuthorizationError(
       `GitHub returned an invalid associated PR number '${pullRequestNumber}'.`
