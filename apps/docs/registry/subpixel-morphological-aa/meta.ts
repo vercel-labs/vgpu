@@ -3,7 +3,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 const url = 'https://github.com/iryoku/smaa/tree/71c806a838bdd7d517df19192a20f0c61b3ca29d/Textures';
 export const meta = {
   slug: 'subpixel-morphological-aa', title: 'Subpixel morphological AA', category: 'post', kind: 'primitive',
-  description: 'Find steps, diagonals and corners and estimate how much of each pixel sits on either side of the edge.',
+  description:
+    'High-quality post-process anti-aliasing that recognises edges, diagonals and corners and blends across them.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'subpixel-morphological-aa.wgsl', typescript: 'subpixel-morphological-aa.ts',

@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'sky',
   description:
-    'Build drifting banks from solid stacked boxes. Trace the closest face and light it with a flat directional palette.',
+    'Stylised clouds made of stacked solid boxes that drift across the sky, lit with a flat, graphic palette.',
   dependencies: [],
   uses: ['ray-primitive-intersections'],
   files: {

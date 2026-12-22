@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'banded-diffuse-ramp', title: 'Banded diffuse ramp', kind: 'primitive', category: 'shading',
-  description: 'Divide diffuse light into two, three or four tones with a one-pixel transition.',
+  description:
+    'Cartoon lighting: split diffuse light into two, three or four flat tones with crisp edges between them.',
   dependencies: [],
   files: {
     wgsl: 'banded-diffuse-ramp.wgsl', typescript: 'banded-diffuse-ramp.ts',

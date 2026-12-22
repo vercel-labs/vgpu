@@ -5,7 +5,8 @@ export const meta = {
   title: 'Depth footprint',
   category: 'utility',
   kind: 'primitive',
-  description: 'Filter four depth tests together. Compare before filtering and return coverage and the weighted sum of passing depths.',
+  description:
+    'Soft depth tests: how much of a small patch lies in front of a depth, and how far away that part is.',
   dependencies: [],
   files: {
     wgsl: 'depth-footprint.wgsl',

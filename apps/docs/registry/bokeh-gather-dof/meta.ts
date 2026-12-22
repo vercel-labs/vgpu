@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'bokeh-gather-dof', title: 'Bokeh gather depth of field', kind: 'primitive', category: 'post',
-  description: 'Focus a linear HDR image with a thin lens. Highlights outside focus take the shape of a round or bladed aperture.',
+  description:
+    'Camera-like depth of field: out-of-focus areas blur and bright highlights turn into round or bladed bokeh.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'bokeh-gather-dof.wgsl', typescript: 'bokeh-gather-dof.ts',

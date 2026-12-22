@@ -5,7 +5,8 @@ export const meta = {
   title: 'Anisotropic Kuwahara',
   kind: 'primitive',
   category: 'post',
-  description: 'Flatten fine detail into patches of colour that follow image edges. Includes RGB structure tensor and edge direction helpers.',
+  description:
+    'A painterly filter: fine detail flattens into brush-like patches of colour that follow the edges of the image.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'anisotropic-kuwahara.wgsl',

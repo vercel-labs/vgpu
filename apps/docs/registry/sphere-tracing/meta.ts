@@ -4,8 +4,7 @@ export const meta = {
   title: 'Sphere tracing',
   kind: 'primitive',
   category: 'raytracing',
-  description:
-    'March a distance field with a bounded sample count, retry unsafe steps and refine within a pixel footprint. The view maps sample count to heat.',
+  description: 'Render signed distance fields by ray marching, with a bounded step count and clean edges.',
   dependencies: [],
   uses: ['sdf-operators'],
   files: {

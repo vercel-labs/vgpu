@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Measure distances to seven shapes, blend or cut them, fold space and estimate normals from four or six samples.',
+    'Build shapes from signed distance functions: primitives, smooth blends, cuts, repeats and normals.',
   dependencies: [],
   files: {
     wgsl: 'sdf-operators.wgsl',
