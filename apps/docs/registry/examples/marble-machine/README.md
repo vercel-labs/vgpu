@@ -4,7 +4,7 @@ Glossy striped marbles roll down wooden ramps and pile up in a felt tray, with s
 
 ## Run
 ```sh
-npx vgpu examples pull marble-machine --out ./marble-machine
+npx vgpu registry pull example:marble-machine --out ./marble-machine
 ```
 
 Live page: `/examples/marble-machine`.

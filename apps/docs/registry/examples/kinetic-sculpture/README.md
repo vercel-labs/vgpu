@@ -4,7 +4,7 @@ A hanging brass mobile of rods and coloured pendants sways above a studio plinth
 
 ## Run
 ```sh
-npx vgpu examples pull kinetic-sculpture --out ./kinetic-sculpture
+npx vgpu registry pull example:kinetic-sculpture --out ./kinetic-sculpture
 ```
 
 Live page: `/examples/kinetic-sculpture`.

@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'stable-fluids', title: 'Stable fluids', kind: 'primitive', category: 'simulation',
-  description: 'Carry dye through a periodic two-dimensional flow with viscosity, pressure and optional vorticity confinement.',
+  description: 'A 2D fluid simulation that swirls dye through a flow, with adjustable thickness and swirl.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'stable-fluids.wgsl', typescript: 'stable-fluids.ts', passes: ['passes/solve.wgsl','passes/pressure.wgsl','passes/coarse.wgsl','passes/restrict.wgsl','passes/correct.wgsl'],

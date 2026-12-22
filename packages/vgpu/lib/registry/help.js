@@ -3,7 +3,7 @@ export const registryHelp = `vgpu registry — find and reuse verified primitive
 Registry origin: https://vgpu.sh (stable) or https://canary.vgpu.sh (release candidates)
 
 Usage:
-  vgpu registry search [query] [--kind primitive|example] [--category <name>]
+  vgpu registry search [query] [--examples | --primitives] [--category <name>]
                        [--uses <primitive-id>] [--limit <n>] [--cursor <token>] [--pretty]
   vgpu registry show <id> [--full] [--pretty]
   vgpu registry cat <id> <path> [--lines <start:end> | --match <literal>] [--json] [--pretty]
@@ -11,6 +11,8 @@ Usage:
 
 Commands:
   search   Sends public search terms to the registry. Unmatched queries go to AI Gateway.
+           Returns both kinds by default. Filter with --examples or --primitives.
+           --kind example and --kind primitive are also accepted.
            Ranked summaries. Without a query it browses. 8 results by default, 1-50 per page;
            pass the returned nextCursor to --cursor for the next page.
   show     One integration brief: exports, inputs, call order, uses, usedBy, packages and files.
@@ -30,7 +32,7 @@ pull never installs packages, edits package.json, overwrites an existing directo
 downloaded code. Preview with --dry-run first.
 
 Example: add whitecaps to an existing ocean
-  npx vgpu registry search whitecaps --kind primitive
+  npx vgpu registry search whitecaps --primitives
   npx vgpu registry show primitive:jacobian-foam
   npx vgpu registry cat example:realistic-ocean realistic-ocean.ts --match 'foam.encode'
   npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run

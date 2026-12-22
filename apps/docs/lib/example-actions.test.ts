@@ -36,7 +36,7 @@ describe("example actions", () => {
   it("builds an agent prompt with the verified pull command and integration instructions", () => {
     const prompt = buildExamplePrompt(gradient);
 
-    expect(prompt).toContain("npx vgpu examples pull gradient --out ./gradient");
+    expect(prompt).toContain("npx vgpu registry pull example:gradient --out ./gradient --dry-run");
     expect(prompt).toContain("install any required dependencies");
     expect(prompt).toContain("Preserve its WebGPU behavior and resource cleanup");
   });

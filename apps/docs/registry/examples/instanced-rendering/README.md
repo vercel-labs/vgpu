@@ -4,7 +4,7 @@ A large cube of small coloured cubes, each spinning on its own axes, seen from a
 
 ## Run
 ```sh
-npx vgpu examples pull instanced-rendering --out ./instanced-rendering
+npx vgpu registry pull example:instanced-rendering --out ./instanced-rendering
 ```
 
 Live page: `/examples/instanced-rendering`.

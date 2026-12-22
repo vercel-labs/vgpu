@@ -4,7 +4,7 @@ A slowly turning starburst of 44 thin blue and cream spokes on black, where jagg
 
 ## Run
 ```sh
-npx vgpu examples pull anti-aliasing --out ./anti-aliasing
+npx vgpu registry pull example:anti-aliasing --out ./anti-aliasing
 ```
 
 Live page: `/examples/anti-aliasing`.

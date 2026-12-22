@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'stylised-highlight-shapes', title: 'Stylised highlight shapes', kind: 'primitive', category: 'shading',
-  description: 'Shape a hard reflection by moving, rotating, stretching, splitting or squaring the halfway vector.',
+  description:
+    'Art-directed highlights: move, stretch, split or square a shine without changing the surface.',
   dependencies: [],
   files: {
     wgsl: 'stylised-highlight-shapes.wgsl', typescript: 'stylised-highlight-shapes.ts',

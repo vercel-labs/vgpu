@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'utility',
   description:
-    'Discard hidden screen rectangles and keep a packed list of surviving indices. Crossed boxes behind the grey wall disappear from the right-hand draw; mint outlines survive.',
+    'Skip objects hidden behind others on the GPU and keep a compact list of the ones still visible.',
   dependencies: ['vgpu'],
   uses: ['blelloch-scan'],
   files: {

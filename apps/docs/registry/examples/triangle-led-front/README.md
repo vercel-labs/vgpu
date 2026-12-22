@@ -4,7 +4,7 @@ A dark floor with a triangle outlined by 72 small LEDs that glow, light the floo
 
 ## Run
 ```sh
-npx vgpu examples pull triangle-led-front --out ./triangle-led-front
+npx vgpu registry pull example:triangle-led-front --out ./triangle-led-front
 ```
 
 Live page: `/examples/triangle-led-front`.

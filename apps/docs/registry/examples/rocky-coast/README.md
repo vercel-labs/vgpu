@@ -5,7 +5,7 @@ Change the depth and wind to see how a shelf affects the swell, then look down a
 
 ## Run
 Open `/examples/rocky-coast` or `/preview/examples/rocky-coast` in the docs app.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:rocky-coast --out ./rocky-coast`
 
 ## Controls
 | Control or gesture | What it changes |

@@ -6,7 +6,7 @@ Watch how the same wind moves curved blades nearby and crossed planes in the dis
 ## Run
 
 Open `/examples/evening-gust` or `/preview/examples/evening-gust` for the full canvas.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Pull: `npx vgpu registry pull example:evening-gust --out ./evening-gust`.
 
 ## Controls
 

@@ -70,6 +70,15 @@ beforeAll(async () => {
 });
 
 describe('registry catalogue publication', () => {
+  it('documents the right command for each scene, including inspect-only dependencies', () => {
+    for (const item of items.values()) {
+      if (item.kind !== 'example') continue;
+      const readme = decode(artifacts.get(`${base(item.id)}/files/README.md.raw`) as Uint8Array);
+      expect(readme.includes(`vgpu registry pull ${item.id} `), item.id).toBe(item.canPull);
+      if (!item.canPull) expect(readme).toContain(`vgpu registry show ${item.id}`);
+    }
+  });
+
   it('publishes all catalogue items once, under kind:slug, in ID order', () => {
     const all = [...items.values()];
     expect(all.map((item) => item.id)).toEqual(

@@ -4,7 +4,7 @@ A 16 x 16 x 16 cube of small cubes, pyramids, octahedra and icosahedra in cyan, 
 
 ## Run
 ```sh
-npx vgpu examples pull batch-rendering --out ./batch-rendering
+npx vgpu registry pull example:batch-rendering --out ./batch-rendering
 ```
 
 Live page: `/examples/batch-rendering`.

@@ -16,9 +16,9 @@ import {
   latestCommitStatus,
   latestMainPolicyCheck,
   mainPolicyWorkflowRunId,
-  normalizeGraphqlPullRequest,
   parseMainPolicyCheckExternalId,
   promotionVersionFromBranch,
+  readMainMerge,
   releaseRunIdFromStatusTarget,
   requireCurrentMainTip,
   requireSha,
@@ -194,10 +194,10 @@ async function githubPaginated(github, path, property, description) {
       `${path}${separator}per_page=100&page=${page}`,
       `${description} (page ${page})`
     );
-    const pageItems = response?.[property];
+    const pageItems = property === null ? response : response?.[property];
     if (!Array.isArray(pageItems)) {
       throw new ProductionAuthorizationError(
-        `${description} returned an invalid '${property}' collection.`
+        `${description} returned an invalid '${property ?? "top-level"}' collection.`
       );
     }
     items.push(...pageItems);
@@ -593,52 +593,18 @@ async function main() {
         `Reading first-parent authorization run ${parentAuthorizationRunId}`
       )
     : null;
-  const associatedPullRequests = await github.get(
-    `/commits/${encodeURIComponent(candidateSha)}/pulls?per_page=100`,
-    `Reading PR associated with ${candidateSha}`
+  const associatedPullRequests = await githubPaginated(
+    github,
+    `/commits/${encodeURIComponent(candidateSha)}/pulls`,
+    null,
+    `Reading PRs associated with ${candidateSha}`
   );
-  if (
-    !Array.isArray(associatedPullRequests) ||
-    associatedPullRequests.length !== 1
-  ) {
-    throw new ProductionAuthorizationError(
-      `Expected exactly one PR associated with ${candidateSha}; found ${
-        Array.isArray(associatedPullRequests)
-          ? associatedPullRequests.length
-          : "invalid data"
-      }.`
-    );
-  }
-  const pullRequestNumber = associatedPullRequests[0]?.number;
-  if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0) {
-    throw new ProductionAuthorizationError(
-      `GitHub returned an invalid associated PR number '${pullRequestNumber}'.`
-    );
-  }
-  const [owner, name] = repository.split("/");
-  const pullRequestData = await github.graphql(
-    `query ProductionAuthorizationPullRequest($owner: String!, $name: String!, $number: Int!) {
-      repository(owner: $owner, name: $name) {
-        pullRequest(number: $number) {
-          number
-          state
-          merged
-          mergedAt
-          mergeCommit { oid }
-          baseRefName
-          baseRefOid
-          headRefName
-          headRefOid
-          headRepository { nameWithOwner }
-        }
-      }
-    }`,
-    { owner, name, number: pullRequestNumber },
-    `Reading canonical GraphQL data for PR #${pullRequestNumber}`
-  );
-  const pullRequest = normalizeGraphqlPullRequest(
-    pullRequestData?.repository?.pullRequest
-  );
+  const pullRequest = await readMainMerge({
+    associatedPullRequests,
+    candidateSha,
+    repository,
+    github,
+  });
   const pullRequests = [pullRequest];
   const pullRequestHeadSha = pullRequest?.head?.sha;
   const checkRuns = pullRequestHeadSha

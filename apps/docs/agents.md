@@ -33,7 +33,7 @@ Each example has a `README.md` next to its `meta.ts`, read by people who have ne
 
 Two sentences: what you see, and what it demonstrates.
 
-## Run           the pull command (npx vgpu examples pull <slug> --out ./<slug>) and the live page, /examples/<slug>
+## Run           the registry command (npx vgpu registry pull example:<slug> --out ./<slug>, or registry show for inspect-only scenes) and the live page, /examples/<slug>
 ## Controls      a table: control or gesture, what it changes (leave the section out when there are none)
 ## How it works  three to six bullets: the passes in the order they run, each with the file that does it
 ## Uses          the registry primitives the example uses (leave the section out when there are none)

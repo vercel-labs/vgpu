@@ -4,8 +4,7 @@ export const meta = {
   title: 'Distance field soft shadows',
   kind: 'primitive',
   category: 'lighting',
-  description:
-    'Estimate direct visibility along one ray and ambient visibility from four normal samples. The view shows the shadow of a suspended mobile.',
+  description: 'Soft shadows and ambient occlusion for scenes drawn with signed distance functions.',
   dependencies: [],
   uses: ['sdf-operators'],
   files: {

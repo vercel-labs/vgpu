@@ -4,7 +4,7 @@ A photo or your webcam on the left and its estimated depth on the right in grays
 
 ## Run
 ```sh
-npx vgpu examples pull depth-estimation --out ./depth-estimation
+npx vgpu registry pull example:depth-estimation --out ./depth-estimation
 ```
 
 Live page: `/examples/depth-estimation`.

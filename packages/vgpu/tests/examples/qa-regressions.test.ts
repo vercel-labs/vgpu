@@ -10,7 +10,6 @@ import { assertTrustedUrl,requestBytes } from "../../lib/examples/http.js";
 import { validateDiscovery,validateIndex,validatePointer } from "../../lib/examples/schema.js";
 import { searchExamples } from "../../lib/examples/search.js";
 import { pullExample } from "../../lib/examples/pull.js";
-import { runExamples } from "../../lib/examples/run.js";
 const cleanup:(()=>Promise<void>)[]=[];afterEach(async()=>{while(cleanup.length)await cleanup.pop()!()});
 async function temp(prefix:string){const p=await mkdtemp(join(tmpdir(),prefix));cleanup.push(()=>rm(p,{recursive:true,force:true}));return p}
 const rev="a".repeat(64),sha="b".repeat(64),origin="https://vgpu.sh";
@@ -24,7 +23,11 @@ test("runtime validation rejects duplicate contracts, non-URI pointer, and empty
 
 test("immutable URLs reject queries, fragments, and a different revision",()=>{expect(()=>assertTrustedUrl(`${origin}/examples/v1/revisions/${rev}/index.json?x=1`,origin,rev)).toThrow();expect(()=>assertTrustedUrl(`${origin}/examples/v1/revisions/${rev}/index.json#x`,origin,rev)).toThrow();expect(()=>assertTrustedUrl(`${origin}/examples/v1/revisions/${"c".repeat(64)}/index.json`,origin,rev)).toThrow()});
 
-test("empty-token search is a pre-network structured usage error",async()=>{const index:any={examples:[]};for(const query of ["","---","… !!!"]){expect(()=>searchExamples(index,query)).toThrow(expect.objectContaining({code:"VGPU-EXAMPLES-USAGE",exitCode:2}));const result=await runExamples(["search",query],{fetchImpl:()=>{throw Error("network attempted")}});expect(result.code).toBe(2);expect(result).not.toHaveProperty("stdout");expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-USAGE")}});
+test("empty-token search is a structured usage error", () => {
+  for (const query of ["", "---", "… !!!"]) {
+    expect(() => searchExamples({examples: []}, query)).toThrow(expect.objectContaining({code: "VGPU-EXAMPLES-USAGE", exitCode: 2}));
+  }
+});
 
 test("restores the old destination on a catchable termination signal",async()=>{const root=await temp("pull-term-"),out=join(root,"out");await mkdir(out);await writeFile(join(out,"old.txt"),"old");const moduleUrl=new URL("../../lib/examples/pull.js",import.meta.url).href,script=`import {pullExample} from ${JSON.stringify(moduleUrl)};const out=process.argv[1],manifest={files:[{path:'new.txt',size:3,sha256:'x'}]},client={getFile:async()=>Buffer.from('new')};await pullExample(client,manifest,out,{force:true,beforePublish:()=>{console.log('READY');return new Promise(()=>setInterval(()=>{},1000))}})`;const child=spawn(process.execPath,["--input-type=module","-e",script,out],{stdio:["ignore","pipe","inherit"]});await new Promise<void>((resolve,reject)=>{child.stdout!.on("data",chunk=>{if(String(chunk).includes("READY"))resolve()});child.once("error",reject)});child.kill("SIGTERM");await once(child,"close");expect(await readFile(join(out,"old.txt"),"utf8")).toBe("old")});
 
