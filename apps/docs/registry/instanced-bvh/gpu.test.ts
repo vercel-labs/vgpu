@@ -323,6 +323,58 @@ it('preserves local offsets at large translations and does not clip long paralle
   }
 });
 
+it('maps far origins through the complete inverse: a rotated, sheared instance near 1e7 matches the reference', async (context) => {
+  if (!gpu) return context.skip(reason);
+  // Local x maps to world (0, 3, 0) and local y to (-1, 0, 0.5); every origin row mixes axes,
+  // so rounding any product or the inverse translation to f32 moves the hit by whole units.
+  const meshes = [tri(7)];
+  const instances: Instance[] = [{ instanceId: 3, meshId: 7, world: [0, 3, 0, 0, -1, 0, 0.5, 0, 0, 0, 2, 0, 1e7, -3e6, 2e7, 1] }];
+  const rays: Ray[] = [];
+  for (let i = 0; i < 64; i++) {
+    // Barycentrics stay at least 0.03 from every edge; about half land outside the triangle.
+    const u = ((i % 8) + 0.3) / 8;
+    const v = (Math.floor(i / 8) + 0.45) / 8;
+    const target = [1e7 - v, -3e6 + 3 * u, 2e7 + 0.5 * v];
+    const offset = [4.5 - (i % 3), 2 * (i % 5) - 4, 9];
+    const origin = target.map((x, j) => f32(x + offset[j]!)) as Vec3;
+    rays.push(ray(origin, target.map((x, j) => x - origin[j]!) as Vec3));
+  }
+  const query = await createInstancedBvh(gpu, { meshes, instances });
+  try {
+    const result = await packed(query, rays);
+    expect(await fused(query, rays)).toEqual(result);
+    const { failures, ambiguous, hitCount } = disagreements(result, rays, meshes, instances);
+    expect(failures).toEqual([]);
+    expect(ambiguous).toBe(0);
+    expect(hitCount).toBeGreaterThan(20);
+  } finally {
+    query.dispose();
+  }
+});
+
+it('keeps an inverse offset that cancels in f64: hits local (0.125, 0.125), not (1.125, 0.125)', async (context) => {
+  if (!gpu) return context.skip(reason);
+  // World rows [[1, -1, 1], [0, 1, 0], [0, 0, 1]] with t = (A, 1, A): the inverse row 0 is
+  // (1, 1, -1) and its offset -(A + 1 - A) = -1. Dropping it maps the origin to x = 1.125,
+  // outside the triangle. The world-space reference cannot resolve vertices at 2^54.
+  const A = 2 ** 54;
+  const world = [1, 0, 0, 0, -1, 1, 0, 0, 1, 0, 1, 0, A, 1, A, 1];
+  const query = await createInstancedBvh(gpu, { meshes: [tri(7)], instances: [{ instanceId: 4, meshId: 7, world }] });
+  try {
+    const rays = [ray([A, 1.125, A], [0, 0, -1])]; // Starts on the plane, at t = 0.
+    const result = await packed(query, rays);
+    expect(await fused(query, rays)).toEqual(result);
+    const [hit] = result.hits;
+    expect([hit!.instanceId, hit!.meshId, hit!.triangleId]).toEqual([4, 7, 0]);
+    expect(hit!.t).toBe(0);
+    expect(hit!.u).toBeCloseTo(0.125, 6);
+    expect(hit!.v).toBeCloseTo(0.125, 6);
+    expect(result.blocked).toEqual([1]);
+  } finally {
+    query.dispose();
+  }
+});
+
 it('misses everything with zero instances or no meshes', async (context) => {
   if (!gpu) return context.skip(reason);
   const rays = [ray([0.25, 0.25, 2], [0, 0, -1]), ray([0, 0, 0], [1, 0, 0], 0, 3)];

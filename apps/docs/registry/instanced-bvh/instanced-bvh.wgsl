@@ -3,10 +3,12 @@ import { SahBvhNode, SahBvhTriangle } from "../sah-bvh/types.wgsl";
 import { SahBvhState, sahBvhStart, sahBvhTriangleStep } from "../sah-bvh/sah-bvh.wgsl";
 
 // Storage records. Node escape indices and leaf ranges stay local to their mesh.
+// inverse is the f32 world-to-mesh map; inverse[3].xyz is the rounded high part of its
+// translation and (lx, ly, lz) the low part that f32 dropped.
 export struct InstancedBvhRecord {
   inverse: mat4x4f,
   instanceId: u32, meshId: u32, nodeBase: u32, nodeCount: u32,
-  triangleBase: u32, tx: f32, ty: f32, tz: f32,
+  triangleBase: u32, lx: f32, ly: f32, lz: f32,
 }
 export struct InstancedBvhTriangle { a: vec3f, id: u32, b: vec3f, c: vec3f }
 export struct InstancedBvhHit {
@@ -76,6 +78,50 @@ fn instancedBvhVisit(state: SahBvhState, node: SahBvhNode) -> SahBvhState {
   return s;
 }
 
+// Error-free transformations return a rounded result and its exact rounding error. Drivers may
+// simplify floating-point algebra (Metal folds a plain TwoSum error to zero), so each rounded
+// step passes through keep: OR-ing in a zero the compiler cannot see makes the value opaque.
+fn instancedBvhKeep(x: f32, zero: u32) -> f32 {
+  return bitcast<f32>(bitcast<u32>(x) | zero);
+}
+
+// Clearing the low 12 mantissa bits splits a factor into halves of at most 12 significant
+// bits, whose pairwise products are exact; summed largest first, every partial sum is exact.
+fn instancedBvhTwoProduct(a: f32, b: f32, zero: u32) -> vec2f {
+  let p = instancedBvhKeep(a * b, zero);
+  let ah = bitcast<f32>(bitcast<u32>(a) & 0xfffff000u);
+  let bh = bitcast<f32>(bitcast<u32>(b) & 0xfffff000u);
+  let al = instancedBvhKeep(a - ah, zero);
+  let bl = instancedBvhKeep(b - bh, zero);
+  let e1 = instancedBvhKeep(ah * bh - p, zero);
+  let e2 = instancedBvhKeep(e1 + ah * bl, zero);
+  let e3 = instancedBvhKeep(e2 + al * bh, zero);
+  return vec2f(p, e3 + al * bl);
+}
+
+fn instancedBvhTwoSum(a: f32, b: f32, zero: u32) -> vec2f {
+  let s = instancedBvhKeep(a + b, zero);
+  let bb = instancedBvhKeep(s - a, zero);
+  let ea = instancedBvhKeep(a - instancedBvhKeep(s - bb, zero), zero);
+  let eb = instancedBvhKeep(b - bb, zero);
+  return vec2f(s, ea + eb);
+}
+
+// row · p + c, where c = c.x + c.y. At large coordinates the products and c nearly cancel,
+// so carry every rounding error and add them once at the end: the result is as accurate as
+// a dot product in twice f32 precision, then rounded.
+fn instancedBvhDot(row: vec3f, p: vec3f, c: vec2f, zero: u32) -> f32 {
+  var sum = c.x;
+  var error = c.y;
+  for (var i = 0; i < 3; i++) {
+    let product = instancedBvhTwoProduct(row[i], p[i], zero);
+    let next = instancedBvhTwoSum(sum, product.x, zero);
+    sum = next.x;
+    error += next.y + product.y;
+  }
+  return sum + error;
+}
+
 export fn instancedBvhNodeStep(state: InstancedBvhState, node: SahBvhNode) -> InstancedBvhState {
   var s = state;
   if (s.inMesh) { s.mesh = instancedBvhVisit(s.mesh, node); }
@@ -94,11 +140,16 @@ export fn instancedBvhInstanceStep(state: InstancedBvhState, record: InstancedBv
   s.triangleBase = record.triangleBase;
   let r = s.top.segment;
   // Normalising d would change t, including both clipping endpoints.
-  // Subtract first: multiplying a large world origin and then adding the
-  // rounded inverse translation can erase offsets of an entire triangle.
-  let relative = r.origin - vec3f(record.tx, record.ty, record.tz);
-  let o = (record.inverse * vec4f(relative, 0.)).xyz;
-  let d = (record.inverse * vec4f(r.direction, 0.)).xyz;
+  let m = record.inverse;
+  // The origin maps through the complete inverse, B p + c, with no forward translation.
+  let rows = transpose(mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz));
+  let zero = bitcast<u32>(m[0].w); // The affine row (0, 0, 0, 1) of every packed inverse.
+  let o = vec3f(
+    instancedBvhDot(rows[0], r.origin, vec2f(m[3].x, record.lx), zero),
+    instancedBvhDot(rows[1], r.origin, vec2f(m[3].y, record.ly), zero),
+    instancedBvhDot(rows[2], r.origin, vec2f(m[3].z, record.lz), zero),
+  );
+  let d = (m * vec4f(r.direction, 0.)).xyz;
   s.mesh = sahBvhStart(Ray(o, r.tMin, d, r.tMax), record.nodeCount, s.top.stopEarly);
   return instancedBvhAdvance(s);
 }

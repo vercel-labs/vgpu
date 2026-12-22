@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { init, storage, type Frame, type StorageBuffer } from 'vgpu/mock';
+import { buildInstancedBvh } from './build';
 import { createInstancedBvh, type InstancedBvhOptions } from './instanced-bvh';
 
 // Contract checks that need no native output: input validation, publication and batch rules.
@@ -130,6 +131,82 @@ it('publishes transforms and top-level bounds only, after validating the whole u
   expect(writes.triangles).not.toHaveBeenCalled();
   expect(writes.instances).toHaveBeenCalled();
   expect(writes.topNodes).toHaveBeenCalled();
+  query.dispose();
+});
+
+it('stores the complete inverse with a high/low translation and no forward translation', () => {
+  // Rotated, sheared and scaled, far from the origin.
+  const world = [0, 3, 0, 0, -1, 0, 0.5, 0, 0, 0, 2, 0, 1e7, -3e6, 2e7, 1];
+  const records = buildInstancedBvh(withWorld(world), 2 ** 31).instances;
+  const f = new Float32Array(records.buffer);
+  expect(records.length).toBe(24); // 96 bytes
+  // The shader uses these zero bits as an optimization barrier: they must be +0.
+  expect([records[3], records[7], records[11], f[15]]).toEqual([0, 0, 0, 1]);
+  for (let row = 0; row < 3; row++) {
+    // Products of f32 values are exact in f64, so this is -B t for the stored linear part B.
+    const exact = -(f[row]! * world[12]! + f[4 + row]! * world[13]! + f[8 + row]! * world[14]!);
+    const [high, low] = [f[12 + row]!, f[21 + row]!];
+    expect(high).toBe(Math.fround(exact));
+    expect(Math.abs(high + low - exact)).toBeLessThanOrEqual(2 ** -45 * Math.abs(exact));
+    expect(Math.abs(low)).toBeLessThan(1);
+  }
+  expect(f[0]! * world[0]! + f[4]! * world[1]! + f[8]! * world[2]!).toBeCloseTo(1, 6);
+});
+
+it('keeps the inverse translation when its products cancel in f64', () => {
+  // Inverse row (1, 1, -1) and t = (A, 1, A): the offset is -(A + 1 - A) = -1, but in
+  // f64 A + 1 rounds to A when A = 2^54.
+  const A = 2 ** 54;
+  const world = [1, 0, 0, 0, -1, 1, 0, 0, 1, 0, 1, 0, A, 1, A, 1];
+  const f = new Float32Array(buildInstancedBvh(withWorld(world), 2 ** 31).instances.buffer);
+  expect([f[0], f[4], f[8]]).toEqual([1, 1, -1]);
+  expect(f[12]).toBe(-1);
+  expect(f[21] === 0).toBe(true); // Either signed zero.
+  expect([f[13]! + f[22]!, f[14]! + f[23]!]).toEqual([-1, -A]);
+});
+
+/** Input slots of the leaves in the preorder subtree rooted at node `index`. */
+function slotsUnder(nodes: Uint32Array, index: number) {
+  const end = nodes[8 * index + 7] ? index + 1 : nodes[8 * index + 3]!;
+  const slots: number[] = [];
+  for (let i = index; i < end; i++) if (nodes[8 * i + 7]) slots.push(nodes[8 * i + 3]!);
+  return slots.sort((a, b) => a - b);
+}
+
+it('rebuilds the top-level tree after instances cross, matching a fresh build byte for byte', async () => {
+  const placed = (xs: number[]): InstancedBvhOptions => ({
+    meshes: [tri(7)],
+    instances: xs.map((x, slot) => ({ instanceId: 40 + slot, meshId: 7, world: at(12, x) })),
+  });
+  const query = await createInstancedBvh(gpu, placed([0, 10, 20, 30]));
+  const published: Record<string, Uint32Array[]> = {};
+  for (const [name, buffer] of Object.entries(query.tables)) {
+    published[name] = [];
+    vi.spyOn(buffer as StorageBuffer, 'write').mockImplementation((data) => {
+      published[name]!.push(new Uint32Array((data as Uint32Array).slice()));
+    });
+  }
+  const allocate = vi.spyOn(gpu.device, 'createBuffer');
+  const initial = buildInstancedBvh(placed([0, 10, 20, 30]), 2 ** 31).topNodes;
+  expect([slotsUnder(initial, 1), slotsUnder(initial, initial[8 + 3]!)]).toEqual([[0, 1], [2, 3]]);
+
+  // Slot 0 crosses all others, then slot 3 crosses back over slot 1.
+  const steps: [number[], number[][]][] = [
+    [[40, 10, 20, 30], [[1, 2], [0, 3]]],
+    [[40, 10, 20, 5], [[1, 3], [0, 2]]],
+  ];
+  for (const [xs, halves] of steps) {
+    query.set({ transforms: xs.map((x, slot) => ({ instanceId: 40 + slot, world: at(12, x) })) });
+    const top = published.topNodes!.at(-1)!;
+    const fresh = buildInstancedBvh(placed(xs), 2 ** 31);
+    expect([slotsUnder(top, 1), slotsUnder(top, top[8 + 3]!)]).toEqual(halves);
+    expect(top).toEqual(fresh.topNodes);
+    expect(published.instances!.at(-1)).toEqual(fresh.instances);
+  }
+  expect(published.topNodes).toHaveLength(2);
+  expect(published.meshNodes).toEqual([]);
+  expect(published.triangles).toEqual([]);
+  expect(allocate).not.toHaveBeenCalled();
   query.dispose();
 });
 

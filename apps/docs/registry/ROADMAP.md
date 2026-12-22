@@ -109,10 +109,6 @@ keeps the initial verdicts; this section and each `meta.ts` hold the current one
   | `temporal-reprojection-aa` | US10116916; US11216916 |
   | `depth-point-obscurance` | US9111393B2; US8878849B2; US8698805B1 |
 
-- **Instanced ray queries (2026-12-22).** `instanced-bvh` shares whole mesh trees and refits
-  instance bounds on the CPU. Its [screening](instanced-bvh/meta.ts) records active patents on
-  instance traversal, transforms and refitting. Keep it inspection-only pending legal review.
-
 - **Patents found by a second search.** On 2026-12-17 every built primitive was searched again in the
   USPTO full-text database, by the authors of its sources as inventors and by the technique's words in
   claims. For the four items below it returned patents their rows had not named, or could not confirm

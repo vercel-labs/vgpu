@@ -2,6 +2,8 @@
 
 Find the closest triangle or test for a blocker across moving copies of indexed meshes. Each copy shares its mesh as in [Physically Based Rendering §7.1.2](https://pbr-book.org/4ed/Primitives_and_Intersection_Acceleration/Primitive_Interface_and_Geometric_Primitives).
 
+The origin transform uses a compensated dot product; see [Ogita, Rump and Oishi (2005)](https://www.tuhh.de/ti3/paper/rump/OgRuOi05.pdf).
+
 ## Use
 ```ts
 import { frame, storage } from 'vgpu';
@@ -30,7 +32,7 @@ scene.dispose();
 - Assign unique IDs from 0 to 0xfffffffe separately to meshes and instances.
 - Read three floats (`t, u, v`) then three unsigned integers (instance, mesh, original triangle); a miss has `tMax`, zero weights and IDs of `0xffffffff`.
 - Both ends count, and `t` measures distance only for a unit direction.
-- Call `scene.set({ transforms: [{ instanceId, world }] })` before encoding readers and submit them before the next update.
+- Each nonempty `scene.set({ transforms: [{ instanceId, world }] })` rebuilds the instance tree on the CPU, not the mesh trees; submit readers before updating again.
 - Bind `scene.tables` in your own shader as in `demo/rings.wgsl`; you own the ray and output buffers, not the tables.
 
 ## Check

@@ -28,7 +28,7 @@ export async function createInstancedBvh(gpu: Gpu, options: InstancedBvhOptions)
   const limits = gpu.gpu.limits;
   if (limits.maxStorageBuffersPerShaderStage < 6) fail('requires six storage buffers per compute stage');
   const limit = Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize);
-  const { topNodes, instances, meshNodes, triangles, update: refit } = buildInstancedBvh(options, limit);
+  const { topNodes, instances, meshNodes, triangles, update: rebuild } = buildInstancedBvh(options, limit);
   const buffers: (StorageBuffer & { destroy?: () => void })[] = [];
   let kernel: Compute | undefined;
   let disposed = false;
@@ -59,7 +59,7 @@ export async function createInstancedBvh(gpu: Gpu, options: InstancedBvhOptions)
       tables,
       set(update) {
         checkLive();
-        if (!refit(update)) return;
+        if (!rebuild(update)) return;
         tables.instances.write(instances);
         tables.topNodes.write(topNodes);
       },

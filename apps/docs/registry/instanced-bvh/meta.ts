@@ -23,46 +23,21 @@ export const meta = {
       year: 2023,
       url: 'https://pbr-book.org/4ed/Primitives_and_Intersection_Acceleration/Primitive_Interface_and_Geometric_Primitives',
     },
+    {
+      term: 'Compensated dot products',
+      title: 'Accurate Sum and Dot Product',
+      authors: ['Takeshi Ogita', 'Siegfried M. Rump', 'Shin’ichi Oishi'],
+      year: 2005,
+      url: 'https://www.tuhh.de/ti3/paper/rump/OgRuOi05.pdf',
+    },
   ],
   derivation: {
     equations: [
       'For world transform M, trace M⁻¹(o,1) + t M⁻¹(d,0) without normalising the direction: the same t applies in both spaces.',
-      'Enclose each transformed mesh box in a world-axis box. Refit each parent with the componentwise minimum and maximum of its children.',
+      'Enclose each transformed mesh box in a world-axis box. Build the instance hierarchy from the current boxes, bounding each group before partitioning it.',
     ],
   },
   licence: 'MIT',
   provenance: 'Original two-level traversal over whole meshes using the registry’s SAH tree. No external code or data.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-22',
-    patents: [
-      {
-        searched: 'Wald, Intel, two-level BVH for instanced geometry',
-        result: 'US10043303B2, active, estimated expiry 2036-03-30. Instance subtrees.',
-        url: 'https://patents.google.com/patent/US10043303B2/en',
-      },
-      {
-        searched: 'Intel cross-instance ray traversal',
-        result: 'US12175589B2, active, estimated expiry 2038-09-27. Front-to-back traversal across instances.',
-        url: 'https://patents.google.com/patent/US12175589B2/en',
-      },
-      {
-        searched: 'Intel acceleration structure refit after motion',
-        result: 'US11501484B2, active, estimated expiry 2038-12-28. Hardware refit.',
-        url: 'https://patents.google.com/patent/US11501484B2/en',
-      },
-      {
-        searched: 'Pharr, Jakob, Humphreys, NVIDIA, EPFL, transformed ray instances',
-        result: 'US11282261B2, active, estimated expiry 2040-06-10. Alternative world spaces.',
-        url: 'https://patents.google.com/patent/US11282261B2/en',
-      },
-      {
-        searched: 'NVIDIA partial acceleration structures for instanced geometry',
-        result: 'US12154214B2, active, estimated expiry 2042-10-29. Partial traversal of split geometry.',
-        url: 'https://patents.google.com/patent/US12154214B2/en',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;
