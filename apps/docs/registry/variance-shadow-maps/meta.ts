@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Filter two powers of opaque depth to soften shadow edges. The bright fringe along overlapping blockers is light bleeding.',
+    'Cheap soft shadows from a blurred shadow map, at the cost of some light leaking where shadows overlap.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'variance-shadow-maps.wgsl',

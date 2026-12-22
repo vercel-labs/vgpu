@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'terrain',
   description:
-    'Bend a plant in a gust without stretching it away from its root. Add separate motion to leaves and their edges.',
+    'Bend plants in the wind without stretching them, with extra flutter for leaves and their edges.',
   dependencies: [],
   files: {
     wgsl: 'length-preserving-wind-bend.wgsl',

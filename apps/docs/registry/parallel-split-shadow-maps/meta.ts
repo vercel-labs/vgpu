@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Fit directional shadow maps to camera depth intervals. Each colour shows a different interval; narrow gradients are the blends.',
+    'Sharp shadows near the camera and wide coverage far away, by splitting the view across several shadow maps.',
   dependencies: [],
   files: {
     wgsl: 'parallel-split-shadow-maps.wgsl',

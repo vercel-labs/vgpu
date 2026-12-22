@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'utility',
   description:
-    'Conversions between linear sRGB, Oklab and Oklch, the sRGB transfer function both ways, and a mix of two colours in Oklab, for gradients, palettes and colour grading that keep lightness even and hue steady. WGSL functions with no uniforms, plus the same functions in TypeScript.',
+    'Convert colours to Oklab and Oklch for gradients and palettes that keep brightness even and hue steady.',
   dependencies: [],
   files: {
     wgsl: 'oklab-color.wgsl',

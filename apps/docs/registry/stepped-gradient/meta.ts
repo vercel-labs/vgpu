@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'Choose exact levels for a colour ramp or build rectangular light bands with a sharp central plateau.',
+    'Turn a smooth gradient into a fixed number of bands, for contours, toon light falloff and posterised colour.',
   dependencies: [],
   files: {
     wgsl: 'stepped-gradient.wgsl',

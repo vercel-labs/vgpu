@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'Importance sampling of the GGX microfacet normals a view can see, isotropic or anisotropic, with the density of each sample and of the reflected direction, for path tracing and environment prefiltering with less noise than sampling the whole distribution. WGSL functions with no uniforms, plus the same functions in TypeScript.',
+    'Choose reflection directions on rough surfaces so path tracers and blurred environment maps converge with less noise.',
   dependencies: [],
   uses: ['ggx-microfacet-brdf'],
   files: {

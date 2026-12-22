@@ -7,7 +7,7 @@ export const meta = {
   category: 'utility',
   uses: ['pcg-hash'],
   description:
-    'Sobol points for progressive sampling. Each dimension has a fixed order across pixels; a binary Owen tree scrambles coordinate values. WGSL and TypeScript produce the same bits.',
+    'Evenly spread random samples, so path-traced and progressive images converge with less noise.',
   dependencies: [],
   files: {
     wgsl: 'owen-scrambled-sobol.wgsl',

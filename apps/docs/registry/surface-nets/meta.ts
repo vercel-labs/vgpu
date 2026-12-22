@@ -7,8 +7,7 @@ export const meta = {
   category: 'geometry',
   // mesh.wgsl fetches positions, indices and the index count in vs_main.
   thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 3 } },
-  description:
-    'Build an indexed mesh from a binary mask. Compare cell centres (left) with the same mesh after constrained smoothing (right).',
+  description: 'Turn a voxel mask into a smooth mesh, so blocky volumes look organic.',
   uses: ['blelloch-scan'],
   dependencies: ['vgpu'],
   files: {

@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'adaptive-cloud-layer', title: 'Adaptive cloud layer', category: 'sky', kind: 'primitive',
-  description: 'March a reduced cloud view and a reflection table from the same weather, without a history buffer.',
+  description:
+    'A layer of volumetric clouds and their reflection, drawn from one weather map without relying on previous frames.',
   uses: ['raymarched-cloud-layer', 'sky-view-lut'], dependencies: ['vgpu'],
   files: {
     wgsl: 'adaptive-cloud-layer.wgsl', typescript: 'adaptive-cloud-layer.ts', passes: ['passes/march.wgsl', 'passes/smooth.wgsl'],

@@ -8,7 +8,7 @@ export const meta = {
   category: 'noise',
   uses: ['pcg-hash'],
   description:
-    'Smooth gradient noise in 2D and 3D, its analytic gradient, and fractal sums of it, the same on every GPU: Perlin\'s 2002 noise with the quintic fade and the twelve cube-edge gradients, hashed with integers. WGSL functions with no bindings, plus the same functions in TypeScript.',
+    'Classic Perlin noise in 2D and 3D, with layered fractal versions and gradients, identical on every GPU.',
   dependencies: [],
   files: {
     wgsl: 'improved-perlin-noise.wgsl',

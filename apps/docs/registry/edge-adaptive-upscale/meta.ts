@@ -3,7 +3,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 const url = 'https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/a21ffb8f6c13233ba336352bdff293894c706575/ffx-fsr/ffx_fsr1.h';
 export const meta = {
   slug: 'edge-adaptive-upscale', title: 'Edge adaptive upscale', category: 'post', kind: 'primitive',
-  description: 'Reconstruct a larger image with an oriented twelve-tap filter and sharpen it within local contrast limits.',
+  description: 'Upscale an image with crisp edges, and sharpen it without halos.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'edge-adaptive-upscale.wgsl', typescript: 'edge-adaptive-upscale.ts',

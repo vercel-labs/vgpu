@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'post',
   description:
-    'Tone curves that turn linear scene radiance into display values: Reinhard and extended Reinhard (per channel or on luminance), Hable\'s filmic curve with its parameters, and PBR Neutral, which keeps hues up to the highlights. Exact inverses of extended Reinhard, Hable and PBR Neutral. WGSL functions with no uniforms, a uniform builder for the Hable parameters, and the same formulas in TypeScript.',
+    'Tone curves (Reinhard, Hable filmic, PBR Neutral) that turn bright HDR renders into colours a screen can show.',
   dependencies: [],
   files: {
     wgsl: 'filmic-tone-curves.wgsl',

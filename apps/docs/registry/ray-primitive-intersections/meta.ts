@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'raytracing',
   description:
-    'Ray against triangle (with barycentric weights), axis-aligned box, sphere and plane, two-sided, with a [tMin, tMax] range on the ray, for picking, ray tracing, shadow rays and bounding-volume traversal. WGSL structs `Ray` and `RayHit` and functions with no uniforms, plus the same tests in TypeScript.',
+    'Ray tests against triangles, boxes, spheres and planes, for picking, ray tracing and shadow rays.',
   dependencies: [],
   files: {
     wgsl: 'ray-primitive-intersections.wgsl',

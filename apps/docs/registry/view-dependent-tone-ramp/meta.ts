@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'view-dependent-tone-ramp', title: 'View-dependent tone ramp', kind: 'primitive', category: 'shading',
-  description: 'Choose a tone with light on one axis and depth, orientation or reflection on the other.',
+  description:
+    'Toon shading with a second axis: fade detail with distance or add a rim light without moving the light.',
   dependencies: [], uses: ['banded-diffuse-ramp'],
   files: {
     wgsl: 'view-dependent-tone-ramp.wgsl', typescript: 'view-dependent-tone-ramp.ts',

@@ -5,7 +5,7 @@ export const meta = {
   title: 'Bitonic sort',
   kind: 'primitive',
   category: 'utility',
-  description: 'Sort unsigned key/value pairs on the GPU with `createBitonicSort(gpu, { count })`. Bar heights show keys and colours show values, before sorting above and after sorting below.',
+  description: 'Sort key/value pairs entirely on the GPU, with no round trip to the CPU.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'bitonic-sort.wgsl',

@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'utility',
   description:
-    'Prefix sums of u32 values in storage buffers, exclusive or inclusive, with their total: the building block of stream compaction, counting sorts and spatial grids. A factory, `createBlellochScan(gpu, { maxCount })`, whose `encode(frame, input, output, count)` adds the work-efficient multi-pass scan where the caller wants it; the block sweeps are WGSL functions to edit, and a CPU twin checks results.',
+    'Running totals (prefix sums) over a GPU buffer: the building block for compacting lists, sorting and spatial grids.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'blelloch-scan.wgsl',

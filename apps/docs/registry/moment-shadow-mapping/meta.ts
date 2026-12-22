@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Blur and mipmap four powers of depth. Compare a single filtered depth on the left with reconstructed visibility on the right.',
+    'Soft shadows that can be blurred like any texture, with less light leaking than variance shadow maps.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'moments.wgsl',

@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'shoreline-mask', title: 'Shoreline mask', category: 'water', kind: 'primitive',
-  description: 'Separate wet banks, water coverage and shallow foam coverage from signed water depth, without a simulation.',
+  description:
+    'Wet banks, a smooth waterline and shallow-water foam from water depth, without a wave simulation.',
   dependencies: [], uses: [],
   files: {
     wgsl: 'shoreline.wgsl', typescript: 'shoreline.ts',

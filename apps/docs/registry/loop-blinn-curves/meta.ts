@@ -4,8 +4,7 @@ export const meta = {
   title: 'Loop–Blinn curves',
   kind: 'primitive',
   category: 'geometry',
-  description:
-    'Triangulate paths and fill quadratic and cubic edges in the fragment shader. The open-work rosette includes closed cubic loops.',
+  description: 'Filled vector shapes with smooth curved edges at any zoom, drawn directly by the GPU.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'loop-blinn-curves.wgsl',

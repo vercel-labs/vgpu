@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'terrain',
   description:
-    'Draw a tuft of grass with three crossing planes. Move the tips together in the wind and cut out the blades without a texture.',
+    'Cheap grass tufts made of three crossed cards that sway in the wind, with blade shapes cut out without a texture.',
   dependencies: [],
   files: {
     wgsl: 'card-grass.wgsl',

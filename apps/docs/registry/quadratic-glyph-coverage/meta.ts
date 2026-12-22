@@ -3,7 +3,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 const font = 'https://github.com/vercel/geist-font/tree/1.2.0';
 export const meta = {
   slug: 'quadratic-glyph-coverage', title: 'Quadratic glyph coverage', kind: 'primitive', category: 'text',
-  description: 'Draw directly from quadratic outlines at any zoom. Two orthogonal rays evaluate fractional winding without an atlas.',
+  description: 'Text drawn straight from font outlines, sharp at any zoom, with no texture atlas.',
   dependencies: [],
   files: {
     wgsl: 'quadratic-glyph-coverage.wgsl', typescript: 'quadratic-glyph-coverage.ts',

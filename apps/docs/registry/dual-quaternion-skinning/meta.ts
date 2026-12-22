@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Blend four rigid joints without pinching a twisted limb. Compare linear blending on the left with the same twist on the right.',
+    'Skin animated characters without the pinching that standard blending causes at twisted joints.',
   dependencies: [],
   files: {
     wgsl: 'dual-quaternion-skinning.wgsl',

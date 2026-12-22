@@ -6,8 +6,7 @@ export const meta = {
   title: 'Froxel volumetric fog',
   kind: 'primitive',
   category: 'sky',
-  description:
-    'Ground and height fog with the sun\'s light shafts, in a volume aligned with the camera: an inject pass puts the fog\'s light in each cell, from sky-view-lut\'s sun and sky and the caller\'s sun shadow map, and an integrate pass accumulates it front to back. WGSL with no bindings reads the result and composites (surface * transmittance + inscatter).',
+  description: 'Ground and height fog lit by the sun, with light shafts where shadows cut through it.',
   dependencies: ['vgpu'],
   uses: ['sky-view-lut'],
   files: {

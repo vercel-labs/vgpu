@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'jump-flood', title: 'Jump flood', kind: 'primitive', category: 'lighting',
-  description: 'Approximate signed and unsigned distances to a mask, in pixels, in one texture.',
+  description: 'Fast distance fields from any mask, for outlines, glows and soft shapes.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'jump-flood.wgsl',

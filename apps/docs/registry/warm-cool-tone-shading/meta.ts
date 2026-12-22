@@ -5,7 +5,8 @@ export const meta = {
   title: 'Warm-cool tone shading',
   kind: 'primitive',
   category: 'shading',
-  description: 'Blend cool and warm colours across both sides of a surface so its shape stays visible in shadow.',
+  description:
+    'Illustration-style shading that turns warm toward the light and cool away from it, so shape reads even in shadow.',
   dependencies: [],
   files: {
     wgsl: 'warm-cool-tone-shading.wgsl',

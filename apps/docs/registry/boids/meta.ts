@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'boids', title: 'Boids', kind: 'primitive', category: 'simulation',
-  description: 'Steer a flock toward a moving goal as each agent follows its neighbours, with optional sphere avoidance.',
+  description:
+    'A flock that stays together, keeps its spacing and follows a moving target, simulated on the GPU.',
   dependencies: ['vgpu'], uses: ['spatial-hash-grid'],
   files: {
     wgsl: 'boids.wgsl', typescript: 'boids.ts', passes: ['passes/step.wgsl'],

@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'raytracing',
   description:
-    'Build a bounding volume hierarchy on the CPU and trace closest or shadow hits without a stack. Warmer colours show where a ray visits more boxes.',
+    'Ray trace triangle meshes fast with a bounding volume hierarchy, for closest hits and shadow rays.',
   dependencies: [],
   uses: ['ray-primitive-intersections'],
   files: {

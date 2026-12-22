@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'terrain',
   description:
-    'Refine a height map near the viewer and smoothly collapse distant vertices onto a coarser grid.',
+    'Large terrain with full detail near the camera that blends smoothly into coarser detail in the distance.',
   uses: [],
   dependencies: [],
   files: {

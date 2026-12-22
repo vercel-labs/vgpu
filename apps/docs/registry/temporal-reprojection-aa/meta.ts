@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'temporal-reprojection-aa', title: 'Temporal reprojection AA', category: 'post', kind: 'primitive',
-  description: 'Resolve jittered frames with motion vectors and a neighbourhood colour bound, or average a stationary progressive render.',
+  description:
+    'Smooth edges by blending each frame with previous ones, following motion and limiting ghosting.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'temporal-reprojection-aa.wgsl', typescript: 'temporal-reprojection-aa.ts', passes: ['passes/resolve.wgsl','passes/accumulate.wgsl'],

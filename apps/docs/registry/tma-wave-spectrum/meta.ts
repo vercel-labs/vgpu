@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'tma-wave-spectrum', title: 'TMA wave spectrum', kind: 'primitive', category: 'water',
-  description: 'A finite-depth sea with wind, fetch and directional swell driving an FFT displacement field.',
+  description:
+    'Ocean waves shaped by the wind, how far it has blown over open water and the depth below, with swell.',
   dependencies: ['vgpu'], uses: ['fft-ocean', 'pcg-hash'],
   files: {
     wgsl: 'tma-wave-spectrum.wgsl', typescript: 'tma-wave-spectrum.ts',

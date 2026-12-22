@@ -5,7 +5,7 @@ export const meta = {
   title: 'Flow XDoG lines',
   kind: 'primitive',
   category: 'post',
-  description: 'Draw ink contours and two-tone shading from an image. Adjust line width, edge emphasis and the transition from black to white.',
+  description: 'Turn an image into an ink drawing with flowing contour lines and two-tone shading.',
   dependencies: ['vgpu'],
   uses: ['anisotropic-kuwahara'],
   files: {

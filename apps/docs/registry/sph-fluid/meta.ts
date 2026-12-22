@@ -5,8 +5,7 @@ export const meta = {
   title: 'SPH fluid',
   kind: 'primitive',
   category: 'simulation',
-  description:
-    'Simulate a particle fluid with smoothed-particle hydrodynamics. Two streams collide; faster particles turn from blue to cyan to white.',
+  description: 'A particle-based liquid that splashes and pools, simulated on the GPU.',
   dependencies: ['vgpu'],
   uses: ['spatial-hash-grid'],
   files: {

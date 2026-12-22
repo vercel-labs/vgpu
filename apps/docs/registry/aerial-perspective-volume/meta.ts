@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'sky',
   description:
-    'The air between the camera and a surface, from the same atmosphere as sky-view-lut: a 32 x 32 x 32 volume laid over the picture holds the light the air adds and the fraction of the surface\'s light it lets through, per colour, for each view ray and distance. One compute pass per frame; WGSL functions to read it and composite (surface * transmittance + inscatter) with no bindings. Distant hills turn blue, and warm towards a low sun.',
+    'Distant objects fade into the air the way real hills do: bluer with distance, warmer at sunset.',
   dependencies: ['vgpu'],
   uses: ['sky-view-lut'],
   files: {

@@ -5,7 +5,7 @@ export const meta = {
   title: 'Strand anisotropic highlights',
   category: 'shading',
   kind: 'primitive',
-  description: 'Tilt the strand tangent to split a reflection into tip and root highlights on hair, fur or brushed surfaces.',
+  description: 'The streaked, two-tone shine of hair and fur, also useful for brushed surfaces.',
   dependencies: [],
   files: {
     wgsl: 'strand-anisotropic-highlights.wgsl',

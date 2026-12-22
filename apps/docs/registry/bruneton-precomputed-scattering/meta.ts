@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'sky',
   description:
-    'Look through the atmosphere from the surface or from orbit. Precompute up to four scattering orders once, then move the camera and sun freely.',
+    'A realistic sky and atmosphere seen from the ground or from space. Compute it once, then move the sun and camera freely.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'bruneton.wgsl',

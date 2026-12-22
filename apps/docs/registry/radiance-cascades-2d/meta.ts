@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'radiance-cascades-2d', title: '2D radiance cascades', kind: 'primitive', category: 'lighting',
-  description: 'Light a plane from an emitter texture and an opaque mask, with soft shadows from extended sources.',
+  description: 'Real-time 2D global illumination: glowing shapes light the scene and cast soft shadows.',
   dependencies: ['vgpu'], uses: ['jump-flood'],
   files: {
     wgsl: 'radiance-cascades-2d.wgsl', typescript: 'radiance-cascades-2d.ts',

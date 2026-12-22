@@ -4,8 +4,7 @@ export const meta = {
   title: 'Concentric shells',
   kind: 'primitive',
   category: 'terrain',
-  description:
-    'Grow short fur, moss or grass by stacking translucent copies of a surface. Turn the bee and lower Shells to see the individual layers.',
+  description: 'Short fur, moss or grass made by stacking see-through copies of a surface.',
   dependencies: ['vgpu'],
   uses: ['pcg-hash'],
   files: {

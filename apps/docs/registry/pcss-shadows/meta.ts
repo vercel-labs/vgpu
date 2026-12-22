@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Sample one shadow map with a fixed radius or sharpen shadows near contact by estimating the distance to the caster.',
+    'Shadows that stay sharp where an object touches the ground and soften with distance, like real ones.',
   dependencies: [],
   files: {
     wgsl: 'pcss.wgsl',

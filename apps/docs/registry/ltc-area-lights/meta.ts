@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Rectangle and polygon lights on GGX surfaces with correct soft highlights and no noise, by linearly transformed cosines: WGSL functions that integrate a light polygon after the fitted transform, the fitted tables of the authors (with their notice) and their upload, and CPU twins of every function.',
+    'Soft, noise-free light from rectangles and polygons, like windows and light panels, on shiny and rough surfaces.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'ltc-area-lights.wgsl',

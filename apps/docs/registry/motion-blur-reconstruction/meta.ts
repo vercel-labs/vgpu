@@ -4,8 +4,7 @@ export const meta = {
   title: 'Motion blur reconstruction',
   kind: 'primitive',
   category: 'post',
-  description:
-    'Spread moving colours beyond their silhouettes using linear depth and screen-space velocity. A tile search finds motion even where the background is static.',
+  description: 'Motion blur that spreads past the edges of moving objects, even over a still background.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'motion-blur-reconstruction.wgsl',

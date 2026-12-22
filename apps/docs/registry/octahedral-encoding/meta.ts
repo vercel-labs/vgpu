@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'octahedral-encoding', title: 'Octahedral encoding', kind: 'primitive', category: 'utility',
-  description: 'Store unit directions in two signed channels and follow filter taps across a square sphere map.',
+  description:
+    'Pack a direction into two numbers, for compact normals and sphere maps stored as a square texture.',
   dependencies: [],
   files: {
     wgsl: 'octahedral-encoding.wgsl', typescript: 'octahedral-encoding.ts',

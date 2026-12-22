@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Place curved blades on a height grid, bend them in gusts and draw the visible strips at two levels of detail.',
+    'Dense fields of curved grass blades that bend in gusts, with simpler blades far from the camera.',
   thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   dependencies: ['vgpu'],
   uses: ['pcg-hash', 'improved-perlin-noise'],

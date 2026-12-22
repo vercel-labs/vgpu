@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'raytracing',
   description:
-    'Trace a sightline through a flat opening. Wall coordinates give the recess depth; a nearer layer carries the floating ring.',
+    'Fake rooms, recesses and display cases behind a flat surface, with real depth and no extra geometry.',
   dependencies: [],
   files: {
     wgsl: 'interior-mapping.wgsl',

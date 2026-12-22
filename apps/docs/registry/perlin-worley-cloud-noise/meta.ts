@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'perlin-worley-cloud-noise', title: 'Perlin–Worley cloud noise', kind: 'primitive', category: 'noise',
-  description: 'Two repeating volumes for connected cloud banks and fine detail along their edges.',
+  description: 'Tiling 3D noise for volumetric clouds: billowing shapes with fine detail along their edges.',
   dependencies: ['vgpu'], uses: ['cellular-noise','improved-perlin-noise'],
   files: {
     wgsl: 'cloud.wgsl', typescript: 'cloud.ts', passes: ['passes/base.wgsl','passes/detail.wgsl'],

@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Ground objects with surface points read around each pixel of a full-resolution depth image, twelve by default. The result attenuates ambient light, not direct illumination.',
+    'Ambient occlusion from a depth image: ambient light darkens where surfaces meet, so objects sit on the ground.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'depth-point-obscurance.wgsl',
