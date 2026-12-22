@@ -21,6 +21,7 @@ export const SITE_ORIGIN = resolveSiteOrigin(process.env);
 export const SITE_NAME = "vgpu" as const;
 export const SITE_DESCRIPTION = "The WebGPU library, designed for agents." as const;
 export const SITE_OG_IMAGE_PATH = "/hero/og.webp" as const;
+export const SITE_OG_IMAGE_ALT = "vgpu — the WebGPU library designed for agents" as const;
 export const SITE_IDENTITY_URLS = [
   "https://github.com/vercel-labs/vgpu",
   "https://www.npmjs.com/package/vgpu",
@@ -28,6 +29,37 @@ export const SITE_IDENTITY_URLS = [
 
 export function siteUrl(path = "/"): string {
   return new URL(path, SITE_ORIGIN).toString();
+}
+
+/** The site-wide share card, with the dimensions crawlers need to lay it out before fetching it. */
+export function siteOgImage() {
+  return { url: siteUrl(SITE_OG_IMAGE_PATH), width: 1200, height: 630, alt: SITE_OG_IMAGE_ALT };
+}
+
+type PageOpenGraphInput = {
+  type: "website" | "article";
+  title?: string;
+  description?: string;
+  /** Site-relative path of the page, made absolute against the site origin. */
+  path: string;
+  /** Site-relative path of a page-specific image; the site share card when omitted. */
+  image?: string;
+};
+
+/**
+ * Open Graph for a page. Next.js replaces the layout's `openGraph` wholesale when a page sets its
+ * own, so a page that only passes title, description and url ships with no image and no site name
+ * (and its Twitter card falls back to `summary`). Every page builds its `openGraph` here instead.
+ */
+export function pageOpenGraph({ type, title, description, path, image }: PageOpenGraphInput) {
+  return {
+    type,
+    siteName: SITE_NAME,
+    title,
+    description,
+    url: siteUrl(path),
+    images: [image ? siteUrl(image) : siteOgImage()],
+  };
 }
 
 export function localizedSitePath(path: string, lang: string): string {

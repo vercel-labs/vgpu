@@ -7,7 +7,7 @@ import { translations } from "@/geistdocs";
 import { catalogue, catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
 import { catalogueItemHref } from "@/lib/catalogue-pages";
 import type { PrimitiveSlug } from "@/lib/registry-slugs";
-import { siteUrl } from "@/lib/site";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 import { RegistrySearch } from "./registry-search";
 import { Breakdown } from "./breakdown";
 
@@ -18,7 +18,7 @@ export const metadata = {
   title,
   description,
   alternates: { canonical: siteUrl("/registry"), types: { "text/markdown": siteUrl("/registry.md") } },
-  openGraph: { type: "website", title, description, url: siteUrl("/registry") },
+  openGraph: pageOpenGraph({ type: "website", title, description, path: "/registry" }),
 };
 export const generateStaticParams = () => Object.keys(translations).map((lang) => ({ lang }));
 
