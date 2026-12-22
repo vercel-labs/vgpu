@@ -12,6 +12,7 @@ export const meta = {
     "multi-pass",
     "continuous-rendering",
     "responsive-canvas",
+    "pointer-orbit",
   ],
   thumb: { warmupFrames: 1, time: 18 },
   files: [
@@ -20,6 +21,7 @@ export const meta = {
     "ocean-graph.ts",
     "tuning.ts",
     "camera.ts",
+    "orbit-controls.ts",
     "ocean-common.wgsl",
     "noise.wgsl",
     "initial-spectrum.wgsl",

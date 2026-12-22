@@ -19,7 +19,9 @@ import {
 import bloomBlurWgsl from "./bloom-blur.wgsl";
 import bloomBrightWgsl from "./bloom-bright.wgsl";
 import bloomCompositeWgsl from "./bloom-composite.wgsl";
-import { oceanCamera } from "./camera";
+import { OCEAN_VIEW, oceanCamera } from "./camera";
+import { orbitControls, type OrbitControls } from "./orbit-controls";
+import type { OrbitRig } from "vgpu/scene";
 import ifftStageWgsl from "./ifft-stage.wgsl";
 import initialSpectrumWgsl from "./initial-spectrum.wgsl";
 import noiseWgsl from "./noise.wgsl";
@@ -51,6 +53,7 @@ export function createRenderer({ canvas }: RendererOptions) {
   let output: Surface | undefined;
   let graph: OceanGraph | undefined;
   let unsubscribeResize: (() => void) | undefined;
+  let controls: OrbitControls | undefined;
   let resizeFrame = 0;
   let resizeGeneration = 0;
 
@@ -63,6 +66,7 @@ export function createRenderer({ canvas }: RendererOptions) {
         if (resizeFrame) cancelAnimationFrame(resizeFrame);
       },
       () => unsubscribeResize?.(),
+      () => controls?.dispose(),
       () => gpu?.dispose(),
     ]);
   }
@@ -128,11 +132,13 @@ export function createRenderer({ canvas }: RendererOptions) {
     unsubscribeResize = output.onResize(scheduleResize);
 
     const time = clock(gpu);
+    const orbit = orbitControls(canvas, OCEAN_VIEW.rig, OCEAN_VIEW);
+    controls = orbit;
     frameLoop(gpu, (currentFrame) => {
       if (disposed || !graph || !output) return;
       try {
         setDynamics(graph, time.time * OCEAN_TUNING.simulation.timeScale);
-        renderGraph(currentFrame, graph, output);
+        renderGraph(currentFrame, graph, output, orbit.update(time.deltaTime));
       } catch (error) {
         fail(error);
       }
@@ -435,8 +441,8 @@ function setDynamics(graph: OceanGraph, timeSeconds: number): void {
   });
 }
 
-function setParticleConstants(particles: Draw, output: Output): void {
-  const camera = oceanCamera(output.size);
+function setParticleConstants(particles: Draw, output: Output, view?: OrbitRig): void {
+  const camera = oceanCamera(output.size, view);
   const tuning = OCEAN_TUNING;
   particles.set({
     u: {
@@ -475,8 +481,10 @@ export function renderAt(
 export function renderGraph(
   currentFrame: Frame,
   graph: OceanGraph,
-  output: Output
+  output: Output,
+  view?: OrbitRig
 ): void {
+  if (view) setParticleConstants(graph.particles, output, view);
   const pass = (target: Output, drawable: Draw | Effect) =>
     currentFrame.pass({ target, clear: TRANSPARENT }, (encoder) =>
       encoder.draw(drawable)

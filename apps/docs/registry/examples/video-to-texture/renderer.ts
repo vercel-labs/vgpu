@@ -1,9 +1,11 @@
 import { clock, frameLoop, init, surface, type Gpu } from 'vgpu';
 
+import { orbitControls, type OrbitControls } from './orbit-controls';
 import {
   createScene,
   destroyScene,
   FRAME_SIZE,
+  CAMERA,
   renderScene,
   type VideoCubeScene,
   uploadFrame,
@@ -41,6 +43,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let video: VideoSource | undefined;
   let scene: VideoCubeScene | undefined;
   let loop: { stop(): void } | undefined;
+  let controls: OrbitControls | undefined;
 
   const dispose = () => {
     if (disposed) return;
@@ -50,6 +53,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const failures: unknown[] = [];
     for (const cleanup of [
       () => loop?.stop(),
+      () => controls?.dispose(),
       () => video?.dispose(),
       () => scene && destroyScene(scene),
       () => gpu?.dispose(),
@@ -104,11 +108,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     scene = createScene(nextGpu, video ?? FRAME_SIZE);
     uploadTestPattern(nextGpu, scene);
     const time = clock(nextGpu);
+    const orbit = orbitControls(canvas, CAMERA.rig, CAMERA);
+    controls = orbit;
     loop = frameLoop(nextGpu, (currentFrame) => {
       if (disposed || !scene) return;
       try {
         if (video?.consume()) uploadFrame(nextGpu, scene, video.frame);
-        renderScene(currentFrame, scene, output, time.time);
+        renderScene(currentFrame, scene, output, time.time, orbit.update(time.deltaTime));
       } catch (error) {
         fail(error);
       }

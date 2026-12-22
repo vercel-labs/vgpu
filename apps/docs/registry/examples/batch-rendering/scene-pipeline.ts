@@ -3,12 +3,21 @@ import { bundle, draw, effect, geometry, sampler } from "vgpu";
 
 import blitWgsl from "./blit.wgsl";
 import { cameraMatrices } from "./camera";
+import type { OrbitRig } from "vgpu/scene";
+import { idleRig, rigEye, rigFocus } from "./orbit-controls";
 import sceneWgsl from "./scene.wgsl";
 
 type Output = Surface | Target;
 type Vec3 = readonly [number, number, number];
 const CLEAR = [0.008, 0.014, 0.035, 1] as const;
 const LABELS = ["cubes", "pyramids", "octahedra", "icosahedra"] as const;
+
+/** Three-quarter view from 29 units out; the idle spin circles it once every ~105 s. */
+export const CAMERA = {
+  rig: { yaw: Math.PI / 2 - 0.55, pitch: Math.atan2(15.4, 24.8), distance: Math.hypot(24.8, 15.4) },
+  spin: -0.06,
+  limits: { minPitch: -1.2, maxPitch: 1.45, minDistance: 14, maxDistance: 64 },
+} as const;
 
 export async function createScene(gpu: Gpu, colorTarget: Target) {
   const groups = packedGeometry();
@@ -41,7 +50,7 @@ export async function createScene(gpu: Gpu, colorTarget: Target) {
     const draws = slices.map((slice, i) =>
       draw(gpu, { shader: sceneWgsl, geometry: slice, label: `batch-${i}` })
     );
-    const initial = camera(2.4, colorTarget);
+    const initial = camera(idleRig(CAMERA.rig, CAMERA.spin, 2.4), colorTarget);
     for (const drawable of draws)
       drawable.set({ light: [-0.45, -0.75, -0.35], viewProjection: initial });
     const compiled = await Promise.allSettled(
@@ -79,24 +88,24 @@ export function renderScene(
   blit: Effect,
   colorTarget: Target,
   output: Output,
-  time: number
+  time: number,
+  view: OrbitRig = idleRig(CAMERA.rig, CAMERA.spin, time)
 ): void {
-  const viewProjection = camera(time, output);
+  const viewProjection = camera(view, output);
   for (const drawable of scene.draws) drawable.set({ viewProjection });
   currentFrame.pass({ target: colorTarget, clear: CLEAR }, (p) =>
     p.bundles(scene.bundle)
   );
   currentFrame.pass({ target: output }, (p) => p.draw(blit));
 }
-function camera(time: number, output: Output): Float32Array {
-  const angle = time * 0.06 + 0.55;
+function camera(view: OrbitRig, output: Output): Float32Array {
   return cameraMatrices({
     fov: 42,
     aspect: output.size[0] / Math.max(1, output.size[1]),
     near: 0.1,
     far: 100,
-    position: [Math.cos(angle) * 24.8, 15.4, Math.sin(angle) * 24.8],
-    target: [0, 0, 0],
+    position: rigEye(view),
+    target: rigFocus(view),
   }).viewProjection;
 }
 export function createBlit(gpu: Gpu, source: Target, output: Output): Effect {

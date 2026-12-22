@@ -4,6 +4,8 @@ import bloomBlurWgsl from './bloom-blur.wgsl';
 import bloomExtractWgsl from './bloom-extract.wgsl';
 import compositeWgsl from './composite.wgsl';
 import fieldWgsl from './field.wgsl';
+import type { OrbitRig } from 'vgpu/scene';
+
 import type { QualityTier } from './quality';
 import type { TierResources } from './quality-controller';
 
@@ -15,13 +17,22 @@ export const TIER_SETTINGS = {
   low: { steps: 16, bloom: false },
 } as const satisfies Record<QualityTier, { steps: number; bloom: boolean }>;
 
+/** The view the cloud was composed for: straight on from 3 units out on -Z. Drag orbits around it. */
+export const CAMERA = {
+  rig: { yaw: Math.PI, pitch: 0, distance: 3 },
+  limits: { minPitch: -1.1, maxPitch: 1.1, minDistance: 1.6, maxDistance: 5.5 },
+} as const;
+
+type View = Pick<OrbitRig, 'yaw' | 'pitch' | 'distance'>;
+
 const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 const CLEAR = [0, 0, 0, 1] as const;
 
 export interface Scene extends TierResources {
   readonly tier: QualityTier;
   resize(size: readonly [number, number]): void;
-  render(currentFrame: Frame, time: number): void;
+  /** Draws one frame; `view` defaults to `CAMERA.rig`. */
+  render(currentFrame: Frame, time: number, view?: View): void;
 }
 
 /**
@@ -44,7 +55,7 @@ export function createScene(gpu: Gpu, output: Output, tier: QualityTier): Scene 
     const [width, height] = output.size;
     const field = effect(gpu, fieldWgsl, {
       label: `adaptive-quality-field-${tier}`,
-      set: { params: { time: 0, aspect: width / height, steps: settings.steps, tonemap: settings.bloom ? 0 : 1 } },
+      set: { params: { time: 0, aspect: width / height, steps: settings.steps, tonemap: settings.bloom ? 0 : 1, ...CAMERA.rig } },
     });
 
     if (!settings.bloom) {
@@ -52,8 +63,8 @@ export function createScene(gpu: Gpu, output: Output, tier: QualityTier): Scene 
         tier,
         prepare: () => field.compile({ colors: [output.format] }).then(() => undefined),
         resize: (size) => field.set({ params: { aspect: size[0] / size[1] } }),
-        render: (currentFrame, time) => {
-          field.set({ params: { time } });
+        render: (currentFrame, time, view = CAMERA.rig) => {
+          field.set({ params: { time, yaw: view.yaw, pitch: view.pitch, distance: view.distance } });
           currentFrame.pass({ target: output, clear: CLEAR }, field);
         },
         destroy: destroyOwned,
@@ -96,8 +107,8 @@ export function createScene(gpu: Gpu, output: Output, tier: QualityTier): Scene 
         blurH.set({ blur: { texelSize: bloom[0].texelSize } });
         blurV.set({ blur: { texelSize: bloom[1].texelSize } });
       },
-      render: (currentFrame, time) => {
-        field.set({ params: { time } });
+      render: (currentFrame, time, view = CAMERA.rig) => {
+        field.set({ params: { time, yaw: view.yaw, pitch: view.pitch, distance: view.distance } });
         currentFrame.pass({ target: scene, clear: CLEAR }, field);
         currentFrame.pass({ target: bloom[0], clear: CLEAR }, extract);
         currentFrame.pass({ target: bloom[1], clear: CLEAR }, blurH);

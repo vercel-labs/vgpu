@@ -10,7 +10,9 @@ import {
   type Target,
 } from "vgpu";
 
+import { orbitControls, type OrbitControls } from "./orbit-controls";
 import {
+  CAMERA,
   createBlit,
   createScene,
   DEFAULT_INSTANCE_COUNT,
@@ -48,6 +50,7 @@ export function createRenderer({
   let active: Generation | undefined;
   let loop: { stop(): void } | undefined;
   let unsubscribeResize: (() => void) | undefined;
+  let controls: OrbitControls | undefined;
   let gui: GUI | undefined;
 
   const dispose = () => {
@@ -57,6 +60,7 @@ export function createRenderer({
     for (const cleanup of [
       () => loop?.stop(),
       () => unsubscribeResize?.(),
+      () => controls?.dispose(),
       () => gui?.destroy(),
       () => gpu?.dispose(),
     ])
@@ -145,6 +149,8 @@ export function createRenderer({
       setSize([width, height])
     );
     const time = clock(gpu);
+    const orbit = orbitControls(canvas, CAMERA.rig, CAMERA);
+    controls = orbit;
     loop = frameLoop(gpu, (currentFrame) =>
       guard(() => {
         if (!disposed && active && output) {
@@ -154,7 +160,8 @@ export function createRenderer({
             active.blit,
             active.colorTarget,
             output,
-            time.time
+            time.time,
+            orbit.update(time.deltaTime)
           );
         }
       })
