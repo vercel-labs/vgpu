@@ -5,7 +5,7 @@ Each blade bends on its own and lets light through its tip.
 
 ## Run
 Open `/examples/wind-meadow` or `/preview/examples/wind-meadow` for the full canvas.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Inspect only: `npx vgpu registry show example:wind-meadow`.
 
 ## Controls
 | Control or gesture | What it changes |

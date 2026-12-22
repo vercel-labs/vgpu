@@ -4,7 +4,7 @@ A planet with oceans, continents, clouds and city lights on its night side, wrap
 
 ## Run
 ```sh
-npx vgpu examples pull earth --out ./earth
+npx vgpu registry pull example:earth --out ./earth
 ```
 
 Live page: `/examples/earth`.

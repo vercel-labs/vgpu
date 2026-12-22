@@ -4,7 +4,7 @@ A spinning cube with a short looping video clip playing on each face. It shows h
 
 ## Run
 ```sh
-npx vgpu examples pull video-to-texture --out ./video-to-texture
+npx vgpu registry pull example:video-to-texture --out ./video-to-texture
 ```
 
 Live page: `/examples/video-to-texture`.

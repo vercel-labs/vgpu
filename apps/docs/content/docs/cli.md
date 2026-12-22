@@ -3,7 +3,7 @@ title: "CLI"
 description: "vgpu CLI commands, arguments, flags, and exit codes."
 ---
 
-The vgpu CLI provides command-line tooling for working with vgpu. Use it to validate WGSL shaders, query the vgpu documentation, inspect canonical example source, find and reuse registry primitives and example scenes, serve those same docs, examples, and registry items over MCP, diagnose your local GPU environment, and set up the native runtime for Node.js workflows.
+The vgpu CLI provides command-line tooling for working with vgpu. Use it to validate WGSL shaders, query the vgpu documentation, find and reuse registry primitives and example scenes, serve those same docs, examples, and registry items over MCP, diagnose your local GPU environment, and set up the native runtime for Node.js workflows.
 
 ## Installation and usage
 
@@ -15,7 +15,7 @@ npx vgpu --help
 npx vgpu --version
 ```
 
-The `examples` and `registry` commands never execute fetched code.
+Registry commands never execute fetched code.
 
 To read the package API, use `docs`. To reuse a rendering technique or a working scene, use `registry`.
 
@@ -25,7 +25,6 @@ To read the package API, use `docs`. To reuse a rendering technique or a working
 | --- | --- |
 | `check` | Validate and reflect a WGSL file as JSON |
 | `docs` | Explore bundled VGPU documentation |
-| `examples` | Inspect canonical gallery source (never executes code) |
 | `registry` | Find and reuse verified primitives and example scenes (never executes code) |
 | `mcp` | Serve documentation, examples, and the registry as MCP tools over stdio |
 | `snapshot` | Compare the representative GPU pixel snapshot |
@@ -196,115 +195,11 @@ npx vgpu doctor --no-render
 npx vgpu doctor --pretty
 ```
 
-## examples
-
-The `vgpu examples` commands let you search and inspect the source code of the vgpu example gallery without cloning the repository. Use `search` to find examples, `show` to list an example's files and metadata, `cat` to print a single file, and `pull` to copy an example's complete source into a local directory.
-
-```text
-vgpu examples — inspect canonical gallery source (never executes code)
-
-Official origin: https://vgpu.sh
-
-Usage:
-  vgpu examples search <query> [--any] [--limit <n>] [--revision <sha256>] [--offline] [--pretty]
-  vgpu examples show <id> [--revision <sha256>] [--offline] [--pretty]
-  vgpu examples cat <id> <path> [--revision <sha256>] [--offline] [--json]
-  vgpu examples pull <id> --out <directory> [--revision <sha256>] [--offline] [--force] [--pretty]
-  vgpu examples cache path
-  vgpu examples cache clear
-
-Canonical agent invocation: npx vgpu examples ...
-```
-
-### examples search
-
-```terminal
-npx vgpu examples search <query>
-npx vgpu examples search "raymarching hdr" --any --limit 10 --pretty
-```
-
-| Flag | Argument or range |
-| --- | --- |
-| `--any` | none |
-| `--limit` | integer `<n>` from `1` to `100`; default `20` |
-| `--revision` | lowercase `<sha256>` |
-| `--offline` | none |
-| `--pretty` | none |
-
-### examples show
-
-```terminal
-npx vgpu examples show <id>
-npx vgpu examples show raymarched-fractal --pretty
-```
-
-| Flag | Argument |
-| --- | --- |
-| `--revision` | lowercase `<sha256>` |
-| `--offline` | none |
-| `--pretty` | none |
-
-### examples cat
-
-```terminal
-npx vgpu examples cat <id> <path>
-npx vgpu examples cat raymarched-fractal renderer.ts
-npx vgpu examples cat raymarched-fractal renderer.ts --json
-```
-
-| Flag | Argument |
-| --- | --- |
-| `--revision` | lowercase `<sha256>` |
-| `--offline` | none |
-| `--json` | none |
-
-### examples pull
-
-```terminal
-npx vgpu examples pull <id> --out <directory>
-npx vgpu examples pull raymarched-fractal --out ./fractal --pretty
-```
-
-| Flag | Argument |
-| --- | --- |
-| `--out` | required `<directory>` |
-| `--revision` | lowercase `<sha256>` |
-| `--offline` | none |
-| `--force` | none |
-| `--pretty` | none |
-
-### examples cache
-
-```terminal
-npx vgpu examples cache path
-npx vgpu examples cache clear
-```
-
-### Revision and offline fields
-
-| Input or output | Value |
-| --- | --- |
-| `--revision` | Immutable lowercase SHA-256 revision |
-| `--offline` | No network requests; requires previously verified cached data |
-| `lastVerifiedAt` | Included in applicable structured offline results |
-
-### Exit codes
-
-| Code | Error class |
-| --- | --- |
-| `0` | success |
-| `2` | `VGPU-EXAMPLES-USAGE` |
-| `3` | `VGPU-EXAMPLES-NOT-FOUND` |
-| `4` | `VGPU-EXAMPLES-NETWORK` |
-| `5` | `VGPU-EXAMPLES-INTEGRITY` and incompatible API errors |
-| `6` | `VGPU-EXAMPLES-DESTINATION-EXISTS` |
-| `7` | `VGPU-EXAMPLES-FILESYSTEM` |
-
 ## registry
 
 The `vgpu registry` commands find and reuse source from the [vgpu registry](https://vgpu.sh/registry): primitives, which are single rendering techniques, and examples, which are scenes built from them. Search by the effect you need, read what the host renderer must supply, and copy only the relevant source into a new directory. Prefer a primitive when extending an existing renderer and an example when starting a scene.
 
-`registry` is separate from `examples`, whose commands and output are unchanged. A CLI that provides it lists `registry` in `vgpu --help`; with an older installed CLI, use `examples` instead of upgrading the project only to get this command.
+Search once with `vgpu registry search ocean` to see both kinds. Add `--examples` for complete scenes or `--primitives` for individual techniques. Keep the qualified ID from the result: a scene and a primitive can share a slug.
 
 ```text
 vgpu registry — find and reuse verified primitives and example scenes (never executes code)
@@ -312,7 +207,7 @@ vgpu registry — find and reuse verified primitives and example scenes (never e
 Registry origin: https://vgpu.sh (stable) or https://canary.vgpu.sh (release candidates)
 
 Usage:
-  vgpu registry search [query] [--kind primitive|example] [--category <name>]
+  vgpu registry search [query] [--examples | --primitives] [--category <name>]
                        [--uses <primitive-id>] [--limit <n>] [--cursor <token>] [--pretty]
   vgpu registry show <id> [--full] [--pretty]
   vgpu registry cat <id> <path> [--lines <start:end> | --match <literal>] [--json] [--pretty]
@@ -324,7 +219,7 @@ Usage:
 To add whitecaps to an existing ocean, search for `whitecaps`. Read the foam primitive's inputs before copying it. Your existing ocean can provide the displacement texture, so you don't need a second ocean simulation.
 
 ```terminal
-npx vgpu registry search whitecaps --kind primitive
+npx vgpu registry search whitecaps --primitives
 npx vgpu registry show primitive:jacobian-foam
 npx vgpu registry cat example:realistic-ocean realistic-ocean.ts --match 'foam.encode'
 npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
@@ -401,14 +296,17 @@ Results always name an item as `kind:slug`, such as `primitive:jacobian-foam` or
 
 ```terminal
 npx vgpu registry search [query]
-npx vgpu registry search whitecaps --kind primitive
+npx vgpu registry search whitecaps --primitives
 npx vgpu registry search ocean --limit 20 --pretty
+npx vgpu registry search ocean --examples
 npx vgpu registry search --uses primitive:jacobian-foam
 ```
 
 | Flag | Argument or range |
 | --- | --- |
-| `--kind` | `primitive` or `example` |
+| `--examples` | Only example scenes |
+| `--primitives` | Only reusable techniques |
+| `--kind` | `primitive` or `example` (compatible spelling; use only one kind filter) |
 | `--category` | `<name>`, a `category` value from the results |
 | `--uses` | `<primitive-id>`; only items that use this primitive directly |
 | `--limit` | integer `<n>` from `1` to `50`; default `8` |
@@ -556,7 +454,7 @@ The agent supplies a normalized relative destination beneath that boundary:
 }
 ```
 
-Absolute destinations, dot segments, encoded paths, backslashes, control characters, the boundary directory itself, and existing destinations are rejected. Successful structured output reports the canonical absolute `destination`. VGPU coordinates concurrent VGPU writers with a lock and never exposes the human-operated `vgpu examples pull --force` behavior through MCP. Node does not expose a portable atomic no-replace rename for directories, so another process with write access to the output directory must not concurrently claim the same destination during final publication.
+Absolute destinations, dot segments, encoded paths, backslashes, control characters, the boundary directory itself, and existing destinations are rejected. Successful structured output reports the canonical absolute `destination`. VGPU coordinates concurrent VGPU writers with a lock and never overwrites an existing directory. Node does not expose a portable atomic no-replace rename for directories, so another process with write access to the output directory must not concurrently claim the same destination during final publication.
 
 Use project-scoped Claude Code (`.mcp.json`) or Cursor (`.cursor/mcp.json`) configuration with `--project-from-cwd` only when that client launches the command from the project directory:
 
@@ -644,3 +542,35 @@ VGPU_DOCKER_TEST=1 npx vgpu snapshot --baseline <path>
 npx vgpu --help
 npx vgpu --version
 ```
+
+## examples
+
+**Migration only.** The `examples` CLI command was removed. These old links now point to the corresponding [registry](#registry) workflows. The `examples` MCP tool and versioned HTTP API are unchanged.
+
+### examples search
+
+Use `vgpu registry search water` for scenes and techniques, or add `--examples` for scenes only. Use public terms: unmatched queries may go to AI Gateway. Keep the qualified ID from each result.
+
+### examples show
+
+Use `vgpu registry show example:gradient`. Check `canPull` before downloading.
+
+### examples cat
+
+Use `vgpu registry cat example:gradient index.tsx` to read a file without downloading the scene.
+
+### examples pull
+
+Preview with `vgpu registry pull example:gradient --out ./scene --dry-run`. Remove `--dry-run` to write into a new directory. The scene lives under `scene/examples/gradient/`. There is no overwrite flag.
+
+### examples cache
+
+Registry commands do not manage a local cache. Keep a copy of the files you need offline.
+
+### Revision and offline fields
+
+Registry results have no v1 revision or `lastVerifiedAt`. Use the versioned examples HTTP API for pinned artifacts. Neither `--revision` nor `--offline` is a registry option.
+
+### Exit codes
+
+The removed command exits with code `2` and a migration hint without sending a query. For registry errors, see [Output and errors](#output-and-errors).

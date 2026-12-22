@@ -4,7 +4,7 @@ Ten dots in a 1 + 2 + 3 + 4 triangle light up in a loading wave and cast soft li
 
 ## Run
 ```sh
-npx vgpu examples pull agent-radiance-cascades --out ./agent-radiance-cascades
+npx vgpu registry pull example:agent-radiance-cascades --out ./agent-radiance-cascades
 ```
 
 Live page: `/examples/agent-radiance-cascades`.

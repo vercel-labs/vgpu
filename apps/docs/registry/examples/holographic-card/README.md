@@ -4,7 +4,7 @@ A dark graphite card with small lettering and a triangle outline; as the pointer
 
 ## Run
 ```sh
-npx vgpu examples pull holographic-card --out ./holographic-card
+npx vgpu registry pull example:holographic-card --out ./holographic-card
 ```
 
 Live page: `/examples/holographic-card`.

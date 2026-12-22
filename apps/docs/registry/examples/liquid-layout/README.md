@@ -4,7 +4,7 @@ Eight cards on a dark grid floor, drawn as smoked glass that bends the grid and 
 
 ## Run
 ```sh
-npx vgpu examples pull liquid-layout --out ./liquid-layout
+npx vgpu registry pull example:liquid-layout --out ./liquid-layout
 ```
 
 Live page: `/examples/liquid-layout`.

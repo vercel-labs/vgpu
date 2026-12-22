@@ -89,7 +89,7 @@ ${listing(items, lang)}
   return markdown(path, lang, body);
 }
 
-export async function registryDetail(lang: string, kind: Kind, slug: string, readme?: (canPull: boolean) => string) {
+export async function registryDetail(lang: string, kind: Kind, slug: string, readme?: () => string) {
   const path = `/${kind}s/${slug}`;
   const items = await entries();
   const item = items.find((i) => i.kind === kind && i.slug === slug);
@@ -110,7 +110,7 @@ export async function registryDetail(lang: string, kind: Kind, slug: string, rea
   const dependencies = items.filter((i) => item.uses.includes(i.id));
   const consumers = items.filter((i) => i.uses.includes(item.id));
   const sections = [
-    readme?.(item.canPull).trimEnd() ?? `# ${item.title}\n\n${manifest.description}`,
+    readme?.().trimEnd() ?? `# ${item.title}\n\n${manifest.description}`,
     `## Registry: \`${item.id}\``,
     `[View in browser](${localizedSiteUrl(path, lang)}) · [Manifest](${siteUrl(
       `/api/registry/v1/${base}/manifest.json`,

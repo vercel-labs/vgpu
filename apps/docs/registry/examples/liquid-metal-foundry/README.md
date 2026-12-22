@@ -5,7 +5,7 @@ The renderer traces one signed distance field for both the metal and its reflect
 
 ## Run
 Open `/examples/liquid-metal-foundry` or `/preview/examples/liquid-metal-foundry` in the docs app.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:liquid-metal-foundry --out ./liquid-metal-foundry`
 
 ## Controls
 | Control or gesture | What it changes |

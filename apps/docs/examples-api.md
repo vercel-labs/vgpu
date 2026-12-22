@@ -75,7 +75,7 @@ Nothing to add — but check that nothing is left over. `VGPU_EXAMPLES_ARTIFACT_
 
 ### Bot protection must never challenge these paths
 
-The only consumer of this API is a CLI running in terminals, CI jobs and agents. None of them can solve a JavaScript challenge, so any Vercel Firewall mitigation that answers with one takes the API down for every user while the deployment itself stays perfectly healthy. Observed on 2026-07-30: `https://vgpu.sh` returned `403` with the *Vercel Security Checkpoint* interstitial and `x-vercel-mitigated: challenge` on **every** path including `/`, and `vgpu examples` failed with `VGPU-EXAMPLES-NETWORK — HTTP 403 from https://vgpu.sh/.well-known/vgpu-examples.json`. The same deployment served correct, hash-verified bytes on `https://vgpu.labs.vercel.dev` throughout, and even headless Chrome failed the challenge ("Failed to verify your browser, Code 21"), so this is not detectable by curl-versus-browser reasoning alone: check the response headers.
+Consumers of this API include the examples MCP tool and older CLIs running in terminals, CI jobs and agents. None of them can solve a JavaScript challenge, so any Vercel Firewall mitigation that answers with one takes the API down for every user while the deployment itself stays perfectly healthy. Observed on 2026-07-30: `https://vgpu.sh` returned `403` with the *Vercel Security Checkpoint* interstitial and `x-vercel-mitigated: challenge` on **every** path including `/`, and `vgpu examples` failed with `VGPU-EXAMPLES-NETWORK — HTTP 403 from https://vgpu.sh/.well-known/vgpu-examples.json`. The same deployment served correct, hash-verified bytes on `https://vgpu.labs.vercel.dev` throughout, and even headless Chrome failed the challenge ("Failed to verify your browser, Code 21"), so this is not detectable by curl-versus-browser reasoning alone: check the response headers.
 
 There is **no client-side workaround**, which is why this is a release blocker rather than a nuisance: `--base-url https://vgpu.labs.vercel.dev` fails too, with `VGPU-EXAMPLES-INTEGRITY — API URL leaves trusted origin: https://vgpu.sh/…`. The alias is in `TRUSTED_HOSTS`, but the artifacts have the `https://vgpu.sh` origin baked in and `assertTrustedUrl()` demands an exact origin match, so a second reachable host can never substitute for the apex.
 
@@ -103,7 +103,7 @@ reports `VGPU-EXAMPLES-INCOMPATIBLE-API` and a `deprecated` contract still emits
 a CLI that is also too old. A kill switch must never be masked by an advisory field.
 
 One precision about that deprecation warning: it is emitted by `handshake()` itself, which is what the
-ordering guarantees. The **CLI** only prints accumulated warnings on success paths (`run.js`), so a run
+ordering guarantees. The **legacy CLI** only prints accumulated warnings on success paths (`run.js`), so a run
 that also fails the version gate prints just the `VGPU-EXAMPLES-CLI-TOO-OLD` error and no warning text.
 The warning is observable to API consumers of `ExamplesClient`, not to `vgpu examples` users in that
 case. That is pre-existing `run.js` behavior, unrelated to the check order.

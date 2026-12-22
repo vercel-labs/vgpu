@@ -4,7 +4,7 @@ A square to draw a digit in, and a bar chart beside it with the model's confiden
 
 ## Run
 ```sh
-npx vgpu examples pull mnist-classifier --out ./mnist-classifier
+npx vgpu registry pull example:mnist-classifier --out ./mnist-classifier
 ```
 
 Live page: `/examples/mnist-classifier`.

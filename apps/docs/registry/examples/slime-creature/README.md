@@ -3,7 +3,7 @@
 A little slime separates around a tall peg, joins again and hops over a low one. Point to take over or slice it into two creatures that hop back together.
 
 ## Run
-Open `/examples/slime-creature` or mount `page.tsx` in the docs preview host.
+Open `/examples/slime-creature` or mount `page.tsx` in the docs preview host. Inspect only: `npx vgpu registry show example:slime-creature`.
 
 ## Controls
 | Control | Effect |

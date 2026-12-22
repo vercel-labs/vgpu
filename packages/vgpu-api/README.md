@@ -11,7 +11,7 @@ vgpu is a TypeScript library for WebGPU: typed shader imports, a tiny gpu-first 
 - **Small by design.** Unused declarations are pruned before minification, and a complete fullscreen effect ships in 25 KB gzipped — a budget enforced in CI.
 - **Multi-runtime by default.** One public API surface across the browser, headless Node (`vgpu/node`, Dawn-backed), and a deterministic mock (`vgpu/mock`) built for tests and CI.
 - **Explicit frames.** `frame(gpu, (f) => f.pass(target, effect))` — passes, clears, and draws are explicit calls, never implicit scene-graph state.
-- **Agent-ready.** Docs, the example gallery, and shader validation all run from the CLI (`npx vgpu docs`, `npx vgpu examples`, `npx vgpu check`), and [vgpu.sh](https://vgpu.sh) publishes `agents.md` and `llms.txt` for LLM consumption.
+- **Agent-ready.** Docs, the example gallery, and shader validation all run from the CLI (`npx vgpu docs`, `npx vgpu registry`, `npx vgpu check`), and [vgpu.sh](https://vgpu.sh) publishes `agents.md` and `llms.txt` for LLM consumption.
 
 **View full documentation and examples on [vgpu.sh](https://vgpu.sh).**
 
@@ -77,7 +77,7 @@ Imports resolve at build time through typed WGSL reflection — no codegen step 
 
 ## Documentation
 
-Full documentation lives on [vgpu.sh](https://vgpu.sh). Start with [Getting started](https://vgpu.sh/docs/get-started), then the [performance playbook](https://vgpu.sh/docs/guides/performance-playbook) for the defaults (bundles, target pre-warm, in-place `set()`, instancing, ping-pong, MSAA/depth) that shader authors should reach for from day one. [Interactive examples](https://vgpu.sh/examples) run in the browser, and their source is what `vgpu examples` serves.
+Full documentation lives on [vgpu.sh](https://vgpu.sh). Start with [Getting started](https://vgpu.sh/docs/get-started), then the [performance playbook](https://vgpu.sh/docs/guides/performance-playbook) for the defaults (bundles, target pre-warm, in-place `set()`, instancing, ping-pong, MSAA/depth) that shader authors should reach for from day one. [Interactive examples](https://vgpu.sh/examples) run in the browser, and `vgpu registry` serves their source.
 
 The same guides and API reference also ship inside the package and run fully offline through the CLI:
 
@@ -88,11 +88,13 @@ npx vgpu docs find effect
 
 ## Agent resources
 
-vgpu is built to be operated by coding agents as well as people. The example gallery is searchable from the CLI, and any example's complete source can be copied locally without cloning the repository:
+vgpu is built to be operated by coding agents as well as people. Search the live registry with public terms, then use the returned ID to preview a download. Check `canPull` first; some scenes are inspect-only:
 
 ```bash
-npx vgpu examples search "raymarching"
-npx vgpu examples pull <id> --out ./example
+npx vgpu registry search ocean
+npx vgpu registry search ocean --examples
+npx vgpu registry search ocean --primitives
+npx vgpu registry pull example:realistic-ocean --out ./example --dry-run
 ```
 
 - [Agent readiness manifest](https://vgpu.sh/agents.md) — how agents should discover and use vgpu

@@ -4,7 +4,7 @@ A stream of amber dust curls into blue smoke against a dark backdrop. A million 
 
 ## Run
 Live page: `/examples/curl-smoke`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Inspect only: `npx vgpu registry show example:curl-smoke`.
 
 ## Controls
 | Control or gesture | What it changes |

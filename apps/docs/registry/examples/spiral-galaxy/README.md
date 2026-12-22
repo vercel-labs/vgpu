@@ -4,7 +4,7 @@ A few thousand coloured stars gather from a scattered sky into five spiral strok
 
 ## Run
 ```sh
-npx vgpu examples pull spiral-galaxy --out ./spiral-galaxy
+npx vgpu registry pull example:spiral-galaxy --out ./spiral-galaxy
 ```
 
 Live page: `/examples/spiral-galaxy`.

@@ -4,7 +4,7 @@ Your mirrored camera feed behind frosted glass; moving a hand wipes the fog away
 
 ## Run
 ```sh
-npx vgpu examples pull air-painting --out ./air-painting
+npx vgpu registry pull example:air-painting --out ./air-painting
 ```
 
 Live page: `/examples/air-painting`.

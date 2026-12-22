@@ -4,7 +4,7 @@ A black hole with a glowing ring of gas around it and stars bent by its gravity,
 
 ## Run
 ```sh
-npx vgpu examples pull black-hole --out ./black-hole
+npx vgpu registry pull example:black-hole --out ./black-hole
 ```
 
 Live page: `/examples/black-hole`.

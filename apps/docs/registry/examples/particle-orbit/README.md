@@ -4,7 +4,7 @@ A dark haze where four coloured orbs circle a central light with trails, while 1
 
 ## Run
 ```sh
-npx vgpu examples pull particle-orbit --out ./particle-orbit
+npx vgpu registry pull example:particle-orbit --out ./particle-orbit
 ```
 
 Live page: `/examples/particle-orbit`.
