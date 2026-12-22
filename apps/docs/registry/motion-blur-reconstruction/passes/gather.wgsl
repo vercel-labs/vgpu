@@ -1,0 +1,25 @@
+import { motionBlurReconstructionStart, motionBlurReconstructionStep } from "../motion-blur-reconstruction.wgsl";
+@group(0) @binding(0) var image: texture_2d<f32>;
+@group(0) @binding(1) var velocities: texture_2d<f32>;
+@group(0) @binding(2) var depths: texture_2d<f32>;
+@group(0) @binding(3) var neighbours: texture_2d<f32>;
+@group(0) @binding(4) var<uniform> depthExtent: f32;
+fn radius(p: vec2i) -> f32 {
+  return clamp(length(textureLoad(velocities,p,0).xy),0.5,16.0);
+}
+@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let x = vec2i(p.xy);
+  let center = textureLoad(image,x,0);
+  let direction = textureLoad(neighbours,x/16,0).xy;
+  if (length(direction)<=0.500001) { return center; }
+  let z = textureLoad(depths,x,0).r;
+  let r = radius(x);
+  let noise = (f32((13*x.x+7*x.y)%16)+0.5)/16.0 - 0.5;
+  let edge = vec2i(textureDimensions(image))-1;
+  var s = motionBlurReconstructionStart(x,edge,center,z,r,direction,noise,depthExtent);
+  for (var i=0; i<14 && !s.done; i++) {
+    let y = s.pixel;
+    s = motionBlurReconstructionStep(s,textureLoad(image,y,0),textureLoad(depths,y,0).r,radius(y));
+  }
+  return s.sum/s.weight;
+}

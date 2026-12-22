@@ -1,0 +1,44 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
+export const meta = {
+  slug: 'sph-fluid',
+  title: 'SPH fluid',
+  kind: 'primitive',
+  category: 'simulation',
+  description: 'A particle-based liquid that splashes and pools, simulated on the GPU.',
+  dependencies: ['vgpu'],
+  uses: ['spatial-hash-grid'],
+  files: {
+    wgsl: 'sph-fluid.wgsl',
+    typescript: 'sph-fluid.ts',
+    passes: ['passes/density.wgsl', 'passes/forces.wgsl', 'passes/integrate.wgsl'],
+    page: ['page.tsx', 'demo/picture.ts', 'demo/sph-view.ts', 'demo/particles.wgsl'],
+    tests: ['gpu.test.ts', 'reference.ts'],
+  },
+  sources: [
+    {
+      title: 'Particle-Based Fluid Simulation for Interactive Applications',
+      authors: ['Matthias Müller', 'David Charypar', 'Markus Gross'],
+      year: 2003,
+      venue: 'SCA',
+      url: 'https://matthias-research.github.io/pages/publications/sca03.pdf',
+    },
+  ],
+  derivation: {
+    equations: [
+      'r = |xi − xj|, q = r/h < 1; all kernels vanish outside support.',
+      'W = 315(1−q²)³/(64πh³); ∇S = −45(1−q)²(xi−xj)/(πh⁴r), zero at coincidence; ΔV = 45(1−q)/(πh⁵).',
+      'ρi = Σj m W (including self); pi = k max(ρi − ρ₀, 0).',
+      'aᵢ = g + Σj m [−(pi+pj)∇S/2 + μ(vj−vi)ΔV] / (ρi ρj).',
+      'u = v + a dt or the optional solver velocity. Per axis, b = min(h, size)/4; cap |u| at b/dt. Within b of a wall, multiply outward u by −restitution. Then x′ = x + dt u.',
+    ],
+  },
+  licence: 'MIT',
+  provenance:
+    'Original implementation of the 3D pressure and viscosity terms, with nonnegative pressure, semi-implicit Euler and box walls. No surface tension or position-based solver.',
+  thumb: { warmupFrames: 82, dt: 1 / 120, requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
+  // Apple M5 Max, Node/Metal, 2026-12-17. Wall ms/frame, 1280×720 demo at dt=1/60, including draw.
+  // Median of 12 interleaved runs per build (30 warmups, median of three 120-frame batches, queue drained
+  // per batch). Canary 0.583. These are not isolated GPU timings.
+  frameMs: 0.530,
+} as const satisfies PrimitiveItemMeta;

@@ -1,5 +1,29 @@
 # @vgpu/native
 
+## 0.7.1
+
+### Patch Changes
+
+- @vgpu/wgsl@0.7.1
+
+## 0.7.0
+
+### Patch Changes
+
+- @vgpu/wgsl@0.7.0
+
+## 0.7.0-rc.1
+
+### Patch Changes
+
+- @vgpu/wgsl@0.7.0-rc.1
+
+## 0.7.0-rc.0
+
+### Patch Changes
+
+- @vgpu/wgsl@0.7.0-rc.0
+
 ## 0.6.0
 
 ### Patch Changes

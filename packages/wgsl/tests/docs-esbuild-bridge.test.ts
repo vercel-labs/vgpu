@@ -58,7 +58,7 @@ test.each(["standalone", "gallery"])("esbuild bundles Atmosphere with the %s plu
   const bundlePath = join(root, "atmosphere.mjs");
   try {
     const result = await build({
-      entryPoints: [join(REPO_ROOT, "apps/docs/examples/atmosphere/renderer.ts")],
+      entryPoints: [join(REPO_ROOT, "apps/docs/registry/examples/atmosphere/renderer.ts")],
       outfile: bundlePath,
       bundle: true,
       platform: "node",

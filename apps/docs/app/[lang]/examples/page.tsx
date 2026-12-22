@@ -1,10 +1,11 @@
-import { ExampleCard } from "@/components/example-card";
+import { GalleryBrowser } from "@/components/gallery-browser";
 import { translations } from "@/geistdocs";
-// TGEIST-09: `examplesMetadata` is the verbatim, unmodified data source
-// ported by TGEIST-07 (`lib/examples-metadata.ts`) -- this page only decides
-// how it is painted, not what is shown or in what order.
-import { examplesMetadata } from "@/lib/examples-metadata";
-import { siteUrl } from "@/lib/site";
+// The list comes from the catalogue (`lib/catalogue.ts`): the registry examples with a page, then the
+// gallery examples newest first (`examplesNewestFirst`). The primitives have their own gallery at
+// `/primitives`. The search and filters run on the client over this static data; every picture is a
+// committed preview.
+import { exampleGalleryItems } from "@/lib/gallery-items";
+import { pageOpenGraph, siteUrl } from "@/lib/site";
 
 const title = "Examples";
 const description =
@@ -13,8 +14,8 @@ const description =
 export const metadata = {
   title,
   description,
-  alternates: { canonical: siteUrl("/examples") },
-  openGraph: { type: "website", title, description, url: siteUrl("/examples") },
+  alternates: { canonical: siteUrl("/examples"), types: { "text/markdown": siteUrl("/examples.md") } },
+  openGraph: pageOpenGraph({ type: "website", title, description, path: "/examples" }),
 };
 
 export const generateStaticParams = () => Object.keys(translations).map((lang) => ({ lang }));
@@ -28,13 +29,7 @@ const ExamplesPage = () => (
       <p className="mt-3 max-w-2xl text-copy-16 text-gray-900">{description}</p>
     </header>
 
-    {/* geistdocs' theme lowers Tailwind's `sm` to 401px, where two card
-        columns don't fit; use an explicit 700px breakpoint instead. */}
-    <div className="grid gap-5 min-[700px]:grid-cols-2 xl:grid-cols-3">
-      {examplesMetadata.map((example) => (
-        <ExampleCard example={example} key={example.slug} />
-      ))}
-    </div>
+    <GalleryBrowser items={exampleGalleryItems()} />
   </main>
 );
 

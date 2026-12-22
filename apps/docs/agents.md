@@ -4,6 +4,13 @@ This project uses the packaged Geistdocs architecture. The `@vercel/geistdocs` p
 
 Use these instructions when an AI coding agent edits this project.
 
+## Registry primitives
+
+Read [the registry workflow](registry/README.md#final-review) before designing a primitive.
+Implement and test independently first. Leave patent searches to a separate reviewer **after**
+the implementation and tests are complete, before opening a PR. Keep author credits and licence
+notices in the registry, not the review record.
+
 ## Example authoring
 
 - Keep each example self-contained. Published example files may import packages and files inside their own example directory, but must not import app-level helpers or files from another example.
@@ -16,6 +23,28 @@ Use these instructions when an AI coding agent edits this project.
 - Follow ownership boundaries during teardown. When a renderer owns its `Gpu`, let `gpu.dispose()` stop VGPU schedulers and release registered surfaces, resources, services, and the device; do not also dispose every VGPU child or clear every local reference. Explicitly clean only browser/DOM resources and children that must be released while a shared GPU remains alive.
 - Recheck thumbnails, focused tests, type safety, import boundaries, and bundle size after the implementation stabilizes.
 - When simplifying an existing example, migrate it to these rules as part of the simplification.
+
+## Example README
+
+Each example has a `README.md` next to its `meta.ts`, read by people who have never seen the example. It has at most 40 lines and these sections, in this order:
+
+```md
+# <meta.title>
+
+Two sentences: what you see, and what it demonstrates.
+
+## Run           the registry command (npx vgpu registry pull example:<slug> --out ./<slug>, or registry show for inspect-only scenes) and the live page, /examples/<slug>
+## Controls      a table: control or gesture, what it changes (leave the section out when there are none)
+## How it works  three to six bullets: the passes in the order they run, each with the file that does it
+## Uses          the registry primitives the example uses (leave the section out when there are none)
+## Keep in mind  the limits it needs, what it costs, what breaks it
+## Check         the one command that runs its tests, in a code block
+```
+
+- Check every claim against the code: a control that does not exist, a pass in the wrong order or a wrong file name is a defect. Spell control labels as the panel shows them.
+- Plain sentences. Define a term where it first appears. Use a table or a snippet instead of a paragraph where you have the choice, and no adjectives that sell.
+- Do not add `README.md` to `meta.files`. Those files ship through the examples API, and its revisions are a frozen public contract.
+- `pnpm registry:check --examples` checks the shape and the length, and so does `pnpm test:fast` (`scripts/check-registry.test.ts`). Examples without a README of this shape are listed in `examplesWithoutReadme` in `scripts/check-registry.mjs`. The list only shrinks: a new example needs its README, and an example whose README passes must leave the list.
 
 ## Architecture
 

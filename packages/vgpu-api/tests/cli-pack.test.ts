@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { startExamplesFixture } from "../../vgpu/tests/examples-fixture.js";
+import { startRegistryFixture } from "../../vgpu/tests/registry-transport-fixture.js";
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workspaceRoot = resolve(packageDir, "../..");
@@ -37,7 +38,9 @@ test("the vgpu tarball includes the full internal CLI", () => {
   expect(files).toContain("bin/vgpu.js");
   expect(files).toContain("dist/cli/bin/vgpu.js");
   expect(files).toContain("dist/cli/lib/generated/docs-manifest.generated.js");
-  expect(files).toContain("dist/cli/lib/examples/run.js");
+  expect(files).toContain("dist/cli/lib/registry/run.js");
+  expect(files).not.toContain("dist/cli/lib/docs/generate/check-drift.js");
+  expect(files).not.toContain("dist/cli/lib/examples/run.js");
   expect(files).toContain("dist/cli/lib/examples/local-service.js");
   expect(files).toContain("dist/cli/lib/examples/service.js");
   expect(files).toContain("dist/cli/lib/examples/schemas/v1/discovery.schema.json");
@@ -78,6 +81,7 @@ test("generating docs refreshes the public CLI guide manifest", () => {
 test("the isolated public tarball serves its packaged MCP entrypoint", async () => {
   execFileSync("node", ["scripts/copy-cli.mjs"], { cwd: packageDir, stdio: "pipe" });
   const temporary = await mkdtemp(join(tmpdir(), "vgpu-packed-cli-"));
+  let closeRegistry: (() => Promise<void>) | undefined;
   let closeFixture: (() => Promise<void>) | undefined;
   try {
     const dependencyClosure = join(temporary, "dependency-closure");
@@ -105,6 +109,8 @@ test("the isolated public tarball serves its packaged MCP entrypoint", async () 
     }
     const fixture = await startExamplesFixture();
     closeFixture = fixture.close;
+    const registry = await startRegistryFixture();
+    closeRegistry = registry.close;
     const client = new Client({ name: "vgpu-packed-cli-test", version: "1.0.0" });
     const transport = new StdioClientTransport({
       command: process.execPath,
@@ -114,6 +120,7 @@ test("the isolated public tarball serves its packaged MCP entrypoint", async () 
         ...getDefaultEnvironment(),
         VGPU_CACHE_DIR: join(temporary, "cache"),
         VGPU_EXAMPLES_BASE_URL: fixture.origin,
+        VGPU_REGISTRY_BASE_URL: registry.origin,
       },
       stderr: "pipe",
     });
@@ -122,7 +129,17 @@ test("the isolated public tarball serves its packaged MCP entrypoint", async () 
       await client.connect(transport);
       expect(client.getServerVersion()?.version).toBe(readJson(resolve(packageDir, "package.json")).version);
       const listed = await client.listTools();
-      expect(listed.tools.map((tool) => tool.name).sort()).toEqual(["docs", "examples"]);
+      expect(listed.tools.map((tool) => tool.name).sort()).toEqual(["docs", "examples", "registry"]);
+      const plan = await client.callTool({
+        name: "registry",
+        arguments: { operation: "plan", ids: ["example:sea"] },
+      });
+      expect(plan.isError).not.toBe(true);
+      expect(plan.structuredContent).toMatchObject({
+        resolved: ["example:sea", "primitive:foam"],
+        destinationChecked: false,
+        written: false,
+      });
       if (["linux", "darwin"].includes(process.platform)) {
         const downloaded = await client.callTool({
           name: "examples",
@@ -142,6 +159,7 @@ test("the isolated public tarball serves its packaged MCP entrypoint", async () 
       await client.close().catch(() => undefined);
     }
   } finally {
+    await closeRegistry?.().catch(() => undefined);
     await closeFixture?.().catch(() => undefined);
     await rm(temporary, { recursive: true, force: true });
   }

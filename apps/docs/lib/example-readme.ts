@@ -31,14 +31,6 @@ export function buildExampleReadme(example: ExampleRecord): string {
 
 ${description}
 
-## Download
-
-Download the complete verified example source:
-
-\`\`\`bash
-npx vgpu examples pull ${slug} --out ./${slug}
-\`\`\`
-
 ## Explore
 
 - [Interactive example](${siteUrl(`/examples/${slug}`)})

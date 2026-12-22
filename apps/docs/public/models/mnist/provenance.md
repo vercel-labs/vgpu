@@ -65,4 +65,4 @@ this copy keeps the model-specific MIT notice so attribution stays accurate.
 
 The examples source API (`apps/docs/lib/examples-api`) is UTF-8 text only, so
 this binary is deliberately absent from `meta.files` and from anything
-`vgpu examples pull` produces. The example documents that limitation.
+legacy clients of this API produce. The example documents that limitation.

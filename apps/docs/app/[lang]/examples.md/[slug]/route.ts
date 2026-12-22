@@ -1,44 +1,21 @@
-import { applyMarkdownHeaders, createNotFoundResponse } from "@vercel/agent-readability";
-import { translations } from "../../../../geistdocs";
+import { getExample } from "../../../../lib/examples-registry";
 import { buildExampleReadme } from "../../../../lib/example-readme";
-import { examples, getExample } from "../../../../lib/examples-registry";
-import { localizedSitePath, siteUrl } from "../../../../lib/site";
-
-interface ExampleMarkdownRouteContext {
-  params: Promise<{ lang: string; slug: string }>;
-}
+import { translations } from "../../../../geistdocs";
+import { registryDetail } from "../../../../lib/registry-markdown";
+import { registryExampleSlugs } from "../../../../lib/registry-slugs";
 
 export const revalidate = false;
-
 export function generateStaticParams() {
   return Object.keys(translations).flatMap((lang) =>
-    examples.map((example) => ({ lang, slug: example.meta.slug })),
+    registryExampleSlugs.map((slug) => ({ lang, slug })),
   );
 }
 
 export async function GET(
   _request: Request,
-  { params }: ExampleMarkdownRouteContext,
-): Promise<Response> {
+  { params }: { params: Promise<{ lang: string; slug: string }> },
+) {
   const { lang, slug } = await params;
   const example = getExample(slug);
-
-  if (!example) {
-    return createNotFoundResponse(localizedSitePath(`/examples/${slug}.md`, lang), {
-      sitemapUrl: localizedSitePath("/sitemap.md", lang),
-      indexUrl: localizedSitePath("/llms.txt", lang),
-      fullContentUrl: localizedSitePath("/llms-full.txt", lang),
-      exampleUrl: localizedSitePath("/examples/gradient.md", lang),
-    });
-  }
-
-  const headers = applyMarkdownHeaders(
-    new Headers({
-      "Cache-Control": "public, max-age=300, must-revalidate",
-      "Content-Type": "text/markdown; charset=utf-8",
-    }),
-    { canonicalUrl: siteUrl(`/examples/${slug}`) },
-  );
-
-  return new Response(buildExampleReadme(example), { headers });
+  return registryDetail(lang, "example", slug, example ? () => buildExampleReadme(example) : undefined);
 }

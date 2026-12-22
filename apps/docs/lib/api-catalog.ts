@@ -13,7 +13,13 @@ export const apiCatalogDocument = {
           href: siteUrl("/.well-known/vgpu-examples.json"),
           type: "application/json",
         },
+        { href: siteUrl("/api/registry/v1/search"), type: "application/json" },
       ],
+    },
+    {
+      anchor: siteUrl("/api/registry/v1/search"),
+      "service-desc": [{ href: siteUrl("/openapi.json"), type: "application/json" }],
+      "service-doc": [{ href: siteUrl("/docs/get-started/agents#search-the-registry-over-http"), type: "text/html" }],
     },
     {
       anchor: siteUrl("/.well-known/vgpu-examples.json"),

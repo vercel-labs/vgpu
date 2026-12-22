@@ -42,6 +42,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { retiredExamples } from "./retired-examples.mjs";
 import { referencePackageName, slugifyPackage } from "./remark-geist/doc-link-index.mjs";
 
 /** The 7 concept guides prod serves under `/docs/guides/concepts-*`. */
@@ -257,6 +258,11 @@ export function buildDocsRedirects(records) {
   const { packageRedirects, symbolRedirects } = manifestPackageRedirects(records);
 
   return remapDestinationAnchors([
+    ...Object.entries(retiredExamples).map(([slug, replacement]) => ({
+      source: `/examples/${slug}`,
+      destination: `/examples/${replacement}`,
+      permanent: true,
+    })),
     ...conceptGuides,
     ...sectionRoots,
     ...legacySceneRedirects(),

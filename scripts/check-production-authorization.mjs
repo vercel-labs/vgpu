@@ -16,9 +16,9 @@ import {
   latestCommitStatus,
   latestMainPolicyCheck,
   mainPolicyWorkflowRunId,
-  normalizeGraphqlPullRequest,
   parseMainPolicyCheckExternalId,
   promotionVersionFromBranch,
+  readMainMerge,
   releaseRunIdFromStatusTarget,
   requireCurrentMainTip,
   requireSha,
@@ -29,11 +29,18 @@ import {
   validateProductionAuthorizationWorkflowRun,
   validateReleasePackageVersions,
 } from "./lib/production-authorization.mjs";
+import { collectCiSync, isCiSyncBranch } from "./lib/ci-sync-policy.mjs";
+import {
+  SITE_LOCKFILE_PATH,
+  SITE_MANIFEST_PATH,
+} from "./lib/site-lockfile-policy.mjs";
 
 const MAIN_POLICY_PATHS = Object.freeze([
   ".github/workflows/main-policy.yml",
   "scripts/check-main-pr-policy.mjs",
   "scripts/lib/main-pr-policy.mjs",
+  "scripts/lib/ci-sync-policy.mjs",
+  "scripts/lib/site-lockfile-policy.mjs",
 ]);
 
 function requiredEnvironment(name) {
@@ -187,10 +194,10 @@ async function githubPaginated(github, path, property, description) {
       `${path}${separator}per_page=100&page=${page}`,
       `${description} (page ${page})`
     );
-    const pageItems = response?.[property];
+    const pageItems = property === null ? response : response?.[property];
     if (!Array.isArray(pageItems)) {
       throw new ProductionAuthorizationError(
-        `${description} returned an invalid '${property}' collection.`
+        `${description} returned an invalid '${property ?? "top-level"}' collection.`
       );
     }
     items.push(...pageItems);
@@ -259,6 +266,60 @@ function changedPaths(repositoryRoot, parentSha, candidateSha) {
     { encoding: "buffer" }
   );
   return output.toString("utf8").split("\0").filter(Boolean);
+}
+
+// Reads one file of a commit as text, or null when the commit does not have it. The blob is read
+// raw, without filters or textconv, and is only ever parsed as data.
+function blobText(repositoryRoot, sha, path) {
+  const result = spawnSync(
+    "git",
+    ["-C", repositoryRoot, "cat-file", "blob", `${sha}:${path}`],
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }
+  );
+  return result.status === 0 && !result.error ? result.stdout : null;
+}
+
+function siteLockfileChange(repositoryRoot, baseSha, headSha) {
+  return {
+    baseLockfile: blobText(repositoryRoot, baseSha, SITE_LOCKFILE_PATH),
+    headLockfile: blobText(repositoryRoot, headSha, SITE_LOCKFILE_PATH),
+    baseManifest: blobText(repositoryRoot, baseSha, SITE_MANIFEST_PATH),
+    headManifest: blobText(repositoryRoot, headSha, SITE_MANIFEST_PATH),
+  };
+}
+
+// Runs one read-only Git command for the CI synchronization lane and returns its raw output, or
+// null when the command fails.
+function gitOutput(repositoryRoot, args) {
+  const result = spawnSync("git", ["-C", repositoryRoot, ...args], {
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return result.status === 0 && !result.error ? result.stdout : null;
+}
+
+// The reference of a ci-sync/* merge is the canary commit its main-policy check ran from. The
+// evaluator proves that commit is bound to the PR and is an ancestor of the current canary; here
+// its workflow files are only listed, from the candidate clone, which addresses it by its SHA.
+function ciSyncReference(
+  repositoryRoot,
+  firstParentSha,
+  candidateSha,
+  referenceSha
+) {
+  if (referenceSha === null) return null;
+  if (
+    !gitSucceeds(repositoryRoot, ["cat-file", "-e", `${referenceSha}^{commit}`])
+  ) {
+    gitSucceeds(repositoryRoot, ["fetch", "--no-tags", "origin", referenceSha]);
+  }
+  return collectCiSync({
+    runGit: gitOutput,
+    candidateRoot: repositoryRoot,
+    baseSha: firstParentSha,
+    candidateSha,
+    referenceRoot: repositoryRoot,
+    referenceSha,
+  });
 }
 
 function collectWorkspaceManifests(repositoryRoot) {
@@ -499,7 +560,7 @@ async function main() {
       github,
       candidateSha,
       "pending",
-      "Validating stable promotion or web-only production policy.",
+      "Validating stable promotion, web-only, or CI sync production policy.",
       runUrl
     );
     statusStarted = true;
@@ -532,52 +593,18 @@ async function main() {
         `Reading first-parent authorization run ${parentAuthorizationRunId}`
       )
     : null;
-  const associatedPullRequests = await github.get(
-    `/commits/${encodeURIComponent(candidateSha)}/pulls?per_page=100`,
-    `Reading PR associated with ${candidateSha}`
+  const associatedPullRequests = await githubPaginated(
+    github,
+    `/commits/${encodeURIComponent(candidateSha)}/pulls`,
+    null,
+    `Reading PRs associated with ${candidateSha}`
   );
-  if (
-    !Array.isArray(associatedPullRequests) ||
-    associatedPullRequests.length !== 1
-  ) {
-    throw new ProductionAuthorizationError(
-      `Expected exactly one PR associated with ${candidateSha}; found ${
-        Array.isArray(associatedPullRequests)
-          ? associatedPullRequests.length
-          : "invalid data"
-      }.`
-    );
-  }
-  const pullRequestNumber = associatedPullRequests[0]?.number;
-  if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0) {
-    throw new ProductionAuthorizationError(
-      `GitHub returned an invalid associated PR number '${pullRequestNumber}'.`
-    );
-  }
-  const [owner, name] = repository.split("/");
-  const pullRequestData = await github.graphql(
-    `query ProductionAuthorizationPullRequest($owner: String!, $name: String!, $number: Int!) {
-      repository(owner: $owner, name: $name) {
-        pullRequest(number: $number) {
-          number
-          state
-          merged
-          mergedAt
-          mergeCommit { oid }
-          baseRefName
-          baseRefOid
-          headRefName
-          headRefOid
-          headRepository { nameWithOwner }
-        }
-      }
-    }`,
-    { owner, name, number: pullRequestNumber },
-    `Reading canonical GraphQL data for PR #${pullRequestNumber}`
-  );
-  const pullRequest = normalizeGraphqlPullRequest(
-    pullRequestData?.repository?.pullRequest
-  );
+  const pullRequest = await readMainMerge({
+    associatedPullRequests,
+    candidateSha,
+    repository,
+    github,
+  });
   const pullRequests = [pullRequest];
   const pullRequestHeadSha = pullRequest?.head?.sha;
   const checkRuns = pullRequestHeadSha
@@ -725,16 +752,32 @@ async function main() {
     stableRefSnapshot = { tag, tagSha, canarySha };
   }
 
+  const candidateChangedPaths = changedPaths(
+    repositoryRoot,
+    firstParentSha,
+    candidateSha
+  );
   const result = evaluateProductionAuthorization({
     authorizationWorkflowId,
     baseHasMainPolicy,
+    canarySync: isCiSyncBranch(headRef)
+      ? ciSyncReference(
+          repositoryRoot,
+          firstParentSha,
+          candidateSha,
+          mainPolicyPolicySha
+        )
+      : null,
     candidateHasMainPolicy,
     candidateSha,
     candidateTreeSha: git(repositoryRoot, [
       "rev-parse",
       `${candidateSha}^{tree}`,
     ]).trim(),
-    changedPaths: changedPaths(repositoryRoot, firstParentSha, candidateSha),
+    changedPaths: candidateChangedPaths,
+    lockfileChange: candidateChangedPaths.includes(SITE_LOCKFILE_PATH)
+      ? siteLockfileChange(repositoryRoot, firstParentSha, candidateSha)
+      : null,
     checkRuns,
     mainPolicyWorkflowRun,
     mainPolicyPolicyIsAncestor: mainPolicyRevision.isAncestor,
@@ -781,6 +824,10 @@ async function main() {
       "success",
       result.kind === "stable"
         ? `${result.tag} is published and main matches its tree.`
+        : result.kind === "ci-sync"
+        ? `CI sync PR #${result.pullRequestNumber} changes only workflows identical to canary.`
+        : result.lockfileChanged
+        ? `Web-only PR #${result.pullRequestNumber} changes apps/docs/** and its lockfile entries.`
         : `Web-only PR #${result.pullRequestNumber} changes only apps/docs/**.`,
       runUrl
     );

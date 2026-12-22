@@ -1,0 +1,22 @@
+import type { PrimitiveItemMeta } from '../../lib/item-meta';
+
+export const meta = {
+  slug: 'histogram-preserving-tiling', title: 'Histogram-preserving tiling', kind: 'primitive', category: 'noise',
+  description: 'Tile a small texture over a large surface without obvious repeats or washed-out contrast.',
+  dependencies: ['vgpu'], uses: ['pcg-hash'],
+  files: {
+    wgsl: 'histogram-preserving-tiling.wgsl', typescript: 'histogram-preserving-tiling.ts',
+    page: ['page.tsx', 'demo/picture.ts', 'demo/maps.ts', 'demo/stone.ts', 'demo/picture.wgsl'],
+    tests: ['tiling.test.ts', 'gpu.test.ts', 'probe.wgsl'],
+  },
+  sources: [{
+    title: 'High-Performance By-Example Noise using a Histogram-Preserving Blending Operator',
+    authors: ['Eric Heitz', 'Fabrice Neyret'], year: 2018, url: 'https://hal.science/hal-01824773/document',
+  }],
+  derivation: { equations: [
+    'Scalar transport T(x) = 1/2 + inverseNormalCDF(midrank(x))/6, clipped to bytes.',
+    'For triangle weights w and translated samples X, output inverseT(1/2 + dot(w,T(X)-1/2)/length(w)).',
+  ] },
+  licence: 'MIT', provenance: 'Original scalar derivation and procedurally generated stone. No third-party data.',
+  frameMs: null,
+} as const satisfies PrimitiveItemMeta;

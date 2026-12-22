@@ -1,3 +1,8 @@
+import {
+  headLockfile,
+  lockfileChange,
+  lockfileChangedPaths,
+} from "./fixtures/site-lockfile.mjs";
 import { describe, expect, it, vi } from "vitest";
 import {
   BOOTSTRAP_MAIN_SHA,
@@ -27,6 +32,7 @@ import {
   mainPolicyWorkflowRunId,
   normalizeGraphqlPullRequest,
   parseMainPolicyCheckExternalId,
+  readMainMerge,
   releaseRunIdFromStatusTarget,
   requireCurrentMainTip,
   requireUnchangedStableRefs,
@@ -337,9 +343,10 @@ describe("CI workflow_run validation", () => {
   it("does not accept snapshot candidate generation instead of visual verification", () => {
     const jobs = CI_REQUIRED_JOBS.map((name, id) => ({
       id,
-      name: name === "visual-snapshots / Verify visual snapshots"
-        ? "visual-snapshots / Generate candidates (not approval)"
-        : name,
+      name:
+        name === "visual-snapshots / Verify visual snapshots"
+          ? "visual-snapshots / Generate candidates (not approval)"
+          : name,
       status: "completed",
       conclusion: "success",
     }));
@@ -553,6 +560,50 @@ describe("web-only authorization", () => {
     expect(evaluateSite()).toMatchObject({ kind: "site", bootstrap: false });
   });
 
+  it("authorizes pnpm-lock.yaml when it only adds what an apps/docs dependency change needs", () => {
+    expect(
+      evaluateSite({ changedPaths: lockfileChangedPaths, lockfileChange })
+    ).toMatchObject({ kind: "site", lockfileChanged: true });
+    expect(evaluateSite()).toMatchObject({ lockfileChanged: false });
+  });
+
+  it("rejects a lockfile change that is not the result of an apps/docs dependency change", () => {
+    expectPolicyError(
+      () => evaluateSite({ changedPaths: lockfileChangedPaths }),
+      "lockfile data were not provided"
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          changedPaths: ["apps/docs/examples/moved.ts", "pnpm-lock.yaml"],
+          lockfileChange,
+        }),
+      "apps/docs/package.json did not change."
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          changedPaths: lockfileChangedPaths,
+          lockfileChange: {
+            ...lockfileChange,
+            headLockfile: headLockfile.replace(
+              "        specifier: ^1.0.0\n        version: 1.0.0",
+              "        specifier: ^1.0.0\n        version: 1.0.1"
+            ),
+          },
+        }),
+      "importer 'packages/core' changed"
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          changedPaths: [...lockfileChangedPaths, "package.json"],
+          lockfileChange,
+        }),
+      "Disallowed paths: package.json"
+    );
+  });
+
   it("rejects a one-parent squash or rebase commit", () => {
     expectPolicyError(
       () => evaluateSite({ parents: [parentSha] }),
@@ -628,6 +679,36 @@ describe("web-only authorization", () => {
           },
         }),
       PRODUCTION_AUTHORIZATION_WORKFLOW_PATH
+    );
+  });
+
+  it("selects the exact main merge among PRs containing the candidate", () => {
+    const open = { state: "open", merged_at: null };
+    const pullRequests = [
+      pullRequest("site/first", { number: 41, ...open }),
+      pullRequest("site/new-example"),
+      pullRequest("site/second", { number: 43, ...open }),
+      pullRequest("site/closed", { number: 44, merged_at: null }),
+      pullRequest("site/later", { number: 45, merge_commit_sha: prHeadSha }),
+      pullRequest("sync/other", { number: 46, base: { ref: "canary" } }),
+    ];
+    expect(evaluateSite({ pullRequests })).toEqual(evaluateSite({}));
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          pullRequests: pullRequests.filter((pr) => pr.number !== 42),
+        }),
+      "found 0"
+    );
+    expectPolicyError(
+      () =>
+        evaluateSite({
+          pullRequests: [
+            ...pullRequests,
+            pullRequest("site/duplicate", { number: 47 }),
+          ],
+        }),
+      "found 2"
     );
   });
 
@@ -794,6 +875,163 @@ describe("web-only authorization", () => {
           mainPolicyPolicyIsAncestor: false,
         }),
       "is not an ancestor"
+    );
+  });
+});
+
+describe("CI synchronization authorization", () => {
+  const ciWorkflow = ".github/workflows/ci.yml";
+  const canaryCiEntry = "100644 blob 3551c03594fbf30c067838c0c2dbc4737367dbb7";
+  const mainCiEntry = "100644 blob f6117bb8acacd79562c7ee5f0065d4c4ebf4a840";
+  const ciSyncPullRequest = pullRequest("ci-sync/macos-15-runner");
+  const evidence = mainPolicyEvidence(ciSyncPullRequest);
+
+  const outside =
+    "100644 blob 2222222222222222222222222222222222222222\tpackage.json";
+
+  function sync(
+    candidate: [string, string][],
+    canary: [string, string][],
+    referenceSha = trustedPolicySha
+  ) {
+    return {
+      referenceSha,
+      candidateEntries: new Map(candidate),
+      canaryEntries: new Map(canary),
+      baseOutside: outside,
+      candidateOutside: outside,
+    };
+  }
+
+  const ciSyncInput = {
+    ...siteInput,
+    changedPaths: [ciWorkflow],
+    canarySync: sync(
+      [[ciWorkflow, canaryCiEntry]],
+      [[ciWorkflow, canaryCiEntry]]
+    ),
+    checkRuns: [evidence.checkRun],
+    mainPolicyWorkflowRun: evidence.workflowRun,
+    pullRequests: [ciSyncPullRequest],
+  };
+
+  function evaluateCiSync(overrides: Record<string, unknown> = {}) {
+    return evaluateProductionAuthorization({ ...ciSyncInput, ...overrides });
+  }
+
+  it("authorizes a merge commit whose workflows match the canary commit main-policy ran from", () => {
+    expect(evaluateCiSync()).toMatchObject({
+      kind: "ci-sync",
+      bootstrap: false,
+      pullRequestNumber: 42,
+      referenceSha: trustedPolicySha,
+    });
+  });
+
+  it("accepts the earlier canary revision main-policy ran from, not the current one", () => {
+    const policySha = "e".repeat(40);
+    const workflowRun = evidence.workflowRun;
+    const checkRun = {
+      ...evidence.checkRun,
+      external_id: mainPolicyCheckExternalId({
+        workflowRun,
+        pullRequest: ciSyncPullRequest,
+        policySha,
+      }),
+    };
+    const input = {
+      checkRuns: [checkRun],
+      mainPolicyPolicySha: policySha,
+      canarySync: sync(
+        [[ciWorkflow, canaryCiEntry]],
+        [[ciWorkflow, canaryCiEntry]],
+        policySha
+      ),
+    };
+    expect(evaluateCiSync(input)).toMatchObject({
+      kind: "ci-sync",
+      referenceSha: policySha,
+    });
+    // Entries read from any other commit prove nothing about what main-policy approved.
+    expectPolicyError(
+      () => evaluateCiSync({ ...input, canarySync: ciSyncInput.canarySync }),
+      "canary reference data were not provided"
+    );
+  });
+
+  it("rejects a workflow that differs from canary, and a missing reference", () => {
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          canarySync: sync(
+            [[ciWorkflow, mainCiEntry]],
+            [[ciWorkflow, canaryCiEntry]]
+          ),
+        }),
+      /Not identical: \.github\/workflows\/ci\.yml \(differs from canary\)/
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ canarySync: null }),
+      "canary reference data were not provided"
+    );
+  });
+
+  it("rejects empty, outside-path, and mixed diffs", () => {
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          canarySync: { ...ciSyncInput.canarySync, candidateOutside: "" },
+        }),
+      "a tree entry outside that directory differs from main"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ changedPaths: [] }),
+      "at least one file"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ changedPaths: ["scripts/check-release-ci.mjs"] }),
+      "Disallowed paths: scripts/check-release-ci.mjs"
+    );
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          changedPaths: [ciWorkflow, "apps/docs/examples/new-example.tsx"],
+        }),
+      /Disallowed paths: apps\/docs\/examples\/new-example\.tsx$/
+    );
+  });
+
+  it("keeps the chain, merge-commit, fork, and main-policy rules", () => {
+    expectPolicyError(
+      () => evaluateCiSync({ parentProductionStatus: null }),
+      `has no '${PRODUCTION_AUTHORIZATION_CONTEXT}' status`
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ parents: [parentSha] }),
+      "two-parent PR merge commit"
+    );
+    expectPolicyError(
+      () =>
+        evaluateCiSync({
+          pullRequests: [
+            pullRequest("ci-sync/macos-15-runner", {
+              head: {
+                ref: "ci-sync/macos-15-runner",
+                sha: prHeadSha,
+                repo: { full_name: "contributor/vgpu" },
+              },
+            }),
+          ],
+        }),
+      "not a fork"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ checkRuns: [] }),
+      "has no 'main-policy' check"
+    );
+    expectPolicyError(
+      () => evaluateCiSync({ baseHasMainPolicy: false }),
+      "one-time stable bootstrap"
     );
   });
 });
@@ -1125,6 +1363,59 @@ describe("status and release helpers", () => {
         { id: 4, context: "similarly named", state: "success" },
       ])
     ).toBe(false);
+  });
+
+  it("resolves REST associations without merge SHAs using GraphQL", async () => {
+    const merged = {
+      state: "closed",
+      merged_at: "2026-09-03T20:00:00Z",
+      base: { ref: "main" },
+    };
+    const associatedPullRequests = [
+      { number: 41, state: "open" },
+      { ...merged, number: 42 },
+      { number: 43, state: "open" },
+      { ...merged, number: 44 },
+    ];
+    const graphql = vi.fn(async (_, { number }) => ({
+      repository: {
+        pullRequest: {
+          number,
+          merged: true,
+          mergedAt: merged.merged_at,
+          mergeCommit: { oid: number === 42 ? candidateSha : parentSha },
+          baseRefName: "main",
+          baseRefOid: parentSha,
+          headRefName: "site/new-example",
+          headRefOid: prHeadSha,
+          headRepository: { nameWithOwner: repository },
+        },
+      },
+    }));
+    const input = {
+      associatedPullRequests,
+      candidateSha,
+      repository,
+      github: { graphql },
+    };
+    await expect(readMainMerge(input)).resolves.toEqual(
+      pullRequest("site/new-example")
+    );
+    expect(graphql.mock.calls.map(([, variables]) => variables.number)).toEqual(
+      [42, 44]
+    );
+    await expect(
+      readMainMerge({ ...input, candidateSha: prHeadSha })
+    ).rejects.toThrow("found 0");
+    await expect(
+      readMainMerge({
+        ...input,
+        associatedPullRequests: [
+          ...associatedPullRequests,
+          { ...merged, number: 42 },
+        ],
+      })
+    ).rejects.toThrow("found 2");
   });
 
   it("normalizes canonical GraphQL PR merge/base/head fields", () => {

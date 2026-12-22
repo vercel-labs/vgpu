@@ -7,7 +7,7 @@ import { scan } from "../src/runtime/scanner.ts";
  * WGSL's `decimal_float_literal` allows a leading dot (`.5`, `.5e2`, `.5f`), so the scanner has to
  * emit one number token for it. It used to emit `punct:.` + `number:5`, and the printer's
  * dot/digit separator rule then wrote `. 5` — text the device rejects with "unable to parse right
- * side of assignment". Two shaders that ship in this repo (`apps/docs/examples/fluid/divergence.wgsl`,
+ * side of assignment". Two shaders that ship in this repo (`apps/docs/registry/examples/fluid/divergence.wgsl`,
  * `project.wgsl`) contain `*.5*` and could not be minified at all.
  */
 
@@ -43,7 +43,7 @@ test("minify keeps leading-dot float literals intact", () => {
 
 test("minify keeps the shipped fluid-shader expression intact", () => {
   // Provenance: the `*.5*` expression below is copied from
-  // apps/docs/examples/fluid/divergence.wgsl (`divergence[index_of(p,grid.size)]=…`).
+  // apps/docs/registry/examples/fluid/divergence.wgsl (`divergence[index_of(p,grid.size)]=…`).
   expect(minifyWgsl("d[i(p,g.size)] = (r-l)*.5*f32(g.size.x) + (t-b)*.5*f32(g.size.y);"))
     .toBe("d[i(p,g.size)]=(r-l)*.5*f32(g.size.x)+(t-b)*.5*f32(g.size.y);");
 });

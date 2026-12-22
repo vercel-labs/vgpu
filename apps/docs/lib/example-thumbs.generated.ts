@@ -34,6 +34,10 @@ export const exampleThumbs: Record<string, ExampleThumbPresence> = {
     "card": "/examples/black-hole.card.png",
     "hero": "/examples/black-hole.hero.png"
   },
+  "chrome-logo": {
+    "card": "/examples/chrome-logo.card.png",
+    "hero": "/examples/chrome-logo.hero.png"
+  },
   "clipping": {
     "card": "/examples/clipping.card.png",
     "hero": "/examples/clipping.hero.png"
@@ -121,6 +125,10 @@ export const exampleThumbs: Record<string, ExampleThumbPresence> = {
   "particle-orbit": {
     "card": "/examples/particle-orbit.card.png",
     "hero": "/examples/particle-orbit.hero.png"
+  },
+  "physical-ui": {
+    "card": "/examples/physical-ui.card.png",
+    "hero": "/examples/physical-ui.hero.png"
   },
   "radiance-cascades": {
     "card": "/examples/radiance-cascades.card.png",

@@ -2,9 +2,9 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { readRegistryItems } from './generate-registry-index.mjs';
 
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const examplesDir = path.join(docsDir, 'examples');
 const extensions = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '/index.ts', '/index.tsx'];
 const forbiddenPackages = new Set([
   'fs', 'node:fs', 'path', 'node:path', 'child_process', 'node:child_process',
@@ -57,18 +57,15 @@ async function checkGraph(entry, kind, boundary) {
 }
 
 const failures = [];
-let migrated = 0;
-for (const entry of await (await import('node:fs/promises')).readdir(examplesDir, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  const index = path.join(examplesDir, entry.name, 'index.tsx');
-  if (!(await exists(index))) continue;
-  migrated++;
-  const renderer = path.join(examplesDir, entry.name, 'renderer.ts');
+const downloads = readRegistryItems(docsDir).filter((item) => item.apiOrder !== undefined);
+for (const { slug, folder } of downloads) {
+  const boundary = path.join(docsDir, folder);
+  const index = path.join(boundary, 'index.tsx');
+  const renderer = path.join(boundary, 'renderer.ts');
   if (!(await exists(renderer))) {
-    failures.push(`${entry.name} has index.tsx but no renderer.ts`);
+    failures.push(`${slug} has index.tsx but no renderer.ts`);
     continue;
   }
-  const boundary = path.dirname(index);
   failures.push(...await checkGraph(index, 'component', boundary));
   failures.push(...await checkGraph(renderer, 'renderer', boundary));
   failures.push(...await checkGraph(path.join(boundary, 'meta.ts'), 'metadata', boundary));
@@ -79,5 +76,5 @@ if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Example import boundary check passed for ${migrated} migrated examples.`);
+  console.log(`Example import boundary check passed for ${downloads.length} downloadable examples.`);
 }

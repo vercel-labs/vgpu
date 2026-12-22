@@ -21,6 +21,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # pull_request_target runs for every PR, forks included. Evaluate only heads pushed to this
+      # repository (which needs write access) or PRs authored by an org member or collaborator.
+      # Fail instead of skipping: this job is the required check, and a skipped job reports success.
+      - name: Reject non-member PRs before candidate checkout
+        env:
+          PR_AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          case "$PR_AUTHOR_ASSOCIATION" in
+            OWNER | MEMBER | COLLABORATOR) exit 0 ;;
+          esac
+          if [ "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY" ]; then
+            exit 0
+          fi
+          echo "::error::release-impact only evaluates PRs from members or collaborators of ${GITHUB_REPOSITORY} (author association: ${PR_AUTHOR_ASSOCIATION:-unknown})."
+          exit 1
       - name: Checkout trusted policy
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

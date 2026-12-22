@@ -5,11 +5,26 @@ ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 IMAGE_TAG=${IMAGE_TAG:-vgpu-test:s2}
 CONTAINER_NAME=${CONTAINER_NAME:-vgpu-thumbs-${$}}
 THUMBS_SCRIPT=thumbs
+# `--collection registry` renders the previews of the shader registry (apps/docs/public/registry)
+# instead of the examples' (apps/docs/public/examples).
+COLLECTION=examples
 MODE=
 FORWARDED_ARGS=()
+EXPECT_COLLECTION=
 
 for arg in "$@"; do
+  if [ -n "$EXPECT_COLLECTION" ]; then
+    COLLECTION=$arg
+    EXPECT_COLLECTION=
+    continue
+  fi
   case "$arg" in
+    --collection)
+      EXPECT_COLLECTION=1
+      ;;
+    --collection=*)
+      COLLECTION=${arg#--collection=}
+      ;;
     --check)
       if [ "$MODE" = update ]; then
         echo "Use either --update or --check" >&2
@@ -30,6 +45,30 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+if [ -n "$EXPECT_COLLECTION" ]; then
+  echo "--collection needs examples or registry" >&2
+  exit 1
+fi
+
+case "$COLLECTION" in
+  examples)
+    PUBLIC_SUBDIR=examples
+    ;;
+  registry)
+    PUBLIC_SUBDIR=registry
+    # `registry:thumbs` writes by default; `--check` is the only mode flag it takes.
+    THUMBS_SCRIPT=registry:thumbs
+    if [ "$MODE" = check ]; then
+      FORWARDED_ARGS+=(--check)
+    fi
+    ;;
+  *)
+    echo "Unknown collection '$COLLECTION': use examples or registry" >&2
+    exit 1
+    ;;
+esac
+mkdir -p "$ROOT_DIR/apps/docs/public/$PUBLIC_SUBDIR"
 
 ARGS_QUOTED=""
 if [ ${#FORWARDED_ARGS[@]} -gt 0 ]; then
@@ -61,6 +100,6 @@ docker run \
   --rm \
   --name "$CONTAINER_NAME" \
   --label vgpu-test=1 \
-  -v "$ROOT_DIR/apps/docs/public/examples:/workspace/apps/docs/public/examples" \
+  -v "$ROOT_DIR/apps/docs/public/$PUBLIC_SUBDIR:/workspace/apps/docs/public/$PUBLIC_SUBDIR" \
   "$IMAGE_TAG" \
   sh -lc "VGPU_DOCKER_TEST=1 pnpm --filter docs ${THUMBS_SCRIPT}${ARGS_QUOTED}"

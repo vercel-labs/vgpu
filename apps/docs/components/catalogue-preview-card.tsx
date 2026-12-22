@@ -1,0 +1,48 @@
+import Image from "next/image";
+import Link from "next/link";
+import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
+import type { CatalogueKind } from "@/lib/catalogue";
+
+export function CataloguePreviewCard({
+  href,
+  title,
+  kind,
+  image,
+  compact = false,
+}: {
+  href: string;
+  title: string;
+  kind: CatalogueKind;
+  image?: string;
+  compact?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="group block rounded-(--card-radius) focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <div className="relative aspect-video overflow-hidden rounded-(--card-radius) border border-gray-200 bg-gray-100 group-hover:border-gray-600">
+        {image ? (
+          <Image
+            alt=""
+            src={image}
+            fill
+            sizes={
+              compact
+                ? "(max-width: 1023px) 32vw, 200px"
+                : "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 204px"
+            }
+            className="object-cover"
+          />
+        ) : null}
+      </div>
+      <span className="mt-2 flex items-center gap-1.5 text-copy-13 text-gray-900 group-hover:text-gray-1000">
+        <CatalogueKindIcon kind={kind} />
+        <span className="truncate" title={title}>
+          {title}
+        </span>
+      </span>
+    </Link>
+  );
+}

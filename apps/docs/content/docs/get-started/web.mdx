@@ -13,6 +13,8 @@ In the browser, vgpu renders with WebGPU straight to a `<canvas>`. Install the p
 npm install vgpu
 ```
 
+Configure the WGSL loader below for your bundler before running the example. The same setup is available locally with `npx vgpu docs cat nextjs.md`, including Vite.
+
 ## Render a gradient
 
 Create a context, wrap your canvas in a [`Surface`](/docs/reference/vgpu/surface#surface), and draw an effect:
@@ -76,8 +78,34 @@ export default defineConfig({
 
 ## Type .wgsl imports
 
-Create a `wgsl-env.d.ts` in your project so TypeScript types every `.wgsl` import as a string:
+Create a `wgsl-env.d.ts` in your project so TypeScript recognizes each `.wgsl` default import as a prepared `ShaderSource`, not a string:
 
 ```tsx
 /// <reference types="@vgpu/wgsl/wgsl-types" />
 ```
+
+## Upload an image or pixels
+
+Choose the queue method by the **source**, not the texture format. For a browser canvas or decoded `ImageBitmap`, use `copyExternalImageToTexture`. The destination needs both `copy_dst` and `render_attachment`, even if you never draw into it. Add `texture_binding` to sample it in a shader.
+
+```ts
+import { texture, type Gpu } from "vgpu";
+
+function uploadImage(gpu: Gpu, source: HTMLCanvasElement | ImageBitmap) {
+  const size = [source.width, source.height] as const;
+  const image = texture(gpu, {
+    kind: "2d",
+    size,
+    format: "rgba8unorm",
+    usage: ["copy_dst", "render_attachment", "texture_binding"],
+  });
+  gpu.gpu.queue.copyExternalImageToTexture({ source }, { texture: image.gpu }, size);
+  return image;
+}
+```
+
+For a tightly packed `Uint8Array` of RGBA8 pixels, use `gpu.gpu.queue.writeTexture({ texture: image.gpu }, pixels, { bytesPerRow: width * 4 }, [width, height])`. This path only needs `copy_dst` and `texture_binding` for a sampled texture. Do not pass a canvas or bitmap to `writeTexture`.
+
+For a 3 × 2 RGBA8 image, pass `bytesPerRow: 12` to `writeTexture`. This queue method does not require 256-byte row padding. External image copies take the source and size without a row layout.
+
+The copy does not resize the image. Resize first if needed, and destroy the texture when finished. Test with an actual dropped image in a browser: a test that uploads only bytes does not exercise the external-image path.

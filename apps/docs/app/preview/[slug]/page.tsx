@@ -7,12 +7,13 @@ interface PreviewPageProps {
   params: Promise<{ slug: string }>;
 }
 
+// The registry examples have their own route, `/preview/examples/<slug>`.
 export function generateStaticParams() {
   return examplesMetadata.map((meta) => ({ slug: meta.slug }));
 }
 
 export default async function PreviewPage({ params }: PreviewPageProps) {
   const { slug } = await params;
-  if (!isExampleSlug(slug)) notFound();
-  return <ExampleCanvas slug={slug} />;
+  if (isExampleSlug(slug)) return <ExampleCanvas slug={slug} />;
+  notFound();
 }

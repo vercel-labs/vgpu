@@ -41,11 +41,12 @@
  *   node scripts/check-doc-links.mjs --anchors-from=url-anchor-report.json
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { readRegistryItems } from "./generate-registry-index.mjs";
 import { buildDocsRedirects, SECTION_ROOTS } from "../lib/docs-redirects.mjs";
 import { loadGeistRemarkTransformers } from "../lib/remark-geist/index.mjs";
 import { applyTransformers, loadMarkdownParser } from "../lib/remark-geist/markdown-toolchain.mjs";
@@ -54,20 +55,19 @@ import { visit } from "../lib/remark-geist/mdast-utils.mjs";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolve(SCRIPT_DIR, "..");
 const CONTENT_ROOT = join(APP_ROOT, "content/docs");
-const EXAMPLES_ROOT = join(APP_ROOT, "examples");
 const MARKDOWN = /\.mdx?$/u;
 
 /**
  * Routes the app serves that are not pages of `content/docs/**`. Kept short and
  * explicit on purpose: a wildcard here would let a typo'd internal link pass.
- * `/examples/<slug>` and `/preview/<slug>` are validated against the real
- * example directories, not accepted blindly.
+ * Register only live detail and preview routes, including the original download URLs.
  */
 const APP_ROUTES = new Set([
   "/",
   "/.well-known/api-catalog",
   "/agents.md",
   "/examples",
+  "/primitives",
   "/llms-full.txt",
   "/llms.txt",
   "/openapi.json",
@@ -75,6 +75,13 @@ const APP_ROUTES = new Set([
   "/sitemap.md",
   "/sitemap.xml",
 ]);
+
+for (const { kind, slug, apiOrder, hasPage } of readRegistryItems(APP_ROOT)) {
+  if (!hasPage) continue;
+  const detail = `/${kind === "example" ? "examples" : "primitives"}/${slug}`;
+  APP_ROUTES.add(detail);
+  APP_ROUTES.add(apiOrder === undefined ? `/preview${detail}` : `/preview/${slug}`);
+}
 
 function parseArgs(argv) {
   const options = { anchorsFrom: null };
@@ -110,14 +117,6 @@ function urlForContentFile(file) {
 
 function stripFrontmatter(source) {
   return source.replace(/^---\n[\s\S]*?\n---\n?/u, "");
-}
-
-/** `/examples/gradient` and `/preview/gradient` are real routes iff the example exists. */
-function isExampleRoute(path) {
-  const match = /^\/(?:examples|preview)\/([^/]+)$/u.exec(path);
-  if (!match) return false;
-  const dir = join(EXAMPLES_ROOT, decodeURIComponent(match[1]));
-  return existsSync(dir) && statSync(dir).isDirectory();
 }
 
 /**
@@ -307,10 +306,10 @@ async function main() {
       let target = path;
       let resolvedByRedirect = false;
 
-      if (!pageUrls.has(path) && !APP_ROUTES.has(path) && !isExampleRoute(path)) {
+      if (!pageUrls.has(path) && !APP_ROUTES.has(path)) {
         const redirected = resolveRedirect(path);
         const finalPath = redirected?.path?.split("#")[0] ?? null;
-        if (finalPath && (pageUrls.has(finalPath) || APP_ROUTES.has(finalPath) || isExampleRoute(finalPath))) {
+        if (finalPath && (pageUrls.has(finalPath) || APP_ROUTES.has(finalPath))) {
           resolvedByRedirect = true;
           viaRedirect += 1;
           target = finalPath;

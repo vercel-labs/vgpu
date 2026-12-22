@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { runExamples } from "../../lib/examples/run.js";
+import { createExamplesService } from "../../lib/examples/service.js";
 import { ExamplesClient } from "../../lib/examples/client.js";
 import { ExamplesCache } from "../../lib/examples/cache.js";
 import { aggregateSha256, sha256 } from "../../lib/examples/hashing.js";
@@ -23,7 +23,7 @@ async function fixture(change: Record<string, unknown> = {}) {
     const send = (body: Buffer, type = "application/json; charset=utf-8", etag?: string) => { res.setHeader("content-type", change.wrongType ? "text/html" : type); if(etag)res.setHeader("etag",etag); res.end(body); };
     if (req.url === "/.well-known/vgpu-examples.json") { if(change.etag&&req.headers["if-none-match"]==='"discovery"'){res.statusCode=304;res.setHeader("etag",'"discovery"');return res.end()} return send(change.oversize ? Buffer.alloc(32769) : discovery,undefined,change.etag?'"discovery"':undefined); }
     if (req.url === "/api/examples/v1/latest.json") return send(pointer);
-    if (req.url === `/examples/v1/revisions/${revision}/index.json`) { const tag=`"${sha256(indexBytes)}"`;if(change.etag&&req.headers["if-none-match"]===tag){res.statusCode=304;res.setHeader("etag",tag);return res.end()}return send(indexBytes,undefined,change.etag?tag:undefined); }
+    if (req.url === `/examples/v1/revisions/${revision}/index.json` || req.url === `/api/examples/v1/revisions/${revision}/index.json`) { const tag=`"${sha256(indexBytes)}"`;if(change.etag&&req.headers["if-none-match"]===tag){res.statusCode=304;res.setHeader("etag",tag);return res.end()}return send(indexBytes,undefined,change.etag?tag:undefined); }
     if (req.url?.endsWith("/manifest.json")) return send(manifestBytes);
     if (req.url?.endsWith("/example.ts.raw")) { if(change.truncateFile){res.setHeader("content-type","text/typescript");res.setHeader("content-length",source.length+10);res.write(source.subarray(0,4));return setImmediate(()=>res.destroy());} return send(change.badFile ? Buffer.concat([source, Buffer.from("x")]) : source, "text/typescript"); }
     res.statusCode = 404; res.end();
@@ -129,35 +129,43 @@ test("requestBytes rejects when a timed-out body closes without surfacing an Abo
   });
 });
 
-test("selects v1 beside v2, searches without source fetch, cats verified bytes, then works offline", async () => {
-  const f = await fixture(), env = await testEnv();
-  const search = await runExamples(["search", "raymarching", "--base-url", f.origin], { version: "0.1.6", env });
-  expect(search.code).toBe(0); expect(JSON.parse(search.stdout as string).results[0].id).toBe("raymarched-fractal");
-  expect(f.requests.some((x) => x.endsWith(".raw"))).toBe(false);
-  const cat = await runExamples(["cat", "raymarched-fractal", "example.ts", "--base-url", f.origin], { version: "0.1.6", env });
-  expect(cat).toMatchObject({ code: 0, stdout: source });
-  const offline = await runExamples(["show", "raymarched-fractal", "--offline"], { version: "0.1.6", env, fetchImpl: () => { throw new Error("socket opened"); } });
-  if(process.platform==='linux'){expect(offline.code).toBe(0);expect(JSON.parse(offline.stdout as string).lastVerifiedAt).toBeTruthy()}
-  else{expect(offline.code).toBe(4);expect(JSON.parse(offline.stderr!).error.code).toBe("VGPU-EXAMPLES-NETWORK")}
+async function client(origin: string, platform = process.platform, cliVersion = "0.1.6") {
+  const cache = new ExamplesCache((await testEnv()).VGPU_CACHE_DIR, { platform });
+  return new ExamplesClient({ baseUrl: origin, cliVersion, cache });
+}
+
+const read = { operation: "read", id: "raymarched-fractal", path: "example.ts" };
+
+test("selects v1 beside v2, searches a revision without source fetch, then reads verified bytes", async () => {
+  const f = await fixture();
+  const service = createExamplesService({ source: await client(f.origin) });
+  const result = await service.execute({ operation: "search", query: "raymarching", revision });
+  expect(result.results[0].id).toBe(read.id);
+  expect(f.requests.some((path) => path.endsWith(".raw"))).toBe(false);
+  expect(await service.execute(read)).toMatchObject({ content: source.toString() });
+  const offline = service.execute({ operation: "show", id: read.id, offline: true });
+  if (process.platform === "linux") await expect(offline).resolves.toHaveProperty("lastVerifiedAt");
+  else await expect(offline).rejects.toMatchObject({ code: "VGPU-EXAMPLES-NETWORK" });
 });
 
-test.each(['darwin','win32'])("runs online commands with a per-invocation cache on %s",async platform=>{
-  const f=await fixture(),env=await testEnv();
-  const cat=await runExamples(["cat","raymarched-fractal","example.ts","--base-url",f.origin],{version:"0.1.6",env,platform});
-  expect(cat).toMatchObject({code:0,stdout:source});
-  expect(await runExamples(["cache","path"],{env,platform})).toEqual({code:0,stdout:"memory\n"});
-  expect(await runExamples(["cache","clear"],{env,platform})).toEqual({code:0,stdout:'{"cleared":true,"path":"memory"}\n'});
-  const offline=await runExamples(["show","raymarched-fractal","--offline"],{version:"0.1.6",env,platform,fetchImpl:()=>{throw new Error("socket opened")}});
-  expect(offline.code).toBe(4);expect(JSON.parse(offline.stderr!).error.message).toContain(platform==='win32'?'Windows':'macOS');
+test.each(["darwin", "win32"] as const)("reads online but rejects offline snapshots on %s", async platform => {
+  const f = await fixture();
+  const service = createExamplesService({ source: await client(f.origin, platform) });
+  expect(await service.execute(read)).toMatchObject({ content: source.toString() });
+  const before = f.requests.length;
+  await expect(service.execute({ ...read, offline: true })).rejects.toMatchObject({
+    code: "VGPU-EXAMPLES-NETWORK", message: expect.stringContaining(platform === "win32" ? "Windows" : "macOS"),
+  });
+  expect(f.requests).toHaveLength(before);
 });
 
-test("conditionally revalidates with 304 and rejects a 304 when the pointer hash changes", async()=>{
-  const f=await fixture({etag:true}),env=await testEnv();
-  expect((await runExamples(["search","raymarching","--base-url",f.origin],{version:"0.1.6",env})).code).toBe(0);
-  expect((await runExamples(["search","raymarching","--base-url",f.origin],{version:"0.1.6",env})).code).toBe(0);
+test("conditionally revalidates with 304 and rejects a 304 when the pointer hash changes", async () => {
+  const f = await fixture({ etag: true });
+  const api = await client(f.origin);
+  await api.getIndex({});
+  await api.getIndex({});
   f.poisonPointer();
-  const hostile=await runExamples(["search","raymarching","--base-url",f.origin],{version:"0.1.6",env});
-  expect(hostile.code).toBe(5);expect(JSON.parse(hostile.stderr!).error.code).toBe("VGPU-EXAMPLES-INTEGRITY");
+  await expect(api.getIndex({})).rejects.toMatchObject({ code: "VGPU-EXAMPLES-INTEGRITY" });
 });
 
 test.each([
@@ -165,48 +173,14 @@ test.each([
   [{ schema: "0".repeat(64) }, "VGPU-EXAMPLES-INCOMPATIBLE-API"],
   [{ minimum: "99.0.0" }, "VGPU-EXAMPLES-CLI-TOO-OLD"],
   [{ duplicate: true }, "VGPU-EXAMPLES-INTEGRITY"],
-])("fails discovery before fetching index", async (change, code) => {
-  const f = await fixture(change), result = await runExamples(["search", "x", "--base-url", f.origin], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5); expect(JSON.parse(result.stderr!).error.code).toBe(code); expect(f.requests).toEqual(["/.well-known/vgpu-examples.json"]);
-});
-
-// #255: handshake() now evaluates schemaSha256 -> status -> minimumCliVersion -> assertTrustedUrl.
-// These tests pin that NEW order. They intentionally change what used to be true: an old CLI talking
-// to a migrated (off-origin) contract now sees VGPU-EXAMPLES-CLI-TOO-OLD instead of
-// VGPU-EXAMPLES-INTEGRITY (see apps/docs/examples-api.md, "Client compatibility and the version gate").
-// Revocation and deprecation still take precedence over the version gate — see the two tests below
-// that pin that (a′ vs. the issue's literal proposal).
-
-test("#255: old CLI against a migrated (off-origin) contract gets CLI-TOO-OLD, not INTEGRITY", async () => {
-  const f = await fixture({ foreignIndexUrl: true, minimum: "99.0.0" });
-  const result = await runExamples(["search", "x", "--base-url", f.origin], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5);
-  expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-CLI-TOO-OLD");
-  expect(f.requests).toEqual(["/.well-known/vgpu-examples.json"]);
-});
-
-test("#255: current CLI against an off-origin contract still gets INTEGRITY (trust check survives the reorder)", async () => {
-  const f = await fixture({ foreignIndexUrl: true });
-  const result = await runExamples(["search", "x", "--base-url", f.origin], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5);
-  expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-INTEGRITY");
-});
-
-test("#255: revocation still wins over an advisory version gate for an old CLI (a\u2032, not the issue's literal order)", async () => {
-  const f = await fixture({ status: "revoked", minimum: "99.0.0" });
-  const result = await runExamples(["search", "x", "--base-url", f.origin], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5);
-  expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-INCOMPATIBLE-API");
-});
-
-// #255: triple conflict (revoked + too-old CLI + off-origin indexUrl). This is the one extra
-// observable delta of the reorder besides CLI-TOO-OLD: the old order hit assertTrustedUrl second and
-// reported INTEGRITY, hiding the kill switch behind an origin complaint. The kill switch now wins.
-test("#255: revoked wins over both the version gate and the trust check for an off-origin contract", async () => {
-  const f = await fixture({ status: "revoked", minimum: "99.0.0", foreignIndexUrl: true });
-  const result = await runExamples(["search", "x", "--base-url", f.origin], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5);
-  expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-INCOMPATIBLE-API");
+  // #255: revocation precedes the version gate; the version gate precedes the origin check.
+  [{ foreignIndexUrl: true, minimum: "99.0.0" }, "VGPU-EXAMPLES-CLI-TOO-OLD"],
+  [{ foreignIndexUrl: true }, "VGPU-EXAMPLES-INTEGRITY"],
+  [{ status: "revoked", minimum: "99.0.0" }, "VGPU-EXAMPLES-INCOMPATIBLE-API"],
+  [{ status: "revoked", minimum: "99.0.0", foreignIndexUrl: true }, "VGPU-EXAMPLES-INCOMPATIBLE-API"],
+] as const)("fails discovery before fetching index: %j", async (change, code) => {
+  const f = await fixture(change);
+  await expect((await client(f.origin)).getIndex({})).rejects.toMatchObject({ code, exitCode: 5 });
   expect(f.requests).toEqual(["/.well-known/vgpu-examples.json"]);
 });
 
@@ -220,16 +194,21 @@ test("#255: deprecated warning still precedes CLI-TOO-OLD, not masked by the reo
 
 test("#255: --revision does not bypass the trust check in handshake()", async () => {
   const f = await fixture({ foreignIndexUrl: true });
-  const result = await runExamples(["search", "x", "--base-url", f.origin, "--revision", revision], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5);
-  expect(JSON.parse(result.stderr!).error.code).toBe("VGPU-EXAMPLES-INTEGRITY");
+  await expect((await client(f.origin)).getIndex({ revision })).rejects.toMatchObject({ code: "VGPU-EXAMPLES-INTEGRITY" });
 });
 
-test("keeps cat stdout empty when the source body breaks after headers",async()=>{const f=await fixture({truncateFile:true}),result=await runExamples(["cat","raymarched-fractal","example.ts","--base-url",f.origin],{version:"0.1.6",env:await testEnv()});expect(result.code).toBe(4);expect(result.stdout).toBeUndefined()});
+test("uses SemVer prerelease precedence for the minimum CLI kill switch", async () => {
+  const prerelease = await fixture({ minimum: "0.1.6" });
+  await expect((await client(prerelease.origin, process.platform, "0.1.6-beta.1")).getIndex({}))
+    .rejects.toMatchObject({ code: "VGPU-EXAMPLES-CLI-TOO-OLD" });
+  const release = await fixture({ minimum: "0.1.6-beta.1" });
+  await expect((await client(release.origin)).getIndex({})).resolves.toHaveProperty("index");
+});
 
-test("uses SemVer prerelease precedence for the minimum CLI kill switch",async()=>{const prerelease=await fixture({minimum:"0.1.6"}),old=await runExamples(["search","x","--base-url",prerelease.origin],{version:"0.1.6-beta.1",env:await testEnv()});expect(old.code).toBe(5);expect(JSON.parse(old.stderr!).error.code).toBe("VGPU-EXAMPLES-CLI-TOO-OLD");const release=await fixture({minimum:"0.1.6-beta.1"}),ok=await runExamples(["search","raymarching","--base-url",release.origin],{version:"0.1.6",env:await testEnv()});expect(ok.code).toBe(0)});
-
-test.each([{ oversize: true }, { wrongType: true }, { badFile: true }])("keeps cat stdout empty on hostile transport", async (change) => {
-  const f = await fixture(change), result = await runExamples(["cat", "raymarched-fractal", "example.ts", "--base-url", f.origin], { version: "0.1.6", env: await testEnv() });
-  expect(result.code).toBe(5); expect(result.stdout).toBeUndefined();
+test.each([
+  [{ truncateFile: true }, 4], [{ oversize: true }, 5], [{ wrongType: true }, 5], [{ badFile: true }, 5],
+] as const)("never returns partial or unverified content: %j", async (change, exitCode) => {
+  const f = await fixture(change);
+  const service = createExamplesService({ source: await client(f.origin) });
+  await expect(service.execute(read)).rejects.toMatchObject({ exitCode });
 });

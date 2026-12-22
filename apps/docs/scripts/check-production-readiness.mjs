@@ -185,13 +185,6 @@ async function checkMarkdown(baseUrl) {
     assert(missingPageBody.includes(expected), `missing page Markdown: recovery body is missing ${expected}`);
   }
 
-  const examplesHtml = await request(baseUrl, "/examples", { headers: { Accept: "text/markdown" } });
-  assert(examplesHtml.status === 200, `examples Markdown preference fallback: status ${examplesHtml.status}`);
-  assert(
-    examplesHtml.headers.get("content-type")?.includes("text/html"),
-    "examples Markdown preference fallback: valid app page was replaced",
-  );
-
   const examplePage = await request(baseUrl, "/examples/gradient", { headers: { Accept: "text/html" } });
   const examplePageBody = await examplePage.text();
   assert(examplePage.status === 200, `example HTML: status ${examplePage.status}`);
@@ -205,7 +198,7 @@ async function checkMarkdown(baseUrl) {
   const negotiatedExampleBody = await negotiatedExample.text();
   assert(negotiatedExampleBody.includes("# Simple Gradient"), "negotiated example Markdown: README title is missing");
   assert(
-    negotiatedExampleBody.includes("npx vgpu examples pull gradient --out ./gradient"),
+    negotiatedExampleBody.includes("npx vgpu registry pull example:gradient --out ./gradient --dry-run"),
     "negotiated example Markdown: download command is missing",
   );
 
@@ -289,6 +282,52 @@ async function checkMarkdown(baseUrl) {
   console.log("  ok  homepage/docs Markdown negotiation and useful 404 recovery");
 }
 
+async function checkRegistryMarkdown(baseUrl) {
+  const { items } = await (await request(baseUrl, "/api/registry/v1/index.json")).json();
+  const sitemap = await (await request(baseUrl, "/sitemap.md")).text();
+  const accept = { headers: { Accept: "text/markdown" } };
+  async function verify(path) {
+    const [explicit, negotiated] = await Promise.all([
+      request(baseUrl, `${path}.md`), request(baseUrl, path, accept),
+    ]);
+    assertMarkdownResponse(explicit, `${path}.md`);
+    assertMarkdownResponse(negotiated, path);
+    const body = await explicit.text();
+    assert(body === await negotiated.text(), `${path}: negotiated content differs`);
+    assert(explicit.headers.get("link")?.includes(`<${CANONICAL_ORIGIN}${path}>; rel="canonical"`), `${path}: canonical missing`);
+    assert(sitemap.includes(`${CANONICAL_ORIGIN}${path}.md`), `${path}: missing from sitemap`);
+    return body;
+  }
+  const registry = await verify("/registry");
+  const galleries = { example: await verify("/examples"), primitive: await verify("/primitives") };
+  for (const item of items) {
+    const path = `/${item.kind}s/${item.slug}`;
+    const body = await verify(path);
+    for (const index of [registry, galleries[item.kind]]) {
+      assert(index.includes(`${path}.md`), `${item.id}: missing from index`);
+    }
+    assert(body.includes(`vgpu registry show ${item.id}`), `${item.id}: missing show command`);
+    assert(body.includes(`vgpu registry pull ${item.id} `) === item.canPull, `${item.id}: wrong pull policy`);
+    if (!item.canPull) {
+      assert(body.includes(item.blockedReason), `${item.id}: missing restriction`);
+      assert(!body.includes("vgpu examples pull "), `${item.id}: conflicting legacy download`);
+    }
+    for (const id of item.uses) assert(body.includes(`/primitives/${id.split(":")[1]}.md`), `${item.id}: missing ${id}`);
+  }
+  for (const path of ["/registry", "/examples", "/primitives", "/examples/realistic-ocean", "/primitives/jacobian-foam"]) {
+    const html = await request(baseUrl, path, { headers: { Accept: "text/html" } });
+    assert(html.status === 200 && (await html.text()).includes(`type="text/markdown" href="${CANONICAL_ORIGIN}${path}.md"`), `${path}: missing Markdown alternate`);
+    const agent = await request(baseUrl, path, { headers: { "User-Agent": "GPTBot/1.0" } });
+    assertMarkdownResponse(agent, `agent ${path}`);
+    await agent.text();
+  }
+  const localized = await request(baseUrl, "/cn/primitives/jacobian-foam.mdx");
+  assertMarkdownResponse(localized, "localized primitive");
+  assert((await localized.text()).includes("/cn/examples/realistic-ocean.md"), "localized dependency link missing");
+  assertMarkdownResponse(await request(baseUrl, "/primitives/no-such-primitive", accept), "unknown primitive", 404);
+  console.log(`  ok  registry Markdown, negotiation, sitemap and pull policy for ${items.length} items`);
+}
+
 async function checkHtmlNotFound(baseUrl) {
   const response = await request(baseUrl, "/definitely-missing-agent-readiness", { headers: { Accept: "text/html" } });
   const html = await response.text();
@@ -311,6 +350,7 @@ async function checkApi(baseUrl) {
     "OpenAPI: Link is not CORS-exposed",
   );
 
+  assert(document.paths["/api/registry/v1/search"]?.post?.operationId === "searchRegistry", "OpenAPI: registry search missing");
   const catalog = await request(baseUrl, "/.well-known/api-catalog");
   const catalogBody = await catalog.json();
   assert(catalog.status === 200, `API catalog: status ${catalog.status}`);
@@ -472,7 +512,18 @@ async function checkMcp(baseUrl) {
     assert(client.getProtocolEra() === "modern", "MCP: hosted endpoint did not negotiate the modern protocol");
     assert(client.getServerVersion()?.version === PUBLIC_PACKAGE_VERSION, "MCP: server version does not match public vgpu package");
     const listed = await client.listTools();
-    assert(listed.tools.map((tool) => tool.name).join(",") === "docs,examples", "MCP: unexpected tool surface");
+    assert(listed.tools.map((tool) => tool.name).join(",") === "docs,examples,registry", "MCP: unexpected tool surface");
+    const registryTool = listed.tools.find((tool) => tool.name === "registry");
+    assert(registryTool?.annotations?.readOnlyHint === true, "MCP: public registry is not read-only");
+    assert(!JSON.stringify(registryTool.inputSchema).includes('"download"'), "MCP: public registry exposes download");
+    const foam = await client.callTool({
+      name: "registry",
+      arguments: { operation: "search", kind: "primitive", query: "whitecaps", limit: 3 },
+    });
+    assert(
+      !foam.isError && foam.structuredContent?.results?.some((item) => item.id === "primitive:jacobian-foam"),
+      "MCP: registry did not discover Jacobian foam by effect",
+    );
     const examplesTool = listed.tools.find((tool) => tool.name === "examples");
     assert(examplesTool?.annotations?.readOnlyHint === true, "MCP: public examples tool is not read-only");
     assert(!JSON.stringify(examplesTool.inputSchema).includes('"download"'), "MCP: public examples tool exposes download");
@@ -525,17 +576,35 @@ async function checkTrustPages(baseUrl) {
   console.log("  ok  About and Contact trust pages");
 }
 
+// Next.js replaces a layout's `openGraph` wholesale when a page sets its own, so a page that forgets
+// the image ships a text-only share card. Every indexable section page must carry the full set.
+async function checkShareMetadata(baseUrl) {
+  for (const path of ["/docs", "/examples", "/primitives", "/registry", "/about", "/contact"]) {
+    const response = await request(baseUrl, path, { headers: { Accept: "text/html" } });
+    const html = await response.text();
+    assert(response.status === 200, `${path}: status ${response.status}`);
+    for (const property of ["og:title", "og:description", "og:url", "og:site_name", "og:image"]) {
+      assert(html.includes(`property="${property}"`), `${path}: ${property} is missing`);
+    }
+    assert(html.includes(`property="og:url" content="${CANONICAL_ORIGIN}${path}"`), `${path}: og:url is not canonical`);
+    assert(html.includes('name="twitter:card" content="summary_large_image"'), `${path}: Twitter card is not summary_large_image`);
+  }
+  console.log("  ok  Open Graph image and site name on section pages");
+}
+
 async function main() {
   const server = await startServer();
   try {
     await checkHomepage(server.baseUrl);
     await checkMarkdown(server.baseUrl);
+    await checkRegistryMarkdown(server.baseUrl);
     await checkHtmlNotFound(server.baseUrl);
     await checkApi(server.baseUrl);
     await checkAgentResources(server.baseUrl);
     await checkMcp(server.baseUrl);
     await checkCanonicalMachineFiles(server.baseUrl);
     await checkTrustPages(server.baseUrl);
+    await checkShareMetadata(server.baseUrl);
   } finally {
     server.stop();
   }

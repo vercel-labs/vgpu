@@ -1,3 +1,15 @@
+import {
+  CI_SYNC_DIRECTORY,
+  ciSyncViolation,
+  isCiSyncBranch,
+  isCiSyncLanePath,
+} from "./ci-sync-policy.mjs";
+import {
+  SITE_LOCKFILE_PATH,
+  isSiteLanePath,
+  siteLockfileViolation,
+} from "./site-lockfile-policy.mjs";
+
 export const CI_WORKFLOW_ID = 272180435;
 export const CI_WORKFLOW_PATH = ".github/workflows/ci.yml";
 export const RELEASE_WORKFLOW_ID = 272860864;
@@ -412,6 +424,76 @@ export function normalizeGraphqlPullRequest(pullRequest) {
   };
 }
 
+function isMergedIntoMain(pr) {
+  return (
+    pr?.state === "closed" && Boolean(pr.merged_at) && pr.base?.ref === "main"
+  );
+}
+
+// REST 2026-03-10 omits merge_commit_sha from commit associations. Use the
+// list only for discovery; verify every plausible merge against GraphQL.
+export async function readMainMerge({
+  associatedPullRequests,
+  candidateSha,
+  repository,
+  github,
+}) {
+  const [owner, name] = repository.split("/");
+  const candidates = [];
+  for (const { number } of associatedPullRequests.filter(isMergedIntoMain)) {
+    requireCondition(
+      Number.isSafeInteger(number) && number > 0,
+      `GitHub returned an invalid associated PR number '${number}'.`
+    );
+    const pullRequestData = await github.graphql(
+      `query ProductionAuthorizationPullRequest($owner: String!, $name: String!, $number: Int!) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
+            number
+            state
+            merged
+            mergedAt
+            mergeCommit { oid }
+            baseRefName
+            baseRefOid
+            headRefName
+            headRefOid
+            headRepository { nameWithOwner }
+          }
+        }
+      }`,
+      { owner, name, number },
+      `Reading canonical GraphQL data for PR #${number}`
+    );
+    const pullRequest = normalizeGraphqlPullRequest(
+      pullRequestData?.repository?.pullRequest
+    );
+    requireCondition(
+      pullRequest.number === number,
+      `GraphQL returned unexpected PR data for #${number}.`
+    );
+    candidates.push(pullRequest);
+  }
+  return selectMainMerge(candidates, candidateSha);
+}
+
+function selectMainMerge(pullRequests, candidateSha) {
+  requireCondition(
+    Array.isArray(pullRequests),
+    "GitHub returned invalid associated PR data."
+  );
+  const matches = pullRequests.filter(
+    (pr) => isMergedIntoMain(pr) && pr.merge_commit_sha === candidateSha
+  );
+
+  requireCondition(
+    matches.length === 1,
+    `Expected exactly one merged PR into main for merge commit ${candidateSha}; found ${matches.length}.`
+  );
+
+  return matches[0];
+}
+
 export function selectAssociatedPullRequest({
   candidateSha,
   pullRequests,
@@ -419,38 +501,16 @@ export function selectAssociatedPullRequest({
   firstParentSha,
   parents,
 }) {
-  requireCondition(
-    Array.isArray(pullRequests),
-    "GitHub returned invalid associated PR data."
-  );
   requireCondition(Array.isArray(parents), "Invalid candidate parent data.");
   requireCondition(
     parents.length === 2,
     `The main commit must be a two-parent PR merge commit; received ${parents.length} parent(s).`
   );
 
-  const matches = pullRequests.filter(
-    (pullRequest) =>
-      pullRequest.state === "closed" &&
-      Boolean(pullRequest.merged_at) &&
-      pullRequest.base?.ref === "main"
-  );
-
-  requireCondition(
-    matches.length === 1,
-    `Expected exactly one merged PR into main for this commit; found ${matches.length}.`
-  );
-
-  const pullRequest = matches[0];
+  const pullRequest = selectMainMerge(pullRequests, candidateSha);
   requireCondition(
     pullRequest.head?.repo?.full_name === repository,
     `The main PR must use a branch in ${repository}, not a fork.`
-  );
-  requireCondition(
-    pullRequest.merge_commit_sha === candidateSha,
-    `PR #${pullRequest.number} merge commit is ${
-      pullRequest.merge_commit_sha ?? "unknown"
-    }, expected ${candidateSha}.`
   );
   requireCondition(
     pullRequest.base?.sha === firstParentSha,
@@ -949,11 +1009,13 @@ function validateStableEvidence({
 export function evaluateProductionAuthorization({
   authorizationWorkflowId,
   baseHasMainPolicy,
+  canarySync = null,
   candidateHasMainPolicy,
   candidateSha,
   candidateTreeSha,
   changedPaths,
   checkRuns,
+  lockfileChange = null,
   mainPolicyWorkflowRun,
   mainPolicyPolicyIsAncestor,
   mainPolicyPolicyMatchesTrusted,
@@ -1000,13 +1062,15 @@ export function evaluateProductionAuthorization({
   const promotionVersion = promotionVersionFromBranch(headRef);
   const kind = SITE_BRANCH.test(headRef)
     ? "site"
+    : isCiSyncBranch(headRef)
+    ? "ci-sync"
     : promotionVersion !== null
     ? "stable"
     : null;
 
   requireCondition(
     kind !== null,
-    `PR #${pullRequest.number} must use site/<name> or promote/vX.Y.Z; received '${headRef}'.`
+    `PR #${pullRequest.number} must use site/<name>, promote/vX.Y.Z, or ci-sync/<name>; received '${headRef}'.`
   );
 
   const mainPolicy = validateMainPolicyCheck({
@@ -1034,20 +1098,67 @@ export function evaluateProductionAuthorization({
       "A web-only main commit must change at least one file."
     );
     const disallowedPaths = changedPaths.filter(
-      (path) => !path.startsWith("apps/docs/")
+      (path) => !isSiteLanePath(path)
     );
     requireCondition(
       disallowedPaths.length === 0,
-      `A site/* commit may change only apps/docs/**. Disallowed paths: ${disallowedPaths.join(
+      `A site/* commit may change only apps/docs/** and the ${SITE_LOCKFILE_PATH} entries an apps/docs dependency change needs. Disallowed paths: ${disallowedPaths.join(
         ", "
       )}`
     );
+    const lockfileViolation = siteLockfileViolation({
+      changedPaths,
+      lockfileChange,
+    });
+    requireCondition(lockfileViolation === null, lockfileViolation);
+    const lockfileChanged = changedPaths.includes(SITE_LOCKFILE_PATH);
 
     return {
       kind,
       pullRequestNumber: pullRequest.number,
       bootstrap: false,
-      message: `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/**.`,
+      lockfileChanged,
+      message: lockfileChanged
+        ? `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/** plus the ${SITE_LOCKFILE_PATH} entries its dependency change needs.`
+        : `Authorized web-only PR #${pullRequest.number}: ${changedPaths.length} file(s) under apps/docs/**.`,
+    };
+  }
+
+  if (kind === "ci-sync") {
+    requireCondition(
+      Array.isArray(changedPaths),
+      "Invalid first-parent diff data."
+    );
+    requireCondition(
+      changedPaths.length > 0,
+      "A CI synchronization main commit must change at least one file."
+    );
+    const disallowedPaths = changedPaths.filter(
+      (path) => !isCiSyncLanePath(path)
+    );
+    requireCondition(
+      disallowedPaths.length === 0,
+      `A ci-sync/* commit may change only ${CI_SYNC_DIRECTORY}/**. Disallowed paths: ${disallowedPaths.join(
+        ", "
+      )}`
+    );
+    // The reference is the canary commit the PR's main-policy check ran from, which the check
+    // validation above has bound to the PR and proved to be an ancestor of the current canary.
+    // The current canary tip is not the reference: canary may move between the merge and this
+    // run, and that must not block main.
+    const syncViolation = ciSyncViolation({
+      changedPaths,
+      canarySync,
+      expectedReferenceSha: mainPolicyPolicySha,
+    });
+    requireCondition(syncViolation === null, syncViolation);
+
+    return {
+      kind,
+      pullRequestNumber: pullRequest.number,
+      bootstrap: false,
+      referenceSha: mainPolicyPolicySha,
+      message: `Authorized CI synchronization PR #${pullRequest.number}: ${changedPaths.length} file(s) under ${CI_SYNC_DIRECTORY}/**, each identical to canary ${mainPolicyPolicySha}.`,
     };
   }
 

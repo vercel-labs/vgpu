@@ -5,6 +5,7 @@ import {
 import { precompute } from "flags/next";
 import { NextResponse } from "next/server";
 import { homepageFlags } from "@/flags";
+import { registryExampleSlugs } from "@/lib/registry-slugs";
 import { exampleSlugs } from "@/lib/example-slugs";
 import { config as geistdocsConfig } from "@/lib/geistdocs/config";
 import { trackMdRequest } from "@/lib/geistdocs/md-tracking";
@@ -54,16 +55,18 @@ const proxy = createProxy({
   markdownRoutes: [
     { from: "/", to: "/[lang]/index.md" },
     { from: "/docs/*path", to: "/[lang]/llms.mdx/*path" },
-    ...exampleSlugs.flatMap((slug) => [
-      {
-        from: `/examples/${slug}` as const,
-        to: `/[lang]/examples.md/${slug}` as const,
-      },
-      {
-        from: `/examples/${slug}/source` as const,
-        to: `/[lang]/examples.md/${slug}/source` as const,
-      },
-    ]),
+    { from: "/registry", to: "/[lang]/registry.md" },
+    { from: "/primitives/*path", to: "/[lang]/primitives.md/*path" },
+    { from: "/examples", to: "/[lang]/examples.md" },
+    // Never capture /download or /v0.json. Only gallery examples expose /source.
+    ...registryExampleSlugs.map((slug) => ({
+      from: `/examples/${slug}` as const,
+      to: `/[lang]/examples.md/${slug}` as const,
+    })),
+    ...exampleSlugs.map((slug) => ({
+      from: `/examples/${slug}/source` as const,
+      to: `/[lang]/examples.md/${slug}/source` as const,
+    })),
   ],
 });
 
@@ -135,9 +138,13 @@ const proxy = createProxy({
 // of the geistdocs rewrite just like `/models/**` and `/ort/**` above.
 // `/prism-gpu-benchmarks/**` is the same class of homepage-only static data. Auto quality fetches
 // one pinned detect-gpu vendor table from this prefix after the first production frame.
+// REGISTRY-PREVIEWS: the committed `public/registry/<item>.card.png` / `.hero.png` are excluded by
+// extension, like `public/examples/**` above (and for the same reason: `/registry` may become a
+// localized page). Observed on `next dev`: 404 with `x-middleware-rewrite:
+// /en/registry/fft-ocean.card.png` before this entry.
 export const config = {
   matcher: [
-    "/((?!api(?:/|$)|openapi.json$|opengraph-image(?:/|$)|\\.well-known/api-catalog(?:/|$)|\\.well-known/vercel/flags(?:/|$)|.well-known/vgpu-examples.json(?:/|$)|preview/|models/|ort/|hero/|prism-gpu-benchmarks/|examples/.+\\.(?:png|jpe?g|webp|avif|gif|svg|ico|mp4|webm|mesh|exr)$|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!api(?:/|$)|openapi.json$|opengraph-image(?:/|$)|\\.well-known/api-catalog(?:/|$)|\\.well-known/vercel/flags(?:/|$)|.well-known/vgpu-examples.json(?:/|$)|preview/|models/|ort/|hero/|prism-gpu-benchmarks/|examples/.+\\.(?:png|jpe?g|webp|avif|gif|svg|ico|mp4|webm|mesh|exr)$|registry/.+\\.png$|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
   ],
 };
 

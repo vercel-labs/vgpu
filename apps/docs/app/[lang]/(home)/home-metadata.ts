@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
-  SITE_OG_IMAGE_PATH,
+  siteOgImage,
   siteUrl,
 } from "@/lib/site";
 
@@ -19,13 +19,6 @@ export const homeMetadata: Metadata = {
     title,
     description,
     url: siteUrl("/"),
-    images: [
-      {
-        url: siteUrl(SITE_OG_IMAGE_PATH),
-        width: 1200,
-        height: 630,
-        alt: "vgpu — the WebGPU library designed for agents",
-      },
-    ],
+    images: [siteOgImage()],
   },
 };

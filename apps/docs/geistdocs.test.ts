@@ -9,7 +9,7 @@ const docsContent = (path: string) =>
 
 describe("agent readiness metadata", () => {
   it("keeps project trust links out of the primary navigation", () => {
-    expect(nav.map((item) => item.label)).toEqual(["Docs", "Examples"]);
+    expect(nav.map((item) => item.label)).toEqual(["Docs", "Registry", "Examples", "Primitives"]);
     expect(navbarVariant).toBe("standard");
     expect(github.branch).toBe("canary");
   });
@@ -34,7 +34,7 @@ describe("agent readiness metadata", () => {
           name: "vgpu MCP",
           url: "https://vgpu.sh/api/mcp",
           description:
-            "Stateless modern MCP tools for searching VGPU documentation and verified examples.",
+            "Stateless modern MCP tools for searching VGPU documentation, verified examples, and the registry.",
         },
       ],
     });
@@ -49,6 +49,22 @@ describe("agent readiness metadata", () => {
     expect(instructions).toContain("match an installed package or prerelease");
     expect(instructions).toContain("relative `destination`");
     expect(instructions).toContain("configured output directory");
+    // The site follows the stable release, so registry guidance must stay conditional on the
+    // project's own CLI and offer a browser fallback.
+    const registry = AGENT_INSTRUCTIONS.filter((instruction) => instruction.includes("vgpu registry"));
+    expect(registry.length).toBeGreaterThan(0);
+    expect(registry[0]).toContain("project-local `vgpu --help` lists `registry`");
+    expect(registry[0]).toContain("https://vgpu.sh/registry");
+    expect(registry.join("\n")).toContain("--dry-run");
+    expect(instructions).not.toMatch(/--revision|--force|--offline/u);
+  });
+
+  it("distinguishes browser image copies from raw uploads in the web quickstart", () => {
+    const web = docsContent("get-started/web.mdx");
+    expect(web).toContain("copyExternalImageToTexture");
+    expect(web).toContain('usage: ["copy_dst", "render_attachment", "texture_binding"]');
+    expect(web).toContain("writeTexture");
+    expect(web).toContain("bytesPerRow: width * 4");
   });
 
   it("makes MCP a first-class docs and agent-onboarding destination", () => {
@@ -72,6 +88,8 @@ describe("agent readiness metadata", () => {
     expect(agents).toContain(
       "neither the project nor the user has selected a version"
     );
+    expect(agents).toContain("lists `registry` in `npx vgpu --help`");
+    expect(agents).toContain("[CLI reference](/docs/cli#registry)");
     expect(agents.indexOf("## Point your agent at the docs")).toBeLessThan(
       agents.indexOf("## Install the skill")
     );
@@ -93,6 +111,13 @@ describe("agent readiness metadata", () => {
     expect(mcp).toContain("## Local stdio");
     expect(mcp).toContain("## Security");
     expect(mcp).toContain("## Troubleshooting");
+    expect(mcp).toContain("### `registry`");
+    expect(mcp).toContain("The server lists `registry` only when its version provides it.");
+
+    const cliReference = docsContent("cli.md");
+    expect(cliReference).toContain("## registry");
+    expect(cliReference).toContain("vgpu registry pull <id>... --out <new-directory> [--dry-run] [--pretty]");
+    expect(cliReference).not.toMatch(/vgpu registry[^\n]*--(?:revision|force|offline)/u);
   });
 
   it("makes Native a top-level documentation section", () => {

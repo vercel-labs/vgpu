@@ -1,0 +1,12 @@
+@media (prefers-reduced-motion: no-preference) {
+  .part {
+    animation: appear 280ms ease-out backwards;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

@@ -91,8 +91,9 @@ and current stage. Resume that workflow without repeating completed work unless 
 changed scope, or failures require it. Do not treat a maintainer replacement PR as a new external
 proposal just because it links to its source. Do not claim a stage complete without its evidence.
 
-Release preparation, stable promotion, and web-only deployment additionally use their entries in
-the index. Their baseline, ancestry, review, generated artifacts, and merge rules still apply.
+Release preparation, stable promotion, web-only deployment, and CI synchronization additionally
+use their entries in the index. Their baseline, ancestry, review, generated artifacts, and merge
+rules still apply.
 
 ## Examples
 

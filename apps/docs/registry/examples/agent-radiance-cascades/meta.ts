@@ -1,0 +1,33 @@
+export const meta = {
+  kind: 'example',
+  apiOrder: 21,
+  slug: "agent-radiance-cascades",
+  title: "Agent Radiance Cascades",
+  description:
+    "The static ten-dot Agent mark becomes a selectable loading field with capture-quality controls: every gray-to-white dot is both an HDR emitter and an occluder, feeding a jump-flooded distance field and six top-down radiance cascades.",
+  tags: ["lighting", "hdr", "raymarching", "rendering", "shader"],
+  capabilities: [
+    "webgpu",
+    "multi-pass",
+    "render-targets",
+    "textures",
+    "hdr",
+    "controls",
+    "select-control",
+    "responsive-canvas",
+    "continuous-rendering",
+  ],
+  files: [
+    "index.tsx",
+    "renderer.ts",
+    "simulation.ts",
+    "agent-dots.wgsl",
+    "jfa-init.wgsl",
+    "jfa-pass.wgsl",
+    "sdf-finalize.wgsl",
+    "sdf-sample.wgsl",
+    "radiance-cascade.wgsl",
+    "rc-directions.wgsl",
+    "present.wgsl",
+  ],
+} as const;

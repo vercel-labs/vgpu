@@ -584,7 +584,7 @@ throw new Error('companion import barrier');`);
     ["-h"],
     ["--version"],
     ["docs", "help"],
-    ["examples", "--help"],
+    ["doctor", "--help"],
   ]) {
     expect(await invokeRoot(input.directory, args)).toMatchObject({
       code: 0,
