@@ -1,5 +1,19 @@
 # vgpu
 
+## 0.7.1
+
+### Patch Changes
+
+- d424a4f: Use one CLI command for discovery: `vgpu registry search ocean` returns both example scenes and primitives. Filter with `--examples` or `--primitives`. The separate `vgpu examples` command has been removed.
+
+  [Migration guide](https://github.com/vercel-labs/vgpu/blob/v0.7.1/docs/migrations/0.7.1.docs.md).
+
+  - @vgpu/core@0.7.1
+  - @vgpu/wgsl@0.7.1
+  - @vgpu/wgsl-std@0.7.1
+  - @vgpu/adapter-node@0.7.1
+  - @vgpu/adapter-mock@0.7.1
+
 ## 0.7.0
 
 ### Minor Changes
