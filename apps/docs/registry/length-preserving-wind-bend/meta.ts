@@ -43,17 +43,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original WGSL variant of the chapter’s bend, with a flatter response near the root, centered wave pairs, independent phases and Y up. No listings reused.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'Registry ROADMAP: length-preserving-wind-bend',
-        result: 'Cleared in the roadmap; no separate search.',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, 2026-12-17. 1280×720 preview, median frame through settled, 60 frames after 10 warmups.
   frameMs: 1.628,
 } as const satisfies PrimitiveItemMeta;

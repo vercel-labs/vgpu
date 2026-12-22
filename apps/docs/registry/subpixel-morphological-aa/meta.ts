@@ -20,10 +20,7 @@ export const meta = {
     'Use diagonal tiles at x=80+20e+d for connected runs. Otherwise decode two steps per search texel and use 16e+sqrt(d) on each axis.',
     'Nearest extended corners reduce coverage by 75%, shared equally between tied ends. On the dominant axis, add (a²(left-centre)+b²(right-centre))/(a+b) when a+b>0.',
   ] },
-  screening: { verdict: 'clear with attribution', checked: '2026-12-12',
-    copied: [{ what: 'AreaTex.h and SearchTex.h byte arrays', licence: 'MIT', url, notice: 'tables.ts header' }],
-    patents: [{ searched: 'Jimenez, enhanced and original morphological antialiasing', result: 'No matching claims found.' }],
-  },
+  attribution: [{ what: 'AreaTex.h and SearchTex.h byte arrays', licence: 'MIT', url, noticeFiles: ['tables.ts'], notice: 'tables.ts header' }],
   licence: 'MIT', provenance: 'Original passes from sections 4.1 and 4.2, using the published shared contrast maximum and symmetric corner rule. Author lookup bytes repacked losslessly in tables.ts with the MIT notice.',
   frameMs: 0.779, // M5 Max, 2026-12-13, median 720p encode through completion.
 } as const satisfies PrimitiveItemMeta;

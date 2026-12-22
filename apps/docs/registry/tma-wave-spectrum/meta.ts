@@ -20,10 +20,6 @@ export const meta = {
     'D proportional to |cos((theta-direction)/2)|^(2s), Mitsuyasu s plus 16 tanh(p/w) swell², integral 1.',
     'h0(K)=256² (2 pi / patchSize) sqrt(S(-K)/2) normal exp(i phase); positive time exponent.',
   ] },
-  screening: {
-    verdict: 'clear', checked: '2026-12-12', copied: [],
-    patents: [{ searched: 'Horvath, TMA wave spectrum', result: 'None found. US11010509B2 concerns advection and diffusion, not the spectrum.' }],
-  },
   licence: 'MIT', provenance: 'Original implementation of the equations with scalar quadrature as a reference.',
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

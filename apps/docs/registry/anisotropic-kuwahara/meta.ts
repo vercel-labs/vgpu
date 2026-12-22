@@ -35,19 +35,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Written from sections 3 and 4 of the paper. No code from the GPL-3.0 gpuakf or polyakf implementations.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      { searched: 'US and Europe: Kyprianidis, Kang, Döllner, Hasso-Plattner-Institut, anisotropic or generalised Kuwahara', result: 'None found.' },
-      {
-        searched: 'Structure tensor flow field followed by bilateral or Kuwahara filtering',
-        result: 'CN102800063B lapsed for unpaid fees on 2025-07-04.',
-        url: 'https://patents.google.com/patent/CN102800063B/en',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, 2026-12-16, 1280×720 split demo, 6 px / 8 sectors.
   // Median encode-to-settled wall time for 61 frames after 10 warmups, not GPU timestamps.
   frameMs: 11.813,

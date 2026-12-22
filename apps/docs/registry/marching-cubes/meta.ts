@@ -35,13 +35,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original TypeScript and WGSL from the 1987 paper. cases.ts derives all 256 rows from oriented faces and complements; no published case table or code copied.',
-  screening: {
-    verdict: 'clear', checked: '2026-12-15', copied: [],
-    patents: [{
-      searched: 'Lorensen and Cline marching cubes case table',
-      result: 'US4710876A (General Electric), expired – lifetime, anticipated expiration 2005-06-05.',
-      url: 'https://patents.google.com/patent/US4710876A/en',
-    }],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

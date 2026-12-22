@@ -29,25 +29,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original projection of the registry simplex gradient, generalized from the circular finish of Liquid metal foundry. No external code or assets.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-15',
-    copied: [],
-    patents: [
-      {
-        searched: 'Circular scratch shader',
-        result:
-          'US8854392B2 weights multiple oriented texture planes by highlight direction. This samples one scalar field without textures or lighting inputs.',
-        url: 'https://patents.google.com/patent/US8854392',
-      },
-      {
-        searched: 'Procedural directional texture generation',
-        result:
-          'US20130121608A1 describes stroke-driven orientation maps and light synthesis. No strokes, maps or lighting in this sampler.',
-        url: 'https://patents.justia.com/patent/20130121608',
-      },
-    ],
-  },
   // Apple M5 Max, 2026-12-15: median wall ms for the 1280×720 demo, 10 warmups then 120 settled frames.
   frameMs: 0.43,
 } as const satisfies PrimitiveItemMeta;

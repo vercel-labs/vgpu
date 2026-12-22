@@ -10,6 +10,7 @@ import { registryExampleSlugs, registryPrimitiveSlugs } from '../lib/registry-sl
 import { readRegistryArtifact } from '../lib/registry-api/store';
 import {
   buildRegistryApi,
+  hasRequiredNotices,
   REGISTRY_LIMITS,
   REGISTRY_ROLES,
   summarize,
@@ -320,20 +321,42 @@ describe('registry catalogue publication', () => {
     }
   });
 
-  it('propagates eligibility and includes licence text in the source tree', () => {
-    expect(items.get('primitive:sph-fluid')?.canPull).toBe(false);
-    expect(items.get('example:honey-pancakes')?.canPull).toBe(false);
+  it('allows pulling complete primitives and their dependants without a clearance label', () => {
+    for (const id of ['primitive:sph-fluid', 'primitive:boids', 'primitive:blelloch-scan',
+      'primitive:marching-cubes', 'primitive:mis-path-tracer', 'example:honey-pancakes']) {
+      expect(items.get(id), id).toMatchObject({ canPull: true });
+    }
     expect(items.get('example:typegpu-liquid-glass')?.canPull).toBe(false);
     expect(decode(artifacts.get('primitive/jacobian-foam/files/LICENSE.raw')!)).toContain(
       'Permission is hereby granted'
     );
   });
 
-  it('carries licence and screening notices', () => {
+  it('requires the notice in both Sobol headers, not just one', () => {
+    const noticeFiles = ['owen-scrambled-sobol.ts', 'owen-scrambled-sobol.wgsl'];
+    const credit = { noticeFiles, notice: 'Copyright (c) 2008, Frances Y. Kuo and Stephen Joe' };
+    const read = (path: string) => decode(artifacts.get(`primitive/owen-scrambled-sobol/files/${path}.raw`)!);
+    expect(hasRequiredNotices(credit, {}, noticeFiles, read)).toBe(true);
+    expect(hasRequiredNotices(credit, {}, noticeFiles, (path: string) => path.endsWith('.ts') ? read(path) : '')).toBe(false);
+  });
+
+  it.each(['demo', 'page'])('checks a %s notice without publishing demo assets', (role) => {
+    const notice = 'demo/ofl.txt';
+    const credit = { notice, noticeFiles: [notice] };
+    const files = { [role]: [notice] };
+    expect(hasRequiredNotices(credit, files, [], () => 'Copyright 2023. SIL Open Font License')).toBe(true);
+    expect(hasRequiredNotices(credit, files, [], () => undefined)).toBe(false);
+    expect(paths('primitive:quadratic-glyph-coverage')).not.toContain(notice);
+  });
+
+  it('carries original licence notices without a review verdict', () => {
     expect(manifest('primitive:hosek-wilkie-sky').notices.join('\n')).toContain(
       'Lukas Hosek and Alexander Wilkie'
     );
-    expect(manifest('primitive:boids').notices.join('\n')).toContain("verdict 'unsure'");
+    expect(manifest('primitive:boids').notices).toHaveLength(2);
+    expect(manifest('primitive:owen-scrambled-sobol').notices.join('\n')).toContain('Frances Y. Kuo and Stephen Joe');
+    expect(manifest('primitive:quadratic-glyph-coverage').notices.join('\n')).toContain('SIL OFL 1.1');
+    expect(paths('primitive:msdf-text')).toContain('OFL.txt');
     expect(paths('example:glowing-type')).toContain('ofl.txt');
   });
 
