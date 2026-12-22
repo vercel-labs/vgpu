@@ -5,7 +5,7 @@ export const meta = {
   title: 'Multiple importance path tracing',
   category: 'raytracing',
   description:
-    'Step through rays and material requests in your own shader or accumulate radiance with the supplied passes. The four plates show reflections of progressively larger emitters.',
+    'A path tracer for soft shadows and reflections of large lights with little noise. Use its passes or call it from your own shader.',
   dependencies: ['vgpu'],
   uses: ['sah-bvh', 'ray-primitive-intersections', 'ggx-microfacet-brdf', 'ggx-vndf-sampling', 'owen-scrambled-sobol'],
   files: {
@@ -33,17 +33,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation from the transport equations and registry scattering and intersection functions.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'NVIDIA, low discrepancy, scrambling an index, progressive light transport; US10074212B2',
-        result: 'US10074212B2 claims 1, 13 and 19 describe per-region index scrambling. Here the sample counter and dimension basis are shared across pixels. Only coordinate values use pixel keys.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
   thumb: { warmupFrames: 16 },
 } as const satisfies PrimitiveItemMeta;

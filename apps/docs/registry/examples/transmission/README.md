@@ -4,7 +4,7 @@ A glass cube on a checkered floor under an open sky, bending and tinting the flo
 
 ## Run
 ```sh
-npx vgpu examples pull transmission --out ./transmission
+npx vgpu registry pull example:transmission --out ./transmission
 ```
 
 Live page: `/examples/transmission`.

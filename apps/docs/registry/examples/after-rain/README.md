@@ -4,7 +4,7 @@ Watch the focus move from drops on a window to a sunset over the sea. The drops 
 
 ## Run
 Live page: `/examples/after-rain`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Pull: `npx vgpu registry pull example:after-rain --out ./after-rain`.
 
 ## Controls
 | Control or gesture | What it changes |

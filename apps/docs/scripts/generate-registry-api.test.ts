@@ -10,6 +10,7 @@ import { registryExampleSlugs, registryPrimitiveSlugs } from '../lib/registry-sl
 import { readRegistryArtifact } from '../lib/registry-api/store';
 import {
   buildRegistryApi,
+  hasRequiredNotices,
   REGISTRY_LIMITS,
   REGISTRY_ROLES,
   summarize,
@@ -69,6 +70,23 @@ beforeAll(async () => {
 });
 
 describe('registry catalogue publication', () => {
+  it('retires only the old surface scene, including its published files', () => {
+    expect(items.has('example:fft-ocean-surface')).toBe(false);
+    expect([...artifacts.keys()].some((key) => key.startsWith('example/fft-ocean-surface/'))).toBe(false);
+    expect(items.get('example:realistic-ocean')?.title).toBe('Realistic ocean');
+    expect(items.get('example:fft-ocean')?.title).toBe('Particles ocean');
+    expect(items.get('primitive:fft-ocean')?.title).toBe('FFT ocean');
+  });
+
+  it('documents the right command for each scene, including inspect-only dependencies', () => {
+    for (const item of items.values()) {
+      if (item.kind !== 'example') continue;
+      const readme = decode(artifacts.get(`${base(item.id)}/files/README.md.raw`) as Uint8Array);
+      expect(readme.includes(`vgpu registry pull ${item.id} `), item.id).toBe(item.canPull);
+      if (!item.canPull) expect(readme).toContain(`vgpu registry show ${item.id}`);
+    }
+  });
+
   it('publishes all catalogue items once, under kind:slug, in ID order', () => {
     const all = [...items.values()];
     expect(all.map((item) => item.id)).toEqual(
@@ -320,20 +338,46 @@ describe('registry catalogue publication', () => {
     }
   });
 
-  it('propagates eligibility and includes licence text in the source tree', () => {
-    expect(items.get('primitive:sph-fluid')?.canPull).toBe(false);
-    expect(items.get('example:honey-pancakes')?.canPull).toBe(false);
+  it('allows pulling complete primitives and their dependants without a clearance label', () => {
+    for (const id of ['primitive:sph-fluid', 'primitive:boids', 'primitive:blelloch-scan',
+      'primitive:marching-cubes', 'primitive:mis-path-tracer', 'example:honey-pancakes']) {
+      expect(items.get(id), id).toMatchObject({ canPull: true });
+    }
     expect(items.get('example:typegpu-liquid-glass')?.canPull).toBe(false);
     expect(decode(artifacts.get('primitive/jacobian-foam/files/LICENSE.raw')!)).toContain(
       'Permission is hereby granted'
     );
   });
 
-  it('carries licence and screening notices', () => {
+  it('requires the notice in both Sobol headers, not just one', () => {
+    const noticeFiles = ['owen-scrambled-sobol.ts', 'owen-scrambled-sobol.wgsl'];
+    const credit = { noticeFiles, licence: 'BSD-style', notice: 'Copyright (c) 2008, Frances Y. Kuo and Stephen Joe. All rights reserved.' };
+    const read = (path: string) => decode(artifacts.get(`primitive/owen-scrambled-sobol/files/${path}.raw`)!);
+    expect(hasRequiredNotices(credit, {}, noticeFiles, read)).toBe(true);
+    const missingAuthor = (path: string) =>
+      path.endsWith('.wgsl') ? read(path).replace(' and Stephen Joe', '') : read(path);
+    expect(hasRequiredNotices(credit, {}, noticeFiles, missingAuthor)).toBe(false);
+  });
+
+  it.each(['demo', 'page'])('checks a %s notice without publishing demo assets', (role) => {
+    const notice = 'demo/ofl.txt';
+    const credit = { notice, licence: 'SIL OFL 1.1', noticeFiles: [notice] };
+    const files = { [role]: [notice] };
+    expect(hasRequiredNotices(credit, files, [], () => 'Copyright 2023. SIL Open Font License')).toBe(true);
+    expect(hasRequiredNotices(credit, files, [], () => undefined)).toBe(false);
+    const mit = () => decode(artifacts.get('primitive/jacobian-foam/files/LICENSE.raw')!);
+    expect(hasRequiredNotices(credit, files, [], mit)).toBe(false);
+    expect(paths('primitive:quadratic-glyph-coverage')).not.toContain(notice);
+  });
+
+  it('carries original licence notices without a review verdict', () => {
     expect(manifest('primitive:hosek-wilkie-sky').notices.join('\n')).toContain(
       'Lukas Hosek and Alexander Wilkie'
     );
-    expect(manifest('primitive:boids').notices.join('\n')).toContain("verdict 'unsure'");
+    expect(manifest('primitive:boids').notices).toHaveLength(2);
+    expect(manifest('primitive:owen-scrambled-sobol').notices.join('\n')).toContain('Frances Y. Kuo and Stephen Joe');
+    expect(manifest('primitive:quadratic-glyph-coverage').notices.join('\n')).toContain('SIL OFL 1.1');
+    expect(paths('primitive:msdf-text')).toContain('OFL.txt');
     expect(paths('example:glowing-type')).toContain('ofl.txt');
   });
 

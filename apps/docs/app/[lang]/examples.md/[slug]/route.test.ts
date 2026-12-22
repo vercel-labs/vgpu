@@ -29,7 +29,7 @@ describe("example Markdown", () => {
       "Map screen coordinates to color with a tiny fullscreen fragment shader.",
     );
     expect(body).toContain(
-      "npx vgpu examples pull gradient --out ./gradient",
+      "npx vgpu registry pull example:gradient --out ./gradient --dry-run",
     );
     expect(body).toContain("https://vgpu.sh/examples/gradient");
     expect(body).toContain("- `shader.wgsl`");

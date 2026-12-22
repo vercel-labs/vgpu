@@ -4,7 +4,7 @@ The vercel.com/x logomark starts as flat ink and turns into liquid chrome along 
 
 ## Run
 ```sh
-npx vgpu examples pull chrome-logo --out ./chrome-logo
+npx vgpu registry pull example:chrome-logo --out ./chrome-logo
 ```
 
 Live page: `/examples/chrome-logo`.

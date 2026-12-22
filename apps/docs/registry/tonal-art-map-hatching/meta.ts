@@ -5,8 +5,7 @@ export const meta = {
   title: 'Tonal art map hatching',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'Shade a surface with ink strokes that stay in place as the light and camera move. Build nested tiled textures in TypeScript and blend six ink samples in WGSL.',
+  description: 'Pen-and-ink hatching that darkens in shadow and stays in place as the light and camera move.',
   dependencies: [],
   uses: ['pcg-hash'],
   files: {
@@ -34,17 +33,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation from sections 3–5 of the paper, using the registry PCG hash for candidate placement. No copied textures or code.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      {
-        searched: 'Praun, Hoppe, Webb, Finkelstein, Microsoft, tonal art maps, lapped textures',
-        result:
-          'None found. Citing Microsoft texture patents US7161601B2, US7477794B2 and US7400330B2 have lapsed. Paper published in 2001.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

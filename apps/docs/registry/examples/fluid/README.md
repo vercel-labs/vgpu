@@ -4,7 +4,7 @@ A dark field of blue and pink dye that swirls by itself and follows your pointer
 
 ## Run
 ```sh
-npx vgpu examples pull fluid --out ./fluid
+npx vgpu registry pull example:fluid --out ./fluid
 ```
 
 Live page: `/examples/fluid`.

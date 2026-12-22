@@ -4,8 +4,7 @@ export const meta = {
   title: 'Motion blur reconstruction',
   kind: 'primitive',
   category: 'post',
-  description:
-    'Spread moving colours beyond their silhouettes using linear depth and screen-space velocity. A tile search finds motion even where the background is static.',
+  description: 'Motion blur that spreads past the edges of moving objects, even over a still background.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'motion-blur-reconstruction.wgsl',
@@ -32,12 +31,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original derivation from Listing 1 and Figure 4, with deterministic stratified offsets and a half-pixel minimum radius.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'McGuire tile max and neighbour max', result: 'None found.' }],
-    copied: [],
-  },
   // M5 Max, 2026-12-13, 1280×720 moving field, median encode through settled.
   frameMs: 1.871,
 } as const satisfies PrimitiveItemMeta;

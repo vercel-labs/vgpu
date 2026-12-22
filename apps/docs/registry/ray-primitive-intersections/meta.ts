@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'raytracing',
   description:
-    'Ray against triangle (with barycentric weights), axis-aligned box, sphere and plane, two-sided, with a [tMin, tMax] range on the ray, for picking, ray tracing, shadow rays and bounding-volume traversal. WGSL structs `Ray` and `RayHit` and functions with no uniforms, plus the same tests in TypeScript.',
+    'Ray tests against triangles, boxes, spheres and planes, for picking, ray tracing and shadow rays.',
   dependencies: [],
   files: {
     wgsl: 'ray-primitive-intersections.wgsl',
@@ -56,12 +56,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12: contract first, the TypeScript twin and second methods from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'not searched separately (1997 and 2005 algorithms)', result: 'none expected in force: any US patent filed within a year of publication would have expired' }],
-    copied: [],
-  },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

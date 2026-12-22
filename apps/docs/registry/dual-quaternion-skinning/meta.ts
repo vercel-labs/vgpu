@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Blend four rigid joints without pinching a twisted limb. Compare linear blending on the left with the same twist on the right.',
+    'Skin animated characters without the pinching that standard blending causes at twisted joints.',
   dependencies: [],
   files: {
     wgsl: 'dual-quaternion-skinning.wgsl',
@@ -29,11 +29,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original derivation from the paper, using scalar-last Hamilton quaternions.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Kavan, dual quaternion skinning', result: 'None found' }],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

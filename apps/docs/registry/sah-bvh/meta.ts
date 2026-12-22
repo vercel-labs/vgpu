@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'raytracing',
   description:
-    'Build a bounding volume hierarchy on the CPU and trace closest or shadow hits without a stack. Warmer colours show where a ray visits more boxes.',
+    'Ray trace triangle meshes fast with a bounding volume hierarchy, for closest hits and shadow rays.',
   dependencies: [],
   uses: ['ray-primitive-intersections'],
   files: {
@@ -32,16 +32,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original CPU binned construction and preorder traversal from the surface area cost model. No third-party code or tables.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'CPU binned SAH construction, Wald 2007',
-        result: 'None found for CPU binned construction in registry screening.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

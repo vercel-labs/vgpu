@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'cellular-noise', title: 'Cellular noise', kind: 'primitive', category: 'noise',
-  description: 'Distances to the two closest seeds in a plane or volume, with a stable colour key and optional repeats.',
+  description:
+    'Cellular (Worley) noise in 2D or 3D for stone, scales and cell patterns, with a stable ID per cell and optional tiling.',
   dependencies: [], uses: ['pcg-hash'],
   files: {
     wgsl: 'cellular-noise.wgsl', typescript: 'cellular-noise.ts',
@@ -15,6 +16,5 @@ export const meta = {
     note: 'One point per unit cell instead of Poisson counts. Periods wrap keys, not positions.',
   },
   licence: 'MIT', provenance: 'Original implementation of the distance ranking with registry PCG jitter.',
-  screening: { verdict: 'clear', checked: '2026-12-13', patents: [], copied: [] },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

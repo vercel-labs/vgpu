@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'utility',
   description:
-    'Discard hidden screen rectangles and keep a packed list of surviving indices. Crossed boxes behind the grey wall disappear from the right-hand draw; mint outlines survive.',
+    'Skip objects hidden behind others on the GPU and keep a compact list of the ones still visible.',
   dependencies: ['vgpu'],
   uses: ['blelloch-scan'],
   files: {
@@ -31,17 +31,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original implementation of section 3.2 with a four-cell cover instead of recursive refinement.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Hierarchical depth visibility',
-        result: 'US5579455A expired 2013-11-26; US6480205B1 and US6894689B1 expired in 2018.',
-      },
-    ],
-    copied: [],
-  },
   // 2026-12-13, M5 Max, median wall time to settled for 100k boxes at 1280×720.
   frameMs: 1.266,
 } as const satisfies PrimitiveItemMeta;

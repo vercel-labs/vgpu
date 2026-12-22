@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Rectangle and polygon lights on GGX surfaces with correct soft highlights and no noise, by linearly transformed cosines: WGSL functions that integrate a light polygon after the fitted transform, the fitted tables of the authors (with their notice) and their upload, and CPU twins of every function.',
+    'Soft, noise-free light from rectangles and polygons, like windows and light panels, on shiny and rough surfaces.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'ltc-area-lights.wgsl',
@@ -39,19 +39,15 @@ export const meta = {
   licence: 'MIT, except ltc-tables.ts: BSD-style licence of selfshadow/ltc_code, copyright 2017 Heitz, Dupuy, Hill, Neubelt (notice in the file)',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the paper, with the authors\' fitted tables converted from fit/results/ltc.js of selfshadow/ltc_code to half floats (the precision of their own DDS files): contract first, the CPU twins and the closed-form and quadrature checks from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Heitz, Unity, linearly transformed cosines (Google Patents)', result: 'none found in one search; the authors\' employer at the time files rendering patents' }],
-    copied: [
-      {
-        what: 'the two 64 x 64 fitted LTC tables for GGX (ltc-tables.ts)',
-        licence: 'BSD-style, with a request to cite the paper',
-        url: 'https://github.com/selfshadow/ltc_code/blob/master/LICENSE',
-        notice: 'Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt. All rights reserved. (full text in the header of ltc-tables.ts)',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'the two 64 x 64 fitted LTC tables for GGX (ltc-tables.ts)',
+      licence: 'BSD-style, with a request to cite the paper',
+      url: 'https://github.com/selfshadow/ltc_code/blob/master/LICENSE',
+      noticeFiles: ['ltc-tables.ts'],
+      notice: 'Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt. All rights reserved. (full text in the header of ltc-tables.ts)',
+    },
+  ],
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

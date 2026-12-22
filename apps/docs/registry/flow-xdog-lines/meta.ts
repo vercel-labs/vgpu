@@ -5,7 +5,7 @@ export const meta = {
   title: 'Flow XDoG lines',
   kind: 'primitive',
   category: 'post',
-  description: 'Draw ink contours and two-tone shading from an image. Adjust line width, edge emphasis and the transition from black to white.',
+  description: 'Turn an image into an ink drawing with flowing contour lines and two-tone shading.',
   dependencies: ['vgpu'],
   uses: ['anisotropic-kuwahara'],
   files: {
@@ -35,16 +35,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original implementation from sections 2.4–2.6 and Appendix A. The authors state no code licence; no external code or images copied.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      { searched: 'Winnemöller, Adobe drawing assistance', result: 'US9495581B2 and US9305382B2 use XDoG as a step, not a claim on the filter itself.' },
-      { searched: 'Difference of Gaussians along edge flow', result: 'Thomson EP2034436A1 deemed withdrawn in 2009; CN102800063B lapsed.' },
-      { searched: 'Flow DoG applications', result: 'CN111583286A and CN104820963A concern medical images and woodcuts respectively. Neither use is included.' },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, 2026-12-16, 1280×720 split demo at defaults. Median wall time
   // from encode through queue completion over 61 frames after 10 warmups, not GPU time.
   frameMs: 1.351,

@@ -23,7 +23,7 @@ const [u, v] = sobolOwen2dCpu(i, pixelIndex);
 - `sobolOwenBits` gives all 32 bits. Floats use the top 24 bits in [0, 1). `sobolOwenSobol` gives an unmodified axis, clamped to 0–3.
 - Each coordinate costs 32 prefix hashes plus key and direction selection. The tree hashes a node before reading its next digit, so equal prefixes see the same swaps.
 - The previous sequence and `sobolOwenLaineKarras` helper are gone. Regenerate deterministic outputs and restart accumulation when updating. Keep the BSD-style direction-number notices in both installed files.
-- Screening: [US10074212B2](https://patents.google.com/patent/US10074212B2/en) describes per-region index scrambling. Here pixel keys affect values only. Status: unsure.
+- Pixel keys scramble sample values, not sample indices.
 ## Check
 ```sh
 pnpm exec vitest run apps/docs/registry/owen-scrambled-sobol

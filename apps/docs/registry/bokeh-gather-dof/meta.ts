@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'bokeh-gather-dof', title: 'Bokeh gather depth of field', kind: 'primitive', category: 'post',
-  description: 'Focus a linear HDR image with a thin lens. Highlights outside focus take the shape of a round or bladed aperture.',
+  description:
+    'Camera-like depth of field: out-of-focus areas blur and bright highlights turn into round or bladed bokeh.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'bokeh-gather-dof.wgsl', typescript: 'bokeh-gather-dof.ts',
@@ -18,7 +19,6 @@ export const meta = {
     'Dilate signed extrema of 8x8 tiles over a 5x5 window. A single signed radius permits one bilinear fetch per four sources. Otherwise compare each source separately.',
     'Far weight *= clamp(1 + receiverRadius - sourceRadius, 0, 1). Offsets are on a half-size lattice; 2x2 taps share distance (up to one pixel quantisation).',
   ] },
-  screening: { verdict: 'clear', checked: '2026-12-12', patents: [{ searched: 'Jimenez, bokeh gather, circular separable depth of field (roadmap)', result: 'None found' }], copied: [] },
   licence: 'MIT', provenance: 'Independent thin-lens and two-field gather implementation from the talk, with analytic polygon coverage.',
   // 2026-12-12, M5 Max, 1280x720, mixed three-plane fixture in demo/measure.ts.
   frameMs: 1.25,

@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'parallax-occlusion-mapping', title: 'Parallax occlusion mapping', kind: 'primitive', category: 'shading',
-  description: 'Trace a view ray through a height map and estimate how much light reaches the intersection.',
+  description:
+    'Real depth on a flat surface from a height map, with self-shadowing, for bricks, stones and tiles.',
   dependencies: [],
   files: {
     wgsl: 'parallax-occlusion-mapping.wgsl', typescript: 'parallax-occlusion-mapping.ts',
@@ -26,10 +27,6 @@ export const meta = {
     'First zero of gap = 1 - d - H by linear interpolation: previousGap / (previousGap - gap).',
     'Visibility approximation at fractions f toward the light: 1 - max saturate((H - 1 + d (1-f)) / f).',
   ] },
-  screening: {
-    verdict: 'clear', checked: '2026-12-12', copied: [],
-    patents: [{ searched: 'Tatarchuk, parallax occlusion mapping', result: 'None found.' }],
-  },
   licence: 'MIT', provenance: 'Original implementation from the chapter. Distance weighting and grazing limit chosen here.',
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

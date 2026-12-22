@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'post',
   description:
-    'Tone curves that turn linear scene radiance into display values: Reinhard and extended Reinhard (per channel or on luminance), Hable\'s filmic curve with its parameters, and PBR Neutral, which keeps hues up to the highlights. Exact inverses of extended Reinhard, Hable and PBR Neutral. WGSL functions with no uniforms, a uniform builder for the Hable parameters, and the same formulas in TypeScript.',
+    'Tone curves (Reinhard, Hable filmic, PBR Neutral) that turn bright HDR renders into colours a screen can show.',
   dependencies: [],
   files: {
     wgsl: 'filmic-tone-curves.wgsl',
@@ -64,17 +64,5 @@ export const meta = {
     'Written for this repository on 2026-12-12 from the three sources above: the CPU twins first, from the equations, then the WGSL, compared on a native adapter by `gpu.test.ts`. Gallery examples carry their own copies of other curves (a rational fit of a film-style curve in about a dozen, one log-encoded fit, one copy of PBR Neutral, one Lottes curve); only the screened curves are here.',
   // A tone curve is a few arithmetic operations per pixel inside the caller's own pass; it has no pass to time.
   frameMs: null as number | null,
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      { searched: 'rational filmic tone curves (Reinhard 2002, Hable 2010)', result: 'none found' },
-      {
-        searched: 'display-mapping curves with toe and shoulder',
-        result: 'US11025961 (Dolby) claims a display-mapping curve with a one-to-one middle and Hermite-spline toe and shoulder, a different form from these curves; not read in full',
-      },
-    ],
-    copied: [],
-    avoidNames: ['Khronos (the item is not named after it)'],
-  },
+  avoidNames: ['Khronos (the item is not named after it)'],
 } as const satisfies PrimitiveItemMeta;

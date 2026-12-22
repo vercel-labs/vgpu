@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Ground objects with surface points read around each pixel of a full-resolution depth image, twelve by default. The result attenuates ambient light, not direct illumination.',
+    'Ambient occlusion from a depth image: ambient light darkens where surfaces meet, so objects sit on the ground.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'depth-point-obscurance.wgsl',
@@ -38,36 +38,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original, written for this repository on 2026-12-17 to replace scalable-ambient-obscurance: the estimator from the cosine-weighted obscurance integral, golden-angle taps at evenly stepped radii, turned and shifted by a 4×4 ordered index, and a box filter matched to that index. The depth fixtures, the still life, the options, the camera convention and the normal from the nearer depth neighbour of the item it replaces were kept; its depth reductions, tap pattern, estimator and filters were not. No external code or data.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'Ambient obscurance from a depth image; Nvidia, McGuire, Luebke, Mara',
-        result:
-          'US9111393B2, listed active to 2033-10-26. Its three independent claims recite a hierarchical depth map of at least two levels and a level chosen by a base-two logarithm of a screen distance. This item builds no reduced depth image and reads every tap from the image it is given.',
-        url: 'https://patents.google.com/patent/US9111393B2/en',
-      },
-      {
-        searched: 'Horizon-based ambient occlusion (registry roadmap, avoided table)',
-        result:
-          'US8878849B2 (Nvidia), listed active to 2032-02-02: horizon heights found along directions, combined with a normal occlusion term. This item finds no horizon and marches along no direction.',
-        url: 'https://patents.google.com/patent/US8878849B2/en',
-      },
-      {
-        searched: 'Volumetric obscurance (registry roadmap, avoided table)',
-        result:
-          'US8698805B1 (Disney), listed active to 2032-12-19: distances between depth values and the boundary of a sphere around the pixel, integrated. This item computes no distance to a volume boundary.',
-        url: 'https://patents.google.com/patent/US8698805B1/en',
-      },
-      {
-        searched: 'Screen-space ambient occlusion, sample points, depth buffer, normal hemisphere (keywords)',
-        result:
-          'Also returned US20140098096A1 (Nvidia, depth texture data structure, abandoned) and US8390621B2 (Take-Two, per-vertex occlusion from sphere models, active to 2031-05-03, not a depth-image method). Ambient occlusion is a crowded area and this was a keyword search in English of United States records: it needs a search by a person with legal training before the verdict can change.',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, 2026-12-17: 1280 × 720 still life (depth, three passes, display) including submission, median of five
   // 400-frame blocks after 20 warmups. The item it replaces measured 0.534 the same way; this radius spans about 190 pixels.
   frameMs: 0.806 as number | null,

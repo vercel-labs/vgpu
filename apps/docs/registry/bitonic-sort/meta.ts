@@ -5,7 +5,7 @@ export const meta = {
   title: 'Bitonic sort',
   kind: 'primitive',
   category: 'utility',
-  description: 'Sort unsigned key/value pairs on the GPU with `createBitonicSort(gpu, { count })`. Bar heights show keys and colours show values, before sorting above and after sorting below.',
+  description: 'Sort key/value pairs entirely on the GPU, with no round trip to the CPU.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'bitonic-sort.wgsl',
@@ -31,20 +31,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original WGSL and TypeScript derived from Batcher’s network. The GPU adaptation compares complete pairs; the CPU reference uses Array.sort.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [{
-      searched: 'GPU radix sort (registry roadmap screening)',
-      result: 'US7624107B1, active until 2028-07-03. This 1968 comparison network uses no radix counting, prefix scan or scatter.',
-      url: 'https://patents.google.com/patent/US7624107B1/en',
-    }, {
-      searched: 'USPTO Patent Public Search, 2026-12-17: bitonic sorting, by claim wording',
-      result: 'US12541366B2 (Imagination Technologies, filed 2023-12-09) describes sorting pairs of elements with CPU vector instructions and a comparison mask. This item runs the 1968 comparison network as a compute pass on the graphics processor; the network predates that filing by 55 years. Not read by a person with legal training.',
-      url: 'https://patents.google.com/patent/US12541366B2/en',
-    }],
-    copied: [],
-  },
   frameMs: null,
   // Apple M5 Max, Node 22, 2026-12-15. Median of 31 calls after 5 warmups,
   // synchronous sort.encode only (136 dispatches), not GPU execution time.

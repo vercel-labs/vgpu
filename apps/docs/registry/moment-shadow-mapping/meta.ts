@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Blur and mipmap four powers of depth. Compare a single filtered depth on the left with reconstructed visibility on the right.',
+    'Soft shadows that can be blurred like any texture, with less light leaking than variance shadow maps.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'moments.wgsl',
@@ -34,17 +34,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original full-precision implementation of Algorithms 2 and 3. No demo code or quantization tables copied.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    copied: [],
-    patents: [
-      {
-        searched: 'Peters, Klein, moment shadow mapping',
-        result: 'None found. US9761001B2 combines two moments with opacity, not used here.',
-      },
-    ],
-  },
   // Apple M5 Max, 2026-12-12. Native 1280 × 720 split preview, median of 120 after 20 warmups through gpu.settled().
   frameMs: 1.21 as number | null,
 } as const satisfies PrimitiveItemMeta;

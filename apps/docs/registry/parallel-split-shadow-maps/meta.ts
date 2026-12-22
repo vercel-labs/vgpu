@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Fit directional shadow maps to camera depth intervals. Each colour shows a different interval; narrow gradients are the blends.',
+    'Sharp shadows near the camera and wide coverage far away, by splitting the view across several shadow maps.',
   dependencies: [],
   files: {
     wgsl: 'parallel-split-shadow-maps.wgsl',
@@ -36,16 +36,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original practical splits from equations 6 and 7 with zero bias. Sphere fit, snapping and last-tenth blend are local choices.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Zhang practical splits',
-        result: 'None found for the paper. Excludes the variants in US11562531B1 and US11270494.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

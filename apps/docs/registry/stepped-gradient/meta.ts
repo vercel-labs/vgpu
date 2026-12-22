@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'Choose exact levels for a colour ramp or build rectangular light bands with a sharp central plateau.',
+    'Turn a smooth gradient into a fixed number of bands, for contours, toon light falloff and posterised colour.',
   dependencies: [],
   files: {
     wgsl: 'stepped-gradient.wgsl',
@@ -23,17 +23,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original scalar rounding and rectangular distance arithmetic, without lookup tables or borrowed code.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      {
-        searched: 'Uniform quantisation of shading ramps, posterisation, rectangular light gradients',
-        result: 'None found for the scalar operation. Image reconstruction in US7639872B1 is not used.',
-      },
-    ],
-    copied: [],
-  },
   // M5 Max, 1280×720 preview, median of 60 submissions to settled, 2026-12-14.
   frameMs: 0.41,
 } as const satisfies PrimitiveItemMeta;

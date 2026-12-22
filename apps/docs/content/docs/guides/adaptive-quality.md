@@ -8,9 +8,9 @@ A hero or ambient background has to look great on a desktop GPU and still run on
 The complete, tested implementation is the [adaptive quality example](/examples/adaptive-quality). Pull it instead of re-typing it:
 
 ```sh
-npx -y vgpu examples show adaptive-quality                      # files and metadata
-npx -y vgpu examples cat adaptive-quality frame-health.ts       # one file
-npx -y vgpu examples pull adaptive-quality --out ./adaptive-quality
+npx -y vgpu registry show example:adaptive-quality                      # files and metadata
+npx -y vgpu registry cat example:adaptive-quality frame-health.ts       # one file
+npx -y vgpu registry pull example:adaptive-quality --out ./adaptive-quality
 ```
 
 Through MCP the same files are available with the `examples` tool: `show`, `read`, and (on scoped local stdio) `download`, all with `id: "adaptive-quality"`.

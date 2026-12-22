@@ -6,8 +6,7 @@ export const meta = {
   title: 'Charlie sheen',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'A sheen lobe for cloth and velvet: the soft rim of light that fabric fibres catch at grazing angles. WGSL functions for the Charlie distribution, its Smith visibility and the dimming of the layer below, plus a table of Smith Lambda and the sheen albedo that the item computes itself, its upload, and CPU twins of every function.',
+  description: 'The soft glow fabric catches at grazing angles, for cloth and velvet materials.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'charlie-sheen.wgsl',
@@ -46,12 +45,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the supplemental\'s distribution and Heitz 2014\'s Smith relations: contract first, the CPU twins and the integration checks from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Imageworks, Estevez, sheen microfacet BRDF (Google Patents)', result: 'none found' }],
-    copied: [],
-  },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

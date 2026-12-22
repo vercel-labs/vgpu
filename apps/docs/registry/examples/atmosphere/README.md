@@ -4,7 +4,7 @@ A standing view of a sky with volumetric clouds, distant mountains and haze, at 
 
 ## Run
 ```sh
-npx vgpu examples pull atmosphere --out ./atmosphere
+npx vgpu registry show example:atmosphere
 ```
 
 Live page: `/examples/atmosphere`.

@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'histogram-preserving-tiling', title: 'Histogram-preserving tiling', kind: 'primitive', category: 'noise',
-  description: 'Blend three translated patches of a scalar map while retaining its distribution of light and dark values.',
+  description: 'Tile a small texture over a large surface without obvious repeats or washed-out contrast.',
   dependencies: ['vgpu'], uses: ['pcg-hash'],
   files: {
     wgsl: 'histogram-preserving-tiling.wgsl', typescript: 'histogram-preserving-tiling.ts',
@@ -17,10 +17,6 @@ export const meta = {
     'Scalar transport T(x) = 1/2 + inverseNormalCDF(midrank(x))/6, clipped to bytes.',
     'For triangle weights w and translated samples X, output inverseT(1/2 + dot(w,T(X)-1/2)/length(w)).',
   ] },
-  screening: {
-    verdict: 'clear', checked: '2026-12-12', copied: [],
-    patents: [{ searched: 'Heitz, Neyret, histogram-preserving blending, by-example noise', result: 'None found.' }],
-  },
   licence: 'MIT', provenance: 'Original scalar derivation and procedurally generated stone. No third-party data.',
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

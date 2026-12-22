@@ -3,11 +3,10 @@
 An open sea under a low sun that you orbit with the pointer. It shows wave heights computed on the GPU by an inverse FFT (fast Fourier transform) of a wind-driven wave spectrum, drawn as a displaced grid with foam and sky reflection.
 
 ## Run
-```sh
-npx vgpu examples pull fft-ocean-surface --out ./fft-ocean-surface
-```
-
-Live page: `/examples/fft-ocean-surface`.
+This scene is archived for v1 downloads. Its original preview is `/preview/fft-ocean-surface`.
+`/examples/fft-ocean-surface` now redirects to `/examples/realistic-ocean`.
+Replace the retired `npx vgpu registry pull example:fft-ocean-surface` command with
+`npx vgpu registry pull example:realistic-ocean --out ./realistic-ocean`.
 
 ## Controls
 | Control or gesture | What it changes |

@@ -6,8 +6,7 @@ export const meta = {
   title: 'Multiple-scattering energy compensation',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'Rough metals that keep their brightness: the energy single-scattering GGX loses between microfacets, added back as a second, energy-preserving lobe with its own Fresnel colour, for direct light and for split-sum image-based light. WGSL functions with no uniforms, the average-albedo integral and its CPU table, and CPU twins of every function.',
+  description: 'Keep rough metals from looking too dark by adding back the light standard GGX shading loses.',
   dependencies: [],
   uses: ['split-sum-ibl'],
   files: {
@@ -40,12 +39,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the course notes, against the frozen splitSumDfg of split-sum-ibl: contract first, the CPU twins and the furnace test from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'multiple scattering energy compensation microfacet, searched with split-sum-ibl (Google Patents)', result: 'none found' }],
-    copied: [],
-  },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

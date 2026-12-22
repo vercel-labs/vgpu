@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'The terms of a physically based BRDF: the GGX distribution (isotropic and anisotropic), height-correlated Smith visibility and masking, Schlick Fresnel, Burley diffuse, and the isotropic and anisotropic specular they make together. WGSL functions with no uniforms, plus the same functions in TypeScript. Extracted from microfacet-water, which now uses it.',
+    'The core of physically based shading: how rough and smooth surfaces reflect light, in the GGX model most engines use.',
   dependencies: [],
   files: {
     wgsl: 'ggx-microfacet-brdf.wgsl',
@@ -69,18 +69,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Extracted from microfacet-water (written by the repository agents on 2026-12-02) for wave 1 of registry/ROADMAP.md on 2026-12-12, with Burley diffuse, G1 and the anisotropic terms added: contract first, the TypeScript twin and the paper identities from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'GGX, Trowbridge-Reitz, height-correlated Smith visibility (Google Patents, Justia)',
-        result: 'none found claiming them; US10776985B2 (denoising) only names GGX as an example',
-        url: 'https://patents.google.com/patent/US10776985B2/en',
-      },
-    ],
-    copied: [],
-  },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

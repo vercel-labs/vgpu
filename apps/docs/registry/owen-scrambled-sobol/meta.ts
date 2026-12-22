@@ -7,7 +7,7 @@ export const meta = {
   category: 'utility',
   uses: ['pcg-hash'],
   description:
-    'Sobol points for progressive sampling. Each dimension has a fixed order across pixels; a binary Owen tree scrambles coordinate values. WGSL and TypeScript produce the same bits.',
+    'Evenly spread random samples, so path-traced and progressive images converge with less noise.',
   dependencies: [],
   files: {
     wgsl: 'owen-scrambled-sobol.wgsl',
@@ -48,24 +48,15 @@ export const meta = {
   licence: 'MIT; the direction numbers are BSD-style, Copyright (c) 2008 Frances Y. Kuo and Stephen Joe, with their notice in owen-scrambled-sobol.wgsl and owen-scrambled-sobol.ts',
   provenance:
     'Rewritten 2026-12-17. The earlier sampler followed Burley listings 1–3. The WGSL, TypeScript and independent BigInt reference now implement direct prefix swaps and a fixed dimension basis. Only the Joe–Kuo direction data is retained from external sources.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'NVIDIA, low discrepancy, scrambling an index, progressive light transport; US10074212B2',
-        result: 'US10074212B2 claims 1, 13 and 19 describe per-region index scrambling. Here the sample counter and dimension basis are shared across pixels. Only coordinate values use pixel keys.',
-      },
-    ],
-    copied: [
-      {
-        what: 'Sobol direction numbers, rows d = 2, 3, 4 of new-joe-kuo-6.21201 (expanded to 32 bits)',
-        licence: 'BSD-style',
-        url: 'https://web.maths.unsw.edu.au/~fkuo/sobol/licence',
-        notice: 'Copyright (c) 2008, Frances Y. Kuo and Stephen Joe. All rights reserved. (full licence text in the header of owen-scrambled-sobol.wgsl and owen-scrambled-sobol.ts)',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'Sobol direction numbers, rows d = 2, 3, 4 of new-joe-kuo-6.21201 (expanded to 32 bits)',
+      licence: 'BSD-style',
+      url: 'https://web.maths.unsw.edu.au/~fkuo/sobol/licence',
+      noticeFiles: ['owen-scrambled-sobol.wgsl', 'owen-scrambled-sobol.ts'],
+      notice: 'Copyright (c) 2008, Frances Y. Kuo and Stephen Joe. All rights reserved. (full licence text in the header of owen-scrambled-sobol.wgsl and owen-scrambled-sobol.ts)',
+    },
+  ],
   // One hash per binary tree level, plus direction selection and key derivation.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

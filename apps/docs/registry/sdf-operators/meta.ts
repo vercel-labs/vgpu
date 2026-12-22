@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Measure distances to seven shapes, blend or cut them, fold space and estimate normals from four or six samples.',
+    'Build shapes from signed distance functions: primitives, smooth blends, cuts, repeats and normals.',
   dependencies: [],
   files: {
     wgsl: 'sdf-operators.wgsl',
@@ -56,20 +56,14 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'WGSL and double reference credit the MIT technical snippets by Inigo Quilez; no shader artwork used.',
-  screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [
-      { searched: 'Not searched separately', result: 'Standard elementary geometry per registry roadmap' },
-    ],
-    copied: [
-      {
-        what: 'Shape distances, quadratic blend and numerical normals corresponding to the cited technical snippets',
-        licence: 'MIT',
-        url: 'https://iquilezles.org/articles/',
-        notice: 'Copyright (c) Inigo Quilez. Full MIT notice in sdf-operators.wgsl and sdf-operators.ts.',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'Shape distances, quadratic blend and numerical normals corresponding to the cited technical snippets',
+      licence: 'MIT',
+      url: 'https://iquilezles.org/articles/',
+      noticeFiles: ['sdf-operators.wgsl', 'sdf-operators.ts'],
+      notice: 'Copyright (c) Inigo Quilez. Full MIT notice in sdf-operators.wgsl and sdf-operators.ts.',
+    },
+  ],
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

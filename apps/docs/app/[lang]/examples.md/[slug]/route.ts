@@ -17,5 +17,5 @@ export async function GET(
 ) {
   const { lang, slug } = await params;
   const example = getExample(slug);
-  return registryDetail(lang, "example", slug, example ? (canPull) => buildExampleReadme(example, canPull) : undefined);
+  return registryDetail(lang, "example", slug, example ? () => buildExampleReadme(example) : undefined);
 }
