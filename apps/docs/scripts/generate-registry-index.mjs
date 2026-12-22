@@ -4,6 +4,7 @@
  * Run `pnpm registry:index` after changing a slug, kind, entry point or API position.
  */
 import ts from "typescript";
+import { isActiveRegistryItem } from "../lib/retired-examples.mjs";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -133,7 +134,7 @@ export function renderRegistryIndex(items) {
     ...slugList("registryPrimitiveSlugs", primitives.map((item) => item.slug)),
     "",
     "/** The registry examples, by folder name. */",
-    ...slugList("registryExampleSlugs", [...downloads(items), ...examples].map((item) => item.slug)),
+    ...slugList("registryExampleSlugs", [...downloads(items), ...examples].filter(isActiveRegistryItem).map((item) => item.slug)),
     "",
     "export type PrimitiveSlug = (typeof registryPrimitiveSlugs)[number];",
     "",
@@ -177,6 +178,7 @@ export function renderRegistryMetas(items) {
   const examples = items.filter((item) => item.kind === "example");
   return [
     ...header,
+    "import type { ExampleSlug } from './example-slugs';",
     "import type { ExampleItemMeta, PrimitiveItemMeta } from './item-meta';",
     "import type { PrimitiveSlug, RegistryExampleSlug } from './registry-index.generated';",
     "",
@@ -187,10 +189,10 @@ export function renderRegistryMetas(items) {
     ...primitives.map((item) => `  ${quote(item.slug)}: ${metaName(item)},`),
     "} as const satisfies Record<PrimitiveSlug, PrimitiveItemMeta>;",
     "",
-    "/** The `meta` of each registry example. */",
+    "/** Example metadata, including frozen v1 downloads retired from the registry. */",
     "export const registryExampleMetas = {",
     ...examples.map((item) => `  ${quote(item.slug)}: ${metaName(item)},`),
-    "} as const satisfies Record<RegistryExampleSlug, ExampleItemMeta>;",
+    "} as const satisfies Record<RegistryExampleSlug | ExampleSlug, ExampleItemMeta>;",
     "",
   ].join("\n");
 }
