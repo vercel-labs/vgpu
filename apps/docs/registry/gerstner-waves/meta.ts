@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'water',
   description:
-    'Sum-of-Gerstner-waves ocean surface: displaced position and analytic normal for any point of the horizontal plane. WGSL structs and functions with no uniforms, plus the same formula in TypeScript.',
+    'Ocean waves from a handful of rolling wave shapes, with sharp crests and exact normals. Cheap and easy to art-direct.',
   dependencies: [],
   files: {
     wgsl: 'gerstner.wgsl',

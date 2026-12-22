@@ -5,8 +5,7 @@ export const meta = {
   title: 'Tonal art map hatching',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'Shade a surface with ink strokes that stay in place as the light and camera move. Build nested tiled textures in TypeScript and blend six ink samples in WGSL.',
+  description: 'Pen-and-ink hatching that darkens in shadow and stays in place as the light and camera move.',
   dependencies: [],
   uses: ['pcg-hash'],
   files: {

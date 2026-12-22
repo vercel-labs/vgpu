@@ -5,8 +5,7 @@ export const meta = {
   title: 'Brushed grain',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'Create brushed metal with straight or concentric marks. Use object width to set the grain scale and feed one sample into normal and roughness.',
+  description: 'Brushed metal with straight or circular marks that shape both the surface and its shine.',
   dependencies: [],
   uses: ['simplex-noise'],
   files: {

@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'spatial-hash-grid', title: 'Spatial hash grid', kind: 'primitive', category: 'utility',
-  description: 'A bounded uniform grid built by counting sort. The lens shows the query point in white and neighbours within range in gold.',
+  description: 'Find nearby particles fast with a GPU grid, for simulations like fluids and flocks.',
   dependencies: ['vgpu'], uses: ['blelloch-scan'],
   files: {
     wgsl: 'spatial-hash-grid.wgsl', typescript: 'spatial-hash-grid.ts',

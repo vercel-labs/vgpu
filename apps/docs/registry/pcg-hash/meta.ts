@@ -6,8 +6,7 @@ export const meta = {
   title: 'PCG hash',
   kind: 'primitive',
   category: 'utility',
-  description:
-    'Integer hashes for per-pixel and per-thread randomness that give the same bits on every GPU: one, two, three or four u32 in, as many out, every output bit depending on every input bit, and a float in [0, 1) from a hash. WGSL functions with no bindings, plus the same hashes in TypeScript.',
+  description: 'Fast, high-quality random numbers from integers, identical on every GPU and in TypeScript.',
   dependencies: [],
   files: {
     wgsl: 'pcg-hash.wgsl',

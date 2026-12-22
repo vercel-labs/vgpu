@@ -6,8 +6,7 @@ export const meta = {
   title: 'Thin-film iridescence',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'Soap-bubble, oil and anodised-metal colours from a thin transparent layer over a surface: the two-interface interference of the light reflected by the film, for dielectric and metal bases, integrated over the visible spectrum into an RGB Fresnel term that replaces Schlick in a specular. WGSL functions with no uniforms, and CPU twins of every function.',
+  description: 'Rainbow sheens like soap bubbles, oil slicks and anodised metal.',
   dependencies: [],
   files: {
     wgsl: 'thin-film-iridescence.wgsl',

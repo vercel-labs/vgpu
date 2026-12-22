@@ -5,7 +5,8 @@ export const meta = {
   title: 'Nishita single scattering',
   kind: 'primitive',
   category: 'sky',
-  description: 'Trace sunlight through a spherical atmosphere from orbit or inside the air. A binding-free WGSL integral and a TypeScript reference return linear RGB without lookup tables.',
+  description:
+    'A simple physical sky: sunlight traced through the atmosphere from the ground or from orbit, with no precomputed tables.',
   dependencies: [],
   files: {
     wgsl: 'nishita-single-scatter.wgsl',

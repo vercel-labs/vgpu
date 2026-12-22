@@ -2,7 +2,8 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'filtered-stripe-mask', title: 'Filtered stripe mask', kind: 'primitive', category: 'utility',
-  description: 'Average a repeating line over a pixel, including footprints wider than one repeat.',
+  description:
+    'Repeating lines that fade to their average colour instead of flickering when they get too small to see.',
   dependencies: [],
   files: {
     wgsl: 'filtered-stripe-mask.wgsl', typescript: 'filtered-stripe-mask.ts',

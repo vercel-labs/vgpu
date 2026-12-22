@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'depth-normal-edge-lines', title: 'Depth and normal edge lines', kind: 'primitive', category: 'post',
-  description: 'Ink silhouettes and folds from screen-space neighbours, using the colour beneath each line.',
+  description: 'Ink outlines and creases drawn from depth and normals, tinted by the colour underneath.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'depth-normal-edge-lines.wgsl', typescript: 'depth-normal-edge-lines.ts', passes: ['passes/ink.wgsl'],

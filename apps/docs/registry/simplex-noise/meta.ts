@@ -8,7 +8,7 @@ export const meta = {
   category: 'noise',
   uses: ['pcg-hash'],
   description:
-    'Smooth noise in 2D, 3D and 4D from Perlin\'s simplex design, with the analytic gradient in 3D: n + 1 corners per sample instead of 2^n, no axis-aligned look, continuous, the same on every GPU. WGSL functions with no bindings, plus the same functions in TypeScript.',
+    'Smooth noise in 2D, 3D and 4D without grid-aligned artefacts, cheaper than Perlin in higher dimensions.',
   dependencies: [],
   files: {
     wgsl: 'simplex-noise.wgsl',

@@ -4,8 +4,7 @@ export const meta = {
   title: 'Implicit viscosity',
   kind: 'primitive',
   category: 'simulation',
-  description:
-    'Water and syrup fall onto identical vanilla custards. Adjust the syrup viscosity or reveal the particles under both surfaces.',
+  description: 'Thick fluids like honey and syrup in a particle simulation, stable without tiny time steps.',
   dependencies: ['vgpu'],
   uses: ['sph-fluid', 'spatial-hash-grid'],
   files: {

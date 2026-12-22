@@ -6,8 +6,7 @@ export const meta = {
   title: 'Multiple-scattering energy compensation',
   kind: 'primitive',
   category: 'shading',
-  description:
-    'Rough metals that keep their brightness: the energy single-scattering GGX loses between microfacets, added back as a second, energy-preserving lobe with its own Fresnel colour, for direct light and for split-sum image-based light. WGSL functions with no uniforms, the average-albedo integral and its CPU table, and CPU twins of every function.',
+  description: 'Keep rough metals from looking too dark by adding back the light standard GGX shading loses.',
   dependencies: [],
   uses: ['split-sum-ibl'],
   files: {
