@@ -217,6 +217,15 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+
+function fakeCanvas(): HTMLCanvasElement {
+  return {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: "" },
+  } as unknown as HTMLCanvasElement;
+}
+
 test("builds the fixed-size graph and renders the exact FFT/bloom pass order", async () => {
   const env = setupGpu({ size: [801, 451] });
   const graph = await createGraph(
@@ -294,7 +303,7 @@ test("coalesces live resize, swaps transactionally, and delegates owned teardown
   const browser = setupBrowser();
   const env = setupGpu();
   mocks.init.mockResolvedValueOnce(env.gpu);
-  const renderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const renderer = createRenderer({ canvas: fakeCanvas() });
   await renderer.ready;
   const initialTargets = env.targets.slice();
 
@@ -340,7 +349,7 @@ test("rolls back a stale resize without replacing the newer graph", async () => 
       label === "fft-ocean-resize-1-noise" ? stale.promise : Promise.resolve(),
   });
   mocks.init.mockResolvedValueOnce(env.gpu);
-  const renderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const renderer = createRenderer({ canvas: fakeCanvas() });
   await renderer.ready;
 
   env.output.size = [400, 225];
@@ -385,7 +394,7 @@ test("live rebuild failures tear down and remain observable by identity", async 
         : Promise.resolve(),
   });
   mocks.init.mockResolvedValueOnce(env.gpu);
-  const renderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const renderer = createRenderer({ canvas: fakeCanvas() });
   await renderer.ready;
 
   env.output.size = [640, 360];
@@ -405,7 +414,7 @@ test("dispose prevents stale initialization and prewarm work from mounting", asy
   setupBrowser();
   const pending = deferred<ReturnType<typeof setupGpu>["gpu"]>();
   mocks.init.mockReturnValueOnce(pending.promise);
-  const renderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const renderer = createRenderer({ canvas: fakeCanvas() });
   await vi.waitFor(() => expect(mocks.init).toHaveBeenCalledOnce());
 
   renderer.dispose();
@@ -424,7 +433,7 @@ test("dispose prevents stale initialization and prewarm work from mounting", asy
         : Promise.resolve(),
   });
   mocks.init.mockResolvedValueOnce(preparing.gpu);
-  const preparingRenderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const preparingRenderer = createRenderer({ canvas: fakeCanvas() });
   await vi.waitFor(() => expect(preparing.targets).toHaveLength(19));
   preparingRenderer.dispose();
   preparation.resolve();
@@ -444,13 +453,13 @@ test("prewarm and live frame failures preserve identity while tearing down", asy
         : Promise.resolve(),
   });
   mocks.init.mockResolvedValueOnce(preparing.gpu);
-  const failedRenderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const failedRenderer = createRenderer({ canvas: fakeCanvas() });
   await expect(failedRenderer.ready).rejects.toBe(preparationFailure);
   expect(preparing.gpu.dispose).toHaveBeenCalledOnce();
 
   const rendering = setupGpu();
   mocks.init.mockResolvedValueOnce(rendering.gpu);
-  const renderer = createRenderer({ canvas: {} as HTMLCanvasElement });
+  const renderer = createRenderer({ canvas: fakeCanvas() });
   await renderer.ready;
   const frameFailure = new Error("render pass failed");
   expect(() =>

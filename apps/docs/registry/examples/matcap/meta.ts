@@ -12,7 +12,8 @@ export const meta = {
     "offscreen-rendering",
     "continuous-rendering",
     "responsive-canvas",
+    "pointer-orbit",
   ],
   thumb: { time: 3.1 },
-  files: ["index.tsx", "renderer.ts", "camera.ts", "scene.ts", "bake-matcap.wgsl", "matcap.wgsl"],
+  files: ["index.tsx", "renderer.ts", "camera.ts", "orbit-controls.ts", "scene.ts", "bake-matcap.wgsl", "matcap.wgsl"],
 } as const;

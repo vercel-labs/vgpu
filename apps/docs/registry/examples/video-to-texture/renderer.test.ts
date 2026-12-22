@@ -2,6 +2,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ init: vi.fn(), loadVideo: vi.fn() }));
 const sceneFns = vi.hoisted(() => ({
+  CAMERA: {
+    rig: { yaw: 0, pitch: 0, distance: 2.6 },
+    limits: { minPitch: -1, maxPitch: 1, minDistance: 1, maxDistance: 10 },
+  },
   createScene: vi.fn(),
   destroyScene: vi.fn(),
   renderScene: vi.fn(),
@@ -31,7 +35,11 @@ function deferred<T>() {
 }
 
 function setup() {
-  const canvas = {} as HTMLCanvasElement;
+  const canvas = {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: '' },
+  } as unknown as HTMLCanvasElement;
   const output = { size: [320, 180] };
   const scene = { cube: {}, width: 640, height: 360 };
   const video = {
@@ -98,6 +106,7 @@ test('uploads only fresh video frames and disposes every owned resource', async 
     env.scene,
     env.output,
     2.7,
+    expect.objectContaining({ yaw: 0, pitch: 0, distance: 2.6 }),
   );
 
   renderer.dispose();

@@ -6,6 +6,10 @@ struct Params {
   aspect: f32,
   steps: u32,
   tonemap: u32,
+  // Orbit camera around the origin: yaw from +Z toward +X, pitch up, distance in world units.
+  yaw: f32,
+  pitch: f32,
+  distance: f32,
 }
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -64,14 +68,23 @@ fn tonemapAces(color: vec3f) -> vec3f {
 
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let screen = vec2f((uv.x - 0.5) * params.aspect, 0.5 - uv.y) * 2.0;
-  let origin = vec3f(0.0, 0.0, -3.0);
-  let direction = normalize(vec3f(screen, 1.6));
+  let back = vec3f(
+    cos(params.pitch) * sin(params.yaw),
+    sin(params.pitch),
+    cos(params.pitch) * cos(params.yaw),
+  );
+  let origin = back * params.distance;
+  let forward = -back;
+  let right = normalize(cross(vec3f(0.0, 1.0, 0.0), forward));
+  let up = cross(forward, right);
+  let direction = normalize(right * screen.x + up * screen.y + forward * 1.6);
 
+  // March the same 5 units centred on the pivot from any distance.
   let steps = max(params.steps, 4u);
   let stepSize = 5.0 / f32(steps);
   var accumulated = vec3f(0.0);
   var transmittance = 1.0;
-  var t = 0.5;
+  var t = max(0.5, params.distance - 2.5);
   for (var i = 0u; i < steps; i++) {
     let p = origin + direction * t;
     let d = density(p, params.time);
@@ -84,13 +97,16 @@ fn tonemapAces(color: vec3f) -> vec3f {
     t += stepSize;
   }
 
-  let horizon = smoothstep(-1.2, 0.8, screen.y);
+  // Sky and stars hang on the world direction, so they stay put while the camera orbits.
+  let elevation = 1.6 * direction.y / max(length(direction.xz), 1e-3);
+  let horizon = smoothstep(-1.2, 0.8, elevation);
   let sky = mix(vec3f(0.02, 0.03, 0.06), vec3f(0.01, 0.015, 0.03), horizon);
   var color = sky * transmittance + accumulated;
   // Sparse star field keeps the frame from reading as flat black on Low.
-  let cell = floor(uv * vec2f(160.0, 90.0));
+  let starCoord = vec2f(atan2(direction.x, direction.z), asin(clamp(direction.y, -1.0, 1.0))) * 90.0;
+  let cell = floor(starCoord);
   let seed = hash(vec3f(cell, 7.0));
-  let local = fract(uv * vec2f(160.0, 90.0)) - vec2f(hash(vec3f(cell, 11.0)), hash(vec3f(cell, 13.0)));
+  let local = fract(starCoord) - vec2f(hash(vec3f(cell, 11.0)), hash(vec3f(cell, 13.0)));
   let star = step(0.985, seed) * smoothstep(0.08, 0.0, length(local)) * (0.4 + 0.6 * hash(vec3f(cell, 17.0)));
   color += vec3f(star) * 1.2 * transmittance;
 

@@ -16,7 +16,12 @@ export function Example() {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      <canvas ref={canvasRef} className="block h-full w-full touch-none" />
+      <canvas
+        ref={canvasRef}
+        tabIndex={0}
+        aria-label="Drag to orbit, scroll or pinch to zoom, or use the arrow keys"
+        className="block h-full w-full touch-none"
+      />
     </div>
   );
 }

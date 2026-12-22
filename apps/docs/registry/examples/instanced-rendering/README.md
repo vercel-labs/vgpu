@@ -12,12 +12,16 @@ Live page: `/examples/instanced-rendering`.
 ## Controls
 | Control or gesture | What it changes |
 | --- | --- |
+| Drag | Orbit around the grid; the slow circling stops and resumes a few seconds after you let go |
+| Wheel or pinch | Move closer or further |
+| Arrow keys, + and - | Orbit and zoom when the canvas has focus |
 | Instances | 50³ (125,000, the default) or 100³ (1,000,000, a stress test) |
 
 ## How it works
 - `scene-pipeline.ts` builds one geometry with two vertex buffers: the 36 vertices of a cube, and one record per instance (position, colour, seed) stepped once per instance.
 - It compiles one draw of `scene.wgsl` and records it into a render bundle.
 - In `scene.wgsl`, the vertex shader rotates each cube by an angle and two axes derived from its seed and the time, then moves it to its grid position.
+- `orbit-controls.ts` turns pointer input into a goal `orbitRig` and eases a second rig toward it with `smoothRig`; the camera distance is in units of the grid size, so the framing holds at either count.
 - Each frame sets the time and camera, replays the bundle into an offscreen target with depth, and `blit.wgsl` copies it to the canvas.
 
 ## Keep in mind
