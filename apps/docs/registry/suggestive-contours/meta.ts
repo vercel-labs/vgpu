@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Draw lines inside a silhouette where a fold almost turns away. Fit curvature on a triangle mesh once, then test each view in WGSL.',
+    'Illustration lines that hint at folds inside a shape\'s outline, the way an artist would draw them.',
   dependencies: [],
   uses: [],
   files: {

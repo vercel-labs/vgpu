@@ -4,7 +4,8 @@ export const meta = {
   title: 'Thickness translucency',
   kind: 'primitive',
   category: 'shading',
-  description: 'Add backlighting to leaves, blades and other thin surfaces with a local transmission mask.',
+  description:
+    'Light glowing through thin things like leaves and grass blades when they are lit from behind.',
   dependencies: [],
   files: {
     wgsl: 'thickness-translucency.wgsl',

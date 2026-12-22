@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'text',
   description:
-    'Compare a single distance on the left with three on the right. Lay out a line of type with advances and optional kerning when the atlas supplies pairs.',
+    'Crisp text at any size from a small font texture, with sharp corners. Includes line layout and kerning.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'msdf-text.wgsl',

@@ -2,7 +2,7 @@ import type { PrimitiveItemMeta } from '../../lib/item-meta';
 
 export const meta = {
   slug: 'virtual-pipe-erosion', title: 'Virtual pipe erosion', kind: 'primitive', category: 'terrain',
-  description: 'Water runs down a height field, cutting channels and carrying sediment to quieter ground.',
+  description: 'Water erodes terrain over time, carving channels and leaving sediment in calmer places.',
   dependencies: ['vgpu'], uses: [],
   files: {
     wgsl: 'pipe.wgsl', typescript: 'erosion.ts', passes: ['passes/step.wgsl'],

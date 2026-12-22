@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'shading',
   description:
-    'The terms of a physically based BRDF: the GGX distribution (isotropic and anisotropic), height-correlated Smith visibility and masking, Schlick Fresnel, Burley diffuse, and the isotropic and anisotropic specular they make together. WGSL functions with no uniforms, plus the same functions in TypeScript. Extracted from microfacet-water, which now uses it.',
+    'The core of physically based shading: how rough and smooth surfaces reflect light, in the GGX model most engines use.',
   dependencies: [],
   files: {
     wgsl: 'ggx-microfacet-brdf.wgsl',

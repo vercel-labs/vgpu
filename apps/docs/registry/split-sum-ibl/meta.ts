@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Specular light from an environment on GGX surfaces of any roughness, by the split sum: compute passes that bake the DFG table and prefilter an equirectangular environment into one mip level per roughness, and WGSL functions that combine the two into the reflected light. Functions with no uniforms, the passes and their TypeScript factory, and CPU twins of every function.',
+    'Realistic reflections of an environment map on surfaces of any roughness: the standard image-based lighting setup.',
   dependencies: ['vgpu'],
   uses: ['ggx-microfacet-brdf', 'ggx-vndf-sampling', 'sh-irradiance'],
   files: {
