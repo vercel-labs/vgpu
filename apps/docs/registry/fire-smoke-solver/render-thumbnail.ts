@@ -11,8 +11,12 @@ export interface ThumbnailOptions {
 export async function renderThumbnail(gpu: Gpu, output: Target, options: ThumbnailOptions = {}): Promise<void> {
   const view = await createView(gpu);
   try {
-    for (let i = 1; i <= (options.warmupFrames ?? 150); i++) {
-      frame(gpu, (current) => view.encode(current, output, i / 60));
+    const steps = options.warmupFrames ?? 150;
+    for (let i = 1; i <= steps; i++) {
+      frame(gpu, (current) => {
+        view.step(current);
+        if (i === steps) view.encode(current, output, i / 60);
+      });
       if (i % 20 === 0) await gpu.settled();
     }
     await gpu.settled();

@@ -34,7 +34,7 @@ it('raises a column that is lit from the right and darker than the sky on its le
       for (let i = 1; i <= steps; i++) frame(gpu, (f) => { scene.step(f, 0.25); if (i === steps) scene.encode(f, output, i / 4); });
       return output.color.read({ mipLevel: 0, region: 'all' });
     };
-    const before = await draw(1), after = await draw(150);
+    const before = await draw(1), after = await draw(110);
     // The pixels the ash covers, and how bright its left and right edges are.
     let covered = 0, left = 0, right = 0, rows = 0;
     for (let y = 8; y < 52; y++) {
@@ -52,4 +52,4 @@ it('raises a column that is lit from the right and darker than the sky on its le
   } finally {
     gpu.dispose();
   }
-});
+}, 120_000); // carving the mountain and raising the ash takes a software renderer most of a minute

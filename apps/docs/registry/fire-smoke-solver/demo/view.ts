@@ -15,13 +15,17 @@ export async function createView(gpu: Gpu) {
     gas: { gravity: 7, burnRate: 9, flameLife: 0.085, mixing: 1, expansion: 2.4, smokeYield: 0.6 } });
   const draw = effect(gpu, shader, { label: 'fire-smoke-solver', set: { grid: solver.grid, gas: solver.gas, samp: solver.sampler } });
   let first = true, owed = 0;
+  function step(frame: Frame) {
+    if (first) frame.computePass((pass) => pass.dispatch(mark, 20, 32, 20));
+    first = false;
+    solver.encode(frame, STEP);
+  }
   return {
+    step,
     /** Fixed steps, so the flame burns at the same pace on any screen. */
-    encode(frame: Frame, output: Target | Surface, _time: number, delta = STEP) {
-      if (first) frame.computePass((pass) => pass.dispatch(mark, 20, 32, 20));
-      first = false;
+    encode(frame: Frame, output: Target | Surface, _time: number, delta = 0) {
       owed = Math.min(owed + delta, 3 * STEP);
-      for (; owed >= 0.999 * STEP; owed -= STEP) solver.encode(frame, STEP);
+      for (; owed >= 0.999 * STEP; owed -= STEP) step(frame);
       const [width, height] = output.size;
       draw.set({ view: { size: [width, height], pad: [0, 0], ball: BALL, radius: RADIUS } });
       frame.pass(output, draw);

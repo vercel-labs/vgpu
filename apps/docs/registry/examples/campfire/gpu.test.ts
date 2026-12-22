@@ -49,7 +49,7 @@ it('draws the fire in the same place at any size', async (ctx) => {
   } finally {
     gpu.dispose();
   }
-});
+}, 120_000);
 
 it('burns, lights the ground around it and goes dark without fuel', async (ctx) => {
   const gpu = await init().catch((error) => {
@@ -82,4 +82,4 @@ it('burns, lights the ground around it and goes dark without fuel', async (ctx) 
   } finally {
     gpu.dispose();
   }
-});
+}, 120_000);
