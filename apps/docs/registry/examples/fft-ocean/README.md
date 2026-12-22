@@ -22,8 +22,7 @@ Each frame runs these passes in order (`renderer.ts` `renderGraph`), all on a 51
 - `spectrum.wgsl` moves every wave forward in time.
 - `ifft-stage.wgsl` runs 18 times (9 across, then 9 down; `ocean-graph.ts` lists them) to turn the spectrum into a displacement map.
 - `normal-foam.wgsl` derives surface normals and foam from the displacement.
-- `particles.wgsl` draws one point per grid cell (262,144) at its displaced height into an HDR target, fading with distance.
-- `camera.ts` expresses the original cinematic shot as an `orbitRig`; `orbit-controls.ts` eases it toward where you drag with `smoothRig`, and the particle view is set from it each frame.
+- `particles.wgsl` draws one point per grid cell (262,144) at its displaced height into an HDR target, fading with distance, seen from the `orbitRig` that `orbit-controls.ts` eases toward your drag (`camera.ts` starts it on the original shot).
 - `bloom-bright.wgsl`, five levels of `bloom-blur.wgsl` and `bloom-composite.wgsl` add the glow; `present.wgsl` writes the canvas.
 
 ## Keep in mind

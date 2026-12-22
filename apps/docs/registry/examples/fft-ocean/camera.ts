@@ -1,4 +1,4 @@
-import { orbitRig, rigPose, viewMatrices, type OrbitRig } from "vgpu/scene";
+import { orbitRig, type OrbitRig } from "vgpu/scene";
 
 import { OCEAN_TUNING } from "./tuning";
 
@@ -33,8 +33,24 @@ export function oceanCamera(size: readonly [number, number], rig: OrbitRig = DEF
   projection[11] = -1;
   projection[14] = (far * near) / (near - far);
 
-  const pose = rigPose(rig, { position: new Float32Array(3), quaternion: new Float32Array(4) });
-  const matrices = { view: new Float32Array(16), viewProjection: new Float32Array(16) };
-  viewMatrices(pose, projection, matrices);
-  return { view: matrices.view, projection };
+  // Look-at view from the rig: eye on the orbit sphere, looking at the pivot, world +Y up.
+  const cp = Math.cos(rig.pitch);
+  const back = [cp * Math.sin(rig.yaw), Math.sin(rig.pitch), cp * Math.cos(rig.yaw)];
+  const pivot = [rig.target[0]! + rig.pan[0]!, rig.target[1]! + rig.pan[1]!, rig.target[2]! + rig.pan[2]!];
+  const position = [0, 1, 2].map((i) => pivot[i]! + back[i]! * rig.distance);
+  const flat = Math.hypot(back[0]!, back[2]!);
+  const right = [back[2]! / flat, 0, -back[0]! / flat];
+  const up = [
+    back[1]! * right[2]!,
+    back[2]! * right[0]! - back[0]! * right[2]!,
+    -back[1]! * right[0]!,
+  ];
+  const dot = (a: number[]) => a[0]! * position[0]! + a[1]! * position[1]! + a[2]! * position[2]!;
+  const view = new Float32Array([
+    right[0]!, up[0]!, back[0]!, 0,
+    right[1]!, up[1]!, back[1]!, 0,
+    right[2]!, up[2]!, back[2]!, 0,
+    -dot(right), -dot(up), -dot(back), 1,
+  ]);
+  return { view, projection };
 }
