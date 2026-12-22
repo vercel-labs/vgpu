@@ -334,18 +334,22 @@ describe('registry catalogue publication', () => {
 
   it('requires the notice in both Sobol headers, not just one', () => {
     const noticeFiles = ['owen-scrambled-sobol.ts', 'owen-scrambled-sobol.wgsl'];
-    const credit = { noticeFiles, notice: 'Copyright (c) 2008, Frances Y. Kuo and Stephen Joe' };
+    const credit = { noticeFiles, licence: 'BSD-style', notice: 'Copyright (c) 2008, Frances Y. Kuo and Stephen Joe. All rights reserved.' };
     const read = (path: string) => decode(artifacts.get(`primitive/owen-scrambled-sobol/files/${path}.raw`)!);
     expect(hasRequiredNotices(credit, {}, noticeFiles, read)).toBe(true);
-    expect(hasRequiredNotices(credit, {}, noticeFiles, (path: string) => path.endsWith('.ts') ? read(path) : '')).toBe(false);
+    const missingAuthor = (path: string) =>
+      path.endsWith('.wgsl') ? read(path).replace(' and Stephen Joe', '') : read(path);
+    expect(hasRequiredNotices(credit, {}, noticeFiles, missingAuthor)).toBe(false);
   });
 
   it.each(['demo', 'page'])('checks a %s notice without publishing demo assets', (role) => {
     const notice = 'demo/ofl.txt';
-    const credit = { notice, noticeFiles: [notice] };
+    const credit = { notice, licence: 'SIL OFL 1.1', noticeFiles: [notice] };
     const files = { [role]: [notice] };
     expect(hasRequiredNotices(credit, files, [], () => 'Copyright 2023. SIL Open Font License')).toBe(true);
     expect(hasRequiredNotices(credit, files, [], () => undefined)).toBe(false);
+    const mit = () => decode(artifacts.get('primitive/jacobian-foam/files/LICENSE.raw')!);
+    expect(hasRequiredNotices(credit, files, [], mit)).toBe(false);
     expect(paths('primitive:quadratic-glyph-coverage')).not.toContain(notice);
   });
 

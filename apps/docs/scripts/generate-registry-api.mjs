@@ -121,13 +121,20 @@ function repositoryLicence() {
 /** Every designated header or licence file must carry its own notice. Demo credits stay local. */
 export function hasRequiredNotices(copy, files, published, read) {
   if (!copy.notice || !copy.noticeFiles?.length) return false;
-  const credit = copy.notice.split(/ \((?:full|MIT text)/i)[0].match(/^Copyright[^.]+/i)?.[0];
+  // Keep initials and punctuation inside a credit (e.g. Frances Y. Kuo).
+  const credit = copy.notice.startsWith("Copyright")
+    ? copy.notice.split(/\. (?:All rights reserved|Full MIT|The MIT License)| \((?:full|MIT text)/i)[0]
+    : undefined;
+  const licence = /\bOFL\b/i.test(copy.licence) ? /open font license/i
+    : /\bBSD\b/i.test(copy.licence) ? /redistribution and use/i
+    : /\bMIT\b/i.test(copy.licence) ? /permission is hereby granted/i : undefined;
+  if (!licence) return false;
   return copy.noticeFiles.every((path) => {
     const demo = path.startsWith("demo/") && (files.page?.includes(path) || files.demo?.includes(path));
     if (!demo && !published.includes(path)) return false;
     const text = read(path);
     return !!text && (credit ? text.includes(credit) : /copyright/i.test(text)) &&
-      /permission is hereby granted|redistribution and use|open font license/i.test(text);
+      licence.test(text);
   });
 }
 
