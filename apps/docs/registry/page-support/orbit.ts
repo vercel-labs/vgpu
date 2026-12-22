@@ -52,6 +52,7 @@ const ROTATE_PER_PIXEL = 0.0055;
 const WHEEL_ZOOM = 0.0012;
 const KEY_STEP = 0.12;
 /** Easing time constant, seconds: input glides to a stop instead of snapping. */
+const SETTLE = 1e-4;
 const TIME_CONSTANT = 0.12;
 
 const clamp = (value: number, [min, max]: readonly [number, number]) => Math.min(max, Math.max(min, value));
@@ -160,6 +161,13 @@ export function installPageOrbit(element: OrbitElement, options: PageOrbitOption
       current.pitch += (goal.pitch - current.pitch) * k;
       // Zoom eases in log space, so moving in and out feel the same.
       current.zoom = Math.exp(Math.log(current.zoom) + (Math.log(goal.zoom) - Math.log(current.zoom)) * k);
+      // Land exactly on the goal once the rest is invisible, so views that restart work on a new camera
+      // (progressive renderers) see it stop changing.
+      if (Math.abs(goal.yaw - current.yaw) < SETTLE && Math.abs(goal.pitch - current.pitch) < SETTLE && Math.abs(Math.log(goal.zoom / current.zoom)) < SETTLE) {
+        current.yaw = goal.yaw;
+        current.pitch = goal.pitch;
+        current.zoom = goal.zoom;
+      }
       return current;
     },
     dispose() {
