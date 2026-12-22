@@ -16,6 +16,5 @@ export const meta = {
     note: 'Unit box. The octave weights, remaps and frequencies are our choices: 8/16/32 for shape, 4/8/16 for detail.',
   },
   licence: 'MIT', provenance: 'Original derivation from the presentation using registry gradient and feature-point functions.',
-  screening: { verdict: 'clear', checked: '2026-12-13', patents: [{searched: 'Schneider, volumetric clouds', result: 'None found in roadmap screening.'}], copied: [] },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

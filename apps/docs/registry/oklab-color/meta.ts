@@ -41,24 +41,15 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12: contract first, the TypeScript twin from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Oklab, Ottosson, perceptual colour space (Google Patents, Justia)',
-        result: 'none found claiming it; US12020306B1 and US11869408B2 only use it as one colour space among many',
-      },
-    ],
-    copied: [
-      {
-        what: 'The conversion matrices M1, M2 and their inverses',
-        licence: 'public domain, or MIT where that is not possible (the author\'s statement); used under MIT',
-        url: 'https://bottosson.github.io/posts/oklab/',
-        notice: 'Copyright (c) 2020 Björn Ottosson (full MIT text in the headers of oklab-color.wgsl and oklab-color.ts)',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'The conversion matrices M1, M2 and their inverses',
+      licence: 'public domain, or MIT where that is not possible (the author\'s statement); used under MIT',
+      url: 'https://bottosson.github.io/posts/oklab/',
+      noticeFiles: ['oklab-color.wgsl', 'oklab-color.ts'],
+      notice: 'Copyright (c) 2020 Björn Ottosson (full MIT text in the headers of oklab-color.wgsl and oklab-color.ts)',
+    },
+  ],
   // Functions only, no pass of its own; the page's picture runs 18 bisection steps per pixel and is
   // not a measure of the item. Not measured.
   frameMs: null as number | null,

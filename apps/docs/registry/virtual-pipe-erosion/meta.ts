@@ -17,7 +17,5 @@ export const meta = {
     note: 'Closed walls, one metre cells, one-sided slopes at walls. Our optional addition to Mei eq. 10 multiplies capacity by min(1,d2/depthRamp), replacing speed with discharge divided by ramp depth in thin films. Conservative donor fluxes replace semi-Lagrangian sediment sampling.',
   },
   licence: 'MIT', provenance: 'Independent implementation of the paper with a conservative transport step.',
-  screening: { verdict: 'clear', checked: '2026-12-13', patents: [{searched: 'Hydraulic erosion',
-    result: 'None found in screening; US8878856 uses a different particle method.'}], copied: [] },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

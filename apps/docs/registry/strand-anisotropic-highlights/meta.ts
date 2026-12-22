@@ -38,17 +38,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Independent implementation of Kajiya–Kay diffuse and the real-time half-vector variant with Scheuermann’s tangent shifts. No copied code or texture data.',
-  screening: {
-    verdict: 'unsure', checked: '2026-12-16', copied: [],
-    patents: [
-      { searched: 'ATI/AMD, Scheuermann, shifted tangent (roadmap, 2026-12-13)', result: 'None found.' },
-      { searched: 'Microsoft hair shading (roadmap)', result: 'US6940508B2 expired 2021-09-12.',
-        url: 'https://patents.google.com/patent/US6940508B2/en' },
-      { searched: 'Disney hair lobes (roadmap)', result: 'US8674988B2 and US20130215139A1 describe offline Marschner-based lobes, not used here.' },
-      { searched: 'CN106815883B, game hair highlight offset, Google Patents',
-        result: 'Listed active, anticipated expiry 2036-12-07. Claims 1 and 6 require two-channel transparency and mesh segmentation; these helpers perform neither.',
-        url: 'https://patents.google.com/patent/CN106815883B/en' },
-    ],
-  },
   frameMs: 0.277, // 2026-12-16, M5 Max Metal, 720p demo median encode to completion after warmup.
 } as const satisfies PrimitiveItemMeta;

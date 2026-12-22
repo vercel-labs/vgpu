@@ -39,12 +39,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written for the registry on 2026-12-12 from the paper: contract first, then a reference that takes the curl by central differences of the Perlin reference potential (reference.ts), then the WGSL and the TypeScript twin with the analytic gradient, both compared with it.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Bridson, curl noise, divergence-free noise', result: 'none found' }],
-    copied: [],
-  },
   // Not measured: three perlinNoise3Gradient per call; the page traces 29 of them per pixel.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

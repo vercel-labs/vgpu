@@ -18,9 +18,6 @@ export const meta = {
     'RGB=(Y-Cg+Co,Y+Cg,Y-Cg-Co). Mix current towards history by feedback; reject missing correspondence and out-of-bounds centres.',
     'Stationary rgba32float mean += (sample-mean)/(n+1), no motion lookup or neighbourhood bound.',
   ] },
-  screening: { verdict: 'unsure', checked: '2026-12-12', copied: [], patents: [
-    { searched: 'Karis, temporal supersampling, neighbourhood bounds', result: 'No matching claim found for basic min/max. Refinements in US10116916 and US11216916 excluded.' },
-  ] },
   licence: 'MIT', provenance: 'Original implementation from the 2014 talk, slides 13–15, 25, 30 and 33.',
   frameMs: 0.444, // M5 Max, 2026-12-13, 1280x720 resolve only, median encode through completion.
 } as const satisfies PrimitiveItemMeta;

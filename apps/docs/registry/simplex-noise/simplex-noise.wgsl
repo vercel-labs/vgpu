@@ -1,11 +1,11 @@
 // Simplex noise in 2D, 3D and 4D, with the analytic gradient in 3D, from Perlin's design in
-// US6867776B2 ("Standard for perlin noise", expired 2022-01-08): the input is skewed onto a lattice of
+// "Standard for perlin noise" (2005): the input is skewed onto a lattice of
 // simplices (triangles, tetrahedra, 5-cells), and each of the n + 1 corners of the simplex holding the
 // point adds a radial kernel (r^2 - |d|^2)^4 times a linear gradient g . d. Cheaper than gradient noise
 // in 3D and 4D (n + 1 corners instead of 2^n) and without its axis-aligned look. Pure module: functions
 // only, no bindings.
 //
-// Choices of this item (the patent leaves radius and amplitude to tune per dimension): r^2 = 0.5, at
+// Choices of this item: r^2 = 0.5, at
 // which the noise is continuous; amplitudes 99, 76 and 62, which keep it inside [-1, 1]; gradients:
 // eight unit vectors off the axes in 2D, Perlin's sixteen cube-edge vectors in 3D, the 32 hypercube
 // edge midpoints in 4D; the lattice hash is nested `pcgHash` (pcg-hash), integer only, with the seed hashed

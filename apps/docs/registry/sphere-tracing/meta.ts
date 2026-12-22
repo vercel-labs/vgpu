@@ -36,11 +36,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Independent implementation from the geometric conditions with distance samples supplied by the caller.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Not searched separately (Hart 1996)', result: 'Clear per registry roadmap' }],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

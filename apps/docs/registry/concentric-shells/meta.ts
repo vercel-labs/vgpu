@@ -33,17 +33,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation of the 2001 shell construction with straight strands, a PCG bake and an original Blender mesh with baked vertex occlusion. No fins or borrowed assets.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'Registry ROADMAP: concentric-shells',
-        result: 'US6940508B2 and US7233337B2 expired in 2021. Only straight strands; no bent strand shell maps.',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, 2026-12-17, 1280×720, 32 shells. Median frame through settled, 60 samples after 10 warmups.
   frameMs: 1.308,
 } as const satisfies PrimitiveItemMeta;

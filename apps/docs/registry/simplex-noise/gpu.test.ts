@@ -1,5 +1,5 @@
 /**
- * The functions of `simplex-noise.wgsl` against the reference written from the patent's description
+ * The functions of `simplex-noise.wgsl` against the reference written from Perlin's description
  * (`reference.ts`, one implementation for every dimension, in doubles), on the native adapter, through
  * `probe.wgsl`: 4096 points with f32 coordinates in [-64, 64]^n and random seeds, and 240 points with equal
  * coordinates on a pair of axes (exact ties of the corner order). The gradient is

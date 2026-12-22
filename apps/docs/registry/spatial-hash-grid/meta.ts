@@ -13,6 +13,5 @@ export const meta = {
   sources: [{ title: 'Optimized Spatial Hashing for Collision Detection of Deformable Objects', authors: ['M. Teschner','B. Heidelberger','M. Müller','D. Pomeranets','M. Gross'], year: 2003, url: 'https://matthias-research.github.io/pages/publications/tetraederCollision.pdf' }],
   derivation: { equations: ['c = clamp(floor(p/h), 0, d−1), key = x + dx(y + dy z)', 'slot = exclusivePrefix(counts)[key] + atomic rank within cell'] },
   licence: 'MIT', provenance: 'Original bounded grid from the cell discretisation, with a dense linear key instead of a compressed hash.',
-  screening: { verdict:'clear', checked:'2026-12-12', patents:[{searched:'Teschner spatial hashing',result:'None found; global atomic counters and multi-pass prefix sums only.'}], copied:[] },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

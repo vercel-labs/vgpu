@@ -36,16 +36,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original practical splits from equations 6 and 7 with zero bias. Sphere fit, snapping and last-tenth blend are local choices.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Zhang practical splits',
-        result: 'None found for the paper. Excludes the variants in US11562531B1 and US11270494.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;
