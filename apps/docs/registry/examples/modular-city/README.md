@@ -4,7 +4,7 @@ A miniature city of blocky buildings on a pale ground, which you orbit and click
 
 ## Run
 ```sh
-npx vgpu examples pull modular-city --out ./modular-city
+npx vgpu registry pull example:modular-city --out ./modular-city
 ```
 
 Live page: `/examples/modular-city`.

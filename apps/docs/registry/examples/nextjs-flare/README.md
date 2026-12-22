@@ -4,7 +4,7 @@ The Next.js "N" logo on black, lit at its edges by a moving light that throws so
 
 ## Run
 ```sh
-npx vgpu examples pull nextjs-flare --out ./nextjs-flare
+npx vgpu registry pull example:nextjs-flare --out ./nextjs-flare
 ```
 
 Live page: `/examples/nextjs-flare`.

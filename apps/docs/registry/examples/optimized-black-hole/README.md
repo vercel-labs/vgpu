@@ -4,7 +4,7 @@ A black hole with a glowing, swirling accretion disk bent over and under it by g
 
 ## Run
 ```sh
-npx vgpu examples pull optimized-black-hole --out ./optimized-black-hole
+npx vgpu registry pull example:optimized-black-hole --out ./optimized-black-hole
 ```
 
 Live page: `/examples/optimized-black-hole`.

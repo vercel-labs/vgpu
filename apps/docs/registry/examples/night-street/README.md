@@ -4,7 +4,7 @@ Turn toward the noodle kiosk and watch its reflection break up on the wet road. 
 
 ## Run
 Live page: `/examples/night-street`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Pull: `npx vgpu registry pull example:night-street --out ./night-street`.
 
 ## Controls
 | Control or gesture | What it changes |

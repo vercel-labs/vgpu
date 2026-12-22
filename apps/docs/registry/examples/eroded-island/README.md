@@ -4,7 +4,7 @@ Fly from a sandy shelf towards a volcanic ridge and follow the river back to the
 
 ## Run
 Live page: `/examples/eroded-island`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Pull: `npx vgpu registry pull example:eroded-island --out ./eroded-island`.
 
 ## Controls
 | Control or gesture | What it changes |

@@ -49,7 +49,7 @@ test("registry help is local, lists the four verbs and a task example", async ()
   await expect(runCli(["registry", "--help"])).resolves.toEqual({ code: 0, stdout: registryHelp });
 
   for (const verb of ["search", "show", "cat", "pull"]) expect(registryHelp).toContain(`vgpu registry ${verb} `);
-  expect(registryHelp).toContain("npx vgpu registry search whitecaps --kind primitive");
+  expect(registryHelp).toContain("npx vgpu registry search whitecaps --primitives");
   expect(registryHelp).toContain("--lines <start:end> | --match <literal>");
   expect(registryHelp).toContain("--out <new-directory> [--dry-run]");
   for (const absent of ["--revision", "--force", "--offline", "--base-url"]) expect(registryHelp).not.toContain(absent);
@@ -92,6 +92,42 @@ test("search maps its query and filters to the service contract", async () => {
     { operation: "search", query: "whitecaps" },
   ]);
   expect(pretty.stdout).toBe(`${JSON.stringify({ schemaVersion: 1, operation: "search", results: [{ id: "primitive:foam" }] }, null, 2)}\n`);
+});
+
+test("registry search mixes both kinds unless a single filter is requested", async () => {
+  const fixture = await startRegistryFixture();
+  const options = { env: { VGPU_REGISTRY_BASE_URL: fixture.origin } };
+  try {
+    const ids = async (...args: string[]) => {
+      const result = await runRegistry(["search", "water", ...args], options);
+      expect(result.code).toBe(0);
+      return JSON.parse(String(result.stdout)).results.map(({ id }: { id: string }) => id);
+    };
+    expect(await ids()).toEqual(["example:sea", "primitive:foam"]);
+    expect(await ids("--examples")).toEqual(["example:sea"]);
+    expect(await ids("--primitives")).toEqual(["primitive:foam"]);
+    expect(await ids("--kind", "example")).toEqual(["example:sea"]);
+    expect(fixture.requests).toEqual(Array(4).fill("POST /api/registry/v1/search"));
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("conflicting, repeated and valued filters fail before network access", async () => {
+  const { calls, run } = harness();
+  for (const args of [["--examples", "--primitives"], ["--examples", "--examples"],
+    ["--kind=primitive", "--examples"], ["--primitives", "--kind", "primitive"], ["--examples=true"]]) {
+    usageError(await run(["search", "water", ...args]));
+  }
+  expect(calls).toEqual([]);
+});
+
+test("the retired examples command points to registry without forwarding user arguments", async () => {
+  const result = await runCli(["examples", "search", "private-query"]);
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("vgpu registry search");
+  expect(result.stderr).not.toContain("private-query");
+  expect((await runCli(["--help"])).stdout).not.toContain("vgpu examples");
 });
 
 test("show takes one id and an optional --full", async () => {

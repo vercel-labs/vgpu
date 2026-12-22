@@ -424,6 +424,76 @@ export function normalizeGraphqlPullRequest(pullRequest) {
   };
 }
 
+function isMergedIntoMain(pr) {
+  return (
+    pr?.state === "closed" && Boolean(pr.merged_at) && pr.base?.ref === "main"
+  );
+}
+
+// REST 2026-03-10 omits merge_commit_sha from commit associations. Use the
+// list only for discovery; verify every plausible merge against GraphQL.
+export async function readMainMerge({
+  associatedPullRequests,
+  candidateSha,
+  repository,
+  github,
+}) {
+  const [owner, name] = repository.split("/");
+  const candidates = [];
+  for (const { number } of associatedPullRequests.filter(isMergedIntoMain)) {
+    requireCondition(
+      Number.isSafeInteger(number) && number > 0,
+      `GitHub returned an invalid associated PR number '${number}'.`
+    );
+    const pullRequestData = await github.graphql(
+      `query ProductionAuthorizationPullRequest($owner: String!, $name: String!, $number: Int!) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
+            number
+            state
+            merged
+            mergedAt
+            mergeCommit { oid }
+            baseRefName
+            baseRefOid
+            headRefName
+            headRefOid
+            headRepository { nameWithOwner }
+          }
+        }
+      }`,
+      { owner, name, number },
+      `Reading canonical GraphQL data for PR #${number}`
+    );
+    const pullRequest = normalizeGraphqlPullRequest(
+      pullRequestData?.repository?.pullRequest
+    );
+    requireCondition(
+      pullRequest.number === number,
+      `GraphQL returned unexpected PR data for #${number}.`
+    );
+    candidates.push(pullRequest);
+  }
+  return selectMainMerge(candidates, candidateSha);
+}
+
+function selectMainMerge(pullRequests, candidateSha) {
+  requireCondition(
+    Array.isArray(pullRequests),
+    "GitHub returned invalid associated PR data."
+  );
+  const matches = pullRequests.filter(
+    (pr) => isMergedIntoMain(pr) && pr.merge_commit_sha === candidateSha
+  );
+
+  requireCondition(
+    matches.length === 1,
+    `Expected exactly one merged PR into main for merge commit ${candidateSha}; found ${matches.length}.`
+  );
+
+  return matches[0];
+}
+
 export function selectAssociatedPullRequest({
   candidateSha,
   pullRequests,
@@ -431,38 +501,16 @@ export function selectAssociatedPullRequest({
   firstParentSha,
   parents,
 }) {
-  requireCondition(
-    Array.isArray(pullRequests),
-    "GitHub returned invalid associated PR data."
-  );
   requireCondition(Array.isArray(parents), "Invalid candidate parent data.");
   requireCondition(
     parents.length === 2,
     `The main commit must be a two-parent PR merge commit; received ${parents.length} parent(s).`
   );
 
-  const matches = pullRequests.filter(
-    (pullRequest) =>
-      pullRequest.state === "closed" &&
-      Boolean(pullRequest.merged_at) &&
-      pullRequest.base?.ref === "main"
-  );
-
-  requireCondition(
-    matches.length === 1,
-    `Expected exactly one merged PR into main for this commit; found ${matches.length}.`
-  );
-
-  const pullRequest = matches[0];
+  const pullRequest = selectMainMerge(pullRequests, candidateSha);
   requireCondition(
     pullRequest.head?.repo?.full_name === repository,
     `The main PR must use a branch in ${repository}, not a fork.`
-  );
-  requireCondition(
-    pullRequest.merge_commit_sha === candidateSha,
-    `PR #${pullRequest.number} merge commit is ${
-      pullRequest.merge_commit_sha ?? "unknown"
-    }, expected ${candidateSha}.`
   );
   requireCondition(
     pullRequest.base?.sha === firstParentSha,

@@ -4,7 +4,7 @@ Open sea to the horizon at golden hour: swell, waves and centimetre ripples, a s
 
 ## Run
 Live page: `/examples/realistic-ocean`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:realistic-ocean --out ./realistic-ocean`
 
 ## Controls
 | Control or gesture | What it changes |

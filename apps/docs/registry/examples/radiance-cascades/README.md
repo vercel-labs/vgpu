@@ -4,7 +4,7 @@ A dark grid with a lit triangle in the middle, where you paint coloured light wi
 
 ## Run
 ```sh
-npx vgpu examples pull radiance-cascades --out ./radiance-cascades
+npx vgpu registry pull example:radiance-cascades --out ./radiance-cascades
 ```
 
 Live page: `/examples/radiance-cascades`.

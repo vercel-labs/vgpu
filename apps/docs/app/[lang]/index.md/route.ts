@@ -19,7 +19,7 @@ Run the CLI without installing it globally:
 npx vgpu
 \`\`\`
 
-Use the installed CLI: \`npx vgpu docs cat getting-started.md\` for setup, \`npx vgpu docs find <symbol>\` for API details. If \`npx vgpu --help\` lists \`registry\`, run \`npx vgpu registry search <effect>\` for a reusable primitive or a complete scene. Search one technique at a time. For older CLIs use \`npx vgpu examples\`.
+Use the installed CLI: \`npx vgpu docs cat getting-started.md\` for setup, \`npx vgpu docs find <symbol>\` for API details. If \`npx vgpu --help\` lists \`registry\`, run \`npx vgpu registry search <effect>\` for a reusable primitive or a complete scene. Search one technique at a time. For older CLIs browse [the registry](/registry.md).
 
 ## Start here
 
