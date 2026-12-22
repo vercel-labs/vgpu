@@ -1,7 +1,7 @@
 # simplex-noise
 
 Smooth noise in 2D, 3D and 4D with the analytic gradient in 3D: n + 1 corners per sample, no axis-aligned look, the same on every GPU.
-It follows Perlin's simplex design in [US6867776B2](https://patents.google.com/patent/US6867776B2/en) (expired 2022-01-08), hashed with `pcg-hash`.
+It follows Kenneth Perlin’s *Standard for perlin noise* (2005), hashed with `pcg-hash`. See also Stefan Gustavson’s [Simplex noise demystified](https://github.com/stegu/perlin-noise/blob/master/simplexnoise.pdf).
 
 ## Use
 ```wgsl
@@ -24,7 +24,7 @@ const value = simplexNoise3Cpu([x, y, z], seed); // the shader's value, in doubl
 ## Keep in mind
 - The noise is 0 on lattice points of the skewed grid (the origin among them): offset the input if a sample grid lines up with it.
 - Values stay inside [-1, 1] (measured maxima 0.990, 0.988, 0.982 for 2D, 3D, 4D) and are smaller on average than `improved-perlin-noise`.
-- The kernel radius is r^2 = 0.5, not the patent's 0.6, so the noise and its gradient are continuous everywhere.
+- The kernel radius is r^2 = 0.5, not Perlin’s 0.6, so the noise and its gradient are continuous everywhere.
 - f32 coordinates lose detail far from the origin: wrap or rebase coordinates above a few thousand.
 - The TypeScript twins throw a `RangeError` naming the field on a coordinate that is not finite or a seed that is not a u32.
 ## Check

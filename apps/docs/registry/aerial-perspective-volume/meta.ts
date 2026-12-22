@@ -50,10 +50,4 @@ export const meta = {
   // wall-clock around frame() and gpu.settled(), so submit and wait are included: an upper bound.
   // Apple M5 Max (Metal, macOS 27.2.1), 2026-12-12.
   otherCostsMs: { volumePassUpperBound: 1.23 },
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Hillaire, Epic, sky atmosphere lookup tables, aerial perspective volume', result: 'none found' }],
-    copied: [],
-  },
 } as const satisfies PrimitiveItemMeta;

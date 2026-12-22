@@ -34,45 +34,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Written from the paper; no sample source, tables or assets copied.',
-  screening: {
-    checked: '2026-12-15',
-    verdict: 'unsure',
-    copied: [],
-    patents: [
-      {
-        searched:
-          'Google Patents and Justia: paper title, CDLOD, Filip Strugar, Intel, NVIDIA, quadtree heightmap morphing',
-        result: 'No matching CDLOD claim found.',
-        url: 'https://patents.justia.com/inventor/filip-strugar',
-      },
-      {
-        searched: 'Terrain rendering, distance, nested grids',
-        result: 'Microsoft US7436405B2 (2004-05-14), expired 2024-09-27; cached clipmaps.',
-        url: 'https://patents.google.com/patent/US7436405B2/en',
-      },
-      {
-        searched: 'Continuous LOD model rendering',
-        result:
-          'Take-Two US11978162B2 (2020-12-18), active to 2042-11-03; no precision masking or vertex deduplication here.',
-        url: 'https://patents.google.com/patent/US11978162B2/en',
-      },
-      {
-        searched: 'Quadtree terrain LOD',
-        result: 'Beijing Three High CN106485776A (2016-11-23), ceased.',
-        url: 'https://patents.google.com/patent/CN106485776A/en',
-      },
-      {
-        searched: 'Continuous terrain texture LOD',
-        result: 'D&S US7626591B2 (2006-01-24), expired for fees; texture clipmaps, not vertex morphing.',
-        url: 'https://patents.google.com/patent/US7626591B2/en',
-      },
-      {
-        searched: 'Heightmap terrain vertex displacement',
-        result:
-          'Cesium US11232630B2 (2020-04-15), active to 2041-04-14; no local terrain updates or overlay textures here.',
-        url: 'https://patents.google.com/patent/US11232630B2/en',
-      },
-    ],
-  },
   frameMs: 0.394, // Apple M5 Max, Metal, 2026-12-15; 1280×720 demo, median encode through settled.
 } as const satisfies PrimitiveItemMeta;

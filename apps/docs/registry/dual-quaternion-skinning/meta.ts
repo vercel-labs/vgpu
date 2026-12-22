@@ -29,11 +29,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original derivation from the paper, using scalar-last Hamilton quaternions.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Kavan, dual quaternion skinning', result: 'None found' }],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

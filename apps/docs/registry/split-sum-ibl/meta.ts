@@ -49,12 +49,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the course notes: contract first, the CPU twins and the independent integral from the contract, then the WGSL and the passes, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'split sum, prefiltered environment map, BRDF lookup table (Google Patents)', result: 'none found' }],
-    copied: [],
-  },
   // Not measured. The demo prefilters 256 x 128 with 128 samples per texel every frame.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

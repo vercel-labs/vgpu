@@ -47,19 +47,15 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the paper: contract first, the CPU twins with a complex type and the optics identities (quarter-wave cancellation, soap-film peak, conductor limit) from the contract, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Belcour, Barla, thin-film microfacet BRDF, iridescence rendering (Google Patents)', result: 'none found' }],
-    copied: [
-      {
-        what: 'the 28 coefficients of the multi-lobe CIE 1931 colour matching function fit (equation 4, Table 1 of Wyman, Sloan, Shirley 2013), unchanged, in thin-film-iridescence.wgsl and .ts; roadmap screening row cie-xyz-analytic-fit',
-        licence: 'MIT (the journal\'s supplemental repository; the paper itself is CC BY-ND 3.0), with a request to cite the paper',
-        url: 'https://github.com/JournalOfComputerGraphicsTechniques/TEST-0002-02-01-Wyman-Sloan-Shirley',
-        notice: 'Copyright (c) 2013 JournalOfComputerGraphicsTechniques. The MIT License (full text beside the coefficients in both files)',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'the 28 coefficients of the multi-lobe CIE 1931 colour matching function fit (equation 4, Table 1 of Wyman, Sloan, Shirley 2013), unchanged, in thin-film-iridescence.wgsl and .ts',
+      licence: 'MIT (the journal\'s supplemental repository; the paper itself is CC BY-ND 3.0), with a request to cite the paper',
+      url: 'https://github.com/JournalOfComputerGraphicsTechniques/TEST-0002-02-01-Wyman-Sloan-Shirley',
+      noticeFiles: ['thin-film-iridescence.wgsl', 'thin-film-iridescence.ts'],
+      notice: 'Copyright (c) 2013 JournalOfComputerGraphicsTechniques. The MIT License (full text beside the coefficients in both files)',
+    },
+  ],
   // Functions only, no pass of its own; 32 wavelengths per call. Not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

@@ -34,17 +34,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation from sections 3–5 of the paper, using the registry PCG hash for candidate placement. No copied textures or code.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      {
-        searched: 'Praun, Hoppe, Webb, Finkelstein, Microsoft, tonal art maps, lapped textures',
-        result:
-          'None found. Citing Microsoft texture patents US7161601B2, US7477794B2 and US7400330B2 have lapsed. Paper published in 2001.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

@@ -29,17 +29,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original WGSL from the crossed-quad-grass description in the registry roadmap; procedural cutout, no listings or textures reused.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-16',
-    patents: [
-      {
-        searched: 'Registry ROADMAP: crossed-quad-grass',
-        result: 'Cleared there as a 2002 effect published in 2004. No separate search.',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, 2026-12-16, 1280×720 preview: median submit to settled over 60 frames after 10 warmups.
   frameMs: 0.734,
 } as const satisfies PrimitiveItemMeta;

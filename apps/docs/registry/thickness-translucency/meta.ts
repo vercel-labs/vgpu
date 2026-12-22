@@ -26,16 +26,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Independent implementation from the GDC presentation, with a procedural mask on the card.',
-  screening: {
-    checked: '2026-12-12',
-    verdict: 'clear',
-    patents: [
-      {
-        searched: 'Local thickness translucency and inverted ambient occlusion',
-        result: 'None found; US10970913 and US11620786 concern texture-space tracing instead.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

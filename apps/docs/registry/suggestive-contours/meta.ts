@@ -46,18 +46,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Independent implementation from the three papers. No code or data from rtsc or trimesh2.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      {
-        searched:
-          'Suggestive contours; DeCarlo, Finkelstein, Rusinkiewicz, Santella, Rutgers, Princeton; apparent ridges, Judd, Durand, Adelson, MIT',
-        result: 'None found in roadmap screening. Published 2003.',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, Metal, 2026-12-16: 1280×720 demo, 10 warmups, median of 120 settled frames, excludes CPU mesh fit.
   frameMs: 0.36,
 } as const satisfies PrimitiveItemMeta;
