@@ -20,3 +20,15 @@ export fn lookDirection(direction: vec3f, orbit: vec3f) -> vec3f {
   let pitch = clamp(asin(direction.y / length) + orbit.y, -1.5, 1.5);
   return length * vec3f(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));
 }
+
+fn lookFrame(eye: vec3f, pivot: vec3f) -> mat3x3f {
+  let forward = normalize(pivot - eye);
+  let right = normalize(cross(forward, vec3f(0.0, 1.0, 0.0)));
+  return mat3x3f(right, cross(right, forward), forward);
+}
+
+/** A view `ray` of the camera at `eye` looking at `pivot`, turned to match `orbitEye(eye, pivot, orbit)`. */
+export fn orbitRay(ray: vec3f, eye: vec3f, pivot: vec3f, orbit: vec3f) -> vec3f {
+  if (all(orbit == vec3f(0.0, 0.0, 1.0))) { return ray; }
+  return lookFrame(orbitEye(eye, pivot, orbit), pivot) * (ray * lookFrame(eye, pivot));
+}
