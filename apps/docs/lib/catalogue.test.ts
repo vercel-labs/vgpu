@@ -5,13 +5,15 @@ import { exampleComponentLoaders } from './example-components';
 import { exampleSlugs } from './example-slugs';
 import { examplesMetadata } from './examples-metadata';
 import { itemCategories } from './item-meta';
+import { retiredExamples } from './retired-examples.mjs';
 import { primitivePageLoaders } from './primitive-pages';
 import { registryExamplePageLoaders } from './registry-example-pages';
 import { registryExampleSlugs, registryPrimitiveSlugs } from './registry-slugs';
 
 describe('catalogue', () => {
   test('lists each example once and preserves download ordering before the other scenes', () => {
-    expect(registryExampleSlugs.slice(0, exampleSlugs.length)).toEqual(exampleSlugs);
+    const active = exampleSlugs.filter((slug) => !Object.hasOwn(retiredExamples, slug));
+    expect(registryExampleSlugs.slice(0, active.length)).toEqual(active);
     expect(catalogue.map(({ kind, slug }) => `${kind}:${slug}`)).toEqual([
       ...registryExampleSlugs.map((slug) => `example:${slug}`),
       ...registryPrimitiveSlugs.map((slug) => `primitive:${slug}`),
@@ -32,6 +34,7 @@ describe('catalogue', () => {
 
   test('a gallery example keeps its metadata, preview, page loader and folder, and uses no primitive', () => {
     for (const meta of examplesMetadata) {
+      if (Object.hasOwn(retiredExamples, meta.slug)) continue;
       const item = getCatalogueItem('example', meta.slug);
       expect(item, meta.slug).toMatchObject({
         kind: 'example',
