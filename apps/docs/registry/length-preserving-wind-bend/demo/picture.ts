@@ -1,3 +1,4 @@
+import { NO_ORBIT, type PageOrbitView } from '../../page-support/orbit';
 import {
   draw,
   effect,
@@ -30,10 +31,11 @@ export async function createPicture(
 
   return {
     settings,
-    encode(f: Frame, out: Target | Surface, time: number) {
+    encode(f: Frame, out: Target | Surface, time: number, orbit: PageOrbitView = NO_ORBIT) {
       const [width, height] = out.size;
       if (scene.size[0] !== width || scene.size[1] !== height) scene.resize(out.size);
       const weather = [time, settings.strength, settings.preserve ? 0 : 1, width / height];
+      const turn = [orbit.yaw, orbit.pitch, orbit.zoom, 0];
       f.pass({ target: map, clear: [1, 1, 1, 1] }, (pass) => {
         for (const cast of casts) {
           cast.set({ weather });
@@ -41,14 +43,14 @@ export async function createPicture(
         }
       });
       f.pass({ target: scene, clear: [0, 0, 0, 0] }, (pass) => {
-        backdrop.set({ size: out.size });
+        backdrop.set({ size: out.size, orbit: turn });
         pass.draw(backdrop);
         for (const view of views) {
-          view.set({ weather, shadows: map.color });
+          view.set({ weather, shadows: map.color, orbit: turn });
           pass.draw(view);
         }
       });
-      finish.set({ scene: scene.color, linearClamp });
+      finish.set({ scene: scene.color, linearClamp, orbit: turn });
       f.pass(out, finish);
     },
     dispose() {

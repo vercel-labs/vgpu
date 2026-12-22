@@ -25,9 +25,11 @@ export function Example() {
     let seconds = 0;
     return {
       ...picture,
-      encode(frame, surface, _time, delta) {
+      // The meadow is planted just inside the authored view, so the camera only sways around the tree.
+      orbit: { yaw: [-0.25, 0.25], pitch: [-0.06, 0.22], zoom: [0.85, 1.15] },
+      encode(frame, surface, _time, delta, orbit) {
         if (!state.paused) seconds += delta;
-        picture.encode(frame, surface, seconds);
+        picture.encode(frame, surface, seconds, orbit);
       },
     };
   }, []);

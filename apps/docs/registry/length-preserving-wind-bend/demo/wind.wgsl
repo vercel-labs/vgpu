@@ -53,3 +53,23 @@ export fn lensShift(aspect: f32) -> f32 {
 export fn viewRay(ndc: vec2f, aspect: f32) -> vec3f {
   return normalize(vec3f(ndc.x*aspect-lensShift(aspect), -ndc.y-0.15, -2.25));
 }
+
+// The page's orbit (yaw, pitch, zoom, unused) turns the authored camera around the big tree. The camera's
+// orientation is R = Ry(yaw)·Rx(-pitch) and its eye pivot + zoom·R(eye - pivot); (0, 0, 1, 0) is the card's shot.
+export const eye = vec3f(0, 1.42, 5.5);
+const pivot = vec3f(-2.28, 1.3, -1.9);
+export fn orbitTurn(v: vec3f, orbit: vec4f) -> vec3f {
+  let a = vec3f(v.x, v.y*cos(orbit.y) + v.z*sin(orbit.y), v.z*cos(orbit.y) - v.y*sin(orbit.y));
+  return vec3f(a.x*cos(orbit.x) + a.z*sin(orbit.x), a.y, a.z*cos(orbit.x) - a.x*sin(orbit.x));
+}
+fn orbitUnturn(v: vec3f, orbit: vec4f) -> vec3f {
+  let a = vec3f(v.x*cos(orbit.x) - v.z*sin(orbit.x), v.y, v.z*cos(orbit.x) + v.x*sin(orbit.x));
+  return vec3f(a.x, a.y*cos(orbit.y) - a.z*sin(orbit.y), a.z*cos(orbit.y) + a.y*sin(orbit.y));
+}
+export fn orbitedEye(orbit: vec4f) -> vec3f {
+  return pivot + orbit.z*orbitTurn(eye - pivot, orbit);
+}
+/** `p` where the authored camera would see it, so its fixed lens projects the orbited view. */
+export fn authoredFrame(p: vec3f, orbit: vec4f) -> vec3f {
+  return eye + orbitUnturn(p - orbitedEye(orbit), orbit);
+}
