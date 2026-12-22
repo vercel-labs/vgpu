@@ -24,16 +24,16 @@ For browser projects, `npx vgpu docs cat nextjs.md` covers the WGSL loaders for 
 The [registry](https://vgpu.sh/registry) holds graphics primitives and the example scenes built from them. When the `vgpu` CLI installed in your project lists `registry` in `npx vgpu --help`, an agent can search it by the effect it needs, read what the host renderer must supply, and preview the files before writing anything:
 
 ```bash
-npx vgpu registry search whitecaps --kind primitive
+npx vgpu registry search whitecaps --primitives
 npx vgpu registry show primitive:jacobian-foam
 npx vgpu registry pull primitive:jacobian-foam --out ./src/foam --dry-run
 ```
 
-Use public search terms only. Check `vgpu registry --help` for your version’s search behavior. If nothing matches, try one noun or browse with `npx vgpu registry search --kind primitive`. A primitive adds a technique to a renderer. An example provides a complete scene.
+Use public search terms only. Check `vgpu registry --help` for your version’s search behavior. If nothing matches, try one noun or browse with `npx vgpu registry search --primitives`. A primitive adds a technique to a renderer. An example provides a complete scene.
 
 Use the full ID returned by search. If `canPull` is false, use `npx vgpu registry show <id>` to list files and `npx vgpu registry cat <id> <path>` to read one. Otherwise, review the preview and remove `--dry-run` to copy the source.
 
-`pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, use its `examples` commands rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
+`pull` writes only into a new directory and never installs packages or runs downloaded code. If the installed CLI does not list `registry`, browse [the registry](https://vgpu.sh/registry) rather than upgrading the project only to get the command. See the [CLI reference](/docs/cli#registry) for every command and its output.
 
 ### Search the registry over HTTP
 

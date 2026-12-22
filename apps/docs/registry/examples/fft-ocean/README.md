@@ -4,7 +4,7 @@ A dark ocean drawn as a field of glowing points that rise and fall with the wave
 
 ## Run
 ```sh
-npx vgpu examples pull fft-ocean --out ./fft-ocean
+npx vgpu registry pull example:fft-ocean --out ./fft-ocean
 ```
 
 Live page: `/examples/fft-ocean`.

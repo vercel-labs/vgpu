@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'sky',
   description:
-    'Build drifting banks from solid stacked boxes. Trace the closest face and light it with a flat directional palette.',
+    'Stylised clouds made of stacked solid boxes that drift across the sky, lit with a flat, graphic palette.',
   dependencies: [],
   uses: ['ray-primitive-intersections'],
   files: {
@@ -25,17 +25,6 @@ export const meta = {
   provenance:
     'Original box profiles, motion and flat-face shading. Slab intersection from the registry; no copied data or code.',
   licence: 'MIT',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-13',
-    patents: [
-      {
-        searched: 'Box and voxel cloud rendering, drifting sky layers',
-        result: 'None found for opaque slabs. Does not use the textured multiscattering model in CN104143205A.',
-      },
-    ],
-    copied: [],
-  },
   // M5 Max, 1280×720 preview, median of 60 submissions to settled, 2026-12-14.
   frameMs: 1.358,
 } as const satisfies PrimitiveItemMeta;

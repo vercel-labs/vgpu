@@ -198,7 +198,7 @@ async function checkMarkdown(baseUrl) {
   const negotiatedExampleBody = await negotiatedExample.text();
   assert(negotiatedExampleBody.includes("# Simple Gradient"), "negotiated example Markdown: README title is missing");
   assert(
-    negotiatedExampleBody.includes("npx vgpu examples pull gradient --out ./gradient"),
+    negotiatedExampleBody.includes("npx vgpu registry pull example:gradient --out ./gradient --dry-run"),
     "negotiated example Markdown: download command is missing",
   );
 

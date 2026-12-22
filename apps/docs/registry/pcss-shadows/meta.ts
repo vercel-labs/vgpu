@@ -6,7 +6,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Sample one shadow map with a fixed radius or sharpen shadows near contact by estimating the distance to the caster.',
+    'Shadows that stay sharp where an object touches the ground and soften with distance, like real ones.',
   dependencies: [],
   files: {
     wgsl: 'pcss.wgsl',
@@ -32,18 +32,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original implementation from section 3. Progressive best-candidate disc generated for this item.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    copied: [],
-    patents: [
-      {
-        searched: 'Fernando, PCSS',
-        result: 'US8462156B1: expired 2026-11-14 per roadmap (adjusted term, all fees paid); computed date, not independently verified.',
-        url: 'https://patents.google.com/patent/US8462156B1/en',
-      },
-    ],
-  },
   // Apple M5 Max, 2026-12-12. Native 1280 × 720 arcade and shade, median of 120 after 20 warmups, through gpu.settled().
   frameMs: 2.10 as number | null,
 } as const satisfies PrimitiveItemMeta;

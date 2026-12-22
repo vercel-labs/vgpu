@@ -4,8 +4,7 @@ export const meta = {
   title: 'Distance field soft shadows',
   kind: 'primitive',
   category: 'lighting',
-  description:
-    'Estimate direct visibility along one ray and ambient visibility from four normal samples. The view shows the shadow of a suspended mobile.',
+  description: 'Soft shadows and ambient occlusion for scenes drawn with signed distance functions.',
   dependencies: [],
   uses: ['sdf-operators'],
   files: {
@@ -32,16 +31,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original derivation from the article geometry and a four-point clearance heuristic. No article code used.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Penumbra estimates from distance fields',
-        result: 'None found; US7817823B1 and US20180268604A1 concern shadow maps or polygons.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

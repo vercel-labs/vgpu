@@ -4,7 +4,7 @@ A clear glass shape turning on a studio floor, with bright highlights and colour
 
 ## Run
 ```sh
-npx vgpu examples pull glass-sculpture --out ./glass-sculpture
+npx vgpu registry pull example:glass-sculpture --out ./glass-sculpture
 ```
 
 Live page: `/examples/glass-sculpture`.

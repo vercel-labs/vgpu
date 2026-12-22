@@ -5,7 +5,7 @@ export const meta = {
   kind: 'primitive',
   category: 'geometry',
   description:
-    'Place curved blades on a height grid, bend them in gusts and draw the visible strips at two levels of detail.',
+    'Dense fields of curved grass blades that bend in gusts, with simpler blades far from the camera.',
   thumb: { requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   dependencies: ['vgpu'],
   uses: ['pcg-hash', 'improved-perlin-noise'],
@@ -35,23 +35,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original slope dynamics and curve construction. Wind, length estimate and visibility from sections 5 and 6; no demonstration code.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'Position-based dynamics, estimated next position, plurality of constraints (roadmap and Google Patents)',
-        result:
-          'US7616204B2 (Nvidia), claim 1 includes updating an estimated next position using multiple constraints. The simulation advances a two-component slope, then constructs the control point and tip from an upward direction and a chord length. It stores no tip velocity.',
-        url: 'https://patents.google.com/patent/US7616204B2/en',
-      },
-      {
-        searched: 'Bézier grass blade simulation and indirect drawing',
-        result: 'US10839587B2 describes interaction through a ripple image. These blades use a procedural wind field.',
-      },
-    ],
-    copied: [],
-  },
   // Apple M5 Max, Node/Metal, 2026-12-17. Wall ms/frame, 1280×720 demo at dt=1/60, including draw.
   // Median of 12 interleaved runs per build (30 warmups, median of three 120-frame batches, queue drained
   // per batch). Canary 1.244. Large run-to-run variation; not isolated GPU time.

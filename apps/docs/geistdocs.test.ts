@@ -50,11 +50,11 @@ describe("agent readiness metadata", () => {
     expect(instructions).toContain("relative `destination`");
     expect(instructions).toContain("configured output directory");
     // The site follows the stable release, so registry guidance must stay conditional on the
-    // project's own CLI and keep the examples fallback.
+    // project's own CLI and offer a browser fallback.
     const registry = AGENT_INSTRUCTIONS.filter((instruction) => instruction.includes("vgpu registry"));
     expect(registry.length).toBeGreaterThan(0);
     expect(registry[0]).toContain("project-local `vgpu --help` lists `registry`");
-    expect(registry[0]).toContain("keep to `vgpu examples`");
+    expect(registry[0]).toContain("https://vgpu.sh/registry");
     expect(registry.join("\n")).toContain("--dry-run");
     expect(instructions).not.toMatch(/--revision|--force|--offline/u);
   });

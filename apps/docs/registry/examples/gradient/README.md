@@ -4,7 +4,7 @@ A still colour field: navy at the top left, pink at the top right, green at the 
 
 ## Run
 ```sh
-npx vgpu examples pull gradient --out ./gradient
+npx vgpu registry pull example:gradient --out ./gradient
 ```
 
 Live page: `/examples/gradient`.

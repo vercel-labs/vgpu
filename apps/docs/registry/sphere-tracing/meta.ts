@@ -4,8 +4,7 @@ export const meta = {
   title: 'Sphere tracing',
   kind: 'primitive',
   category: 'raytracing',
-  description:
-    'March a distance field with a bounded sample count, retry unsafe steps and refine within a pixel footprint. The view maps sample count to heat.',
+  description: 'Render signed distance fields by ray marching, with a bounded step count and clean edges.',
   dependencies: [],
   uses: ['sdf-operators'],
   files: {
@@ -36,11 +35,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Independent implementation from the geometric conditions with distance samples supplied by the caller.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Not searched separately (Hart 1996)', result: 'Clear per registry roadmap' }],
-    copied: [],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

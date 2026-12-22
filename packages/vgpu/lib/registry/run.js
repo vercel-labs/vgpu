@@ -5,7 +5,7 @@ import { createRegistryService } from "./service.js";
 import { createRegistrySource, registryOrigin } from "./source.js";
 
 const OPTIONS = {
-  search: new Set(["kind", "category", "uses", "limit", "cursor", "pretty"]),
+  search: new Set(["examples", "primitives", "kind", "category", "uses", "limit", "cursor", "pretty"]),
   show: new Set(["full", "pretty"]),
   cat: new Set(["lines", "match", "json", "pretty"]),
   pull: new Set(["out", "dry-run", "pretty"]),
@@ -58,7 +58,10 @@ function parse(command, args) {
 }
 
 function searchInput(positional, options) {
-  if (options.kind !== undefined && !["primitive", "example"].includes(options.kind)) {
+  const kinds = [options.kind, options.examples && "example", options.primitives && "primitive"].filter(Boolean);
+  if (kinds.length > 1) throw usage("Choose only one of --examples, --primitives or --kind");
+  const [kind] = kinds;
+  if (kind !== undefined && !["primitive", "example"].includes(kind)) {
     throw usage("--kind must be primitive or example");
   }
   if (options.limit !== undefined && (!/^\d{1,2}$/u.test(options.limit) || +options.limit < 1 || +options.limit > 50)) {
@@ -67,7 +70,7 @@ function searchInput(positional, options) {
   return {
     operation: "search",
     ...(positional.length > 0 ? { query: positional.join(" ") } : {}),
-    ...(options.kind === undefined ? {} : { kind: options.kind }),
+    ...(kind === undefined ? {} : { kind }),
     ...(options.category === undefined ? {} : { category: options.category }),
     ...(options.uses === undefined ? {} : { uses: options.uses }),
     ...(options.limit === undefined ? {} : { limit: +options.limit }),

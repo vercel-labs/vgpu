@@ -4,7 +4,7 @@ Half a million glowing particles morph in a loop between a wave field, a sphere 
 
 ## Run
 ```sh
-npx vgpu examples pull spring-choreography --out ./spring-choreography
+npx vgpu registry pull example:spring-choreography --out ./spring-choreography
 ```
 
 Live page: `/examples/spring-choreography`.

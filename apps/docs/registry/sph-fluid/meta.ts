@@ -5,8 +5,7 @@ export const meta = {
   title: 'SPH fluid',
   kind: 'primitive',
   category: 'simulation',
-  description:
-    'Simulate a particle fluid with smoothed-particle hydrodynamics. Two streams collide; faster particles turn from blue to cyan to white.',
+  description: 'A particle-based liquid that splashes and pools, simulated on the GPU.',
   dependencies: ['vgpu'],
   uses: ['spatial-hash-grid'],
   files: {
@@ -37,23 +36,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation of the 3D pressure and viscosity terms, with nonnegative pressure, semi-implicit Euler and box walls. No surface tension or position-based solver.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'Position-based dynamics, estimated next position, plurality of constraints (roadmap and Google Patents)',
-        result:
-          'US7616204B2 (Nvidia), claim 1 includes updating an estimated next position using multiple constraints. After either viscosity path, a support-based speed cap and current wall band determine the velocity, including restitution. The pass advances once using that velocity.',
-        url: 'https://patents.google.com/patent/US7616204B2/en',
-      },
-      {
-        searched: 'Müller, Charypar, Gross, SPH',
-        result: 'The 2026-12-12 search concerned the 2003 SPH kernels, not later solvers.',
-      },
-    ],
-    copied: [],
-  },
   thumb: { warmupFrames: 82, dt: 1 / 120, requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   // Apple M5 Max, Node/Metal, 2026-12-17. Wall ms/frame, 1280×720 demo at dt=1/60, including draw.
   // Median of 12 interleaved runs per build (30 warmups, median of three 120-frame batches, queue drained

@@ -4,7 +4,7 @@ A sphere, knot or plane of glowing lava: dark cracked crust over molten orange s
 
 ## Run
 ```sh
-npx vgpu examples pull three-tsl --out ./three-tsl
+npx vgpu registry pull example:three-tsl --out ./three-tsl
 ```
 
 Live page: `/examples/three-tsl`.

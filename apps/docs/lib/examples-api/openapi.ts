@@ -120,7 +120,7 @@ export const openApiDocument = {
   info: {
     title: "vgpu Examples and Registry API",
     version: "1.0.0",
-    description: "Search the current shader registry and discover immutable vgpu example indexes, manifests, and hypermedia-linked source artifacts. Prefer `npx vgpu examples` for compatibility and integrity checks.",
+    description: "Search the current shader registry and discover immutable vgpu example indexes, manifests, and hypermedia-linked source artifacts. Use `npx vgpu registry search` to discover current scenes and techniques.",
     license: { name: "MIT", url: "https://github.com/vercel-labs/vgpu/blob/main/LICENSE" },
   },
   servers: [{ url: siteUrl("/").replace(/\/$/u, ""), description: "Canonical production origin" }],

@@ -5,7 +5,7 @@ The same distance field draws their surfaces, reflections and shadows without a 
 
 ## Run
 Open `/examples/distance-field-garden` or `/preview/examples/distance-field-garden` in the docs app.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:distance-field-garden --out ./distance-field-garden`
 
 ## Controls
 | Control or gesture | What it changes |

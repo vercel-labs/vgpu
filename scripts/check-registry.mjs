@@ -99,7 +99,7 @@ export function checkReadme(itemDir) {
   // existing items, but validate the complete example contract when Run is present.
   const meta = join(itemDir, "meta.ts");
   if (readmeHeadings(lines).includes("## Run") && existsSync(meta) && metaField(readFileSync(meta, "utf8"), "kind") === "example") {
-    return checkExampleReadme(itemDir, { gallery: false });
+    return checkExampleReadme(itemDir);
   }
   const problems = commonReadmeProblems(lines, requiredHeadings);
   return problems.length === 0 ? ok("README.md") : fail(problems.join("; "));
@@ -138,11 +138,11 @@ function sectionBody(lines, heading) {
 /**
  * The README of one gallery example (`apps/docs/registry/examples/<slug>`): at most 40 lines, `# <meta.title>`
  * followed by a short description, then the sections of `exampleReadmeSections` in that order and no
- * others. `## Run` names the pull command and the live page (a page-only example, `gallery: false`,
- * names the live page and must not offer the pull command, which does not serve it yet), `## How it works` has three to six
+ * others. `## Run` names the live page and the registry command for the scene.
+ * `## How it works` has three to six
  * bullets and `## Check` has its command in a code block.
  */
-export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
+export function checkExampleReadme(exampleDir) {
   const lines = readmeLines(exampleDir);
   if (lines === undefined) return fail("README.md is missing");
   const slug = basename(exampleDir);
@@ -174,11 +174,10 @@ export function checkExampleReadme(exampleDir, { gallery = true } = {}) {
 
   const run = sectionBody(lines, "## Run").join("\n");
   if (headings.includes("## Run")) {
-    if (gallery && !run.includes(`npx vgpu examples pull ${slug}`)) problems.push(`## Run lacks \`npx vgpu examples pull ${slug}\``);
-    // The examples API serves the gallery examples only: page-only examples cannot be pulled.
-    if (!gallery && run.split("\n").some((line) => line.trim().startsWith("npx vgpu examples pull"))) {
-      problems.push("## Run offers `npx vgpu examples pull`, which does not serve page-only examples: say so instead");
-    }
+    const pull = `npx vgpu registry pull example:${slug}`;
+    const show = `npx vgpu registry show example:${slug}`;
+    if (!run.includes(pull) && !run.includes(show)) problems.push(`## Run lacks \`${pull}\` or \`${show}\``);
+    if (run.includes("vgpu examples ")) problems.push("## Run uses the removed examples command");
     if (!run.includes(`/examples/${slug}`)) problems.push(`## Run lacks the live page /examples/${slug}`);
   }
   const bullets = sectionBody(lines, "## How it works").filter((line) => /^[-*] /.test(line)).length;
@@ -210,7 +209,7 @@ export function checkExampleReadmes(root = docsRoot, pending = examplesWithoutRe
   const results = [];
   for (const item of examples) {
     const { slug, folder } = item;
-    const result = checkExampleReadme(join(root, folder), { gallery: isDownload(item) });
+    const result = checkExampleReadme(join(root, folder));
     if (!pending.includes(slug)) {
       results.push({ name: slug, result });
     } else if (result.ok) {
@@ -586,7 +585,7 @@ async function main(argv) {
     const download = isDownload(item);
     if (!item.hasPage) report(folder, fail(`${download ? "index.tsx" : "page.tsx"} is missing`));
     report(folder, checkSharedWgsl(dir));
-    report(folder, item.kind === "example" ? checkExampleReadme(dir, { gallery: download }) : checkReadme(dir));
+    report(folder, item.kind === "example" ? checkExampleReadme(dir) : checkReadme(dir));
     report(folder, checkMeta(dir));
     report(folder, checkThumbnail(dir, undefined, download));
     report(folder, checkItemImports(item, catalogue));

@@ -4,7 +4,7 @@ A pack of four-legged robot dogs trots across a grey training ground that you ca
 
 ## Run
 ```sh
-npx vgpu examples pull mechanical-garden --out ./mechanical-garden
+npx vgpu registry pull example:mechanical-garden --out ./mechanical-garden
 ```
 
 Live page: `/examples/mechanical-garden`.

@@ -5,7 +5,7 @@ Each fish responds to its neighbours rather than following a recorded path.
 
 ## Run
 Live page: `/examples/reef` or `/preview/examples/reef` for the full canvas.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Pull: `npx vgpu registry pull example:reef --out ./reef`.
 
 ## Controls
 Drag to orbit and scroll or pinch to swim closer; arrow keys and + and - do the same when the canvas has focus. Camera & light holds the same yaw, pitch and distance as sliders, plus light and pause. The counter reports the last 60 frames’ median interval.

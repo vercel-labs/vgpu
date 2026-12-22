@@ -4,8 +4,7 @@ export const meta = {
   title: 'Loop–Blinn curves',
   kind: 'primitive',
   category: 'geometry',
-  description:
-    'Triangulate paths and fill quadratic and cubic edges in the fragment shader. The open-work rosette includes closed cubic loops.',
+  description: 'Filled vector shapes with smooth curved edges at any zoom, drawn directly by the GPU.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'loop-blinn-curves.wgsl',
@@ -31,17 +30,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation using factored Bernstein coefficients from Table 1 and an even-odd triangle fan.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Loop and Blinn curve rendering',
-        result: 'US7564459B2 expired 2026-03-25 per roadmap search; surface patent US7466314B2 expired 2025.',
-      },
-    ],
-    copied: [],
-  },
   // M5 Max, 2026-12-13: 1280×720 study, median of 100 settled frames after 10 warmups.
   frameMs: 0.645 as number | null,
 } as const satisfies PrimitiveItemMeta;

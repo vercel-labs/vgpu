@@ -4,7 +4,7 @@ A glowing aurora-like cloud that drifts on a black background, with a label that
 
 ## Run
 ```sh
-npx vgpu examples pull adaptive-quality --out ./adaptive-quality
+npx vgpu registry pull example:adaptive-quality --out ./adaptive-quality
 ```
 
 Live page: `/examples/adaptive-quality`.

@@ -4,7 +4,7 @@ A polished sphere with a soft raised pattern, turning and tilting under studio l
 
 ## Run
 ```sh
-npx vgpu examples pull matcap --out ./matcap
+npx vgpu registry pull example:matcap --out ./matcap
 ```
 
 Live page: `/examples/matcap`.

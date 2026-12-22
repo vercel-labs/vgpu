@@ -4,7 +4,7 @@ A turning blue sphere with its top cut away by a plane that moves up and down, s
 
 ## Run
 ```sh
-npx vgpu examples pull clipping --out ./clipping
+npx vgpu registry pull example:clipping --out ./clipping
 ```
 
 Live page: `/examples/clipping`.

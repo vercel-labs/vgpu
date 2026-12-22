@@ -5,7 +5,8 @@ export const meta = {
   title: 'Depth footprint',
   category: 'utility',
   kind: 'primitive',
-  description: 'Filter four depth tests together. Compare before filtering and return coverage and the weighted sum of passing depths.',
+  description:
+    'Soft depth tests: how much of a small patch lies in front of a depth, and how far away that part is.',
   dependencies: [],
   files: {
     wgsl: 'depth-footprint.wgsl',
@@ -22,13 +23,6 @@ export const meta = {
       'Return (sum(w m), sum(w m d)). At the centre, (1,3,4,2) tested against 3 gives (0.5,0.75): mean 1.5.',
     ],
     note: 'Original combination of a threshold mask with two additive bilinear moments. Compare before interpolation.',
-  },
-  screening: {
-    verdict: 'clear', checked: '2026-12-13', copied: [],
-    patents: [{
-      searched: 'Bilinear depth comparisons, conditional first moment of a scalar texture gather',
-      result: 'No match found for this arithmetic. No precision lookup, adaptive bias, history or variance estimation.',
-    }],
   },
   licence: 'MIT',
   provenance: 'Original code and diagram. The sample weights depend only on position inside a texel cell and the supplied depth threshold.',

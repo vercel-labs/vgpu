@@ -1,5 +1,11 @@
 # @vgpu/adapter-mock
 
+## 0.7.1
+
+### Patch Changes
+
+- @vgpu/core@0.7.1
+
 ## 0.7.0
 
 ### Patch Changes

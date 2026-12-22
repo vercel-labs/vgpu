@@ -4,7 +4,7 @@ Clouds catch the last sunlight above an ocean as the camera moves into night. Th
 
 ## Run
 Live page: `/examples/planet-from-orbit` or `/preview/examples/planet-from-orbit` for the full canvas.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:planet-from-orbit --out ./planet-from-orbit`
 
 ## Controls
 | Control | What it changes |

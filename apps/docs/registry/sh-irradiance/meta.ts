@@ -7,7 +7,7 @@ export const meta = {
   kind: 'primitive',
   category: 'lighting',
   description:
-    'Diffuse light from an environment in nine numbers per colour: a compute pass that projects an equirectangular environment onto the spherical harmonics up to band 2, and WGSL functions that turn those nine coefficients into the irradiance for any normal, for ambient light and light probes. Functions with no uniforms, the pass and its TypeScript factory, and CPU twins of every function.',
+    'Soft ambient light from any environment map, compressed into nine numbers per colour channel.',
   dependencies: ['vgpu'],
   files: {
     wgsl: 'sh-irradiance.wgsl',
@@ -40,19 +40,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written by the repository agents on 2026-12-12 for wave 2 of registry/ROADMAP.md, from the paper: contract first, the CPU twins and the paper identities (orthonormal basis, exact irradiance for a band-2 environment) from the contract, then the WGSL and the projection pass, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Ramamoorthi, Hanrahan, spherical harmonics irradiance (Google Patents)',
-        result:
-          'none found claiming it; US7262770B2 (precomputed radiance transfer, filed 2002) cites the paper and covers transfer, not irradiance',
-        url: 'https://patents.google.com/patent/US7262770B2/en',
-      },
-    ],
-    copied: [],
-  },
   // One compute pass per projection, one workgroup; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

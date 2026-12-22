@@ -1,10 +1,10 @@
 import Image from "next/image";
 import DynamicLink from "fumadocs-core/dynamic-link";
-import type { ExampleMeta } from "@/lib/example-meta";
+import type { ExampleCatalogueItem } from "@/lib/catalogue";
 import { cn } from "@/lib/utils";
 
 interface ExampleCardProps {
-  example: ExampleMeta;
+  example: ExampleCatalogueItem;
 }
 
 /**
@@ -22,9 +22,9 @@ export function ExampleCard({ example }: ExampleCardProps) {
       prefetch={false}
     >
       <div className="relative aspect-video bg-black">
-        {example.thumbnail ? (
+        {example.preview.card ? (
           <Image
-            src={example.thumbnail}
+            src={example.preview.card}
             alt={example.title}
             fill
             className="object-cover"

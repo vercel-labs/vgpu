@@ -8,7 +8,7 @@ export const meta = {
   category: 'noise',
   uses: ['pcg-hash'],
   description:
-    'Smooth gradient noise in 2D and 3D, its analytic gradient, and fractal sums of it, the same on every GPU: Perlin\'s 2002 noise with the quintic fade and the twelve cube-edge gradients, hashed with integers. WGSL functions with no bindings, plus the same functions in TypeScript.',
+    'Classic Perlin noise in 2D and 3D, with layered fractal versions and gradients, identical on every GPU.',
   dependencies: [],
   files: {
     wgsl: 'improved-perlin-noise.wgsl',
@@ -49,12 +49,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written for the registry on 2026-12-12 from the paper: contract first, then a reference in doubles that follows the paper literally (reference.ts, gradient by central differences), then the WGSL and the TypeScript twin with the analytic gradient, both compared with it.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [{ searched: 'not searched separately; the 1985 and 2002 noise is published (roadmap row)', result: 'none found' }],
-    copied: [],
-  },
   // Not measured: the page draws three full-screen panels of it, which is not the cost of one call.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

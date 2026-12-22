@@ -4,7 +4,7 @@ An amber perfume bottle turns on a velvet cushion between two rectangular lights
 
 ## Run
 Live page: `/examples/studio-turntable`.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+`npx vgpu registry pull example:studio-turntable --out ./studio-turntable`
 
 ## Controls
 | Control or gesture | What it changes |

@@ -5,7 +5,8 @@ export const meta = {
   title: 'Warm-cool tone shading',
   kind: 'primitive',
   category: 'shading',
-  description: 'Blend cool and warm colours across both sides of a surface so its shape stays visible in shadow.',
+  description:
+    'Illustration-style shading that turns warm toward the light and cool away from it, so shape reads even in shadow.',
   dependencies: [],
   files: {
     wgsl: 'warm-cool-tone-shading.wgsl',
@@ -29,12 +30,5 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original implementation of Eq. 3 with Figure 8 defaults. With L toward the light, §4.4 gives warm at +1, reversing the weights printed in Eq. 2.',
-  screening: {
-    verdict: 'clear', checked: '2026-12-13', copied: [],
-    patents: [{
-      searched: 'Gooch, Shirley, Cohen, University of Utah, cool-to-warm, tone-based shading',
-      result: 'None found. Published in 1998; a US filing would have expired by 2019.',
-    }],
-  },
   frameMs: 0.27, // 720p demo, median encode to completion, M5 Max Metal, 2026-12-16.
 } as const satisfies PrimitiveItemMeta;

@@ -4,7 +4,7 @@ Watch light move over a table, a potted orange tree and a stair from noon to dus
 
 ## Run
 Open `/examples/courtyard` or `/preview/examples/courtyard` in the docs app.
-This example runs on the site and is not available through `npx vgpu examples pull`.
+Pull: `npx vgpu registry pull example:courtyard --out ./courtyard`.
 
 ## Controls
 | Control or gesture | What it changes |

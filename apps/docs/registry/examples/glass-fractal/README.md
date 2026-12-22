@@ -4,7 +4,7 @@ A beveled glass tetrahedron on a pale floor holds a dark grey fractal of small t
 
 ## Run
 ```sh
-npx vgpu examples pull glass-fractal --out ./glass-fractal
+npx vgpu registry pull example:glass-fractal --out ./glass-fractal
 ```
 
 Live page: `/examples/glass-fractal`.

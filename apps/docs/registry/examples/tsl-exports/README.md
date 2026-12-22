@@ -4,7 +4,7 @@ A glossy sphere with diagonal bands of deep blue and orange, turning slowly on a
 
 ## Run
 ```sh
-npx vgpu examples pull tsl-exports --out ./tsl-exports
+npx vgpu registry pull example:tsl-exports --out ./tsl-exports
 ```
 
 Live page: `/examples/tsl-exports`.
