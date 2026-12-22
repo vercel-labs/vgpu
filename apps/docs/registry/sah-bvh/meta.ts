@@ -32,16 +32,5 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original CPU binned construction and preorder traversal from the surface area cost model. No third-party code or tables.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'CPU binned SAH construction, Wald 2007',
-        result: 'None found for CPU binned construction in registry screening.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

@@ -1,7 +1,7 @@
 /**
  * The reference of `simplex-noise`, test support only: one simplex noise for any dimension n, in
- * doubles, written from Perlin's description in US6867776B2 ("Standard for perlin noise", expired
- * 2022-01-08) and the contract, not from the shader (which unrolls n = 2, 3, 4 separately).
+ * doubles, written from Perlin's description in “Standard for perlin noise” (2005) and the contract,
+ * not from the shader (which unrolls n = 2, 3, 4 separately).
  *
  *  1. Skew: the input is skewed by F = (sqrt(n + 1) - 1) / n, so the simplex lattice becomes the
  *     integer lattice; its cell is floor(x + F * sum(x)).
@@ -10,7 +10,7 @@
  *  3. Each vertex adds (r^2 - |d|^2)^4 (g . d) when positive, d the unskewed offset from the vertex
  *     (unskew G = (1 - 1 / sqrt(n + 1)) / n), g its gradient; the sum is scaled by the amplitude A_n.
  *
- * The patent's kernel is 8 (0.6 - |d|^2)^4 and it says radius and amplitude must be tuned per n: the
+ * Perlin's kernel is 8 (0.6 - |d|^2)^4 with radius and amplitude tuned per n. The
  * contract takes r^2 = 0.5, at which a vertex's kernel is zero on every simplex that does not contain
  * it, so the noise is continuous, and an amplitude per n that keeps it inside [-1, 1].
  */

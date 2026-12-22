@@ -63,13 +63,4 @@ export const meta = {
   // median of 60 frames after 10 of warm-up, wall-clock around frame() and gpu.settled(), so submit and
   // wait are included: an upper bound. Apple M5 Max (Metal, macOS 27.2.1), 2026-12-12.
   otherCostsMs: { passesUpperBound: 1.03 },
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      { searched: 'Wronski, Ubisoft, Hillaire, Electronic Arts, froxel, frustum-aligned volume', result: 'none found' },
-      { searched: 'older fog patents', result: 'those from 2000 are past twenty years' },
-    ],
-    copied: [],
-  },
 } as const satisfies PrimitiveItemMeta;

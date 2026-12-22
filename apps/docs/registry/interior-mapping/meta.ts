@@ -30,23 +30,6 @@ export const meta = {
   provenance:
     'Original single-cell local-plane implementation of interior mapping and the furniture plane. No textures or source code copied.',
   licence: 'MIT',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-14',
-    patents: [
-      {
-        searched: 'US10380790B2 / EP3238179B1, procedural window lighting',
-        result:
-          'No facade cutout texture, floor inference from windows or composited lighting layer; the caller supplies one opening.',
-      },
-      {
-        searched: 'US12293452B2, room shaders',
-        result:
-          'One ray and an optional plane, without copying, rescaling or joining rooms or offsetting reflections.',
-      },
-    ],
-    copied: [],
-  },
   // M5 Max, 1280×720 preview, median of 60 submissions to settled, 2026-12-14.
   frameMs: 0.639,
 } as const satisfies PrimitiveItemMeta;

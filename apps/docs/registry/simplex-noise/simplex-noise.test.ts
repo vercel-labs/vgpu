@@ -1,5 +1,5 @@
 /**
- * The CPU twins of `simplex-noise.ts` against the reference written from the patent's description
+ * The CPU twins of `simplex-noise.ts` against the reference written from Perlin's description
  * (`reference.ts`), the properties of the contract (continuous across simplex faces, zero at lattice
  * points, inside [-1, 1]), the worked values and the input validation.
  */

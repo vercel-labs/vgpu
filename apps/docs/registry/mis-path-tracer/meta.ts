@@ -33,17 +33,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation from the transport equations and registry scattering and intersection functions.',
-  screening: {
-    verdict: 'unsure',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched: 'NVIDIA, low discrepancy, scrambling an index, progressive light transport; US10074212B2',
-        result: 'US10074212B2 claims 1, 13 and 19 describe per-region index scrambling. Here the sample counter and dimension basis are shared across pixels. Only coordinate values use pixel keys.',
-      },
-    ],
-    copied: [],
-  },
   frameMs: null,
   thumb: { warmupFrames: 16 },
 } as const satisfies PrimitiveItemMeta;

@@ -59,11 +59,12 @@ it('matches every wall, texture coordinate and clipped layer on the native adapt
   }
 });
 
-it('records both facade claim distinctions', () => {
-  const screen = meta.screening.patents.map((p) => p.searched + ' ' + p.result).join(' ');
-  expect(screen).toMatch(/US10380790B2.*EP3238179B1.*cutout/);
-  expect(screen).toMatch(/US12293452B2.*joining rooms/);
+it('credits the original interior mapping paper', () => {
+  expect(meta.sources).toContainEqual(expect.objectContaining({
+    title: 'Interior Mapping', authors: ['Joost van Dongen'], year: 2008,
+  }));
 });
+
 it('projects a rotated opening and straddles cell and wall boundaries', () => {
   expect(project([2, -1, 3], [0, 0, 1], [0, 1, 0], [-1, 0, 0], [2, 4])).toEqual([0.75, -0.125]);
   expect(() => project([0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1], [2, 4])).toThrow('ray');

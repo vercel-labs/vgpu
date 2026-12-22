@@ -15,7 +15,5 @@ export const meta = {
     note: 'Unlike §6.2, morph xz before sampling height rather than blending heights, use smoothstep over N/8−2 cells instead of a linear N/10 ramp, and collapse perimeter vertices instead of adding stitch triangles. No geometry cache: a procedural vertex stream skips each child square.',
   },
   licence: 'MIT', provenance: 'Original procedural implementation of nested regions with a collapsing perimeter.',
-  screening: { verdict: 'clear', checked: '2026-12-13', patents: [{searched: 'Losasso, Hoppe geometry clipmaps',
-    result: 'US7436405B2 expired 2024-09-27', url: 'https://patents.google.com/patent/US7436405B2/en'}], copied: [] },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

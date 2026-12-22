@@ -26,10 +26,6 @@ export const meta = {
     'First zero of gap = 1 - d - H by linear interpolation: previousGap / (previousGap - gap).',
     'Visibility approximation at fractions f toward the light: 1 - max saturate((H - 1 + d (1-f)) / f).',
   ] },
-  screening: {
-    verdict: 'clear', checked: '2026-12-12', copied: [],
-    patents: [{ searched: 'Tatarchuk, parallax occlusion mapping', result: 'None found.' }],
-  },
   licence: 'MIT', provenance: 'Original implementation from the chapter. Distance weighting and grazing limit chosen here.',
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

@@ -4,6 +4,13 @@ This project uses the packaged Geistdocs architecture. The `@vercel/geistdocs` p
 
 Use these instructions when an AI coding agent edits this project.
 
+## Registry primitives
+
+Read [the registry workflow](registry/README.md#final-review) before designing a primitive.
+Implement and test independently first. Leave patent searches to a separate reviewer **after**
+the implementation and tests are complete, before opening a PR. Keep author credits and licence
+notices in the registry, not the review record.
+
 ## Example authoring
 
 - Keep each example self-contained. Published example files may import packages and files inside their own example directory, but must not import app-level helpers or files from another example.
