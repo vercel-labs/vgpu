@@ -71,11 +71,9 @@ the same bar as any other primitive.
    independently, GPU tests against it, broken variants shown to fail, a README a person can use
    alone, a card that shows it working, a measured cost. Fails: "original, so tests later".
    Passes: the same checklist as a paper-based primitive.
-5. **The commercial-use checks still hold.** Nothing from the roadmap's table of techniques not
-   to be proposed again, in any form; no code copied without a licence that allows it and its
-   notice kept; no product or studio named. If what you need is close to an avoided technique, or
-   you recognise it as a patented method, stop on that item and say so. Fails: a renamed copy of
-   an avoided technique. Passes: stopping with "this is close to an avoided item".
+5. **Write the implementation independently.** Start from the contract, maths and credited papers
+   or articles, not third-party implementations. Check licences before using any third-party data,
+   keep its notices, and do the [final review](#final-review) only after implementation and tests.
 6. **Scene-specific composition stays glue.** A primitive earns its place when it would be reused;
    do not split a scene into primitives for the count. Fails: `harbour-scene-lighting`. Passes:
    the harbour's light setup in the example, using general primitives.
@@ -95,9 +93,11 @@ from `apps/docs/lib/item-meta.ts`, so a wrong or missing field fails `pnpm typec
 | `category` | required | The family, from `itemCategories`. |
 | `dependencies` | required | The npm packages the installed files import, without versions (`['vgpu']`; `[]` when none). |
 | `files` | required | The item's files by role (below). |
-| `sources` | required | The papers or talks it follows: `title`, `authors`, `year`, and `url` or `doi`; `[]` for an original primitive. |
+| `sources` | required | The papers, articles or talks it follows: `title`, `authors`, `year`, and `url` or `doi`; `[]` for an original primitive. |
 | `derivation` | required | `equations` in the convention of the code; `extractedFrom` names the repository folder it was extracted from, when it was. |
 | `licence`, `provenance` | required | The licence, and where the code and the maths came from. |
+| `attribution` | when applicable | For each third-party asset or table, record `what`, `licence`, `url`, `notice` (credit) and `noticeFiles` (all licence files or source headers). |
+| `avoidNames` | optional | Names that must not appear as aliases. |
 | `frameMs` | required | Measured milliseconds per frame, `null` when not measured; the machine and the date go in a comment. |
 | `uses` | optional | The primitives the installed files import (next section). |
 | `thumb` | optional | What the preview needs to show the item over time. |
@@ -165,7 +165,7 @@ another item.
 
 ## What an item's contract must answer before any code is written
 
-- Which paper, and which equations, in which convention: units, axes, signs, the direction things
+- Which sources, and which equations, in which convention: units, axes, signs, the direction things
   move in. One worked value a reader can check by hand.
 - What the item exports, with exact names and types, and what each default is.
 - What happens when a parameter changes, when the output is resized, and when a read or a compile
@@ -182,7 +182,7 @@ Every item has a `README.md` that a person can read in one minute. Use this shap
 ```md
 # <item-name>
 
-One sentence: what it does, in plain words. One sentence: the paper it follows, linked.
+One sentence: what it does, in plain words. Credit and link the original paper or article when applicable.
 
 ## Use
 The smallest snippet that works, copied from code that runs. WGSL first when the item is used
@@ -249,3 +249,22 @@ Every run also checks the catalogue: the generated index matches a fresh `pnpm r
 (`--check`; a test of `scripts/check-registry.test.ts` checks it too, in `pnpm test:fast`), every slug in `uses` names a primitive, and `uses` has no cycle. A run
 over all items also checks that no downloadable example imports another item from an installed file.
 `--demo <dir>` also runs each item's `demo/render.ts` into `<dir>`.
+
+## Final review
+
+For a new primitive or a change to its algorithm, follow this order:
+
+1. **Implement and test first.** Credit the original authors in `sources` and the README. Preserve
+   licences and notices. Do not search for, read or use patent documents during design or coding.
+2. **Review the tested version before opening the PR.** Give a separate reviewer the finished code,
+   tests and sources. Only now should that reviewer search for relevant patents by technique,
+   author and assignee, and compare specific claims to the actual operations, not just the title.
+3. **Resolve concerns before publishing.** If a concrete overlap remains, stop that version. Have an
+   independent implementer redesign it from the functional requirements, or discard it. Test and
+   review a replacement again. Escalate unresolved questions to the maintainer; do not publish a
+   questionable version with a warning label.
+
+Keep search records, patent links and assessments out of the repository, PR and published files.
+Do not send patent material back to the implementer. This is an engineering check, not a promise
+of IP clearance or fitness for a particular use. The registry distributes items as-is under their
+original licences. Pull eligibility checks file completeness, dependencies, tooling and notices.

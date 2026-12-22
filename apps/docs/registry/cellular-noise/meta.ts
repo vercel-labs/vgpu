@@ -15,6 +15,5 @@ export const meta = {
     note: 'One point per unit cell instead of Poisson counts. Periods wrap keys, not positions.',
   },
   licence: 'MIT', provenance: 'Original implementation of the distance ranking with registry PCG jitter.',
-  screening: { verdict: 'clear', checked: '2026-12-13', patents: [], copied: [] },
   frameMs: null,
 } as const satisfies PrimitiveItemMeta;

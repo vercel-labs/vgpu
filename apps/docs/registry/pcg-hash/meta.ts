@@ -47,32 +47,22 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Written for the registry on 2026-12-12 from the paper and its supplementary document: contract first, then a BigInt transcription of the listings (reference.ts), then the WGSL and the TypeScript twins, both compared with it bit for bit. The four hashes are the published functions unchanged; on 2026-12-17 they were matched to the code their authors publish under the MIT licence and its notices were added to both installed files.',
-  screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [
-      { searched: 'GPU hash functions for rendering, Jarzynski, Olano', result: 'none found' },
-      {
-        searched: 'hashing for stable sampling',
-        result: 'US10417813B2 hashes object-space positions for stable sampling, a different use',
-        url: 'https://patents.google.com/patent/US10417813B2/en',
-      },
-    ],
-    copied: [
-      {
-        what: 'pcgHash: the RXS-M-XS output function and the default 32-bit multiplier and increment (pcg_output_rxs_m_xs_32_32, PCG_DEFAULT_MULTIPLIER_32, PCG_DEFAULT_INCREMENT_32)',
-        licence: 'Apache-2.0 OR MIT, used under MIT',
-        url: 'https://github.com/imneme/pcg-c/blob/83252d9c23df9c82ecb42210afed61a7b42402d7/include/pcg_variants.h',
-        notice: 'Copyright 2014-2019 Melissa O\'Neill <oneill@pcg-random.org>, and the PCG Project contributors. (MIT text in the headers of pcg-hash.wgsl and pcg-hash.ts)',
-      },
-      {
-        what: 'pcgHash2d, pcgHash3d and pcgHash4d: pcg2d, pcg3d and pcg4d',
-        licence: 'MIT',
-        url: 'https://github.com/markjarzynski/PCG3D/tree/1fb719e274fcb81a4bcbb10ba01d4f0021d1aaef',
-        notice: 'Copyright 2020 Mark Jarzynski & Marc Olano (MIT text in the headers of pcg-hash.wgsl and pcg-hash.ts)',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'pcgHash: the RXS-M-XS output function and the default 32-bit multiplier and increment (pcg_output_rxs_m_xs_32_32, PCG_DEFAULT_MULTIPLIER_32, PCG_DEFAULT_INCREMENT_32)',
+      licence: 'Apache-2.0 OR MIT, used under MIT',
+      url: 'https://github.com/imneme/pcg-c/blob/83252d9c23df9c82ecb42210afed61a7b42402d7/include/pcg_variants.h',
+      noticeFiles: ['pcg-hash.wgsl', 'pcg-hash.ts'],
+      notice: 'Copyright 2014-2019 Melissa O\'Neill <oneill@pcg-random.org>, and the PCG Project contributors. (MIT text in the headers of pcg-hash.wgsl and pcg-hash.ts)',
+    },
+    {
+      what: 'pcgHash2d, pcgHash3d and pcgHash4d: pcg2d, pcg3d and pcg4d',
+      licence: 'MIT',
+      url: 'https://github.com/markjarzynski/PCG3D/tree/1fb719e274fcb81a4bcbb10ba01d4f0021d1aaef',
+      noticeFiles: ['pcg-hash.wgsl', 'pcg-hash.ts'],
+      notice: 'Copyright 2020 Mark Jarzynski & Marc Olano (MIT text in the headers of pcg-hash.wgsl and pcg-hash.ts)',
+    },
+  ],
   // Not measured: a few integer operations per call, below what a frame timer resolves.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

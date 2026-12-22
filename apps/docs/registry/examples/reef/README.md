@@ -5,7 +5,7 @@ Each fish responds to its neighbours rather than following a recorded path.
 
 ## Run
 Live page: `/examples/reef` or `/preview/examples/reef` for the full canvas.
-Inspect only: `npx vgpu registry show example:reef`.
+Pull: `npx vgpu registry pull example:reef --out ./reef`.
 
 ## Controls
 Open Camera & light to orbit with yaw and pitch, change distance and light, or pause. The counter reports the last 60 frames’ median interval.

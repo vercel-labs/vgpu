@@ -46,19 +46,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'Original implementation of equations 8–10 for equal masses with the SPH fluid pressure predictor, not DFSPH, warm starting or boundary particles.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-17',
-    patents: [
-      {
-        searched:
-          'Google Patents and Justia: paper title, authors, RWTH Aachen, TU Darmstadt, SPH implicit viscosity, conjugate gradients',
-        result:
-          'No matching patent found. US8831916B2 aggregates particles into virtual neighbours; this solver uses individual pairs.',
-      },
-    ],
-    copied: [],
-  },
   thumb: { warmupFrames: 167, dt: 1 / 120, requiredLimits: { maxStorageBuffersInVertexStage: 2 } },
   // Apple M5 Max, Node 24 / Metal, 2026-12-17. Mean wall time, 1280×720,
   // 120 frames after 30 warmups, two 1/120 s steps per column plus draw.

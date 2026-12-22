@@ -77,30 +77,15 @@ export interface ItemFileRoles {
   readonly tests?: readonly string[];
 }
 
-/**
- * The commercial-use screening of an item: the patents searched, the material copied into its
- * installed files and its licence, and names it must not use (see `registry/ROADMAP.md`).
- */
-export interface ItemScreening {
-  /**
-   * `unsure` marks an item that is on `canary` and waits for a person with legal training: an active
-   * patent in its area was told apart from the item only by an engineering reading, or the search was
-   * too narrow to rely on. It is not a finding about the item either way.
-   */
-  readonly verdict: 'clear' | 'clear with attribution' | 'unsure';
-  /** The day the searches were run, YYYY-MM-DD. */
-  readonly checked: string;
-  /** Each search and what it found: "none found", or a number with its status and expiry. */
-  readonly patents: readonly { readonly searched: string; readonly result: string; readonly url?: string }[];
-  /** Tables, data or code copied into installed files, with their licence and notice. */
-  readonly copied: readonly {
-    readonly what: string;
-    readonly licence: string;
-    readonly url: string;
-    readonly notice?: string;
-  }[];
-  /** Names the item must not use (marks, product names). */
-  readonly avoidNames?: readonly string[];
+/** Third-party material distributed with an item or its demo. */
+export interface ItemAttribution {
+  readonly what: string;
+  readonly licence: string;
+  readonly url: string;
+  /** Licence file or credit identifying the headers that carry the full notice. */
+  readonly notice: string;
+  /** Every file that must carry this notice, relative to the item directory. */
+  readonly noticeFiles: readonly string[];
 }
 
 /** Fields every item may have. */
@@ -127,8 +112,9 @@ interface ItemMetaBase {
   readonly frameMs?: number | null;
   /** Other measured times in milliseconds, named by what they time, null when not measured. */
   readonly otherCostsMs?: Readonly<Record<string, number | null>>;
-  /** The commercial-use screening; every primitive added from `registry/ROADMAP.md` carries one. */
-  readonly screening?: ItemScreening;
+  readonly attribution?: readonly ItemAttribution[];
+  /** Names that must not be used as aliases (marks, product names). */
+  readonly avoidNames?: readonly string[];
 }
 
 /** A complete scene with its own page. */

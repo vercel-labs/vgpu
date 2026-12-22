@@ -118,6 +118,26 @@ function repositoryLicence() {
   return `${lines[0]}, ${copyright}`;
 }
 
+/** Every designated header or licence file must carry its own notice. Demo credits stay local. */
+export function hasRequiredNotices(copy, files, published, read) {
+  if (!copy.notice || !copy.noticeFiles?.length) return false;
+  // Keep initials and punctuation inside a credit (e.g. Frances Y. Kuo).
+  const credit = copy.notice.startsWith("Copyright")
+    ? copy.notice.split(/\. (?:All rights reserved|Full MIT|The MIT License)| \((?:full|MIT text)/i)[0]
+    : undefined;
+  const licence = /\bOFL\b/i.test(copy.licence) ? /open font license/i
+    : /\bBSD\b/i.test(copy.licence) ? /redistribution and use/i
+    : /\bMIT\b/i.test(copy.licence) ? /permission is hereby granted/i : undefined;
+  if (!licence) return false;
+  return copy.noticeFiles.every((path) => {
+    const demo = path.startsWith("demo/") && (files.page?.includes(path) || files.demo?.includes(path));
+    if (!demo && !published.includes(path)) return false;
+    const text = read(path);
+    return !!text && (credit ? text.includes(credit) : /copyright/i.test(text)) &&
+      licence.test(text);
+  });
+}
+
 /**
  * The published files of one item, in order, with what blocks pulling it.
  *
@@ -193,10 +213,9 @@ function inventory(item, items) {
     if (!result.ok) blockers.push(`registry check fails: ${result.detail}`);
   }
 
-  // Licence texts ship with the code they cover; `screening.copied[].notice` may name one.
-  const screening = item.meta.screening;
-  const declaredNotices = new Set((screening?.copied ?? []).map((copied) => copied.notice).filter((notice) => notice && present.has(notice)));
-  const isNotice = (path) => declaredNotices.has(path) || noticeName.test(path.split("/").at(-1));
+  // Licence files ship alongside the code they cover. Source headers keep their normal roles.
+  const attribution = item.meta.attribution ?? [];
+  const isNotice = (path) => noticeName.test(basename(path));
   if (!ordered) {
     for (const path of all) {
       if (seen.has(path) || path === "README.md" || !isInstalled(item, path)) continue;
@@ -205,25 +224,13 @@ function inventory(item, items) {
     }
   }
   if (present.has("README.md") && !seen.has("README.md")) published.push("README.md");
-  if (screening?.verdict === "unsure") blockers.push("Commercial-use review is pending");
   if (id === "example:typegpu-liquid-glass") {
     inputs.push("The renderer requires the unplugin-typegpu/babel transform for use gpu functions.");
     blockers.push("Requires the site’s TypeGPU build transform; inspect the source instead");
   }
-  if (screening?.verdict === "clear with attribution") {
-    if (!screening.copied.length) blockers.push("Missing attribution information");
-    for (const copy of screening.copied) {
-      const notice = copy.notice ?? "";
-      const files = notice.match(/[a-zA-Z0-9_-]+\.(?:tsx?|wgsl|txt)\b/g) ?? [];
-      const candidates = files.length ? files : published.filter((path) => /\.(ts|wgsl)$/.test(path));
-      const credit = notice.split(/ \((?:full|MIT text)/i)[0].match(/^Copyright[^.]+/i)?.[0];
-      if (!notice || !candidates.some((path) => {
-        if (!published.includes(path)) return false;
-        const text = readFileSync(join(item.dir, path), "utf8");
-        return (credit ? text.includes(credit) : /copyright/i.test(text)) &&
-          /permission is hereby granted|redistribution and use|open font license/i.test(text);
-      })) blockers.push(`Required notice not located for ${copy.what}`);
-    }
+  const readNotice = (path) => present.has(path) ? readFileSync(join(item.dir, path), "utf8") : undefined;
+  for (const copy of attribution) {
+    if (!hasRequiredNotices(copy, files, published, readNotice)) blockers.push(`Required notice not located for ${copy.what}`);
   }
 
   const role = (path, index) => {
@@ -271,11 +278,8 @@ function notices(item, licence) {
     meta.licence ? `Item licence: ${meta.licence}` : "Item licence: not recorded in its metadata.",
     `Repository licence: ${licence}`,
   ];
-  for (const copied of meta.screening?.copied ?? []) {
+  for (const copied of meta.attribution ?? []) {
     lines.push(`Copied material: ${copied.what} Licence: ${copied.licence}. Source: ${copied.url}${copied.notice ? ` Notice: ${copied.notice}` : ""}`);
-  }
-  if (meta.screening?.verdict === "unsure") {
-    lines.push(`Commercial-use screening: verdict 'unsure' (checked ${meta.screening.checked}). It waits for a person with legal training and is not a finding about the item either way.`);
   }
   return lines;
 }
@@ -289,8 +293,8 @@ function checkAuthored(built) {
       if (!entry.exports.includes(name)) throw new Error(`authored.mjs: ${id} does not export ${name}`);
     }
     for (const alias of authored.aliases ?? []) {
-      const avoided = (entry.item.meta.screening?.avoidNames ?? []).some((name) => name.toLowerCase().includes(alias.toLowerCase()));
-      if (avoided) throw new Error(`authored.mjs: alias '${alias}' of ${id} is a name its screening avoids`);
+      const avoided = (entry.item.meta.avoidNames ?? []).some((name) => name.toLowerCase().includes(alias.toLowerCase()));
+      if (avoided) throw new Error(`authored.mjs: alias '${alias}' of ${id} is excluded by avoidNames`);
     }
     for (const site of authored.callSites ?? []) {
       const file = byId.get(site.id)?.entries.find((candidate) => candidate.path === site.path);

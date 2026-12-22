@@ -37,17 +37,6 @@ export const meta = {
   },
   licence: 'MIT',
   provenance: 'Original implementation of the opaque depth bound, equations 4 and 5.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'Donnelly and Lauritzen opaque moments',
-        result: 'None found for opaque shadows; excludes the combination in US9761001B2.',
-      },
-    ],
-    copied: [],
-  },
   // M5 Max 2026-12-13; median to settled, 512 square, 30 samples after five warmups.
   frameMs: 0.546,
 } as const satisfies PrimitiveItemMeta;

@@ -17,6 +17,5 @@ export const meta = {
     'Average two far directions at the near probe. Compose (L,T) with (M,U) as (L + T M,T U); resolve the angular mean over visible, unoccupied probes. The overlap check retains 1/8 of far light when the centre ray is blocked.',
   ]},
   licence: 'MIT', provenance: 'Independent derivation from the draft, using jump flooding for empty-space skipping.',
-  screening: {verdict: 'clear', checked: '2026-12-12', patents: [{searched: 'Sannikov, radiance cascades', result: 'none found'}], copied: []},
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

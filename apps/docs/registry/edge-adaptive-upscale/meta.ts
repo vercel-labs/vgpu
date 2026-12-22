@@ -19,10 +19,7 @@ export const meta = {
     'b=0.5-0.29s, r=min(1/b, squared stretched radius). Weight (25(0.4r-1)^2-9)(br-1)^2/16. Clamp to enclosing four extrema.',
     'For neighbour extrema m,M and centre C take k=-strength*min(3/16,min(m,C)/(4M),(1-max(M,C))/(4-4m)) across RGB. Output (C+k*sum)/(1+4k).',
   ] },
-  screening: { verdict: 'clear with attribution', checked: '2026-12-12',
-    copied: [{ what: 'Float spatial and sharpening filter port', licence: 'MIT', url, notice: 'edge-adaptive-upscale.wgsl header' }],
-    patents: [{ searched: 'AMD, Lottes, edge-adaptive spatial upsampling', result: 'None found; MIT gives no express patent grant.' }],
-  },
+  attribution: [{ what: 'Float spatial and sharpening filter port', licence: 'MIT', url, noticeFiles: ['edge-adaptive-upscale.wgsl'], notice: 'edge-adaptive-upscale.wgsl header' }],
   licence: 'MIT', provenance: 'WGSL adaptation of the 2021 float path with exact division, guarded denominators and clamped integer taps. MIT notice included.',
   frameMs: 0.946, // M5 Max, 2026-12-13, median 360p to 720p encode through completion.
 } as const satisfies PrimitiveItemMeta;

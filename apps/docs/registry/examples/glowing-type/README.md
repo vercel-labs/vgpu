@@ -4,7 +4,7 @@ A sign spelling “haze” shines through drifting fog. Drag the dark discs to s
 
 ## Run
 Open `/examples/glowing-type` or `/preview/examples/glowing-type` in the docs app.
-Inspect only: `npx vgpu registry show example:glowing-type`.
+Pull: `npx vgpu registry pull example:glowing-type --out ./glowing-type`.
 
 ## Controls
 - Drag either disc to move it or drag the background to pan.

@@ -42,18 +42,6 @@ export const meta = {
   licence: 'MIT',
   provenance:
     'The sampler was rewritten on 2026-12-17 from the geometry of the paper (what a stretched view sees of a unit hemisphere, sampled chord by chord), replacing an earlier transliteration of its listing 1; the construction fixes the arithmetic, so results agree with the earlier version to rounding. The rest: written by a repository agent for wave 1 of registry/ROADMAP.md on 2026-12-12 against the frozen GGX convention of ggx-microfacet-brdf: contract first, the TypeScript twin from the paper, then the WGSL, compared on the GPU and checked against a mutation table.',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-12',
-    patents: [
-      {
-        searched: 'GGX visible normal distribution sampling, VNDF importance sampling, Heitz (Google Patents, Justia)',
-        result: 'none found claiming it; WO2021188558A1 (denoising recurrent blurs in ray tracing) uses VNDF sampling as one step and cites it; US10580194B2 cites Heitz and d\'Eon 2014 as prior art',
-        url: 'https://patents.google.com/patent/WO2021188558A1/en',
-      },
-    ],
-    copied: [],
-  },
   // Functions only, no pass of its own; not measured.
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

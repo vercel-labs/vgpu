@@ -23,13 +23,6 @@ export const meta = {
     ],
     note: 'Original combination of a threshold mask with two additive bilinear moments. Compare before interpolation.',
   },
-  screening: {
-    verdict: 'clear', checked: '2026-12-13', copied: [],
-    patents: [{
-      searched: 'Bilinear depth comparisons, conditional first moment of a scalar texture gather',
-      result: 'No match found for this arithmetic. No precision lookup, adaptive bias, history or variance estimation.',
-    }],
-  },
   licence: 'MIT',
   provenance: 'Original code and diagram. The sample weights depend only on position inside a texel cell and the supplied depth threshold.',
   frameMs: 0.565, // M5 Max, 2026-12-14, full 720p comparison demo, median encode to completion, 20 warmup + 120 samples.

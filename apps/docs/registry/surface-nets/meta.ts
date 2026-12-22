@@ -39,18 +39,5 @@ export const meta = {
   provenance:
     'Independent TypeScript and WGSL implementation from Gibson §3.1; no scalar interpolation, copied code or lookup tables.',
   licence: 'MIT',
-  screening: {
-    verdict: 'clear',
-    checked: '2026-12-15',
-    copied: [],
-    patents: [
-      {
-        searched: 'Gibson / MERL surface net smoothing from binary sampled data, US6084593A',
-        result:
-          'US6084593A: Expired - Lifetime per Google Patents; filed 1998-05-14, anticipated expiration 2018-05-14.',
-        url: 'https://patents.google.com/patent/US6084593A/en',
-      },
-    ],
-  },
   frameMs: null as number | null,
 } as const satisfies PrimitiveItemMeta;

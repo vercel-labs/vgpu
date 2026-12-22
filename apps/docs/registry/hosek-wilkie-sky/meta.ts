@@ -51,17 +51,13 @@ export const meta = {
     'Written for this repository on 2026-12-12: the tables converted from the authors\' header file unchanged (numbers only, with their notice), the state builder and the CPU twins written from the paper\'s equations and the interpolation the tables are made for, then the WGSL, compared on a native adapter by `gpu.test.ts`.',
   // The item has no pass of its own: one formula per pixel inside the caller's shader.
   frameMs: null as number | null,
-  screening: {
-    verdict: 'clear with attribution',
-    checked: '2026-12-12',
-    patents: [{ searched: 'Hosek, Wilkie, analytic sky-dome radiance model', result: 'none found claiming it' }],
-    copied: [
-      {
-        what: 'Fitted RGB coefficient and radiance tables (ArHosekSkyModelData_RGB.h, version 1.4a)',
-        licence: '3-clause BSD',
-        url: 'https://cgg.mff.cuni.cz/projects/SkylightModelling/',
-        notice: 'Copyright (c) 2012 - 2013, Lukas Hosek and Alexander Wilkie. All rights reserved. (full notice in hosek-wilkie-sky-data.ts)',
-      },
-    ],
-  },
+  attribution: [
+    {
+      what: 'Fitted RGB coefficient and radiance tables (ArHosekSkyModelData_RGB.h, version 1.4a)',
+      licence: '3-clause BSD',
+      url: 'https://cgg.mff.cuni.cz/projects/SkylightModelling/',
+      noticeFiles: ['hosek-wilkie-sky-data.ts'],
+      notice: 'Copyright (c) 2012 - 2013, Lukas Hosek and Alexander Wilkie. All rights reserved. (full notice in hosek-wilkie-sky-data.ts)',
+    },
+  ],
 } as const satisfies PrimitiveItemMeta;
