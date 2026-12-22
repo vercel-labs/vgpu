@@ -2,6 +2,10 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ init: vi.fn() }));
 const sceneFns = vi.hoisted(() => ({
+  CAMERA: {
+    rig: { yaw: 0, pitch: 0, distance: 4.2 },
+    limits: { minPitch: -1.35, maxPitch: 1.35, minDistance: 2.4, maxDistance: 9 },
+  },
   createScene: vi.fn(),
   renderScene: vi.fn(),
 }));
@@ -27,7 +31,11 @@ function deferred<T>() {
 }
 
 function setup() {
-  const canvas = {} as HTMLCanvasElement;
+  const canvas = {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: "" },
+  } as unknown as HTMLCanvasElement;
   const output = { size: [320, 180] as number[], format: "bgra8unorm" };
   const scene = {
     body: {},
@@ -78,7 +86,8 @@ test("uses the responsive package surface and delegates live VGPU resources to g
     { id: "frame" },
     env.scene,
     env.output,
-    2.4
+    2.4,
+    expect.objectContaining({ yaw: 0, pitch: 0, distance: 4.2 })
   );
 
   renderer.dispose();

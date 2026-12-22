@@ -6,6 +6,7 @@
  *
  * Browser-safe: it imports only `vgpu`, the item and the shared present.
  */
+import type { PageOrbitOptions, PageOrbitView } from '../../page-support/orbit';
 import { target, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 
 import { releaseTarget } from '../../page-support/release-target';
@@ -17,7 +18,9 @@ export const SPHERES_VIEW_TIME = TIME;
 
 export interface SpheresView {
   /** Draws the picture at `time` seconds over the whole `output`. */
-  encode(frame: Frame, output: Target | Surface, time: number): void;
+  encode(frame: Frame, output: Target | Surface, time: number, deltaSeconds?: number, orbit?: PageOrbitView): void;
+  /** The page's camera input: see `../../page-support/orbit.ts`. */
+  readonly orbit: PageOrbitOptions;
   dispose(): void;
 }
 
@@ -27,11 +30,12 @@ export async function createSpheresView(gpu: Gpu, output: Target | Surface): Pro
   const picture = await createLtcPicture(gpu);
   const present = createPresent(gpu);
   return {
-    encode(frame, current, time) {
+    orbit: { pitch: [-0.12, 0.7], zoom: [0.6, 1.6] },
+    encode(frame, current, time, _deltaSeconds, orbit) {
       const size = current.size;
       // The canvas resizes itself before the frame; the linear target follows it.
       if (linear.size[0] !== size[0] || linear.size[1] !== size[1]) linear.resize(size);
-      picture.encode(frame, linear, time);
+      picture.encode(frame, linear, time, orbit);
       present.encode(frame, current, linear);
     },
     dispose() {

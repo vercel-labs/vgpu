@@ -3,6 +3,8 @@ import { bundle, draw, effect, geometry, sampler } from "vgpu";
 
 import blitWgsl from "./blit.wgsl";
 import { cameraMatrices } from "./camera";
+import type { OrbitRig } from "vgpu/scene";
+import { idleRig, rigEye } from "./orbit-controls";
 import sceneWgsl from "./scene.wgsl";
 
 type Output = Surface | Target;
@@ -13,6 +15,15 @@ export const INSTANCE_COUNT_OPTIONS = {
   "100³ (1M — stress test)": 100,
 } as const;
 
+/**
+ * Distance is in units of the grid's extent, so the framing holds at 125,000 and a million cubes.
+ * The idle spin circles the grid once every ~105 s.
+ */
+export const CAMERA = {
+  rig: { yaw: Math.PI / 2 - 0.55, pitch: Math.atan(0.62), distance: 1.55 * Math.hypot(1, 0.62) },
+  spin: -0.06,
+  limits: { minPitch: -1.2, maxPitch: 1.45, minDistance: 0.95, maxDistance: 4 },
+} as const;
 const CLEAR = [0.008, 0.014, 0.035, 1] as const;
 
 export function isInstanceCount(value: number): value is InstanceCount {
@@ -85,20 +96,16 @@ export function renderScene(
   blit: Effect,
   colorTarget: Target,
   output: Output,
-  time: number
+  time: number,
+  view: OrbitRig = idleRig(CAMERA.rig, CAMERA.spin, time)
 ): void {
-  const radius = scene.extent * 1.55;
-  const angle = time * 0.06 + 0.55;
+  const [x, y, z] = rigEye(view);
   const camera = cameraMatrices({
     fov: 42,
     aspect: output.size[0] / Math.max(1, output.size[1]),
     near: 0.1,
-    far: radius * 4,
-    position: [
-      Math.cos(angle) * radius,
-      radius * 0.62,
-      Math.sin(angle) * radius,
-    ],
+    far: scene.extent * 6.2 * Math.max(1, view.distance / CAMERA.rig.distance),
+    position: [x * scene.extent, y * scene.extent, z * scene.extent],
     target: [0, 0, 0],
   });
   scene.draw.set({ time, viewProjection: camera.viewProjection });

@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { positionLocal } from "three/tsl";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { tslExports } from "vgpu/three";
 
 import surfaceModule from "./surface.wgsl";
@@ -120,8 +121,19 @@ export function createRenderer({
     observer?.observe(canvas);
     cleanups.push(() => observer?.disconnect());
 
+    // Drag to orbit, wheel or pinch to zoom. The sphere keeps turning on its own,
+    // so the camera has no auto-rotate; damping makes the orbit glide to a stop.
+    const controls = new OrbitControls(demo.camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minDistance = 2;
+    controls.maxDistance = 8;
+    cleanups.push(() => controls.dispose());
+
     renderer.setAnimationLoop((milliseconds) => {
       demo.mesh.rotation.y = milliseconds * 0.00025;
+      controls.update();
       renderer.render(demo.scene, demo.camera);
     });
     cleanups.push(() => renderer.setAnimationLoop(null));

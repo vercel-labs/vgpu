@@ -5,12 +5,14 @@
 // camera. Each surface point adds,
 // per light, its colour times the diffuse integral (identity matrix) and the specular integral (the
 // table's matrix and amplitude). No shadows: the technique has none. Tone mapped with 1 - exp(-x).
+import { orbitEye } from "../../page-support/orbit.wgsl";
 import { ltcInverseMatrix, ltcRectLight, ltcSpecularScale, ltcTableUv } from "../ltc-area-lights.wgsl";
 
 struct Studio {
   size: vec2f,
   time: f32,
   _pad: f32,
+  orbit: vec3f,
 }
 
 @group(0) @binding(0) var<uniform> studio: Studio;
@@ -71,7 +73,7 @@ fn hitLight(origin: vec3f, ray: vec3f, l: Light) -> f32 {
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let aspect = studio.size.x / studio.size.y;
   let p2 = (frag.xy / studio.size - 0.5) * vec2f(2.0 * aspect, -2.0);
-  let origin = vec3f(0.0, 1.25, 5.2);
+  let origin = orbitEye(vec3f(0.0, 1.25, 5.2), vec3f(0.0, 0.35, 0.0), studio.orbit);
   let forward = normalize(vec3f(0.0, 0.35, 0.0) - origin);
   let right = normalize(cross(forward, vec3f(0.0, 1.0, 0.0)));
   let up = cross(right, forward);

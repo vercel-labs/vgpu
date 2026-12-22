@@ -1,7 +1,8 @@
 import { encodeRadiance } from "./radiance.wgsl";
 import { noise } from "./noise.wgsl";
-import { sunlight, viewRay } from "./wind.wgsl";
+import { sunlight, viewRay, orbitTurn } from "./wind.wgsl";
 @group(0) @binding(0) var<uniform> size: vec2f;
+@group(0) @binding(1) var<uniform> orbit: vec4f;
 
 fn sky(ray: vec3f, radius: f32) -> vec3f {
   let elevation = max(0.0,ray.y);
@@ -27,7 +28,7 @@ fn sky(ray: vec3f, radius: f32) -> vec3f {
 
 @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let ndc = p.xy/size*2.0-1.0;
-  let ray = viewRay(ndc,size.x/size.y);
+  let ray = orbitTurn(viewRay(ndc,size.x/size.y), orbit);
   return vec4f(encodeRadiance(sky(ray,distance(ray,sunlight))),1);
 }
 

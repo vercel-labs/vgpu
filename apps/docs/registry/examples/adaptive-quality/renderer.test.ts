@@ -41,7 +41,12 @@ function browser({ dpr = 2 } = {}) {
     observe = vi.fn();
     disconnect = disconnect;
   });
-  const canvas = { getBoundingClientRect: () => ({ width: 200, height: 100 }) } as HTMLCanvasElement;
+  const canvas = {
+    getBoundingClientRect: () => ({ width: 200, height: 100 }),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: '' },
+  } as unknown as HTMLCanvasElement;
   const flushFrames = () => {
     const pending = [...frames.values()];
     frames.clear();

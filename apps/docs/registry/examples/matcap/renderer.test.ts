@@ -2,6 +2,10 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ init: vi.fn() }));
 const sceneFns = vi.hoisted(() => ({
+  CAMERA: {
+    rig: { yaw: 0, pitch: 0, distance: 4.4 },
+    limits: { minPitch: -1, maxPitch: 1, minDistance: 1, maxDistance: 10 },
+  },
   createScene: vi.fn(),
   renderScene: vi.fn(),
 }));
@@ -25,7 +29,11 @@ function deferred<T>() {
 }
 
 function setup() {
-  const canvas = {} as HTMLCanvasElement;
+  const canvas = {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: "" },
+  } as unknown as HTMLCanvasElement;
   const output = { size: [320, 180] };
   const scene = { solid: {} };
   const stop = vi.fn();
@@ -69,7 +77,8 @@ test("renders through the responsive surface and disposes idempotently", async (
     { id: "frame" },
     env.scene,
     env.output,
-    3.1
+    3.1,
+    expect.objectContaining({ yaw: 0, pitch: 0, distance: 4.4 }),
   );
 
   renderer.dispose();

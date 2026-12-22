@@ -1,14 +1,15 @@
 import { decodeRadiance } from "./radiance.wgsl";
 import { grain } from "./noise.wgsl";
-import { sunlight, viewRay } from "./wind.wgsl";
+import { sunlight, viewRay, orbitTurn } from "./wind.wgsl";
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var linearClamp: sampler;
+@group(0) @binding(2) var<uniform> orbit: vec4f;
 
 @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(scene));
   let uv = p.xy/size;
   let ndc = uv*2.0-1.0;
-  let ray = viewRay(ndc,size.x/size.y);
+  let ray = orbitTurn(viewRay(ndc,size.x/size.y), orbit);
   let radius = distance(ray,sunlight);
   var surface = textureSampleLevel(scene, linearClamp, uv, 0);
   // A narrow plane of focus across the near flowers, with a softer foreground.

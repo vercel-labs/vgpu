@@ -7,6 +7,8 @@ import type { ExampleSlug } from './example-slugs';
 /** The `page.tsx` of each registry example, its live page. An example without one fails the `satisfies`. */
 export const registryExamplePageLoaders = {
   'after-rain': () => import('../registry/examples/after-rain/page'),
+  'ashfall': () => import('../registry/examples/ashfall/page'),
+  'campfire': () => import('../registry/examples/campfire/page'),
   'city-at-dusk': () => import('../registry/examples/city-at-dusk/page'),
   'courtyard': () => import('../registry/examples/courtyard/page'),
   'curl-smoke': () => import('../registry/examples/curl-smoke/page'),

@@ -1,3 +1,4 @@
+import { NO_ORBIT, type PageOrbitView } from '../../page-support/orbit';
 import { effect, storage, type StorageBuffer, type Frame, type Gpu, type Target } from 'vgpu';
 import { buildSahBvh, packSahBvhTriangles } from '../sah-bvh';
 import shader from './heat.wgsl';
@@ -44,8 +45,8 @@ export function createScenePicture(gpu: Gpu) {
     set: { nodes: upload(nodes), order: upload(order), triangles: upload(triangles) },
   });
   return {
-    encode(frame: Frame, output: Target, time: number) {
-      view.set({ camera: { size: [output.size[0], output.size[1]], time } });
+    encode(frame: Frame, output: Target, time: number, orbit: PageOrbitView = NO_ORBIT) {
+      view.set({ camera: { orbit: [orbit.yaw, orbit.pitch, orbit.zoom], size: [output.size[0], output.size[1]], time } });
       frame.pass(output, view);
     },
     dispose() {

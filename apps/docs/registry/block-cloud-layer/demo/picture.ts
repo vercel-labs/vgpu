@@ -1,5 +1,6 @@
 import { effect, storage, type Gpu, type Frame, type Surface, type Target } from 'vgpu';
 import { blockCloudLayerCluster as cluster, blockCloudLayerPack } from '../block-cloud-layer';
+import { NO_ORBIT, type PageOrbitView } from '../../page-support/orbit';
 import cloud from './cloud.wgsl';
 export async function createPicture(gpu: Gpu, _out: Target | Surface) {
   const data = blockCloudLayerPack([
@@ -13,8 +14,9 @@ export async function createPicture(gpu: Gpu, _out: Target | Surface) {
   boxes.write(data);
   const draw = effect(gpu, cloud, { set: { boxes } });
   return {
-    encode(f: Frame, out: Target | Surface, time: number) {
-      draw.set({ view: [...out.size, Math.sin(time * 0.18) * 6, 0] });
+    orbit: { pitch: [-0.2, 0.55], zoom: [0.5, 1.6] } as const,
+    encode(f: Frame, out: Target | Surface, time: number, _deltaSeconds = 0, orbit: PageOrbitView = NO_ORBIT) {
+      draw.set({ view: [...out.size, Math.sin(time * 0.18) * 6, 0], orbit: [orbit.yaw, orbit.pitch, orbit.zoom] });
       f.pass(out, draw);
     },
     dispose() {
