@@ -25,6 +25,7 @@ export const meta = {
     'controls',
     'responsive-canvas',
     'continuous-rendering',
+    'pointer-orbit',
   ],
   thumb: {
     warmupFrames: 30,
@@ -34,6 +35,7 @@ export const meta = {
   files: [
     'index.tsx',
     'renderer.ts',
+    'orbit-controls.ts',
     'quality.ts',
     'quality-controller.ts',
     'quality-signals.ts',

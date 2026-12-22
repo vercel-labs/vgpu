@@ -45,6 +45,8 @@ export function Example() {
     <div className="relative h-full w-full overflow-hidden bg-black">
       <canvas
         ref={canvasRef}
+        tabIndex={0}
+        aria-label="Drag to orbit, scroll or pinch to zoom, or use the arrow keys"
         className={`block h-full w-full touch-none transition-opacity duration-500 ${
           isReady ? 'opacity-100' : 'opacity-0'
         }`}

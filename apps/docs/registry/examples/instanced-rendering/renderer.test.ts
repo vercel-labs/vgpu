@@ -56,6 +56,11 @@ const guiHarness = vi.hoisted(() => {
 });
 
 const pipeline = vi.hoisted(() => ({
+  CAMERA: {
+    rig: { yaw: 1, pitch: 0.55, distance: 1.8 },
+    spin: -0.06,
+    limits: { minPitch: -1, maxPitch: 1.4, minDistance: 0.95, maxDistance: 4 },
+  },
   createBlit: vi.fn(),
   createScene: vi.fn(),
   renderScene: vi.fn(),
@@ -65,6 +70,7 @@ const vgpu = vi.hoisted(() => ({ init: vi.fn() }));
 
 vi.mock("lil-gui", () => ({ default: guiHarness.FakeGui }));
 vi.mock("./scene-pipeline", () => ({
+  CAMERA: pipeline.CAMERA,
   createBlit: pipeline.createBlit,
   createScene: pipeline.createScene,
   renderScene: pipeline.renderScene,
@@ -107,7 +113,7 @@ type MakeTarget = (options: { size: readonly [number, number] }) => TestTarget;
 type StartLoop = (callback: (frame: unknown) => void) => { stop(): void };
 
 interface TestGpu {
-  clock: { time: number };
+  clock: { time: number; deltaTime: number };
   dispose: ReturnType<typeof vi.fn>;
   fns: {
     frameLoop: ReturnType<typeof vi.fn<StartLoop>>;
@@ -146,7 +152,12 @@ function makeScene(id: string): TestScene {
 
 function setup() {
   const container = {} as HTMLElement;
-  const canvas = { parentElement: container } as HTMLCanvasElement;
+  const canvas = {
+    parentElement: container,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    style: { cursor: "" },
+  } as unknown as HTMLCanvasElement;
   const targets: Array<{
     size: readonly [number, number];
     format: string;
@@ -173,7 +184,7 @@ function setup() {
     }),
   };
   const gpu: TestGpu = {
-    clock: { time: 2.4 },
+    clock: { time: 2.4, deltaTime: 1 / 60 },
     dispose: vi.fn(),
     fns: {
       surface: vi.fn<MakeSurface>(() => output),
@@ -278,7 +289,8 @@ test("mounts a container-scoped GUI with the exact default and stress choices", 
     env.blits[1],
     env.targets[1],
     env.output,
-    2.4
+    2.4,
+    expect.objectContaining({ pitch: expect.any(Number), distance: expect.any(Number) })
   );
   renderer.dispose();
 });
@@ -323,7 +335,8 @@ test("50 to 100 to 50 invalidates and destroys the stale stress generation", asy
     env.blits[2],
     env.targets[2],
     env.output,
-    2.4
+    2.4,
+    expect.objectContaining({ pitch: expect.any(Number), distance: expect.any(Number) })
   );
   renderer.dispose();
 });
@@ -393,7 +406,8 @@ test("commits only the latest complete resize generation", async () => {
     env.blits[1],
     env.targets[2],
     env.output,
-    2.4
+    2.4,
+    expect.objectContaining({ pitch: expect.any(Number), distance: expect.any(Number) })
   );
   renderer.dispose();
 });
