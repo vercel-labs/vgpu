@@ -27,10 +27,12 @@ fn vs_main(@builtin(vertex_index) i: u32) -> Vertex {
   let v = clipmapVertex(grid,i);
   let position = vec3f(v.xz.x,altitude(v.xz),v.xz.y);
   let r = vec3f(v.relative.x,position.y-37.0,v.relative.y);
-  // Look around from the flying camera: turn by yaw, then tilt down 0.35 rad less the page's pitch.
+  // Look around from the flying camera: turn by yaw, then raise the authored tilt (0.94, 0.34) by
+  // the page's pitch. At (0, 0) this is exactly the card's projection.
   let turn = vec2f(cos(view.orbit.x), sin(view.orbit.x));
   let q = vec3f(r.x*turn.x - r.z*turn.y, r.y, r.x*turn.y + r.z*turn.x);
-  let tilt = vec2f(cos(0.347 - view.orbit.y), sin(0.347 - view.orbit.y));
+  let raise = vec2f(cos(view.orbit.y), sin(view.orbit.y));
+  let tilt = vec2f(0.94*raise.x + 0.34*raise.y, 0.34*raise.x - 0.94*raise.y);
   let z = -tilt.x*q.z - tilt.y*q.y;
   let y = tilt.x*q.y - tilt.y*q.z;
   let clip = vec4f(q.x * 1.9 / view.aspect, y*1.9,z-0.5,z);
