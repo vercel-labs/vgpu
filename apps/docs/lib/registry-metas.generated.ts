@@ -40,6 +40,7 @@ import { meta as primitive_histogram_preserving_tiling } from '../registry/histo
 import { meta as primitive_hosek_wilkie_sky } from '../registry/hosek-wilkie-sky/meta';
 import { meta as primitive_implicit_viscosity } from '../registry/implicit-viscosity/meta';
 import { meta as primitive_improved_perlin_noise } from '../registry/improved-perlin-noise/meta';
+import { meta as primitive_instanced_bvh } from '../registry/instanced-bvh/meta';
 import { meta as primitive_interior_mapping } from '../registry/interior-mapping/meta';
 import { meta as primitive_jacobian_foam } from '../registry/jacobian-foam/meta';
 import { meta as primitive_jump_flood } from '../registry/jump-flood/meta';
@@ -199,6 +200,7 @@ export const registryPrimitiveMetas = {
   'hosek-wilkie-sky': primitive_hosek_wilkie_sky,
   'implicit-viscosity': primitive_implicit_viscosity,
   'improved-perlin-noise': primitive_improved_perlin_noise,
+  'instanced-bvh': primitive_instanced_bvh,
   'interior-mapping': primitive_interior_mapping,
   'jacobian-foam': primitive_jacobian_foam,
   'jump-flood': primitive_jump_flood,
