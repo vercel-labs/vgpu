@@ -32,6 +32,7 @@ import {
   mainPolicyWorkflowRunId,
   normalizeGraphqlPullRequest,
   parseMainPolicyCheckExternalId,
+  readMainMerge,
   releaseRunIdFromStatusTarget,
   requireCurrentMainTip,
   requireUnchangedStableRefs,
@@ -1362,6 +1363,59 @@ describe("status and release helpers", () => {
         { id: 4, context: "similarly named", state: "success" },
       ])
     ).toBe(false);
+  });
+
+  it("resolves REST associations without merge SHAs using GraphQL", async () => {
+    const merged = {
+      state: "closed",
+      merged_at: "2026-09-03T20:00:00Z",
+      base: { ref: "main" },
+    };
+    const associatedPullRequests = [
+      { number: 41, state: "open" },
+      { ...merged, number: 42 },
+      { number: 43, state: "open" },
+      { ...merged, number: 44 },
+    ];
+    const graphql = vi.fn(async (_, { number }) => ({
+      repository: {
+        pullRequest: {
+          number,
+          merged: true,
+          mergedAt: merged.merged_at,
+          mergeCommit: { oid: number === 42 ? candidateSha : parentSha },
+          baseRefName: "main",
+          baseRefOid: parentSha,
+          headRefName: "site/new-example",
+          headRefOid: prHeadSha,
+          headRepository: { nameWithOwner: repository },
+        },
+      },
+    }));
+    const input = {
+      associatedPullRequests,
+      candidateSha,
+      repository,
+      github: { graphql },
+    };
+    await expect(readMainMerge(input)).resolves.toEqual(
+      pullRequest("site/new-example")
+    );
+    expect(graphql.mock.calls.map(([, variables]) => variables.number)).toEqual(
+      [42, 44]
+    );
+    await expect(
+      readMainMerge({ ...input, candidateSha: prHeadSha })
+    ).rejects.toThrow("found 0");
+    await expect(
+      readMainMerge({
+        ...input,
+        associatedPullRequests: [
+          ...associatedPullRequests,
+          { ...merged, number: 42 },
+        ],
+      })
+    ).rejects.toThrow("found 2");
   });
 
   it("normalizes canonical GraphQL PR merge/base/head fields", () => {

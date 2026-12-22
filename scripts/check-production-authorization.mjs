@@ -16,14 +16,13 @@ import {
   latestCommitStatus,
   latestMainPolicyCheck,
   mainPolicyWorkflowRunId,
-  normalizeGraphqlPullRequest,
   parseMainPolicyCheckExternalId,
   promotionVersionFromBranch,
+  readMainMerge,
   releaseRunIdFromStatusTarget,
   requireCurrentMainTip,
   requireSha,
   requireUnchangedStableRefs,
-  selectMainMerge,
   selectPublishedPackages,
   validateCiWorkflowJobs,
   validateCiWorkflowRun,
@@ -600,39 +599,12 @@ async function main() {
     null,
     `Reading PRs associated with ${candidateSha}`
   );
-  const pullRequestNumber = selectMainMerge(
+  const pullRequest = await readMainMerge({
     associatedPullRequests,
-    candidateSha
-  ).number;
-  if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0) {
-    throw new ProductionAuthorizationError(
-      `GitHub returned an invalid associated PR number '${pullRequestNumber}'.`
-    );
-  }
-  const [owner, name] = repository.split("/");
-  const pullRequestData = await github.graphql(
-    `query ProductionAuthorizationPullRequest($owner: String!, $name: String!, $number: Int!) {
-      repository(owner: $owner, name: $name) {
-        pullRequest(number: $number) {
-          number
-          state
-          merged
-          mergedAt
-          mergeCommit { oid }
-          baseRefName
-          baseRefOid
-          headRefName
-          headRefOid
-          headRepository { nameWithOwner }
-        }
-      }
-    }`,
-    { owner, name, number: pullRequestNumber },
-    `Reading canonical GraphQL data for PR #${pullRequestNumber}`
-  );
-  const pullRequest = normalizeGraphqlPullRequest(
-    pullRequestData?.repository?.pullRequest
-  );
+    candidateSha,
+    repository,
+    github,
+  });
   const pullRequests = [pullRequest];
   const pullRequestHeadSha = pullRequest?.head?.sha;
   const checkRuns = pullRequestHeadSha
