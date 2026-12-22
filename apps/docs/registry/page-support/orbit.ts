@@ -62,8 +62,10 @@ export function installPageOrbit(element: OrbitElement, options: PageOrbitOption
   const yawRange = options.yaw ?? (look ? [-Math.PI, Math.PI] : [-Infinity, Infinity]);
   const pitchRange = options.pitch ?? [-0.6, 0.6];
   const zoomRange = look ? [1, 1] as const : options.zoom ?? [0.5, 2];
-  // Looking around, dragging moves the scene with the pointer, so the heading turns the other way.
-  const sign = look ? -1 : 1;
+  // Dragging moves what is under the pointer along with it. Around a pivot that turns the heading
+  // against the drag; standing still, the head turns the other way. Dragging down raises the
+  // elevation in both: the eye climbs over the pivot, or the view tips up as the scene comes down.
+  const heading = look ? 1 : -1;
   const goal = { yaw: 0, pitch: 0, zoom: 1 };
   const current = { yaw: 0, pitch: 0, zoom: 1 };
   const pointers = new Map<number, { x: number; y: number }>();
@@ -110,7 +112,7 @@ export function installPageOrbit(element: OrbitElement, options: PageOrbitOption
       pinch = next;
       return;
     }
-    turn(-sign * deltaX * ROTATE_PER_PIXEL, sign * deltaY * ROTATE_PER_PIXEL);
+    turn(heading * deltaX * ROTATE_PER_PIXEL, deltaY * ROTATE_PER_PIXEL);
   };
   const pointerUp: EventListener = (event) => {
     const value = event as PointerEvent;
@@ -129,10 +131,11 @@ export function installPageOrbit(element: OrbitElement, options: PageOrbitOption
   const keyDown: EventListener = (event) => {
     const value = event as KeyboardEvent;
     switch (value.key) {
-      case 'ArrowLeft': turn(sign * KEY_STEP, 0); break;
-      case 'ArrowRight': turn(-sign * KEY_STEP, 0); break;
-      case 'ArrowUp': turn(0, sign * KEY_STEP); break;
-      case 'ArrowDown': turn(0, -sign * KEY_STEP); break;
+      // In `look` mode the arrows turn the head their own way: left looks left, up looks up.
+      case 'ArrowLeft': turn(KEY_STEP, 0); break;
+      case 'ArrowRight': turn(-KEY_STEP, 0); break;
+      case 'ArrowUp': turn(0, KEY_STEP); break;
+      case 'ArrowDown': turn(0, -KEY_STEP); break;
       case '+': case '=': if (look) return; scale(Math.exp(-KEY_STEP)); break;
       case '-': case '_': if (look) return; scale(Math.exp(KEY_STEP)); break;
       default: return;

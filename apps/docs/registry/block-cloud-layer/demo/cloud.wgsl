@@ -10,8 +10,10 @@ import { BlockCloudLayerBox, blockCloudLayerSample, blockCloudLayerStep, blockCl
   let pivot=vec3f(0,5.37,-22.37);
   let eye=orbitEye(vec3f(0),pivot,orbit);
   let ray=orbitRay(vec3f(q.x,q.y+.36,-1.5),vec3f(0),pivot,orbit);
-  // The gradient follows the ray's elevation, so it stays on the sky as the view turns.
-  let rise=ray.y/length(ray.xz)*1.5-.36;
+  // The gradient follows the view's tilt, so it stays on the sky as the eye climbs. It ignores the yaw:
+  // the sky is the same all round, and at rest this is the card's plain vertical gradient.
+  let level=orbitRay(vec3f(q.x,q.y+.36,-1.5),vec3f(0),pivot,vec3f(0,orbit.yz));
+  let rise=level.y/-level.z*1.5-.36;
   let sky=mix(vec3f(.97,.65,.45),vec3f(.22,.22,.53),saturate(rise+.5));
   let dx=dpdx(ray); let dy=dpdy(ray);
   var sum=vec3f(0);
