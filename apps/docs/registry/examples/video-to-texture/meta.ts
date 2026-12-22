@@ -12,11 +12,13 @@ export const meta = {
     'video-input',
     'continuous-rendering',
     'responsive-canvas',
+    'pointer-orbit',
   ],
   files: [
     'index.tsx',
     'renderer.ts',
     'camera.ts',
+    'orbit-controls.ts',
     'video-source.ts',
     'scene.ts',
     'cube.wgsl',

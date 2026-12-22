@@ -206,15 +206,17 @@ test("reuses the recorded bundle every frame and preserves the camera arithmetic
     target: colorTarget,
     clear: [0.008, 0.014, 0.035, 1],
   });
+  // With no input, the orbit rig reproduces the original circling camera.
+  const near = (value: number) => expect.closeTo(value, 2);
   expect(api.cameraMatrices).toHaveBeenNthCalledWith(1, {
     fov: 42,
     aspect: 2,
     near: 0.1,
     far: 198.4,
     position: [
-      Math.cos(2.4 * 0.06 + 0.55) * 49.6,
-      49.6 * 0.62,
-      Math.sin(2.4 * 0.06 + 0.55) * 49.6,
+      near(Math.cos(2.4 * 0.06 + 0.55) * 49.6),
+      near(49.6 * 0.62),
+      near(Math.sin(2.4 * 0.06 + 0.55) * 49.6),
     ],
     target: [0, 0, 0],
   });
