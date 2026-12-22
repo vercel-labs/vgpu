@@ -149,6 +149,7 @@ export const registryExampleSlugs = [
   'chrome-logo',
   'after-rain',
   'ashfall',
+  'burning-stag',
   'campfire',
   'city-at-dusk',
   'courtyard',

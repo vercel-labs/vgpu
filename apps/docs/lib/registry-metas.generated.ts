@@ -112,6 +112,7 @@ import { meta as example_ashfall } from '../registry/examples/ashfall/meta';
 import { meta as example_atmosphere } from '../registry/examples/atmosphere/meta';
 import { meta as example_batch_rendering } from '../registry/examples/batch-rendering/meta';
 import { meta as example_black_hole } from '../registry/examples/black-hole/meta';
+import { meta as example_burning_stag } from '../registry/examples/burning-stag/meta';
 import { meta as example_campfire } from '../registry/examples/campfire/meta';
 import { meta as example_chrome_logo } from '../registry/examples/chrome-logo/meta';
 import { meta as example_city_at_dusk } from '../registry/examples/city-at-dusk/meta';
@@ -283,6 +284,7 @@ export const registryExampleMetas = {
   'atmosphere': example_atmosphere,
   'batch-rendering': example_batch_rendering,
   'black-hole': example_black_hole,
+  'burning-stag': example_burning_stag,
   'campfire': example_campfire,
   'chrome-logo': example_chrome_logo,
   'city-at-dusk': example_city_at_dusk,
