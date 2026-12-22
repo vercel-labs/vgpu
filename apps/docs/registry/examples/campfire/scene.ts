@@ -91,7 +91,7 @@ export async function createCampfire(gpu: Gpu, output: Target | Surface, options
   const fireScale = options.fireScale ?? 1;
   const fireSize = (s: readonly number[]): [number, number] => [Math.ceil(s[0]! * fireScale), Math.ceil(s[1]! * fireScale)];
   const hdr = { format: 'rgba16float' as const };
-  const scene = target(gpu, { size, ...hdr, depth: true, msaa: true, label: 'campfire-scene' });
+  const scene = target(gpu, { size, ...hdr, depth: true, msaa: !gpu.device.isCompatibilityMode, label: 'campfire-scene' });
   const depth = target(gpu, { size, format: 'r16float' });
   const focused = target(gpu, { size, ...hdr });
   const fire = target(gpu, { size: fireSize(size), ...hdr });
@@ -118,8 +118,9 @@ export async function createCampfire(gpu: Gpu, output: Target | Surface, options
   const forest = draw(gpu, { shader: forestShader, vertices: 6 * 7 * 8 + 12 * 150, instances: 120, depth: depthState, set: { lamp } });
   const sky = draw(gpu, { shader: skyShader, vertices: 3, depth: { compare: 'always', write: false } });
   const sparks = storage(gpu, 32 * SPARKS, 'read-write');
-  const fly = compute(gpu, sparksShader, { set: { sparks, velocity: solver.velocity, samp: solver.sampler } });
-  const streaks = draw(gpu, { shader: sparksDrawShader, vertices: 6, instances: SPARKS, blend: 'additive', depth: false, set: { sparks } });
+  const flight = texture(gpu, { kind: '2d', size: [SPARKS, 2], format: 'rgba16float', usage: ['texture_binding', 'storage_binding'] });
+  const fly = compute(gpu, sparksShader, { set: { sparks, flight, velocity: solver.velocity, samp: solver.sampler } });
+  const streaks = draw(gpu, { shader: sparksDrawShader, vertices: 6, instances: SPARKS, blend: 'additive', depth: false, set: { flight } });
   const voxels = compute(gpu, solidShader, { set: { grid: solver.grid, props, solid } });
   const thicken = compute(gpu, mediumShader, { set: { gas: solver.gas, medium } });
   const march = effect(gpu, volumeShader, { set: { grid: solver.grid, box: lighting.box, gas: solver.gas, light: lighting.light, samp: solver.sampler } });
@@ -183,7 +184,7 @@ export async function createCampfire(gpu: Gpu, output: Target | Surface, options
     },
     dispose() {
       for (const item of [solver, lighting, lens, bloom, smooth, surface, ground, needles, ferns, forest, sky, streaks, fly, cast, voxels, thicken, march, split, composite, finish]) item.dispose();
-      for (const t of [solid, medium, shade]) t.destroy();
+      for (const t of [solid, medium, shade, flight]) t.destroy();
       (sparks as { destroy?: () => void }).destroy?.();
       mesh.destroy();
       for (const t of [scene, depth, focused, fire, lit, glowing, graded]) (t as { destroy?: () => void }).destroy?.();

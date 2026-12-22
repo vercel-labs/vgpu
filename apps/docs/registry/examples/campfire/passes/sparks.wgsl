@@ -8,6 +8,8 @@ struct Tick { dt: f32, seed: u32, pad0: u32, pad1: u32 }
 @group(0) @binding(2) var velocity: texture_3d<f32>;
 @group(0) @binding(3) var samp: sampler;
 @group(0) @binding(4) var<storage, read_write> sparks: array<Spark>;
+// The same sparks for drawing, two texels each: not every device lets a vertex shader read a storage buffer.
+@group(0) @binding(5) var flight: texture_storage_2d<rgba16float, write>;
 fn wind(p: vec3f) -> vec3f {
   return vec3f(textureSampleLevel(velocity, samp, fireSmokeVelocityUv(grid, p, 0u), 0.0).x,
     textureSampleLevel(velocity, samp, fireSmokeVelocityUv(grid, p, 1u), 0.0).y,
@@ -35,4 +37,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     s.position += s.velocity * tick.dt;
   }
   sparks[id.x] = s;
+  textureStore(flight, vec2u(id.x, 0u), vec4f(s.position, s.age));
+  textureStore(flight, vec2u(id.x, 1u), vec4f(s.velocity, s.life));
 }

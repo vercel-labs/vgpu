@@ -75,7 +75,7 @@ export async function createAshfall(gpu: Gpu, output: Target | Surface, options:
   const air = await createAerialPerspectiveVolume(gpu, { sky, maxDistance: 60000, camera: lens(size, [0, 0, -1]) });
   const plumeSize = (s: readonly number[]): [number, number] => [Math.ceil(s[0]! * scale), Math.ceil(s[1]! * scale)];
   const hdr = { format: 'rgba16float' as const };
-  const scene = target(gpu, { size, ...hdr, depth: true, msaa: true, label: 'ashfall-scene' });
+  const scene = target(gpu, { size, ...hdr, depth: true, msaa: !gpu.device.isCompatibilityMode, label: 'ashfall-scene' });
   const plume = target(gpu, { size: plumeSize(size), ...hdr });
   const lit = target(gpu, { size, ...hdr });
   const glowing = target(gpu, { size, ...hdr });
