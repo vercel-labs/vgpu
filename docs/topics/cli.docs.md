@@ -545,3 +545,35 @@ VGPU_DOCKER_TEST=1 npx vgpu snapshot --baseline <path>
 npx vgpu --help
 npx vgpu --version
 ```
+
+## examples
+
+**Migration only.** The `examples` CLI command was removed. These old links now point to the corresponding [registry](#registry) workflows. The `examples` MCP tool and versioned HTTP API are unchanged.
+
+### examples search
+
+Use `vgpu registry search water` for scenes and techniques, or add `--examples` for scenes only. Use public terms: unmatched queries may go to AI Gateway. Keep the qualified ID from each result.
+
+### examples show
+
+Use `vgpu registry show example:gradient`. Check `canPull` before downloading.
+
+### examples cat
+
+Use `vgpu registry cat example:gradient index.tsx` to read a file without downloading the scene.
+
+### examples pull
+
+Preview with `vgpu registry pull example:gradient --out ./scene --dry-run`. Remove `--dry-run` to write into a new directory. The scene lives under `scene/examples/gradient/`. There is no overwrite flag.
+
+### examples cache
+
+Registry commands do not manage a local cache. Keep a copy of the files you need offline.
+
+### Revision and offline fields
+
+Registry results have no v1 revision or `lastVerifiedAt`. Use the versioned examples HTTP API for pinned artifacts. Neither `--revision` nor `--offline` is a registry option.
+
+### Exit codes
+
+The removed command exits with code `2` and a migration hint without sending a query. For registry errors, see [Output and errors](#output-and-errors).
