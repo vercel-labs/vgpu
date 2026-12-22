@@ -1,6 +1,7 @@
 import { sphereTracingStart, sphereTracingStep, SphereTracingOptions } from "../sphere-tracing.wgsl";
 import { sdfOperatorsRoundedBox, sdfOperatorsTorus, sdfOperatorsSmoothSubtract, sdfOperatorsSmoothUnion } from "../../sdf-operators/sdf-operators.wgsl";
-struct Image { size: vec2f, time: f32, pad: f32 }
+import { orbitEye } from "../../page-support/orbit.wgsl";
+struct Image { size: vec2f, time: f32, pad: f32, orbit: vec3f }
 @group(0) @binding(0) var<uniform> image: Image;
 
 fn field(p: vec3f) -> f32 {
@@ -13,11 +14,12 @@ fn field(p: vec3f) -> f32 {
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let uv = (frag.xy - image.size*0.5) / min(image.size.y, image.size.x*0.65);
   let angle = 0.57 + image.time * 0.16;
-  let z = vec3f(cos(angle),0,sin(angle));
-  let right = vec3f(z.z,0,-z.x);
-  let eye = 3.6*z + vec3f(0,2.2,0);
-  let ray = normalize(-eye+3.25*(right*uv.x-cross(normalize(eye),right)*uv.y));
-  let opt = SphereTracingOptions(2.5,6.0,0.0001,0.35/image.size.y,1.2,96u);
+  let eye = orbitEye(3.6*vec3f(cos(angle),0,sin(angle)) + vec3f(0,2.2,0), vec3f(0), image.orbit);
+  let right = normalize(vec3f(eye.z,0,-eye.x));
+  // The authored eye sits 4.22 from the pivot; zoom moves it, so keep the lens and shift near/far.
+  let ray = normalize(-4.22*normalize(eye)+3.25*(right*uv.x-cross(normalize(eye),right)*uv.y));
+  let pushed = length(eye)-4.22;
+  let opt = SphereTracingOptions(2.5+pushed,6.0+pushed,0.0001,0.35/image.size.y,1.2,96u);
   var state = sphereTracingStart(opt);
   while (!state.done) { state = sphereTracingStep(state,opt,field(eye+state.t*ray)); }
   let heat = saturate(f32(state.steps)/30.0);
