@@ -2,6 +2,7 @@ import { effect, sampler, target, type Frame, type Gpu, type Surface, type Targe
 import { composeMatrix, orbitRig, rigPose } from 'vgpu/scene';
 import {
   createMisInstancedPathTracer,
+  fittingSize,
   misDecodeMesh,
   movingSize,
   type MisInstanceOptions,
@@ -81,12 +82,18 @@ export async function createMisView(
     distance: Math.hypot(x, y, z),
   });
   const pose = { position: new Float32Array(3), quaternion: new Float32Array(4) };
-  function share(output: Size | Surface | Target) {
-    return 'dpr' in output ? Math.max(0.25, Math.min(1, density / output.dpr)) : 1;
+  /** The size of the exact picture, which the display scales up if the device can trace no more, and the share to draw while things move. */
+  function plan(output: Size | Surface | Target) {
+    const size: Size = 'size' in output ? [output.size[0], output.size[1]] : output;
+    const fitting = fittingSize(gpu, size);
+    const share = (('dpr' in output ? density / output.dpr : 1) * size[0]) / fitting[0];
+    return { size, fitting, resolution: Math.max(0.25, Math.min(1, share)) };
   }
-  const size: Size = 'size' in output ? [output.size[0], output.size[1]] : output;
-  let [width, height] = size;
-  let resolution = share(output);
+  let {
+    size: [width, height],
+    fitting,
+    resolution,
+  } = plan(output);
   function camera() {
     rigPose(rig, pose);
     const tangent = Math.tan((model.fov * Math.PI) / 360) * Math.max(1, ((model.fitAspect ?? 16 / 9) * height) / width);
@@ -99,7 +106,7 @@ export async function createMisView(
   const tracer = await createMisInstancedPathTracer(gpu, {
     meshes,
     parts,
-    size,
+    size: fitting,
     ...camera(),
     bounces: 3,
     ...options,
@@ -121,7 +128,7 @@ export async function createMisView(
     const between = sampler(gpu, { magFilter: 'linear', minFilter: 'linear' });
     film = pass(glow ? glowShader : shader, 'mis-view').set({ between });
     if (glow) {
-      const small = movingSize(size, resolution);
+      const small = movingSize(fitting, resolution);
       const [sharp, soft] = [0, 1].map(() => target(gpu, { size: small, format: 'rgba16float' })) as [Target, Target];
       const bloom = createPyramidBloom(gpu, { size: small, intensity: 0.06, ...glow, fireflySuppression: true });
       // The public Target type has no destroy; offscreen targets implement it.
@@ -160,13 +167,17 @@ export async function createMisView(
     /** Whether more frames would no longer change the picture visibly, once nothing moves. */
     settled: () => tracer.samples >= 1024,
     encode(frame: Frame, output: Target | Surface, exposure: number, present = true) {
-      if (output.size[0] !== width || output.size[1] !== height || share(output) !== resolution) {
-        [width, height] = output.size;
-        resolution = share(output);
-        tracer.resize([width, height], resolution);
+      const next = plan(output);
+      if (next.size[0] !== width || next.size[1] !== height || next.resolution !== resolution) {
+        ({
+          size: [width, height],
+          fitting,
+          resolution,
+        } = next);
+        tracer.resize(fitting, resolution);
         tracer.set(camera());
         if (lens) {
-          const small = movingSize([width, height], resolution);
+          const small = movingSize(fitting, resolution);
           lens.sharp.resize(small);
           lens.soft.resize(small);
           lens.bloom.resize(small);

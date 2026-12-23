@@ -56,7 +56,7 @@ it('matches double precision bounce, pdf, power and survival', async (ctx) => {
   });
   if (!gpu) return;
   try {
-    const data = storage(gpu, 64 * 48);
+    const data = storage(gpu, 64 * 64);
     const kernel = compute(gpu, probe, { set: { data } });
     kernel.dispatch(1);
     const values = new Float32Array(await data.read());
@@ -71,7 +71,16 @@ it('matches double precision bounce, pdf, power and survival', async (ctx) => {
         ...roulette([0.4, 0.2, 0.1], u[0]),
         areaPdf(4, 1, 2, 1),
       ];
-      expected.forEach((value, j) => expect(values[12 * i + j]).toBeCloseTo(value, 4));
+      expected.forEach((value, j) => expect(values[16 * i + j]).toBeCloseTo(value, 4));
+      // A normal stays at right angles to the surface that a stretch and a shear moved.
+      const [mirror, stretch] = [i % 2 ? -1 : 1, 1 + 3 * u[0]];
+      const move = ([x, y, z]: readonly number[]) => [mirror * stretch * x! + u[1] * y!, y!, z!];
+      const normal = values.subarray(16 * i + 12, 16 * i + 15);
+      const along = (v: number[]) => v.reduce((sum, value, k) => sum + value * normal[k]!, 0);
+      expect(Math.hypot(...normal)).toBeCloseTo(1, 5);
+      expect(along(move([0, 1, 0]))).toBeCloseTo(0, 5);
+      expect(along(move([0.8, 0, -0.6]))).toBeCloseTo(0, 5);
+      expect(along(move([0.6, 0, 0.8]))).toBeGreaterThan(0);
     }
     kernel.dispose();
   } finally {

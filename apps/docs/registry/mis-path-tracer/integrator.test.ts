@@ -457,6 +457,20 @@ native('shows plain samples at once when nothing was drawn before, also at a low
   tr.dispose();
 });
 
+native('a preview in between does not disturb the plain average', async (gpu) => {
+  const options = { ...twoLamps, size: [36, 40] as [number, number] };
+  const reference = await createMisInstancedPathTracer(gpu, options);
+  const tr = await createMisInstancedPathTracer(gpu, { ...options, motion: true, resolution: 0.5 });
+  await render(gpu, tr, 4);
+  // This adds the fifth sample to some rows only. The next call has to finish it.
+  await preview(gpu, tr);
+  await render(gpu, tr, 1);
+  expect(tr.samples).toBe(5);
+  await render(gpu, reference, 5);
+  expect(await plain(tr)).toEqual(await plain(reference));
+  for (const t of [tr, reference]) t.dispose();
+});
+
 native('edges of a moving picture fall on its pixels and follow a moved part', async (gpu) => {
   const tr = await createMisInstancedPathTracer(gpu, {
     size: [64, 32],

@@ -158,12 +158,26 @@ export function movingSize(size: Size, resolution: number): Size {
   return [Math.max(1, Math.round(size[0] * resolution)), Math.max(1, Math.round(size[1] * resolution))];
 }
 
+/** The most pixels, in all and along one side, that this device can average. */
+function most(gpu: Gpu) {
+  const { maxStorageBufferBindingSize, maxBufferSize, maxTextureDimension2D } = gpu.gpu.limits;
+  return { pixels: Math.floor(Math.min(maxStorageBufferBindingSize, maxBufferSize) / 16), side: Math.min(8192, maxTextureDimension2D) };
+}
+
+/** The same shape, made smaller where this device could not trace that many pixels. */
+export function fittingSize(gpu: Gpu, [width, height]: Size): Size {
+  const { pixels, side } = most(gpu);
+  const share = Math.min(1, Math.sqrt(pixels / (width * height)), side / Math.max(width, height));
+  return share === 1 ? [width, height] : [Math.max(1, Math.floor(width * share)), Math.max(1, Math.floor(height * share))];
+}
+
 function plainImages(gpu: Gpu, size: Size) {
+  const { pixels, side } = most(gpu);
   check(
     Array.isArray(size) &&
       size.length === 2 &&
-      size.every((x) => Number.isInteger(x) && x > 0 && x <= 8192) &&
-      size[0] * size[1] * 16 <= Math.min(gpu.gpu.limits.maxStorageBufferBindingSize, gpu.gpu.limits.maxBufferSize),
+      size.every((x) => Number.isInteger(x) && x > 0 && x <= side) &&
+      size[0] * size[1] <= pixels,
     'size',
   );
   const bytes = size[0] * size[1] * 16;
@@ -483,12 +497,11 @@ export async function createMisInstancedPathTracer(gpu: Gpu, options: MisInstanc
         live();
         return image.mean;
       },
-      /** Add one sample per pixel to `output`. */
+      /** Add one sample per pixel to `output`, or finish one that encodePreview began. */
       encode(frame: Frame) {
         live();
         flush();
-        if (row) row = 0;
-        settleRows(frame, image.size[1]);
+        settleRows(frame, image.size[1] - row);
       },
       /**
        * Instead of encode: draw the view for display, in linear light. While things move, light comes

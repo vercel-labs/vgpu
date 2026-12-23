@@ -22,7 +22,7 @@ For custom storage, copy the loop in the [trace pass](passes/trace.wgsl), or use
 | `mode`, `seed`, `roulette`, `eye`, `look`, `fov` | `light`, `bsdf` or `both`; a random key; shorter dim paths; the camera. |
 | `glow: { intensity, radius }` | View only: let bright lights spill over. |
 ## Resize and cleanup
-`tracer.resize([width, height])` replaces `tracer.output`; rebind it. A view follows its output. Call `dispose()` when done.
+`tracer.resize([width, height])` replaces `tracer.output`; rebind it. A view follows its output, and scales up where the device cannot trace that many pixels. Call `dispose()` when done.
 ## Keep in mind
 - A moving picture averages light over frames, so it lags a little and is softer. Five to ten seconds after things stop, the exact one at full size replaces it.
 - `output` is that plain average. `encodePreview` changes nothing in it, but `indirectLimit` does.

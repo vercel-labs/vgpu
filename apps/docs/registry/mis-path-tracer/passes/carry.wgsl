@@ -1,5 +1,5 @@
 import { pcgHash, pcgHashToUnit } from "../../pcg-hash/pcg-hash.wgsl";
-import { MisEye, MisLight, MIS_NOTHING, misUnpackLight, misPackLight, misUnpackPoint, misEyeRay, misEyeProject, misHalf } from "../scene.wgsl";
+import { MisEye, MisLight, MIS_NOTHING, misUnpackLight, misPackLight, misUnpackPoint, misEyeRay, misEyeProject, misTurned, misHalf } from "../scene.wgsl";
 
 struct Carry {
   now: MisEye, before: MisEye,
@@ -38,7 +38,8 @@ fn spot(q: vec2i, distance: f32) -> vec3f {
   let position = carry.now.eye+misEyeRay(carry.now,here)*point.distance;
   let shift = moves[point.id];
   var was = (shift*vec4f(position,1.)).xyz;
-  var turn = mat3x3f(shift[0].xyz,shift[1].xyz,shift[2].xyz);
+  var normalWas = misTurned(shift,point.smoothNormal);
+  var reliefWas = misTurned(shift,point.normal);
   // Light depends on the place and the way a surface faces, not on what is printed
   // there. If the same surface was here before, like that of a spinning record, its
   // light is still here and did not turn with it.
@@ -48,12 +49,11 @@ fn spot(q: vec2i, distance: f32) -> vec3f {
       let old = misUnpackPoint(textureLoad(pointsBefore,q,0));
       if (old.id == point.id && abs(dot(spot(q,old.distance)-position,point.smoothNormal)) < .002*old.distance && dot(old.smoothNormal,point.smoothNormal) > .998) {
         was = position;
-        turn = mat3x3f(1.,0.,0.,0.,1.,0.,0.,0.,1.);
+        normalWas = point.smoothNormal;
+        reliefWas = point.normal;
       }
     }
   }
-  let normalWas = normalize(turn*point.smoothNormal);
-  let reliefWas = normalize(turn*point.normal);
   let there = misEyeProject(carry.before,was);
 
   // Blend the four pixels around that spot, but only those that saw this surface.

@@ -89,6 +89,14 @@ export fn misUnpackPoint(v: vec4u) -> MisPoint {
   return MisPoint(bitcast<f32>(v.x),v.y,octDecode(unpack2x16snorm(v.z)),octDecode(unpack2x16snorm(v.w)));
 }
 
+// A normal carried along by a matrix that moves points. It has to stay upright on what a
+// stretch or shear does to the surface, which a direction would not.
+export fn misTurned(m: mat4x4f, normal: vec3f) -> vec3f {
+  let x = cross(m[1].xyz,m[2].xyz);
+  let n = x*normal.x+cross(m[2].xyz,m[0].xyz)*normal.y+cross(m[0].xyz,m[1].xyz)*normal.z;
+  return normalize(select(n,-n,dot(x,m[0].xyz) < 0.));
+}
+
 export fn misLuma(c: vec3f) -> f32 { return dot(c,vec3f(.2126,.7152,.0722)); }
 // Average what a display would show, not raw light: one bright sample would otherwise
 // hold an edge jagged for as long as it stays in the average.
