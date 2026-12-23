@@ -24,7 +24,7 @@ For custom storage, copy the loop in the [trace pass](passes/trace.wgsl), or use
 ## Resize and cleanup
 `tracer.resize([width, height])` replaces `tracer.output`; rebind it. A view follows its output. Call `dispose()` when done.
 ## Keep in mind
-- A moving picture averages light over frames, so it lags a little and is softer. Some seconds after things stop, the exact one at full size replaces it.
+- A moving picture averages light over frames, so it lags a little and is softer. Five to ten seconds after things stop, the exact one at full size replaces it.
 - `output` is that plain average. `encodePreview` changes nothing in it, but `indirectLimit` does.
 - Pass `{ relights: false }` to `setTransforms` when a move changes no light, like a record spinning in place.
 - Up to four lights are all weighed at each point. More go through [light-tree](../light-tree), rebuilt when they move.

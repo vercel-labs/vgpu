@@ -144,9 +144,13 @@ function treeLight({ low, high, area }: Shape, world: ArrayLike<number>, emissio
   };
 }
 
-/** Frames after the last change before the exact average starts, and samples it needs to replace the preview. */
-const pause = 24,
-  ready = 256;
+/** Frames after the last change before the exact average starts. */
+const pause = 24;
+/**
+ * Samples the exact average needs to replace the preview. A preview that was scaled up gains most from
+ * an early change, and the grain that is left falls on smaller pixels.
+ */
+const ready = (resolution: number) => (resolution < 1 ? 128 : 256);
 
 /** How large the picture of a moving view is that will be shown at this size. */
 export function movingSize(size: Size, resolution: number): Size {
@@ -515,7 +519,7 @@ export async function createMisInstancedPathTracer(gpu: Gpu, options: MisInstanc
         }
         // With nothing to react to, a frame may take twice the rays of a moving one.
         const done = settleRows(frame, Math.max(8, 8 * Math.ceil((image.size[1] * Math.min(1, 2 * resolution ** 2)) / 8)));
-        if (!exact && samples < ready && preview) return preview;
+        if (!exact && samples < ready(resolution) && preview) return preview;
         const still = image.still();
         // Each row is an average of its own, so an unfinished sample can be shown too.
         if (done || exact) {

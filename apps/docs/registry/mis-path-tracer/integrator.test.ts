@@ -432,11 +432,11 @@ native('at rest the exact average builds up in bands and replaces the preview', 
   expect(frames).toBe(24 + 2 * 8 - (40 % 8 ? 1 : 0));
   await render(gpu, reference, 8);
   expect(await plain(tr)).toEqual(await plain(reference));
-  while (tr.samples < 256) {
+  while (tr.samples < 128) {
     frame(gpu, (f) => void tr.encodePreview(f));
     if (++frames % 64 === 0) await gpu.settled();
   }
-  await render(gpu, reference, 248);
+  await render(gpu, reference, 120);
   const [shown, exact] = [await preview(gpu, tr), await plain(reference)];
   // The picture holds half floats.
   exact.forEach((v, i) => expect(Math.abs(shown[i]! - v)).toBeLessThanOrEqual(0.001 * v + 1e-6));
