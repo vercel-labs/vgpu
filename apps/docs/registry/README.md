@@ -258,15 +258,18 @@ For a new primitive or a change to its algorithm, follow this order:
 
 1. **Implement and test first.** Credit the original authors in `sources` and the README. Preserve
    licences and notices. Do not search for, read or use patent documents during design or coding.
-2. **Review the tested version before opening the PR.** Give a separate reviewer the finished code,
-   tests and sources. Only now should that reviewer search for relevant patents by technique,
-   author and assignee, and compare specific claims to the actual operations, not just the title.
-3. **Resolve concerns before publishing.** If a concrete overlap remains, stop that version. Have an
-   independent implementer redesign it from the functional requirements, or discard it. Test and
-   review a replacement again. Escalate unresolved questions to the maintainer; do not publish a
-   questionable version with a warning label.
+2. **Ask an independent agent to check for patents before opening the PR.** Give it the finished
+   code, tests and sources. It searches by technique, author and assignee, and compares specific
+   claims to the actual operations, not just the title. It answers in functional terms only: which
+   items are clear, and for a concern, which behaviour of the code it is about.
+3. **Resolve concerns yourself.** The work stays with the agent that developed it. Remove or rewrite
+   that behaviour from what it has to do, test it, and have the independent agent check the new
+   version. If a concern still remains, bring it to the maintainer; do not publish a questionable
+   version with a warning label.
 
-Keep search records, patent links and assessments out of the repository, PR and published files.
-Do not send patent material back to the implementer. This is an engineering check, not a promise
+Keep search records, patent links and assessments out of the repository, PR and published files, and
+do not send them to the developing agent: not having seen them is what leaves it free to do
+follow-ups. If it has come across such material anyway, it says so, and the maintainer decides
+whether it carries on. This is an engineering check, not a promise
 of IP clearance or fitness for a particular use. The registry distributes items as-is under their
 original licences. Pull eligibility checks file completeness, dependencies, tooling and notices.

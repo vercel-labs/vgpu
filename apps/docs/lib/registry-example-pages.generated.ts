@@ -8,6 +8,7 @@ import type { ExampleSlug } from './example-slugs';
 export const registryExamplePageLoaders = {
   'after-rain': () => import('../registry/examples/after-rain/page'),
   'ashfall': () => import('../registry/examples/ashfall/page'),
+  'burning-stag': () => import('../registry/examples/burning-stag/page'),
   'campfire': () => import('../registry/examples/campfire/page'),
   'city-at-dusk': () => import('../registry/examples/city-at-dusk/page'),
   'courtyard': () => import('../registry/examples/courtyard/page'),
