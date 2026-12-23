@@ -30,7 +30,7 @@ export function ciScope(event, paths) {
 }
 
 // Only pass validated folder names through Actions. Resolve the import graph in
-// the preview job, after dependencies are installed. Unknown inputs stay full.
+// the test and render jobs, after dependencies are installed. Unknown inputs stay full.
 export function previewScope(event, paths) {
   if (ciScope(event, paths) !== "render") return "all";
   const changed = new Set();
