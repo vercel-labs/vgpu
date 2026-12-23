@@ -30,10 +30,10 @@ export interface MisPathTracer {
   set(settings: MisSettings): void;
   dispose(): void;
 }
-function check(ok: boolean, field: string): asserts ok {
+export function check(ok: boolean, field: string): asserts ok {
   if (!ok) throw new RangeError(`mis-path-tracer: invalid ${field}`);
 }
-function settings({
+export function settings({
   eye = [0, 0, 4],
   look = [0, 0, 0],
   fov = 45,
@@ -52,7 +52,7 @@ function settings({
   check(typeof roulette === 'boolean', 'roulette');
   return { eye: [...eye], look: [...look], fov, bounces, mode, seed, roulette };
 }
-function release(b: StorageBuffer) {
+export function release(b: StorageBuffer) {
   (b as StorageBuffer & { destroy?: () => void }).destroy?.();
 }
 function buffers(gpu: Gpu, size: Size) {

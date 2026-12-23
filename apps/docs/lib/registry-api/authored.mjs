@@ -65,7 +65,7 @@ export const reviewedFiles = {
     include: ['fill.ts'],
   },
   'primitive:mis-path-tracer': {
-    include: ['materials.ts'],
+    include: ['materials.ts', 'instances.ts', 'view.ts', 'shapes.ts', 'textures.ts'],
   },
   'primitive:msdf-text': {
     include: ['atlas-texture.ts', 'atlas.json'],
