@@ -56,11 +56,19 @@ export function mountCastle(canvas: HTMLCanvasElement) {
 
     panel = new GUI({ title: 'Torchlit castle', container: canvas.parentElement!, width: 210 });
     Object.assign(panel.domElement.style, { position: 'absolute', right: '12px', top: '12px' });
-    if (lite || canvas.clientWidth < 700) panel.close();
     panel.add(settings, 'throwBall').name('Throw a ball');
     panel.add(settings, 'slow').name('Slow motion');
     panel.add(settings, 'rebuild').name('Rebuild');
     const picker = panel.add(settings, 'quality', MODES).name('Quality').onChange((mode: Mode) => { quality.choose(mode); refit(); });
+
+    // In a small view the open panel would hide the castle: start with only its title, tucked into the corner.
+    if (lite || canvas.clientWidth < 900) {
+      const folded = panel, fit = () => folded.domElement.style.setProperty('--width', folded._closed ? '126px' : '210px');
+      Object.assign(folded.domElement.style, { top: '8px', right: '8px' });
+      folded.close();
+      folded.onOpenClose(fit);
+      fit();
+    }
 
     // One finger or the mouse orbits, and a tap throws. Two fingers pinch to zoom, and turn as they move.
     const fingers = new Map<number, { x: number; y: number }>();
