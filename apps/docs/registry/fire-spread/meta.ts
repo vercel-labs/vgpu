@@ -16,7 +16,12 @@ export const meta = {
     tests: ['gpu.test.ts', 'reference.ts', 'warm.wgsl'],
   },
   thumb: { warmupFrames: 480 },
-  sources: [],
+  sources: [
+    { title: 'The Unreasonable Effectiveness of Quasirandom Sequences', authors: ['Martin Roberts'], year: 2018, url: 'https://extremelearning.com.au/unreasonable-effectiveness-of-quasirandom-sequences/', term: 'the R2 sequence that places the points' },
+    { title: 'Meshes on Fire', authors: ['Haeyoung Lee', 'Laehyun Kim', 'Mark Meyer', 'Mathieu Desbrun'], year: 2001, doi: '10.1007/978-3-7091-6240-8_8', term: 'related work: fire spreading over a mesh', note: 'Not used here.' },
+    { title: 'Interactive Simulation of Burning Objects', authors: ['Zeki Melek', 'John Keyser'], year: 2003, doi: '10.1109/PCCGA.2003.1238295', term: 'related work: objects that heat, burn and feed a gas', note: 'Not used here.' },
+    { title: 'Interactive Wood Combustion for Botanical Tree Models', authors: ['Sören Pirk', 'Michał Jarząbek', 'Torsten Hädrich', 'Dominik L. Michels', 'Wojciech Palubicki'], year: 2017, doi: '10.1145/3130800.3130814', term: 'related work: burning wood that chars and loses mass', note: 'Not used here.' },
+  ],
   derivation: {
     equations: [
       'target = max(gas here, 0.8 gas 1.5 cells off, 900 max_j burning_j exp(−distance_j / reach)), j over itself and its 8 nearest points',
@@ -27,6 +32,6 @@ export const meta = {
     note: 'By hand: beside a full flame 0.02 m away with reach 0.03 the target is 900 e^(−2/3) = 462 K. From cold, with catchTime 0.7 s, it passes 330 K after 0.7 ln(462 / 132) = 0.88 s.',
   },
   licence: 'MIT',
-  provenance: 'Original model and code. Points are placed with the R2 low-discrepancy sequence (Martin Roberts, 2018).',
-  frameMs: null as number | null,
+  provenance: 'Original model and code, written without the related work listed above. Points are placed with the R2 sequence.',
+  frameMs: null as number | null, // One small dispatch; the solver it feeds costs far more.
 } as const satisfies PrimitiveItemMeta;

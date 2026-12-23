@@ -21,6 +21,7 @@ export const meta = {
     { title: 'An Unconditionally Stable MacCormack Method', authors: ['Andrew Selle', 'Ronald Fedkiw', 'ByungMoon Kim', 'Yingjie Liu', 'Jarek Rossignac'], year: 2008, doi: '10.1007/s10915-007-9166-4', term: 'sharp transport' },
     { title: 'Stable Fluids', authors: ['Jos Stam'], year: 1999, url: 'https://www.dgp.toronto.edu/public_user/stam/reality/Research/pdf/ns.pdf', term: 'tracing back and projecting' },
     { title: 'Fast Third-Order Texture Filtering', authors: ['Christian Sigg', 'Markus Hadwiger'], year: 2005, venue: 'GPU Gems 2, chapter 20', url: 'https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering', term: 'a cubic read from linear ones, in fireSmokeSmooth' },
+    { title: 'Real-Time Concurrent Linked List Construction on the GPU', authors: ['Jason C. Yang', 'Justin Hensley', 'Holger Grün', 'Nicolas Thibieroz'], year: 2010, venue: 'Computer Graphics Forum', doi: '10.1111/j.1467-8659.2010.01725.x', term: 'the chains that find the wicks near a cell' },
   ],
   derivation: {
     equations: [

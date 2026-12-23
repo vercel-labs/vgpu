@@ -165,7 +165,7 @@ it('is left alone by wicks that are out', (ctx) => withGpu(ctx, async (gpu) => {
   };
   const alone = await run();
   expect(Math.max(...alone)).toBeGreaterThan(300);
-  // The wicks share a buffer with the burning gas's own numbers; none of those may leak in as wicks.
+  // Wicks that are out join no chain, so nothing of theirs may reach the gas.
   expect(await run({ points, smoke: 50 })).toEqual(alone);
 }));
 

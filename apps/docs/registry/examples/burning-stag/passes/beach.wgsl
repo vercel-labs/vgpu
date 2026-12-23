@@ -33,6 +33,7 @@ fn reflected(at: vec2f, d: vec3f, tilt: vec2f, smear: f32, shift: f32) -> vec3f 
   let t = -camera.eye.y / d.y;
   let p = camera.eye + d * t;
   let depth = min(t / length(toward), 60.0);
+  // Interleaved gradient noise (Jimenez 2014) spreads the taps of neighbouring pixels.
   let shift = fract(52.9829189 * fract(dot(pos.xy, vec2f(0.06711056, 0.00583715))));
   let far = 1.0 - exp(-max(t - 20.0, 0.0) / 260.0);
   let horizon = dusk(vec3f(d.x, 0.004, d.z), camera.time);

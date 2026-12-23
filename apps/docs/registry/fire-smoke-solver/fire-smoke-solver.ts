@@ -273,16 +273,18 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
     const curl = volume('curl', size);
     const cells = size[0] * size[1] * size[2];
     const pressure = buffer(total), rhs = buffer(total), open = buffer(total), wanted = buffer(cells);
+    // Without wicks these stay empty and unread, but the shader still needs something bound.
+    const chains = options.wicks ? faces[0]! * faces[1]! * faces[2]! : 1;
+    const heads = buffer(chains), following = buffer(Math.max(1, wickCount)), points = options.wicks?.points ?? buffer(4);
     const empty = options.solid ? undefined : texture(gpu, { kind: '3d', size: [size[0], size[1], size[2]], format: 'r8unorm', usage: ['texture_binding'] });
     if (empty) textures.push(empty);
 
     const clear = own(compute(gpu, clearShader, { label: 'fire-smoke-clear', set: { gasOut: gas, velocityOut: velocity, pressure } }));
     const trace = own(compute(gpu, traceShader, { label: 'fire-smoke-trace', set: { velocity, gas, samp, velocityOut: velocityHat, gasOut: gasHat } }));
     const correct = own(compute(gpu, correctShader, { label: 'fire-smoke-correct', set: { velocity, gas, velocityHat, gasHat, samp, velocityOut: velocityMoved, gasOut: gasMoved } }));
-    const react = own(compute(gpu, reactShader, { label: 'fire-smoke-react', set: { gas: gasMoved, velocity: velocityMoved, open, gasOut: gas, curlOut: curl, wanted } }));
-    const wickSets = options.wicks ? { points: options.wicks.points, given: wanted } : undefined;
-    const clearWicks = wickSets && own(compute(gpu, wicksShader, { label: 'fire-smoke-wicks-clear', entry: 'clear', set: { given: wanted } }));
-    const giveWicks = wickSets && own(compute(gpu, wicksShader, { label: 'fire-smoke-wicks', entry: 'give', set: wickSets }));
+    const react = own(compute(gpu, reactShader, { label: 'fire-smoke-react', set: { gas: gasMoved, velocity: velocityMoved, open, gasOut: gas, curlOut: curl, wanted, points, heads, following } }));
+    const clearWicks = options.wicks && own(compute(gpu, wicksShader, { label: 'fire-smoke-wicks-clear', entry: 'clear', set: { heads } }));
+    const linkWicks = options.wicks && own(compute(gpu, wicksShader, { label: 'fire-smoke-wicks', entry: 'link', set: { points, heads, following } }));
     // At most 65535 groups fit along one axis.
     const line = (n: number): [number, number] => { const g = Math.ceil(n / 64), x = Math.min(g, 65535); return [x, Math.ceil(g / x)]; };
     const force = own(compute(gpu, forceShader, { label: 'fire-smoke-force', set: { velocity: velocityMoved, gas, curl, velocityOut: velocityHat } }));
@@ -329,7 +331,7 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
         }
         const grid = { origin, cell, size, dt };
         const emitterSet = { count: emitters.length, time, wicks: wickCount, wickFuel: wicks.fuel,
-          wickSmoke: wicks.smoke, wickTemperature: wicks.temperature, pad0: 0, pad1: 0,
+          wickSmoke: wicks.smoke, wickTemperature: wicks.temperature, wickUnrest: wicks.unrest, wickScale: wicks.scale,
           items: Array.from({ length: MAX_EMITTERS }, (_, i) => emitters[i] ?? NO_EMITTER) };
         time += dt;
         trace.set({ grid, medium: gasUniform });
@@ -337,7 +339,7 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
         react.set({ grid, medium: gasUniform, emitters: emitterSet });
         force.set({ grid, medium: gasUniform, emitters: emitterSet });
         divergence.set({ grid });
-        giveWicks?.set({ grid, wicks: { count: wickCount, time: emitterSet.time, unrest: wicks.unrest, scale: wicks.scale } });
+        linkWicks?.set({ grid, count: wickCount });
         const cellGroups = groups(size), faceGroups = groups(faces);
         frame.computePass({ label: 'fire-smoke-solver' }, (pass) => {
           if (stale) levels.forEach((l, i) => pass.dispatch(opens[i]!, ...groups(l.size)));
@@ -346,9 +348,9 @@ export async function createFireSmokeSolver(gpu: Gpu, options: FireSmokeSolverOp
           blank = false;
           pass.dispatch(trace, ...faceGroups);
           pass.dispatch(correct, ...faceGroups);
-          if (clearWicks && giveWicks) {
-            pass.dispatch(clearWicks, ...line(cells));
-            pass.dispatch(giveWicks, ...line(wickCount));
+          if (clearWicks && linkWicks) {
+            pass.dispatch(clearWicks, ...line(chains));
+            pass.dispatch(linkWicks, ...line(wickCount));
           }
           pass.dispatch(react, ...cellGroups);
           pass.dispatch(force, ...faceGroups);

@@ -20,7 +20,7 @@ let g = textureSampleLevel(gas, samp, fireSmokeUv(grid, world), 0.0); // kelvin 
 | --- | --- | --- |
 | `size`, `cell` | required | Cells per side (multiples of 8) and the width of one, in metres. |
 | `emitters` | none | Up to 16 soft ellipsoids that add fuel, smoke, heat or a push. |
-| `wicks` | none | A buffer of points that burn, to set any shape on fire. `fire-spread` makes one from a mesh. |
+| `wicks` | none | A buffer of points that burn, to set any shape on fire. `fire-spread` makes one from a mesh. Found through [lists built on the GPU](https://doi.org/10.1111/j.1467-8659.2010.01725.x) (Yang et al., 2010). |
 | `solid` | none | A 3D texture, red above one half where gas cannot go. |
 | `closed` | `['-y']` | Sides that are walls; the rest are open air. |
 | `cycles` | 2 | More makes the flow stricter around solids. |

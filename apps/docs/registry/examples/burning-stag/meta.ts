@@ -19,5 +19,5 @@ export const meta = {
   thumb: { warmupFrames: 620 },
   licence: 'MIT',
   provenance: 'Original scene. The branches come from demo/model.py, seed 907; beach, sea and sky are made in the shaders. No external artwork.',
-  frameMs: 5.9, // 1280 x 720 at Medium detail: 3.2 to simulate, 2.6 to draw. Apple M5 Max, 2026-12-22.
+  frameMs: 3.4, // 1280 x 720 at Medium detail: 1.8 to simulate, 1.6 to draw. Apple M5 Max, 2026-12-23.
 } as const satisfies ExampleItemMeta;

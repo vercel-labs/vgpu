@@ -1,7 +1,7 @@
 # fire-spread
 
 Set any mesh on fire at one spot and let it spread: the surface warms, catches, burns away and chars.
-It feeds a `fire-smoke-solver`, whose flames then warm the rest of the mesh.
+It feeds a `fire-smoke-solver`, whose flames then warm the rest of the mesh. Points are placed with the [R2 sequence](https://extremelearning.com.au/unreasonable-effectiveness-of-quasirandom-sequences/) of Martin Roberts.
 
 ## Use
 ```ts
