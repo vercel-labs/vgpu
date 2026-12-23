@@ -33,5 +33,8 @@ it('builds shapes whose faces and normals agree', () => {
   expect(check(disc(0.5, 24))).toBe(24);
   expect(check(sheet(2, 3))).toBe(2);
   expect(check(tube([[0, 0, 0], [0, 0.2, 1], [0.3, 0, 2]], 0.05))).toBeGreaterThan(300);
+  // Straight along each axis, and around a corner onto the axis its rings started from.
+  for (const end of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1]] as [number, number, number][]) expect(check(tube([[0, 0, 0], end], 0.05))).toBe(400);
+  expect(check(tube([[0, 0, 0], [0, 0, 1], [1, 0, 1], [2, 0, 1]], 0.05, { steps: 1 }))).toBe(120);
   expect(check(outline([[0, 0], [1, 0], [1, 1]]))).toBe(3);
 });

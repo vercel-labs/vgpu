@@ -164,7 +164,7 @@ fn shade(uv: vec2f, texel: f32) -> vec4f {
     }
     // vinyl relief
     case 8u: {
-      let slope = grooveHeight(1.-uv.y+texel)-grooveHeight(1.-uv.y-texel);
+      let slope = grooveHeight(1.-uv.y-texel)-grooveHeight(1.-uv.y+texel);
       return vec4f(normalize(vec3f(0.,slope*.07,1.))*.5+.5,1.);
     }
     // spun finish

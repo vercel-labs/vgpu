@@ -317,7 +317,8 @@ fn integrate(primary: Ray, place: vec2u, pixel: vec2u, index: u32, known: vec2u)
       if (layer.z >= 0) {
         let d = textureSampleLevel(details,tiled,uv,layer.z,level).xyz*2.-1.;
         let t = normalize(across-n*dot(n,across));
-        let q = normalize(along-n*dot(n,along));
+        // Green points up in the image, and v runs down.
+        let q = -normalize(along-n*dot(n,along));
         // Where a smaller map has averaged bumps away, the surface is rougher instead.
         let size = clamp(length(d),.1,1.);
         let spread = min(.25,(1.-size)/size);

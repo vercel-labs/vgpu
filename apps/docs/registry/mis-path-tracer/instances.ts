@@ -279,6 +279,8 @@ export async function createMisInstancedPathTracer(gpu: Gpu, options: MisInstanc
       check(brushed >= 0 && brushed <= 1, 'brushed');
       check(!brushed || !!meshes[mesh]!.uvs, 'uvs of a brushed part');
       data[offset + 32] = brushed;
+      // Brush marks take their direction from the scaled coordinates, also without maps.
+      data[offset + 31] = 1;
       if (emission.some((v) => v > 0)) {
         ids[offset + 30] = lights.length;
         lights.push(id);

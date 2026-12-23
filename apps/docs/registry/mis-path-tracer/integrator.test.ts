@@ -643,8 +643,12 @@ native('maps land where their coordinates say, and a relief map tilts light like
   // Top left red, top right green, bottom left blue, bottom right a grey that is half as bright once decoded.
   const corner = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [188, 188, 188, 255]];
   const color = layers(bytes(Array.from({ length: 16 }, (_, i) => corner[(i % 4 >> 1) + 2 * (i >> 3)]!)), 1);
-  const tilt = [0.6, 0, 0.8].map((v) => Math.round((v * 0.5 + 0.5) * 255));
-  const detail = layers(bytes(Array.from({ length: 16 }, () => [...tilt, 255])), 1);
+  // One layer leans right, the other up. Both must do what the same lean in the mesh does.
+  const leans = [[0.6, 0, 0.8], [0, 0.6, 0.8]];
+  const detail = layers(
+    bytes(leans.flatMap((lean) => Array.from({ length: 16 }, () => [...lean.map((v) => Math.round((v * 0.5 + 0.5) * 255)), 255]))),
+    2,
+  );
   const uvs = new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]);
   const shoot = async (extra: object, normals = panel.normals) => {
     const tr = await createMisInstancedPathTracer(gpu, {
@@ -671,9 +675,16 @@ native('maps land where their coordinates say, and a relief map tilts light like
   expect(blue[2]! > 0.6 && blue[0]! < 0.1).toBe(true);
   expect(grey[0]).toBeGreaterThan(0.48);
   expect(grey[0]).toBeLessThan(0.56);
-  const relief = await shoot({ maps: { relief: 0 } });
-  const tilted = await shoot({}, new Float32Array(Array.from({ length: 4 }, () => [0.6, 0, 0.8]).flat()));
-  for (const [x, y] of [[2, 2], [5, 3], [3, 6]] as const) expect(relief(x, y)[1]! / tilted(x, y)[1]!).toBeCloseTo(1, 1);
+  for (const [i, lean] of leans.entries()) {
+    const relief = await shoot({ maps: { relief: i } });
+    const tilted = await shoot({}, new Float32Array(Array.from({ length: 4 }, () => lean).flat()));
+    for (const [x, y] of [[2, 2], [5, 3], [3, 6]] as const) expect(relief(x, y)[1]! / tilted(x, y)[1]!, `layer ${i}`).toBeCloseTo(1, 1);
+  }
+  // Marks follow the texture coordinates, with or without a map.
+  const steel = { color: [1, 1, 1], roughness: 0.3, metal: 1 };
+  const [smooth, brushed, tiled] = [await shoot(steel), await shoot({ ...steel, brushed: 0.9 }), await shoot({ ...steel, brushed: 0.9, maps: {} })];
+  expect(brushed(3, 2)).toEqual(tiled(3, 2));
+  expect(Math.abs(brushed(3, 2)[1]! / smooth(3, 2)[1]! - 1)).toBeGreaterThan(0.05);
   await expect(shoot({ maps: { color: 4 } })).rejects.toThrow(/maps/);
   for (const t of [map, color, detail]) t.destroy();
 });

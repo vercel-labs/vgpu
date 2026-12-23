@@ -214,7 +214,10 @@ export function misTube(points: readonly Point[], radius: number, { sides = 20, 
     const before = path[Math.max(0, i - 1)]!,
       after = path[Math.min(path.length - 1, i + 1)]!;
     const forward = unit([after[0] - before[0], after[1] - before[1], after[2] - before[2]]);
-    const up = unit(cross(forward, side));
+    // Carry the last ring's direction along. If the tube now runs that way, start from another.
+    let turned = cross(forward, side);
+    if (hypot(...turned) < 1e-3) turned = cross(forward, Math.abs(forward[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1]);
+    const up = unit(turned);
     side = unit(cross(up, forward));
     along += i ? hypot(p[0] - before[0], p[1] - before[1], p[2] - before[2]) : 0;
     const ring = Array.from({ length: sides + 1 }, (_, j) => {
