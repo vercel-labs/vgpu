@@ -45,6 +45,21 @@ it('lifts, swings, then lowers the arm, and brings the platter up to speed', () 
   expect(player.pose.arm).toBe(0);
 });
 
+it('keeps a flick that is over before the next frame', () => {
+  const player = createPlayer();
+  const { turn } = player.pose;
+  player.push(0.2);
+  player.push(0.1);
+  player.release();
+  expect(player.step(1 / 60)).toBe(true);
+  expect(player.pose.turn - turn).toBeCloseTo(0.3, 6);
+  // It spins on with that swing, then comes to rest.
+  player.step(1 / 60);
+  expect(player.pose.turn - turn).toBeGreaterThan(0.35);
+  for (let i = 0; i < 600; i++) player.step(1 / 60);
+  expect(player.step(1 / 60)).toBe(false);
+});
+
 it('only uses letters it can draw, and builds every part it names', () => {
   expect(lettering([{ text: 'SIDE A', at: [0.5, 0.5], height: 0.1 }]).length % 4).toBe(0);
   expect(() => lettering([{ text: 'Z', at: [0, 0], height: 1 }])).toThrow(/glyph/);

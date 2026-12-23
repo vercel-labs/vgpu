@@ -67,16 +67,43 @@ export function mount(canvas: HTMLCanvasElement) {
     const rays = storage(device, 32, 'read'),
       hits = storage(device, 24);
     /** Where the pointer is around the hub, on the plane of the wheel. */
-    function angle(e: PointerEvent) {
+    function angle(x: number, y: number) {
       const rect = canvas.getBoundingClientRect();
-      const r = view.ray((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+      const r = view.ray((x - rect.left) / rect.width, (y - rect.top) / rect.height);
       const t = (centre[2] - r[2]!) / r[6]!;
       return Math.atan2(r[1]! + t * r[5]! - centre[1], r[0]! + t * r[4]! - centre[0]);
     }
     let pointer = -1,
       grip: 'wheel' | 'view' | undefined,
       last = 0,
+      // Where the pointer is, and up to where its way was applied.
+      toX = 0,
+      toY = 0,
+      fromX = 0,
+      fromY = 0,
       revision = 0;
+    /** Until the GPU answers what is under the pointer, a drag waits here. Then all of it counts. */
+    function drag() {
+      if (!grip || (toX === fromX && toY === fromY)) return;
+      if (grip === 'wheel') {
+        const now = angle(toX, toY);
+        let turn = now - last;
+        turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI));
+        last = now;
+        wheel.push(turn);
+      } else {
+        orbit(rig, (fromX - toX) * 0.005, (toY - fromY) * 0.004, limits);
+        view.updateCamera();
+      }
+      fromX = toX;
+      fromY = toY;
+      wake();
+    }
+    function letGo() {
+      wheel.release();
+      grip = undefined;
+      wake();
+    }
     canvas.addEventListener(
       'pointerdown',
       async (e) => {
@@ -85,36 +112,33 @@ export function mount(canvas: HTMLCanvasElement) {
         canvas.setPointerCapture(e.pointerId);
         pointer = e.pointerId;
         grip = undefined;
-        last = angle(e);
+        fromX = toX = e.clientX;
+        fromY = toY = e.clientY;
+        last = angle(toX, toY);
         const id = ++revision,
           rect = canvas.getBoundingClientRect();
         rays.write(view.ray((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height));
         frame(device, (f) => tracer.query(f, { rays, hits, count: 1 }));
         const part = new Uint32Array(await hits.read())[3]!;
-        if (signal.aborted || id !== revision || pointer !== e.pointerId) return;
+        if (signal.aborted || id !== revision) return;
         // The wheel is mostly air, so anywhere inside its rim counts as holding it.
         const r = view.ray((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
         const t = (centre[2] - r[2]!) / r[6]!;
         const inside = t > 0 && Math.hypot(r[0]! + t * r[4]! - centre[0], r[1]! + t * r[5]! - centre[1]) < 2.7;
         grip = view.groupOf(part) || inside ? 'wheel' : 'view';
+        drag();
+        // A quick flick may be over before the answer arrives.
+        if (pointer !== e.pointerId) letGo();
       },
       { signal },
     );
     canvas.addEventListener(
       'pointermove',
       (e) => {
-        if (e.pointerId !== pointer || !grip) return;
-        if (grip === 'wheel') {
-          const now = angle(e);
-          let turn = now - last;
-          turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI));
-          last = now;
-          wheel.push(turn);
-        } else {
-          orbit(rig, -e.movementX * 0.005, e.movementY * 0.004, limits);
-          view.updateCamera();
-        }
-        wake();
+        if (e.pointerId !== pointer) return;
+        toX = e.clientX;
+        toY = e.clientY;
+        drag();
       },
       { signal },
     );
@@ -122,9 +146,7 @@ export function mount(canvas: HTMLCanvasElement) {
       'lostpointercapture',
       () => {
         pointer = -1;
-        grip = undefined;
-        wheel.release();
-        wake();
+        letGo();
       },
       { signal },
     );

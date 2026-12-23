@@ -91,6 +91,13 @@ export function mount(canvas: HTMLCanvasElement) {
       else if (group || name === 'power') player.toggle();
       wake();
     }
+    let pressed: [string | undefined, string | undefined] = [undefined, undefined];
+    function letGo() {
+      player.release();
+      if (!moved && grip && grip !== 'view') press(...pressed);
+      grip = undefined;
+      wake();
+    }
     /** Until the GPU answers what is under the pointer, a drag waits here. Then all of it counts. */
     function drag() {
       if (!moved || !grip) return;
@@ -126,18 +133,14 @@ export function mount(canvas: HTMLCanvasElement) {
         const group = view.groupOf(part),
           name = view.nameOf(part);
         const button = name === '33' || name === '45' || name === 'power';
-        // A quick tap may be over before the answer arrives.
-        if (pointer !== e.pointerId) {
-          if (!moved) press(name, group);
-          return;
-        }
         grip = group === 'record' ? 'record' : button || group === 'arm' || group === 'platter' ? 'press' : 'view';
         pressed = [name, group];
         drag();
+        // A quick tap or flick may be over before the answer arrives.
+        if (pointer !== e.pointerId) letGo();
       },
       { signal },
     );
-    let pressed: [string | undefined, string | undefined] = [undefined, undefined];
     canvas.addEventListener(
       'pointermove',
       (e) => {
@@ -153,10 +156,7 @@ export function mount(canvas: HTMLCanvasElement) {
       'lostpointercapture',
       () => {
         pointer = -1;
-        player.release();
-        if (!moved && grip && grip !== 'view') press(...pressed);
-        grip = undefined;
-        wake();
+        letGo();
       },
       { signal },
     );

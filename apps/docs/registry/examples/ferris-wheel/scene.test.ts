@@ -50,6 +50,17 @@ it('swings the cabins when the wheel is pushed, and settles again', () => {
   expect(wheel.step(0)).toBe(true);
 });
 
+it('keeps a flick that is over before the next frame', () => {
+  const wheel = createWheel({ turn: 0 }, { speed: 0 });
+  wheel.push(0.05);
+  wheel.push(0.03);
+  wheel.release();
+  expect(wheel.step(1 / 60)).toBe(true);
+  expect(wheel.pose.turn).toBeCloseTo(0.08, 6);
+  wheel.step(1 / 60);
+  expect(wheel.pose.turn).toBeGreaterThan(0.08);
+});
+
 it('mirrors the wheel in the wet ground and follows it as it turns', async (ctx) => {
   const gpu = await init().catch((error) => {
     if (process.env.VGPU_DOCKER_TEST) throw error;

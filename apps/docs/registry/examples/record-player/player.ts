@@ -9,7 +9,9 @@ export function createPlayer(start: Partial<Pose> & { playing?: boolean } = {}) 
   let playing = start.playing ?? false;
   let speed: Speed = '33';
   let velocity = playing ? speeds[speed] : 0;
-  let hand: number | undefined;
+  // A quick flick can be over before the next step, so what the hand did outlasts its grip.
+  let held = false,
+    turned = 0;
   return {
     pose,
     get playing() {
@@ -26,19 +28,21 @@ export function createPlayer(start: Partial<Pose> & { playing?: boolean } = {}) 
     },
     /** Turn the record by hand, by an angle since the last call. */
     push(angle: number) {
-      hand = (hand ?? 0) + angle;
+      held = true;
+      turned += angle;
     },
     /** Let go. The motor takes over from whatever speed the hand left. */
     release() {
-      hand = undefined;
+      held = false;
     },
     /** Move on by some seconds. Returns whether anything is still moving. */
     step(seconds: number) {
       const dt = Math.min(0.1, Math.max(0, seconds));
-      if (hand !== undefined) {
-        pose.turn += hand;
-        if (dt > 0) velocity = Math.max(-12, Math.min(12, -hand / dt));
-        hand = 0;
+      if (held || turned) {
+        pose.turn += turned;
+        // The first step after a rest knows no time. Take it for one frame.
+        velocity = Math.max(-12, Math.min(12, -turned / (dt || 1 / 60)));
+        turned = 0;
       } else {
         // The platter is heavy: it takes about a second to come up to speed, longer to stop.
         const wanted = playing ? speeds[speed] : 0;
@@ -56,13 +60,13 @@ export function createPlayer(start: Partial<Pose> & { playing?: boolean } = {}) 
       } else {
         if (away) pose.arm = goal;
         if (pose.lift > 0) pose.lift = Math.max(0, pose.lift - dt / 0.6);
-        else if (playing && hand === undefined) {
+        else if (playing && !held) {
           // One side takes four minutes here, then the arm goes home.
           pose.arm -= ((armAngle(leadIn) - armAngle(runOut)) * dt) / 240;
           if (pose.arm < armAngle(runOut)) playing = false;
         }
       }
-      return playing || hand !== undefined || velocity !== 0 || pose.lift > 0 || pose.arm !== goal;
+      return playing || held || velocity !== 0 || pose.lift > 0 || pose.arm !== goal;
     },
   };
 }
