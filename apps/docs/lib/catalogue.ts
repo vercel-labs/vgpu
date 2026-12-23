@@ -1,13 +1,15 @@
-import { exampleComponentLoaders, type ExampleComponentLoader } from './example-components';
 import { isExampleSlug } from './example-slugs';
 import { exampleThumbs } from './example-thumbs.generated';
 import type { ExampleItemMeta, ItemCategory, PrimitiveItemMeta } from './item-meta';
-import { primitivePageLoaders } from './primitive-pages';
-import { registryExamplePageLoaders } from './registry-example-pages';
 import { registryExampleMetas, registryPrimitiveMetas } from './registry-metas.generated';
 import { registryExampleSlugs, type PrimitiveSlug } from './registry-slugs';
 
-/** Server-side view of the generated registry. Clients import only their route's loader table. */
+/**
+ * Server-side view of the generated registry. Clients import only their route's loader table. Never
+ * import a loader table here: a server page ships every client module it can reach, so one import would
+ * send all the demos to each page that lists the catalogue. Every item has a live page; the generated
+ * tables fail their `satisfies` otherwise.
+ */
 export type CatalogueKind = 'example' | 'primitive';
 
 export interface CatalogueItemRef {
@@ -23,8 +25,6 @@ interface CatalogueItemBase extends CatalogueItemRef {
   readonly folder: string;
   /** Public paths of the committed pictures. */
   readonly preview: { readonly card: string | undefined; readonly hero: string | undefined };
-  /** The item's page, a module exporting `Example`; undefined while it has none. */
-  readonly loadPage: ExampleComponentLoader | undefined;
   readonly uses: readonly PrimitiveSlug[];
   /** The items whose `uses` names this one, in catalogue order. Derived; nobody writes it. */
   readonly usedBy: readonly CatalogueItemRef[];
@@ -61,7 +61,6 @@ const exampleItems = registryExampleSlugs.map((slug): Unlinked<ExampleCatalogueI
     preview: downloadable
       ? { card: exampleThumbs[slug]?.card, hero: exampleThumbs[slug]?.hero }
       : { card: `/registry/${slug}.card.png`, hero: `/registry/${slug}.hero.png` },
-    loadPage: downloadable ? exampleComponentLoaders[slug] : registryExamplePageLoaders[slug],
     uses: meta.uses ?? [],
     meta,
   };
@@ -78,7 +77,6 @@ const primitiveItems = (Object.keys(registryPrimitives) as PrimitiveSlug[]).map(
       category: meta.category,
       folder: `registry/${slug}`,
       preview: { card: `/registry/${slug}.card.png`, hero: undefined },
-      loadPage: primitivePageLoaders[slug],
       uses: meta.uses ?? [],
       meta,
     };

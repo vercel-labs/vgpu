@@ -2,21 +2,30 @@
 
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { CataloguePreviewCard, type CataloguePreviewCardItem } from "@/components/catalogue-preview-card";
 
+/** Two screens of cards, at most six to a screen. */
+const FIRST_CARDS = 12;
+
+/**
+ * Takes the cards as plain data: rendered on the server, a row of ninety would be most of its page's
+ * size. The ones past the first screens follow right after, so a page opens without waiting for them.
+ */
 export function Carousel({
   title,
   browseHref,
   compact,
-  children,
+  items,
 }: {
   title: string;
   browseHref?: string;
   compact: boolean;
-  children: ReactNode;
+  items: readonly CataloguePreviewCardItem[];
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
+  const shown = useDeferredValue(items, items.slice(0, FIRST_CARDS));
 
   useEffect(() => {
     const node = list.current!;
@@ -33,7 +42,7 @@ export function Carousel({
       observer.disconnect();
       node.removeEventListener("scroll", update);
     };
-  }, [children]);
+  }, [shown]);
 
   return (
     <section aria-label={title} className={compact ? "mt-4" : "mt-14"}>
@@ -74,7 +83,14 @@ export function Carousel({
         ref={list}
         className="-mx-1 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto p-1 motion-safe:scroll-smooth [scrollbar-width:none]"
       >
-        {children}
+        {shown.map((item) => (
+          <li
+            key={item.href}
+            className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)]" : "w-[calc((100%-1rem)/2)] min-[640px]:w-[calc((100%-3rem)/4)] min-[1024px]:w-[calc((100%-5rem)/6)]"}`}
+          >
+            <CataloguePreviewCard {...item} compact={compact} />
+          </li>
+        ))}
       </ul>
     </section>
   );
