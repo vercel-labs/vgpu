@@ -7,6 +7,7 @@ export const registryPrimitiveSlugs = [
   'adaptive-cloud-layer',
   'aerial-perspective-volume',
   'anisotropic-kuwahara',
+  'baked-subsurface',
   'banded-diffuse-ramp',
   'bezier-blade-grass',
   'bitonic-sort',
@@ -72,6 +73,7 @@ export const registryPrimitiveSlugs = [
   'pyramid-bloom',
   'quadratic-glyph-coverage',
   'radiance-cascades-2d',
+  'random-walk-subsurface',
   'ray-primitive-intersections',
   'raymarched-cloud-layer',
   'sah-bvh',
@@ -172,6 +174,7 @@ export const registryExampleSlugs = [
   'slime-creature',
   'still-life',
   'studio-turntable',
+  'translucent-statues',
   'undertow',
   'wind-meadow',
 ] as const satisfies readonly RegistryExampleSlug[];
