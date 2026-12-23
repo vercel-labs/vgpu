@@ -51,13 +51,21 @@ export interface AshfallOptions {
   readonly plumeScale?: number;
   /** Speed of the wind, metres per second, from the left. Default 23. */
   readonly wind?: number;
+  /** A shorter loop bakes faster and takes less memory. Default 40 frames over 80 seconds, 22 more takes, 48 seconds to rise. */
+  readonly length?: AshfallLength;
+}
+export interface AshfallLength {
+  readonly frames: number;
+  /** Extra takes that hide the seam. */
+  readonly overlap: number;
+  readonly seconds: number;
+  /** Seconds before the first take, until the column stands. */
+  readonly rise: number;
 }
 
 const BOX: Vec3 = [3328, 2304, 1408];
 /** The recording: 80 seconds of eruption in 40 frames, and 44 more seconds to hide the seam. */
-const LOOP = { frames: 40, overlap: 22, seconds: 80 } as const;
-/** Seconds before the first take, until the column stands. */
-const RISE = 48;
+const LENGTH: AshfallLength = { frames: 40, overlap: 22, seconds: 80, rise: 48 };
 /** The longest step the simulation takes, seconds. */
 const STEP = 0.16;
 
@@ -65,7 +73,7 @@ const STEP = 0.16;
  * Everything that is only needed while the eruption is baked: the simulation, its lighting and the passes that
  * feed the recording. Let go once the loop is complete.
  */
-async function createBake(gpu: Gpu, loop: Awaited<ReturnType<typeof createVolumeLoop>>, cell: number, wind: number) {
+async function createBake(gpu: Gpu, loop: Awaited<ReturnType<typeof createVolumeLoop>>, cell: number, wind: number, rise: number) {
   const cells = BOX.map((metres) => 8 * Math.round(metres / cell / 8)) as [number, number, number];
   const origin: Vec3 = [-720, 1205, -0.5 * cells[2] * cell];
   const extent = cells.map((n) => n * cell) as unknown as Vec3;
@@ -86,7 +94,7 @@ async function createBake(gpu: Gpu, loop: Awaited<ReturnType<typeof createVolume
   const average = compute(gpu, flowShader, { set: { velocity: solver.velocity, gas: solver.gas, samp: solver.sampler, sums } });
   const groups = (n: readonly number[]) => n.map((v) => Math.ceil(v / 4)) as [number, number, number];
   const pace = Math.ceil(loop.interval / STEP), dt = loop.interval / pace;
-  const wait = Math.ceil(RISE / dt), total = wait + (loop.takes - 1) * pace + 1;
+  const wait = Math.ceil(rise / dt), total = wait + (loop.takes - 1) * pace + 1;
   let done = 0;
   return {
     origin, extent, cell, coarse,
@@ -114,11 +122,12 @@ async function createBake(gpu: Gpu, loop: Awaited<ReturnType<typeof createVolume
 
 export async function createAshfall(gpu: Gpu, output: Target | Surface, options: AshfallOptions = {}) {
   const { cell = 16, recordCell = 26, plumeScale: scale = 1, wind = 23 } = options;
+  const { rise, ...length } = options.length ?? LENGTH;
   const kept = BOX.map((metres) => 8 * Math.round(metres / recordCell / 8)) as [number, number, number];
   // The end of the recording is laid over its start from the vent outwards, about as fast as the ash travels:
   // the seam moves with the ash instead of sweeping through it.
-  const loop = await createVolumeLoop(gpu, { size: kept, ...LOOP, sweep: { from: [0.22, 0, 0.5], to: [0.62, 1, 0.55], fade: 0.4 } });
-  let bake: Awaited<ReturnType<typeof createBake>> | undefined = await createBake(gpu, loop, cell, wind);
+  const loop = await createVolumeLoop(gpu, { size: kept, ...length, sweep: { from: [0.22, 0, 0.5], to: [0.62, 1, 0.55], fade: 0.4 } });
+  let bake: Awaited<ReturnType<typeof createBake>> | undefined = await createBake(gpu, loop, cell, wind, rise);
   const { origin, extent, coarse } = bake;
   const flow = texture(gpu, { kind: '3d', size: coarse, format: 'rgba16float', usage: ['texture_binding', 'storage_binding'] });
   const samp = loop.sampler;
@@ -177,7 +186,7 @@ export async function createAshfall(gpu: Gpu, output: Target | Surface, options:
     },
     /** `time` is in the eruption's own seconds and wraps with the loop. While baking, the newest take is shown. */
     encode(frame: Frame, out: Target | Surface, time: number, view: AshfallView = ASHFALL_VIEW, exposure = 1.3) {
-      const moment = loop.ready ? time : (Math.max(loop.taken - 1, 0) % LOOP.frames) * loop.interval;
+      const moment = loop.ready ? time : (Math.max(loop.taken - 1, 0) % length.frames) * loop.interval;
       const now = out.size;
       if (scene.size[0] !== now[0] || scene.size[1] !== now[1]) {
         for (const t of [scene, lit, glowing]) t.resize(now);
@@ -200,7 +209,7 @@ export async function createAshfall(gpu: Gpu, output: Target | Surface, options:
       sky.encode(frame);
       air.encode(frame);
       const world = { camera, sky: skyViewLutUniform(sky),
-        plume: { origin, cell: recordCell, extent, time: ((moment % LOOP.seconds) + LOOP.seconds) % LOOP.seconds, sky: SKY_LIGHT, taken: Math.min(loop.taken, 1) } };
+        plume: { origin, cell: recordCell, extent, time: ((moment % length.seconds) + length.seconds) % length.seconds, sky: SKY_LIGHT, taken: Math.min(loop.taken, 1) } };
       backdrop.set({ camera, sky: world.sky });
       ground.set({ ...world, air: aerialPerspectiveVolumeUniform(air) });
       frame.pass({ target: scene, clear: [0, 0, 0, 60000] }, (pass) => { pass.draw(backdrop); pass.draw(ground); });

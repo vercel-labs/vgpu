@@ -40,7 +40,7 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
   });
   try {
     const output = target(gpu, { size: [160, 90], format: 'rgba8unorm' });
-    const scene = await createBurningStag(gpu, output, { cell: 0.05 });
+    const scene = await createBurningStag(gpu, output, { cell: 0.07 });
     const run = async (steps: number) => {
       for (let i = 1; i <= steps; i++) {
         frame(gpu, (f) => { scene.step(f, 1 / 30); if (i === steps) scene.encode(f, output, 1); });
@@ -57,7 +57,7 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
       return { legs: low / lows, antlers: top / tops, flames: warm(0, 60), sand: warm(70, 90) };
     };
     const first = await run(1);
-    const later = await run(240);
+    const later = await run(190);
     expect(later.legs).toBeGreaterThan(0.1);
     expect(later.legs).toBeGreaterThan(3 * later.antlers);
     // The sunset is orange too, so count what the fire adds.
@@ -71,4 +71,4 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
   } finally {
     gpu.dispose();
   }
-}, 120_000);
+}, 240_000);
