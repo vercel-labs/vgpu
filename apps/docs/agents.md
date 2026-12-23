@@ -7,9 +7,10 @@ Use these instructions when an AI coding agent edits this project.
 ## Registry primitives
 
 Read [the registry workflow](registry/README.md#final-review) before designing a primitive.
-Implement and test independently first. Leave patent searches to a separate reviewer **after**
-the implementation and tests are complete, before opening a PR. Keep author credits and licence
-notices in the registry, not the review record.
+Implement and test independently first. **After** that and before opening a PR, ask an independent
+agent to check for patents instead of searching yourself. It reports concerns in functional terms, and
+you resolve them and do the follow-ups. Keep author credits and licence notices in the registry, not
+the review record.
 
 ## Example authoring
 
