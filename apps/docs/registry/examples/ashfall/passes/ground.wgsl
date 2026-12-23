@@ -1,9 +1,9 @@
 // The mountain and the ridges behind it: rings of quads centred on the crater.
-import { Camera, LAND, FAR, project, valleyMist } from "../ashfall.wgsl";
+import { Camera, LAND, FAR, SHADE_FALL, project, valleyMist, landHeight } from "../ashfall.wgsl";
 import { SkyViewLut, skyViewLutSunLight, skyViewLutAmbient, skyViewLutLuminance } from "../../../sky-view-lut/sky-view-lut.wgsl";
 import { AerialPerspectiveVolume, aerialPerspectiveVolumeApply, aerialPerspectiveVolumeSample } from "../../../aerial-perspective-volume/aerial-perspective-volume.wgsl";
-import { VolumeLightingBox } from "../../../volume-lighting/volume-lighting.wgsl";
-import { Ray, rayAt, rayAabb } from "../../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
+import { VolumeLoop, volumeLoopSample } from "../../../volume-loop/volume-loop.wgsl";
+import { Ray, rayAabb } from "../../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
 import { simplexNoise2, simplexNoise3 } from "../../../simplex-noise/simplex-noise.wgsl";
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(0) @binding(1) var land: texture_2d<f32>;
@@ -14,18 +14,16 @@ import { simplexNoise2, simplexNoise3 } from "../../../simplex-noise/simplex-noi
 @group(0) @binding(6) var<uniform> air: AerialPerspectiveVolume;
 @group(0) @binding(7) var inscatter: texture_3d<f32>;
 @group(0) @binding(8) var clearness: texture_3d<f32>;
-@group(0) @binding(9) var medium: texture_3d<f32>;
-@group(0) @binding(10) var<uniform> box: VolumeLightingBox;
+@group(0) @binding(9) var recording: texture_3d<f32>;
+@group(0) @binding(10) var<uniform> loop_: VolumeLoop;
 @group(0) @binding(11) var ridges: texture_2d<f32>;
+@group(0) @binding(12) var<uniform> plume: Plume;
+@group(0) @binding(13) var sunlit: texture_2d<f32>;
+@group(0) @binding(14) var sunlitFar: texture_2d<f32>;
+// `taken` is 0 until the recording holds something: an empty one would read as no sunlight at all.
+struct Plume { origin: vec3f, cell: f32, extent: vec3f, time: f32, sky: vec3f, taken: f32 }
 
-fn bed(p: vec2f) -> vec4f {
-  let uv = p / LAND + 0.5;
-  let here = textureSampleLevel(land, linear, uv, 0.0);
-  let edge = max(abs(p.x), abs(p.y)) / (0.5 * LAND);
-  let blend = smoothstep(0.62, 0.96, edge);
-  if (blend <= 0.0) { return here; }
-  return vec4f(mix(here.x, textureSampleLevel(ridges, linear, p / FAR + 0.5, 0.0).x, blend), here.yzw * (1.0 - blend));
-}
+fn bed(p: vec2f) -> vec4f { return landHeight(land, ridges, linear, p); }
 struct Vertex { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) sun: vec3f, @location(2) ambient: vec3f }
 const AROUND = 512u;
 const RINGS = 210u;
@@ -78,25 +76,14 @@ const RINGS = 210u;
   albedo *= 0.88 + 0.22 * h1 + 0.16 * h2;
   // Ridges far off carry more forest and less light.
   albedo = mix(albedo, vec3f(0.050, 0.056, 0.052), 0.75 * far);
-  // Shade from the land, then from the ash above it.
-  var lit = 1.0;
-  var step = 26.0;
-  var reach = 14.0;
-  for (var i = 0; i < 18; i++) {
-    let s = in.world + sky.sunDirection * reach;
-    lit = min(lit, smoothstep(-0.05, 0.07, (s.y - bed(s.xz).x) / reach));
-    reach += step;
-    step *= 1.24;
-  }
-  let ray = Ray(in.world, 0.0, sky.sunDirection, 1e5);
-  let span = rayAabb(ray, box.origin, box.origin + box.extent);
-  if (lit > 0.0 && span.y > span.x) {
-    var depth = 0.0;
-    let ds = (span.y - span.x) / 20.0;
-    for (var i = 0; i < 20; i++) {
-      depth += textureSampleLevel(medium, linear, (rayAt(ray, span.x + (f32(i) + 0.5) * ds) - box.origin) / box.extent, 0.0).a * ds;
-    }
-    lit *= exp(-0.7 * depth);
+  // Shade from the land, baked near and far, then from the ash above it. The recording already holds the ash's
+  // depth towards the sun, so one look where the sunbeam leaves its box is enough.
+  let inner = 1.0 - smoothstep(0.80, 0.98, max(abs(p.x), abs(p.y)) / (0.5 * LAND));
+  var lit = mix(textureSampleLevel(sunlitFar, linear, p / FAR + 0.5, 0.0).r, textureSampleLevel(sunlit, linear, p / LAND + 0.5, 0.0).r, inner);
+  let span = rayAabb(Ray(in.world, 0.0, sky.sunDirection, 1e5), plume.origin, plume.origin + plume.extent);
+  if (plume.taken > 0.0 && lit > 0.0 && span.y > span.x) {
+    let q = (in.world + sky.sunDirection * span.x - plume.origin) / plume.extent;
+    lit *= pow(max(volumeLoopSample(loop_, recording, linear, q, plume.time, vec3f(0.0)).y, 0.004), 0.7 * SHADE_FALL);
   }
   // Hollows see less of the sky than ribs: compare the height with its surroundings.
   let around = (bed(p + vec2f(70, 0)).x + bed(p - vec2f(70, 0)).x + bed(p + vec2f(0, 70)).x + bed(p - vec2f(0, 70)).x) * 0.25;

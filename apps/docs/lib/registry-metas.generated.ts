@@ -100,6 +100,7 @@ import { meta as primitive_variance_shadow_maps } from '../registry/variance-sha
 import { meta as primitive_view_dependent_tone_ramp } from '../registry/view-dependent-tone-ramp/meta';
 import { meta as primitive_virtual_pipe_erosion } from '../registry/virtual-pipe-erosion/meta';
 import { meta as primitive_volume_lighting } from '../registry/volume-lighting/meta';
+import { meta as primitive_volume_loop } from '../registry/volume-loop/meta';
 import { meta as primitive_volume_segment } from '../registry/volume-segment/meta';
 import { meta as primitive_warm_cool_tone_shading } from '../registry/warm-cool-tone-shading/meta';
 import { meta as primitive_wetting_history } from '../registry/wetting-history/meta';
@@ -268,6 +269,7 @@ export const registryPrimitiveMetas = {
   'view-dependent-tone-ramp': primitive_view_dependent_tone_ramp,
   'virtual-pipe-erosion': primitive_virtual_pipe_erosion,
   'volume-lighting': primitive_volume_lighting,
+  'volume-loop': primitive_volume_loop,
   'volume-segment': primitive_volume_segment,
   'warm-cool-tone-shading': primitive_warm_cool_tone_shading,
   'wetting-history': primitive_wetting_history,

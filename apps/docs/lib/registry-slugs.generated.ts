@@ -100,6 +100,7 @@ export const registryPrimitiveSlugs = [
   'view-dependent-tone-ramp',
   'virtual-pipe-erosion',
   'volume-lighting',
+  'volume-loop',
   'volume-segment',
   'warm-cool-tone-shading',
   'wetting-history',
