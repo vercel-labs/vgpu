@@ -42,7 +42,7 @@ export const meta = {
     ],
     typescript: 'mis-path-tracer.ts',
     page: ['page.tsx', 'demo/plates.ts', 'demo/picture.ts', 'demo/display.wgsl', 'demo/compare.wgsl'],
-    tests: ['gpu.test.ts', 'integrator.test.ts', 'shapes.test.ts', 'reference.ts', 'probe.wgsl'],
+    tests: ['gpu.test.ts', 'integrator.test.ts', 'shapes.test.ts', 'view.test.ts', 'reference.ts', 'probe.wgsl'],
   },
   sources: [
     {
