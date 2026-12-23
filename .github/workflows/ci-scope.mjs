@@ -36,7 +36,7 @@ export function previewScope(event, paths) {
   const changed = new Set();
   for (const path of paths) {
     if (["metadata", "site"].includes(pathScope(path))) continue;
-    if (/^apps\/docs\/lib\/(registry-(index|metas|example-pages)|example-thumbs|examples-source)\.generated\.ts$/.test(path)) continue;
+    if (/^apps\/docs\/lib\/(registry-(index|metas|slugs|example-pages)|example-thumbs|examples-source)\.generated\.ts$/.test(path)) continue;
     if (["apps/docs/lib/example-slugs.ts", "apps/docs/lib/example-components.ts"].includes(path)) continue;
     const source = /^apps\/docs\/(registry\/(?:examples\/)?[a-z0-9-]+)\//.exec(path);
     if (source) {

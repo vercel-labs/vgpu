@@ -49,12 +49,21 @@ export const studios = {
   },
 } satisfies Record<string, Pick<Studio, 'exposure' | 'pitch' | 'floor' | 'ambient' | 'lamps'>>;
 
-/** Where each statue's packed model is, and the side it shows first. `demo/model.py` makes the files. */
+/**
+ * Where each statue's packed model is, the side it shows first, and how wide a view must be, over its height, to
+ * show all of it from `distance`. `demo/model.py` makes the files.
+ */
 export const statues = {
-  Eagle: { file: '/models/translucent-statues/eagle.mesh', yaw: 1.32, distance: 4.85, look: [0, 0.79, 0] },
-  Serpent: { file: '/models/translucent-statues/serpent.mesh', yaw: 1.45, distance: 4.8, look: [0, 0.78, 0] },
-  Goat: { file: '/models/translucent-statues/goat.mesh', yaw: -0.22, distance: 4.9, look: [0, 0.6, 0] },
-} satisfies Record<string, { file: string } & Pick<Studio, 'yaw' | 'distance' | 'look'>>;
+  Eagle: { file: '/models/translucent-statues/eagle.mesh', yaw: 1.32, distance: 4.85, wide: 0.63, look: [0, 0.79, 0] },
+  Serpent: {
+    file: '/models/translucent-statues/serpent.mesh',
+    yaw: 1.45,
+    distance: 4.8,
+    wide: 0.7,
+    look: [0, 0.78, 0],
+  },
+  Goat: { file: '/models/translucent-statues/goat.mesh', yaw: -0.22, distance: 4.9, wide: 1, look: [0, 0.6, 0] },
+} satisfies Record<string, { file: string; wide: number } & Pick<Studio, 'yaw' | 'distance' | 'look'>>;
 
 export type StatueName = keyof typeof statues;
 export type StudioName = keyof typeof studios;
