@@ -5,35 +5,25 @@ import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
 import { CatalogueSection, CatalogueSources } from "@/components/catalogue-item-sections";
 import { CatalogueReadme } from "@/components/catalogue-readme";
 import { ExamplePreview } from "@/components/example-preview";
-import { ExampleSourceViewer, type SourceFile } from "@/components/example-source-viewer";
+import { ExampleSource } from "@/components/example-source";
 import type { CatalogueItem } from "@/lib/catalogue";
 import {
-  isRegistryCatalogueItem,
+  catalogueItemHref,
   moreItems,
   pageCopy,
   readCatalogueReadme,
-  readRegistrySources,
   resolveCatalogueRefs,
 } from "@/lib/catalogue-pages";
 
-export async function CatalogueDetail({
-  item,
-  files,
-  children,
-}: {
-  item: CatalogueItem;
-  files?: readonly SourceFile[];
-  children?: ReactNode;
-}) {
-  const [readme, sources] = await Promise.all([
-    readCatalogueReadme(item),
-    files ?? (isRegistryCatalogueItem(item) ? readRegistrySources(item) : []),
-  ]);
-  const { title, markdown } = pageCopy(item, readme);
+export async function CatalogueDetail({ item, children }: { item: CatalogueItem; children?: ReactNode }) {
+  const { title, markdown } = pageCopy(item, await readCatalogueReadme(item));
+  const href = catalogueItemHref(item);
   const primitive = item.kind === "primitive";
   const uses = resolveCatalogueRefs(item.uses.map((slug) => ({ kind: "primitive", slug })));
   const related = primitive ? resolveCatalogueRefs(item.usedBy) : uses;
   const papers = item.meta.sources;
+  // A camera scene opens on its own controls and draws once the reader allows it: no picture over them.
+  const waitsForReader = "capabilities" in item.meta && item.meta.capabilities?.includes("camera-input");
 
   return (
     <main className="mx-auto max-w-[1360px] px-4 pt-6 pb-24 sm:px-8 lg:pt-8">
@@ -44,8 +34,11 @@ export async function CatalogueDetail({
           }`}
         >
           <ExamplePreview
+            key={href}
             slug={item.slug}
             title={item.title}
+            href={href}
+            picture={waitsForReader ? undefined : (item.preview.hero ?? item.preview.card)}
             src={
               primitive
                 ? `/preview/primitives/${item.slug}`
@@ -81,12 +74,7 @@ export async function CatalogueDetail({
           ) : null}
           {primitive ? <CatalogueCards compact items={uses} title="Uses" /> : null}
           {children}
-          <details className="mt-4">
-            <summary className="cursor-pointer py-3 text-label-14 text-gray-900">Source</summary>
-            <div className="pb-4">
-              <ExampleSourceViewer files={sources} />
-            </div>
-          </details>
+          <ExampleSource url={`/api/source/${item.kind}/${item.slug}`} markdownUrl={`${href}.md`} />
         </article>
       </div>
       <CatalogueCards items={moreItems(item)} title={primitive ? "More primitives" : "More examples"} />

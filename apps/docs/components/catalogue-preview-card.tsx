@@ -1,7 +1,14 @@
 import Image from "next/image";
-import Link from "next/link";
 import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
+import { CatalogueLink } from "@/components/catalogue-link";
 import type { CatalogueKind } from "@/lib/catalogue";
+
+export interface CataloguePreviewCardItem {
+  readonly href: string;
+  readonly title: string;
+  readonly kind: CatalogueKind;
+  readonly image?: string;
+}
 
 export function CataloguePreviewCard({
   href,
@@ -9,17 +16,10 @@ export function CataloguePreviewCard({
   kind,
   image,
   compact = false,
-}: {
-  href: string;
-  title: string;
-  kind: CatalogueKind;
-  image?: string;
-  compact?: boolean;
-}) {
+}: CataloguePreviewCardItem & { compact?: boolean }) {
   return (
-    <Link
+    <CatalogueLink
       href={href}
-      prefetch={false}
       className="group block rounded-(--card-radius) focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <div className="relative aspect-video overflow-hidden rounded-(--card-radius) border border-gray-200 bg-gray-100 group-hover:border-gray-600">
@@ -43,6 +43,6 @@ export function CataloguePreviewCard({
           {title}
         </span>
       </span>
-    </Link>
+    </CatalogueLink>
   );
 }

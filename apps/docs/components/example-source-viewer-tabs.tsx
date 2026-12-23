@@ -5,8 +5,8 @@ import { CopyButton } from "@/components/copy-button";
 import { cn } from "@/lib/utils";
 
 // TGEIST-09c: client half of `ExampleSourceViewer` -- tab switching only,
-// no re-highlighting on the client (shiki already ran server-side, see
-// `example-source-viewer.tsx`). Markup/behavior ported from the old app's
+// no re-highlighting on the client (shiki already ran at build time, see
+// `/api/source`). Markup/behavior ported from the old app's
 // `apps/docs/components/code-viewer.tsx` (single-row scrollable file tabs +
 // a scroll-capped code pane), swapping its `?file=` query-param/Link
 // navigation for local `useState` since we pre-highlight every file up

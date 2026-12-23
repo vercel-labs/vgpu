@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { isPrimitivePageName, primitivePageNames } from '@/lib/primitive-pages';
+import { isPrimitiveSlug, registryPrimitiveSlugs } from '@/lib/registry-slugs';
 import { PrimitiveCanvas } from './primitive-canvas';
 
 interface PrimitivePreviewPageProps {
@@ -7,11 +7,11 @@ interface PrimitivePreviewPageProps {
 }
 
 export function generateStaticParams() {
-  return primitivePageNames.map((name) => ({ name }));
+  return registryPrimitiveSlugs.map((name) => ({ name }));
 }
 
 export default async function PrimitivePreviewPage({ params }: PrimitivePreviewPageProps) {
   const { name } = await params;
-  if (!isPrimitivePageName(name)) notFound();
+  if (!isPrimitiveSlug(name)) notFound();
   return <PrimitiveCanvas name={name} />;
 }

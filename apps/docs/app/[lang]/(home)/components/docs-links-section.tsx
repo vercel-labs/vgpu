@@ -1,4 +1,4 @@
-import DynamicLink from "fumadocs-core/dynamic-link";
+import { IntentLink } from "@/components/intent-link";
 import { cn } from "@/lib/utils";
 import { InlineCode } from "./inline-code";
 
@@ -30,11 +30,10 @@ export function DocsLinksSection() {
       </h2>
       <div className="grid gap-4 md:grid-cols-2">
         {docLinks.map(([href, title, description]) => (
-          <DynamicLink
+          <IntentLink
             key={href}
             href={`/[lang]${href}`}
             className={cn("interactive-card p-6")}
-            prefetch={false}
           >
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-pretty text-gray-1000">{title} →</h3>
@@ -42,18 +41,17 @@ export function DocsLinksSection() {
             <p className="text-pretty text-sm text-gray-900">
               <InlineCode text={description} />
             </p>
-          </DynamicLink>
+          </IntentLink>
         ))}
       </div>
       <p className="mt-6 text-pretty text-sm text-gray-900">
         Building agent tooling? Read the{" "}
-        <DynamicLink
+        <IntentLink
           className="underline"
           href="/[lang]/docs/examples-api"
-          prefetch={false}
         >
           vgpu Examples API reference
-        </DynamicLink>{" "}
+        </IntentLink>{" "}
         or inspect its{" "}
         <a className="underline" href="/openapi.json">
           OpenAPI 3.1 description

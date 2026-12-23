@@ -1,4 +1,4 @@
-import DynamicLink from "fumadocs-core/dynamic-link";
+import { IntentLink } from "@/components/intent-link";
 import { getCatalogueItem } from "@/lib/catalogue";
 import type { RegistryExampleSlug } from "@/lib/registry-slugs";
 import { ExampleCard } from "./example-card";
@@ -34,13 +34,12 @@ export function ExamplesSection() {
         <h2 className="text-pretty text-2xl text-gray-1000 md:text-3xl">
           Browse examples
         </h2>
-        <DynamicLink
+        <IntentLink
           href="/[lang]/examples"
           className="text-sm text-gray-900 transition-colors hover:text-gray-1000"
-          prefetch={false}
         >
           View all →
-        </DynamicLink>
+        </IntentLink>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {featuredExamples.map((example) => (
