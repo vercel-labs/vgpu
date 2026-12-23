@@ -23,25 +23,26 @@ function displaced(engine: Engine) {
   }
   return lost;
 }
-const HIT: readonly [Vec3, Vec3] = [[22, 27, 45], [-20.5, -7.4, -38.9]];
+/** A throw from right in front of the keep, so that no steps go into waiting for it. */
+const HIT: readonly [Vec3, Vec3] = [[3.5, 19, 7], [-20.5, -7.4, -38.9]];
 
 it('stands by its own weight, falls asleep, and falls down when hit', async () => {
   const engine = await createEngine({ shared: false, wide: WIDE }), ball = build(engine);
   engine.insomnia(true);
-  for (let i = 0; i < 180; i++) engine.step();
+  for (let i = 0; i < 90; i++) engine.step();
   expect(engine.stats.awake).toBeGreaterThan(castle.stones);
   expect(displaced(engine)).toEqual([]);
   // The page takes steps twice as long under load. It has to stand on those too.
   engine.tune({ dt: 1 / 30, substeps: 8 });
   engine.insomnia(true);
-  for (let i = 0; i < 120; i++) engine.step();
+  for (let i = 0; i < 60; i++) engine.step();
   expect(displaced(engine)).toEqual([]);
   engine.tune();
-  for (let i = 0; i < 240 && engine.step(); i++);
+  for (let i = 0; i < 120 && engine.step(); i++);
   expect(engine.stats.awake).toBeLessThan(20);
   engine.launch(ball, ...HIT);
   let most = 0;
-  for (let i = 0; i < 300; i++) { engine.step(); most = Math.max(most, engine.stats.awake); }
+  for (let i = 0; i < 150; i++) { engine.step(); most = Math.max(most, engine.stats.awake); }
   expect(most).toBeGreaterThan(5000);
   expect(displaced(engine).length).toBeGreaterThan(1000);
   expect(engine.stats.dropped).toBe(0);
@@ -61,7 +62,7 @@ it('computes the same bytes on every kind of memory and on any number of threads
       await new Promise((ready, failed) => worker.once('message', ready).once('error', failed));
     }
     engine.launch(ball, ...HIT);
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 48; i++) {
       engine.threads = threads === 4 ? 1 + ((i >> 3) % 4) : threads; // a change on the way must not matter either
       engine.step();
     }

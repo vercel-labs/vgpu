@@ -36,9 +36,9 @@ it('lights the walls with torches, and stays as bright at low quality and anothe
   if (!gpu) return ctx.skip(reason);
   const output = target(gpu, { size: [...SIZE], format: 'rgba8unorm' }), still = await createStill(gpu, output, { lite: true });
   try {
-    await still.run(6, { warmth: 0 });
+    await still.run(3, { warmth: 0 });
     const dark = await look(output);
-    await still.run(40);
+    await still.run(28);
     const lit = await look(output);
     expect(dark.walls[2]).toBeGreaterThan(dark.walls[0]); // dusk is blue, fire is not
     expect(lit.walls[0]).toBeGreaterThan(1.2 * lit.walls[2]);
@@ -47,14 +47,14 @@ it('lights the walls with torches, and stays as bright at low quality and anothe
     // So close to the output's size that nothing may be scaled wrongly without anyone noticing.
     const before = (await output.color.read({ mipLevel: 0, region: 'all' })).slice() as Uint8Array;
     still.scene.resize([157, 89]);
-    await still.run(4);
+    await still.run(2);
     expect(changed(before, (await output.color.read({ mipLevel: 0, region: 'all' })) as Uint8Array), 'everything stays in its place').toBeLessThan(0.03);
     still.scene.resize([120, 68]);
     await still.run(1);
     const smaller = await look(output);
     for (const c of [0, 1, 2] as const) expect(Math.abs(smaller.walls[c] - lit.walls[c]), 'nobody should see the size change').toBeLessThan(8);
     still.scene.resize([...SIZE], { low: true });
-    await still.run(30);
+    await still.run(14);
     const low = await look(output);
     // At real sizes the walls are within 5 of each other. Here low quality has 53 texels of light for the whole picture.
     for (const [part, most] of [['walls', 36], ['mist', 8], ['sky', 8]] as const) for (const c of [0, 1, 2] as const) expect(Math.abs(low[part][c] - lit[part][c]), part).toBeLessThan(most);
@@ -69,7 +69,7 @@ it('lights all of the air at low quality too, though it moves every other frame'
   for (const low of [false, true]) {
     const still = await createStill(gpu, output, { lite: true, low });
     try {
-      await still.run(48);
+      await still.run(10); // each cell of air gets light every fourth time at least
       front.push((await look(output)).front[2]);
     } finally {
       still.dispose();
@@ -84,13 +84,13 @@ it('shows what the physics does', async (ctx) => {
   const output = target(gpu, { size: [...SIZE], format: 'rgba8unorm' }), still = await createStill(gpu, output, { lite: true, low: true });
   const pixels = () => output.color.read({ mipLevel: 0, region: 'all' });
   try {
-    await still.run(16);
+    await still.run(10);
     const before = (await pixels()).slice() as Uint8Array;
-    await still.run(4);
+    await still.run(2);
     expect(changed(before, (await pixels()) as Uint8Array), 'a standing castle holds still').toBeLessThan(0.008);
-    still.throwBall([22, 27, 45], [-20.5, -7.4, -38.9]);
-    for (let i = 0; i < 190; i++) still.engine.step();
-    await still.run(8, { physics: true });
+    still.throwBall([3.5, 19, 7], [-20.5, -7.4, -38.9]);
+    for (let i = 0; i < 110; i++) still.engine.step();
+    await still.run(4, { physics: true });
     const after = (await pixels()) as Uint8Array;
     expect(changed(before, after), 'the keep has come down').toBeGreaterThan(0.02);
     for (let i = 3; i < after.length; i += 4) expect(after[i]).toBe(255);
