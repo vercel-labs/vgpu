@@ -1,5 +1,5 @@
 import Image from "next/image";
-import DynamicLink from "fumadocs-core/dynamic-link";
+import { IntentLink } from "@/components/intent-link";
 import type { ExampleCatalogueItem } from "@/lib/catalogue";
 import { cn } from "@/lib/utils";
 
@@ -16,10 +16,9 @@ interface ExampleCardProps {
  */
 export function ExampleCard({ example }: ExampleCardProps) {
   return (
-    <DynamicLink
+    <IntentLink
       href={`/[lang]/examples/${example.slug}`}
       className={cn("interactive-card block overflow-hidden")}
-      prefetch={false}
     >
       <div className="relative aspect-video bg-black">
         {example.preview.card ? (
@@ -45,6 +44,6 @@ export function ExampleCard({ example }: ExampleCardProps) {
           {example.description}
         </p>
       </div>
-    </DynamicLink>
+    </IntentLink>
   );
 }

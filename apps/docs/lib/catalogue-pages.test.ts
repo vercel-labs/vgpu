@@ -6,7 +6,7 @@ vi.mock('server-only', () => ({}));
 
 test('recommendations keep catalogue order within each group and exclude the current page', () => {
   for (const kind of ['example', 'primitive'] as const) {
-    const pages = catalogueItemsOf(kind).filter((item) => item.loadPage);
+    const pages = catalogueItemsOf(kind);
     for (const item of pages) {
       const rest = pages.filter((other) => other !== item);
       expect(moreItems(item)).toEqual([

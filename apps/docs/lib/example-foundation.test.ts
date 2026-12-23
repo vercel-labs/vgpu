@@ -14,7 +14,7 @@ vi.mock('@/components/example-actions', () => ({
   ExampleActions: 'example-actions',
 }));
 vi.mock('@/components/example-preview', () => ({ ExamplePreview: () => null }));
-vi.mock('@/components/example-source-viewer', () => ({ ExampleSourceViewer: () => null }));
+vi.mock('@/components/example-source', () => ({ ExampleSource: () => null }));
 vi.mock('@/components/catalogue-detail', () => ({ CatalogueDetail: 'catalogue-detail' }));
 vi.mock('@/geistdocs', () => ({ translations: { en: {} } }));
 vi.mock('@/lib/catalogue', async () => import('./catalogue'));
@@ -22,9 +22,6 @@ vi.mock('@/lib/registry-example-pages', async () => import('./registry-example-p
 vi.mock('@/lib/example-actions', () => ({
   buildExamplePrompt: () => 'example prompt',
   buildV0OpenUrl: () => 'https://v0.dev/chat',
-}));
-vi.mock('@/lib/example-readme', () => ({
-  buildExampleSourceMarkdown: () => 'example source',
 }));
 vi.mock('@/lib/catalogue', async () => import('./catalogue'));
 vi.mock('@/lib/examples-registry', async () => import('./examples-registry'));
