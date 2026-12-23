@@ -169,16 +169,21 @@ export class FireSmokeReference {
       rhs[i] = -h * wanted[i]!;
       for (const a of AXES) rhs[i]! += Math.min(1, this.open(by(q, a, 1), a)) * face(by(q, a, 1), a) - Math.min(1, this.open(q, a)) * face(q, a);
     });
+    // The equations once: the six neighbours of every cell, -1 outside the box, and how open the face between is.
+    const beside = new Int32Array(6 * cells), openness = new Float64Array(6 * cells);
+    this.each(n, (q, i) => {
+      for (const a of AXES) for (const side of [0, 1] as const) {
+        const next = by(q, a, side ? 1 : -1), slot = 6 * i + 2 * a + side;
+        openness[slot] = this.open(side ? next : q, a);
+        beside[slot] = next[a] >= 0 && next[a] < n[a] ? this.at(next, n) : -1;
+      }
+    });
     const apply = (p: Float64Array) => {
       const out = new Float64Array(cells);
-      this.each(n, (q, i) => {
-        for (const a of AXES) for (const side of [0, 1] as const) {
-          const w = this.open(side ? by(q, a, 1) : q, a);
-          const next = by(q, a, side ? 1 : -1);
-          const inside = next[a] >= 0 && next[a] < n[a];
-          out[i]! += w * (p[i]! - (inside ? p[this.at(next, n)]! : 0));
-        }
-      });
+      for (let i = 0; i < cells; i++) for (let slot = 6 * i; slot < 6 * i + 6; slot++) {
+        const j = beside[slot]!;
+        out[i]! += openness[slot]! * (p[i]! - (j < 0 ? 0 : p[j]!));
+      }
       return out;
     };
     const dot = (a: Float64Array, b: Float64Array) => a.reduce((s, v, i) => s + v * b[i]!, 0);

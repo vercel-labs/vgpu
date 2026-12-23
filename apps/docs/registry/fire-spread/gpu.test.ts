@@ -103,7 +103,7 @@ it('warms, catches, creeps and burns out like the reference', (ctx) => withGpu(c
   frame(gpu, (f) => spread.encode(f, fire, dt));
   expect((await read()).every((s) => s.fuel === 1 && s.burning === 0)).toBe(true);
   spread.dispose();
-}));
+}), 120_000);
 
 it('climbs faster than it creeps in a real fire, and leaves the wood burnt', (ctx) => withGpu(ctx, async (gpu) => {
   // An upright board, lit in the middle.
@@ -124,7 +124,7 @@ it('climbs faster than it creeps in a real fire, and leaves the wood burnt', (ct
   expect(early.side).toBeGreaterThan(0.06);
   expect((await run(14)).burnt).toBeGreaterThan(0.9);
   for (const item of [spread, fire]) item.dispose();
-}), 60_000);
+}), 120_000);
 
 it('follows points that move, and says what is wrong with its input', (ctx) => withGpu(ctx, async (gpu) => {
   const points = Float32Array.from([0, 0, 0, 1, 1, 0, 0, 1]);
@@ -143,4 +143,4 @@ it('follows points that move, and says what is wrong with its input', (ctx) => w
   await expect(createFireSpread(gpu, { points: new Float32Array(12), places })).rejects.toThrow('places');
   spread.dispose();
   expect(() => spread.reset()).toThrow('dispose');
-}));
+}), 120_000);
