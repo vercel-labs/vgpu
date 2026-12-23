@@ -28,6 +28,8 @@ import surfacesShader from './passes/surfaces.wgsl';
 
 type Size = readonly [number, number];
 const HDR = 'rgba16float';
+/** How many rounds of the blur soften shadows. More hide more noise and draw softer edges. */
+const SHADOW_ROUNDS = 2;
 /** More contrast than Hable's own numbers: a short toe and no straight part, for a night with fires in it. */
 const CURVE = { shoulderStrength: 1, linearStrength: 0.44, linearAngle: 0.056, toeStrength: 0.8, toeNumerator: 0.0003, toeDenominator: 0.3, whitePoint: 12, exposureBias: 4.4 };
 /** How round the edges of each material are, in metres. */
@@ -143,9 +145,9 @@ export async function createCastleScene(gpu: Gpu, output: Target | Surface, cast
     const mine = <T extends Target | readonly Target[]>(made: T): T => { targets.push(...(Array.isArray(made) ? made : [made]) as Target[]); return made; };
 
     const surfaces = mine(target(gpu, { label: 'surfaces', size, colors: [{ format: 'rgba8unorm' }, { format: HDR }, { format: 'rg16float' }], depth: 'depth32float' }));
-    const light = same?.light ?? pair({ label: 'light', size: half, colors: [{ format: HDR }, { format: HDR }, { format: HDR }] });
+    const light = same?.light ?? pair({ label: 'light', size: half, colors: [{ format: HDR }, { format: HDR }, { format: 'r16float' }] });
     const gather = same?.gather ?? pair({ label: 'gather', size: half, format: HDR });
-    const smooth = same?.smooth ?? pair({ label: 'smooth', size: half, colors: [{ format: HDR }, { format: HDR }] }), dust = same?.dust ?? target(gpu, { label: 'dust', size: half, format: HDR });
+    const smooth = same?.smooth ?? pair({ label: 'smooth', size: half, format: HDR }), dust = same?.dust ?? target(gpu, { label: 'dust', size: half, format: HDR });
     const scene = mine(target(gpu, { label: 'scene', size, format: HDR })), settled = mine(pair({ label: 'settled', size, format: HDR }));
     const small = w !== shown[0] || h !== shown[1], graded = small ? mine(target(gpu, { label: 'graded', size, format: 'rgba8unorm' })) : undefined;
     const bloom = createPyramidBloom(gpu, { size, fireflySuppression: true }), glow = [bloom.scale, 0.42 * bloom.scale, 0, 0];
@@ -153,15 +155,14 @@ export async function createCastleScene(gpu: Gpu, output: Target | Surface, cast
     const rays = { bodies, nodes: tree.nodes, order: tree.order };
     // Every other frame reads what the one before it wrote, so each pass comes in two.
     const turns = ([[0, 1], [1, 0]] as const).map(([now, last]) => ({
-      light: full(lightShader, 'light', { frame: shared, ...rays, lamps, normalMap, depthMap, motionMap, lightVolume, linear, lastGuide: light[last].colors[2], lastLight: gather[last].color }),
-      // The soft light needs all rounds and the light of torches two. An even number of them ends in smooth[1].
-      filters: [1, 2, 4, 8].map((reach, i) => {
-        const [fireMap, softMap] = (i ? smooth[(i + 1) % 2 as 0 | 1] : light[now]).colors;
-        return full(filterShader, `filter ${reach}`, { frame: shared, round_: { reach, fire: i < 2 ? 1 : 0 }, fireMap, softMap, guideMap: light[now].colors[2] });
-      }),
-      gather: full(gatherShader, 'gather', { frame: shared, fireMap: smooth[1].colors[0], softMap: smooth[1].colors[1], guideMap: light[now].colors[2], motionMap, lastLight: gather[last].color, lastGuide: light[last].colors[2] }),
-      march: full(marchShader, 'march', { frame: shared, guideMap: light[now].colors[2], air, lightVolume, grain, linear, tiled }),
-      compose: full(composeShader, 'compose', { frame: shared, ...rays, baseMap, normalMap, depthMap, guideMap: light[now].colors[2], lightMap: gather[now].color, dustMap: dust.color, linear }),
+      light: full(lightShader, 'light', { frame: shared, ...rays, lamps, normalMap, depthMap, motionMap, lightVolume, linear, lastGuide: light[last].colors[1], lastLight: gather[last].color }),
+      // Low quality stops after two rounds. An even number of them ends in smooth[1].
+      filters: [1, 2, 4, 8].map((reach, i) => full(filterShader, `filter ${reach}`, {
+        frame: shared, round_: { reach, shadows: i < SHADOW_ROUNDS ? 1 : 0 }, softMap: i ? smooth[(i + 1) % 2 as 0 | 1].color : light[now].colors[0], guideMap: light[now].colors[1],
+      })),
+      gather: full(gatherShader, 'gather', { frame: shared, fireMap: light[now].colors[2], softMap: smooth[1].color, guideMap: light[now].colors[1], motionMap, lastLight: gather[last].color, lastGuide: light[last].colors[1] }),
+      march: full(marchShader, 'march', { frame: shared, guideMap: light[now].colors[1], air, lightVolume, grain, linear, tiled }),
+      compose: full(composeShader, 'compose', { frame: shared, ...rays, baseMap, normalMap, depthMap, guideMap: light[now].colors[1], lightMap: gather[now].color, dustMap: dust.color, linear }),
       settle: full(settleShader, 'settle', { frame: shared, sceneMap: scene.color, historyMap: settled[last].color, motionMap, depthMap, linear }),
       meter: full(meterShader, 'meter', { frame: shared, glowMap: bloom.texture.color, lastMeter: meters[last]!.color, linear, glow }),
       grade: full(gradeShader, 'grade', { frame: shared, sceneMap: settled[now].color, glowMap: bloom.texture.color, linear, meterMap: meters[now]!.color, glow, curve }),

@@ -1,6 +1,6 @@
 // Dust in the air: a small incompressible fluid that falling stones stir, feed and push. Torches warm
 // it, so it rises, and light reaches it through real shadows.
-import { Body, Frame, KEY, Lamp, Pose, TO_KEY, BALL, TORCH, limit, random, seed, sky } from "../shared.wgsl";
+import { Body, FIRE, Frame, KEY, Lamp, Pose, TO_KEY, BALL, TORCH, random, seed, sky } from "../shared.wgsl";
 import { RefitBvhNode } from "../../../refit-bvh/refit-bvh.wgsl";
 import { occluded } from "../rays.wgsl";
 
@@ -159,7 +159,7 @@ fn strength(lamp: Lamp, p: vec3f) -> f32 {
       let lamp = lamps[k];
       let d = lamp.at - p;
       let far = length(d);
-      if (lamp.power > 0.0 && !occluded(&nodes, &order, &bodies, p, d / far, far - 0.4, frame.torches.x + k)) { now += limit(lamp.light / lamp.power * sum, 14.0) * 0.25; }
+      if (!occluded(&nodes, &order, &bodies, p, d / far, far - 0.4, frame.torches.x + k)) { now += FIRE * min(sum, 6.0) * 0.25; }
     }
     light = vec4f(mix(light.rgb, now, select(0.10, 1.0, light.a == 0.0)), 1.0);
     lit[i] = light;

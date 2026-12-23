@@ -3,7 +3,7 @@
 // comes later, so the blur never smears texture.
 import {
   Body, Frame, GROUND, KEY, KEY_RADIUS, Lamp, MISTY, PI, TO_KEY,
-  albedo, basis, cosineDirection, lightPixel, limit, luminance, random, sane, seed, sky, viewRay,
+  albedo, basis, cosineDirection, dither, lightPixel, limit, luminance, random, sane, seed, sky, viewRay,
 } from "../shared.wgsl";
 import { RefitBvhNode } from "../../../refit-bvh/refit-bvh.wgsl";
 import { closest, normalAt, occluded } from "../rays.wgsl";
@@ -22,9 +22,9 @@ import { closest, normalAt, occluded } from "../rays.wgsl";
 @group(1) @binding(6) var linear: sampler;
 
 struct Output {
-  @location(0) fire: vec4f,   // light from torches: sharp, with little noise
-  @location(1) soft: vec4f,   // all other light: smooth, with a lot of it
-  @location(2) guide: vec4f,  // normal, view depth
+  @location(0) soft: vec4f,   // the light of the key, the sky and other surfaces, and the share of torch light that arrives
+  @location(1) guide: vec4f,  // normal, view depth
+  @location(2) fire: vec4f,   // x: the torch light that would arrive without shadows
 }
 
 /** The luminance a torch gives a surface when nothing is in between. */
@@ -80,9 +80,11 @@ fn bounce(origin: vec3f, ray: vec3f) -> vec3f {
   var rng = seed(texel, frame.index);
   let origin = p + n * (0.022 + z * 0.0004);
 
-  // Fire. How bright each torch would be here without shadows is known, so add them all up, pick one
-  // by its share of the sum, and let one ray find out whether it is in view. Only shadows make noise.
-  var fire = vec3f(0.0);
+  // Fire. How bright each torch would be here without shadows is known, so add them all up. Only what
+  // is in the way has to be found out: pick one torch by its share of the sum, and see whether a ray
+  // gets there. On average that is the share of the light that arrives, and the blur only has to smooth
+  // that share. The pools of light around the torches stay as sharp as they are.
+  var arrives = 1.0;
   var sum = 0.0;
   var sums: array<f32, 16>; // after every eighth torch, so that finding the one picked takes few steps
   for (var i = 0u; i < frame.torches.y; i++) {
@@ -90,7 +92,7 @@ fn bounce(origin: vec3f, ray: vec3f) -> vec3f {
     if (i % 8u == 7u) { sums[i / 8u] = sum; }
   }
   if (sum > 0.0) {
-    let pick = random(&rng) * sum;
+    let pick = dither(position.xy, frame.index) * sum; // neighbours pick different ones
     var i = 0u;
     var passed = 0.0;
     while (i + 8u < frame.torches.y && sums[i / 8u] <= pick) {
@@ -105,8 +107,7 @@ fn bounce(origin: vec3f, ray: vec3f) -> vec3f {
     let r = vec3f(random(&rng), random(&rng), random(&rng)) * 2.0 - 1.0;
     let d = lamp.at + r * lamp.size * 0.62 - origin;
     let far = length(d);
-    let blocked = dot(d, n) > 0.0 && occluded(&nodes, &order, &bodies, origin, d / far, far - lamp.size * 0.5, frame.torches.x + i);
-    if (!blocked && lamp.power > 0.0) { fire = limit(lamp.light / lamp.power * sum, 40.0); } // its light, divided by its share
+    if (dot(d, n) > 0.0 && occluded(&nodes, &order, &bodies, origin, d / far, far - lamp.size * 0.5, frame.torches.x + i)) { arrives = 0.0; }
   }
 
   // Everything else is soft: the key light, and what the sky and other surfaces send. The two halves of
@@ -127,5 +128,5 @@ fn bounce(origin: vec3f, ray: vec3f) -> vec3f {
   } else if (frame.low == 0u) {
     soft += 2.0 * bounce(origin, cosineDirection(n, vec2f(random(&rng), random(&rng))));
   }
-  return Output(vec4f(sane(fire), 1.0), vec4f(sane(limit(soft, 3.0)), 1.0), vec4f(n, z));
+  return Output(vec4f(sane(limit(soft, 3.0)), arrives), vec4f(n, z), vec4f(sum, 0.0, 0.0, 0.0));
 }

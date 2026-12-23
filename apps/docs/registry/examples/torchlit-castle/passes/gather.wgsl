@@ -1,6 +1,6 @@
 // Average the blurred light over time, following each surface as it tumbles. A steady share of every
 // frame goes in, and the past only counts where it shows the same surface.
-import { Frame, lightPixel } from "../shared.wgsl";
+import { FIRE, Frame, lightPixel } from "../shared.wgsl";
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var fireMap: texture_2d<f32>;
@@ -16,7 +16,8 @@ const SHARE = 0.085;
   let texel = vec2i(position.xy);
   let guide = textureLoad(guideMap, texel, 0);
   if (guide.w <= 0.0) { return vec4f(0.0); }
-  let now = textureLoad(fireMap, texel, 0).rgb + textureLoad(softMap, texel, 0).rgb;
+  let soft = textureLoad(softMap, texel, 0);
+  let now = soft.rgb + FIRE * min(textureLoad(fireMap, texel, 0).x * soft.a, 40.0);
   if (frame.fresh == 1u) { return vec4f(now, 1.0); }
   let spot = vec2f(texel) + textureLoad(motionMap, lightPixel(frame, texel), 0).xy * frame.half; // exactly itself where nothing moved
   let corner = floor(spot);

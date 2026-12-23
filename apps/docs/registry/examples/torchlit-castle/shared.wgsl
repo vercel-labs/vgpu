@@ -37,8 +37,8 @@ export struct Body {
   bevel: f32,
   bright: f32,       // how much more light a torch gives than most
 }
-/** A torch as a lamp, so that a pass that weighs them all reads little. `power` is the luminance of `light`. */
-export struct Lamp { at: vec3f, size: f32, light: vec3f, power: f32 }
+/** A torch as a lamp, so that a pass that weighs them all reads little. */
+export struct Lamp { at: vec3f, size: f32, power: f32 }
 
 export const GROUND = 0.0;
 export const BALL = 1.0;
@@ -103,10 +103,9 @@ export const BELOW = 0.10; // the part of its height that starts under the root
 export const ABOVE = 1.06;
 /** A flame stands above the head of its torch, and up is always up, however the torch lies. */
 export fn flameRoot(at: vec3f, turn: vec4f, half: vec3f) -> vec3f { return at + rotate(turn, vec3f(0.0, half.y * 0.86, 0.0)); }
-export fn lampOf(b: Body) -> Lamp {
-  let light = vec3f(2.1, 0.5985, 0.1008) * b.heat * b.bright;
-  return Lamp(flameRoot(b.at, b.turn, b.half) + vec3f(0.0, 0.36, 0.0), 0.46, light, luminance(light));
-}
+/** The colour of torch light, for a luminance of 1. */
+export const FIRE = vec3f(2.3815, 0.6787, 0.1143);
+export fn lampOf(b: Body) -> Lamp { return Lamp(flameRoot(b.at, b.turn, b.half) + vec3f(0.0, 0.36, 0.0), 0.46, 0.8818 * b.heat * b.bright); }
 
 /**
  * Black instead of an infinite or undefined colour, which would spread through the bloom, the light
