@@ -11,7 +11,10 @@ import { gzipSync } from 'node:zlib';
  * just gets slow.
  *
  * The measure is what the built HTML loads: catalogue pages against a docs page, and live previews
- * against the gallery's own preview, which load the same shells. Reads `.next`; run it after `build`.
+ * against the gallery's own preview, which load the same shells.
+ *
+ * The data of an item's page has a budget too. Every card in view loads its page ahead of the click, so
+ * a page pays its size once per card, not once per visit. Reads `.next`; run it after `build`.
  */
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nextDir = process.env.VGPU_NEXT_DIR ? path.resolve(process.env.VGPU_NEXT_DIR) : path.join(docsDir, '.next');
@@ -20,8 +23,11 @@ const appDir = path.join(nextDir, 'server', 'app');
 /** What a page may load beyond its shell, gzipped: its own controls, not a demo. */
 const ALLOWANCE_BYTES = 48 * 1024;
 
+/** An item page's data, gzipped, with room above the largest today (15 KB). Source files stay out of it. */
+const PAGE_DATA_BYTES = 20 * 1024;
+
 const GROUPS = [
-  { shell: 'en/docs.html', pages: ['en/registry.html', 'en/examples.html', 'en/primitives.html'], folders: ['en/examples', 'en/primitives'] },
+  { shell: 'en/docs.html', data: true, pages: ['en/registry.html', 'en/examples.html', 'en/primitives.html'], folders: ['en/examples', 'en/primitives'] },
   { shell: 'preview/gradient.html', pages: [], folders: ['preview/examples', 'preview/primitives'] },
 ];
 
@@ -41,13 +47,19 @@ async function scriptBytes(page) {
 }
 
 const failures = [];
-for (const { shell, pages, folders } of GROUPS) {
+for (const { shell, data, pages, folders } of GROUPS) {
   const limit = (await scriptBytes(shell)) + ALLOWANCE_BYTES;
   const all = [...pages];
   for (const folder of folders) {
     const names = (await readdir(path.join(appDir, folder))).filter((name) => name.endsWith('.html'));
     if (names.length === 0) throw new Error(`${folder} has no built page.`);
     all.push(...names.map((name) => `${folder}/${name}`));
+    if (!data) continue;
+    for (const name of names) {
+      const page = `${folder}/${name.replace(/\.html$/u, '.rsc')}`;
+      const bytes = gzipSync(await readFile(path.join(appDir, page))).byteLength;
+      if (bytes > PAGE_DATA_BYTES) failures.push(`${page} is ${bytes} B gzip; every card that links to it loads it ahead, so its limit is ${PAGE_DATA_BYTES} B.`);
+    }
   }
   let largest = 0;
   for (const page of all) {
@@ -59,5 +71,5 @@ for (const { shell, pages, folders } of GROUPS) {
 }
 
 if (failures.length > 0) {
-  throw new Error(`${failures.length} pages load more than their shell. Does server code import a page loader table?\n${failures.slice(0, 5).join('\n')}`);
+  throw new Error(`${failures.length} pages are over budget. If scripts grew, does server code import a page loader table?\n${failures.slice(0, 5).join('\n')}`);
 }

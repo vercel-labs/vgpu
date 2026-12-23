@@ -8,7 +8,6 @@ import { translations } from "@/geistdocs";
 import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
 import { getExample } from "@/lib/examples-registry";
 import { buildExamplePrompt, buildV0OpenUrl } from "@/lib/example-actions";
-import { buildExampleSourceMarkdown } from "@/lib/example-readme";
 import { localizedSitePath, pageOpenGraph, siteUrl } from "@/lib/site";
 
 interface ExampleDetailPageProps {
@@ -68,7 +67,7 @@ const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
   const example = getExample(slug);
 
   return (
-    <CatalogueDetail item={item} files={example?.sources}>
+    <CatalogueDetail item={item}>
       {example ? (
         <div className="mt-8 flex flex-wrap items-center gap-2">
           {example.meta.guide ? (
@@ -79,7 +78,7 @@ const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
           <ExampleActions
             downloadUrl={`/examples/${slug}/download`}
             prompt={buildExamplePrompt(example)}
-            source={buildExampleSourceMarkdown(example)}
+            sourceUrl={`/examples/${slug}/source.md`}
             v0Url={buildV0OpenUrl(example)}
           />
         </div>

@@ -46,3 +46,16 @@ export async function highlightCode(code: string, language: string): Promise<str
   // Give it a non-breaking space so blank lines keep their line height.
   return html.replace(/<span class="line"><\/span>/g, '<span class="line">&nbsp;</span>');
 }
+
+export interface SourceFile {
+  readonly name: string;
+  readonly lang: string;
+  readonly code: string;
+}
+
+/** Files ready for the source viewer, which only switches between them. */
+export async function highlightSources(files: readonly SourceFile[]) {
+  return Promise.all(
+    files.map(async ({ name, code, lang }) => ({ name, code, html: await highlightCode(code, lang) })),
+  );
+}

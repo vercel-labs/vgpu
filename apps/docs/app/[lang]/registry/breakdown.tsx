@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { IntentLink } from "@/components/intent-link";
+import { CatalogueLink } from "@/components/catalogue-link";
 import styles from "./breakdown.module.css";
 
 type Scene = {
@@ -48,7 +48,7 @@ export function Breakdown({ scenes }: { scenes: Scene[] }) {
     >
       <div>
         <Heading title="Examples" description="Complete scenes built from primitives." />
-        <IntentLink
+        <CatalogueLink
           href={scene.href}
           className="relative block aspect-video overflow-hidden rounded-(--card-radius) bg-gray-100 focus-visible:outline-offset-4"
         >
@@ -61,14 +61,14 @@ export function Breakdown({ scenes }: { scenes: Scene[] }) {
             sizes="(min-width: 1024px) 620px, 100vw"
             className="object-cover"
           />
-        </IntentLink>
+        </CatalogueLink>
         <div className="mt-3 flex items-center gap-2">
-          <IntentLink
+          <CatalogueLink
             href={scene.href}
             className="mr-auto inline-flex items-center gap-1 text-label-16 hover:underline"
           >
             {scene.title} <ArrowUpRight size={16} />
-          </IntentLink>
+          </CatalogueLink>
           <span
             className="mr-2 font-mono text-xs text-gray-900"
             aria-live="polite"
@@ -116,12 +116,12 @@ export function Breakdown({ scenes }: { scenes: Scene[] }) {
                 style={{ animationDelay: `${i * 45}ms` }}
               >
                 {part.href ? (
-                  <IntentLink
+                  <CatalogueLink
                     href={part.href}
                     className="group flex items-center gap-4 rounded-(--card-radius) focus-visible:outline-offset-4"
                   >
                     {content}
-                  </IntentLink>
+                  </CatalogueLink>
                 ) : (
                   <div className="flex items-center gap-4">{content}</div>
                 )}
@@ -130,12 +130,12 @@ export function Breakdown({ scenes }: { scenes: Scene[] }) {
           })}
         </ul>
         {scene.total > scene.parts.length && (
-          <IntentLink
+          <CatalogueLink
             href={scene.href}
             className="mt-3 inline-flex h-9 items-center gap-1 text-copy-14 text-gray-900 hover:underline"
           >
             View all {scene.total} primitives <ArrowUpRight size={15} />
-          </IntentLink>
+          </CatalogueLink>
         )}
       </div>
     </section>
