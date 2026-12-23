@@ -111,7 +111,17 @@ export function liveStatues(canvas: HTMLCanvasElement) {
       top: '12px',
       right: '12px',
       maxHeight: 'calc(100% - 24px)',
+      maxWidth: 'calc(100% - 24px)',
     });
+    // In a small view the open panel would hide the statue: start with only its title, tucked into the corner.
+    if (canvas.clientWidth < 900) {
+      const fit = () => panel.domElement.style.setProperty('--width', panel._closed ? '126px' : '290px');
+      Object.assign(panel.domElement.style, { top: '8px', right: '8px' });
+      Object.assign(panel.$title.style, { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+      panel.close();
+      panel.onOpenClose(fit);
+      fit();
+    }
     const refresh = () => {
       read();
       for (const c of panel.controllersRecursive() as Controller[]) c.updateDisplay();
@@ -119,6 +129,7 @@ export function liveStatues(canvas: HTMLCanvasElement) {
     panel.add(ui, 'mode', [...MODES]).name('Render');
     panel.add(ui, 'split', 0, 1, 0.001).name('Split position');
     let loading = '';
+    let shown: StatueName = ui.statue;
     async function show(name: StatueName) {
       loading = name;
       const request = first ?? load(name);
@@ -137,6 +148,7 @@ export function liveStatues(canvas: HTMLCanvasElement) {
       Object.assign(target, { yaw, pitch, distance });
       scene?.dispose();
       scene = next;
+      shown = name;
       fade.version = 0;
       loading = '';
       refresh();
@@ -306,7 +318,9 @@ export function liveStatues(canvas: HTMLCanvasElement) {
         look[k] = Math.abs(gap) < 1e-4 ? target[k] : look[k] + gap * ease;
       }
       if (ui.turn) look.lamps[0].angle = wrap(look.lamps[0].angle + dt * 0.0005);
-      current.set(look);
+      // A narrow view, like a phone's, sees the same statue from farther away.
+      const back = Math.max(1, (statues[shown].wide * canvas.clientHeight) / Math.max(1, canvas.clientWidth));
+      current.set({ ...look, distance: look.distance * back });
       const traced = ui.mode === 'Real time' ? 0 : ui.mode === 'Split' ? ui.split : 1;
       const { baked } = current;
       const baking = traced < 1 && baked.progress < 1;
