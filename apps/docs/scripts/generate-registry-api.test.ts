@@ -16,6 +16,7 @@ import {
   summarize,
   writeRegistryApi,
 } from './generate-registry-api.mjs';
+import { readWgsl } from './registry-reference.mjs';
 
 interface Summary {
   id: string;
@@ -45,9 +46,13 @@ interface Manifest {
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const decode = (bytes: Uint8Array) => new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 
+interface ApiEntry { name: string; kind: string; signature: string; description?: string; role?: string; members?: { signature: string; description?: string }[] }
+interface SiteData { api: { shaderFirst: boolean; typescript: ApiEntry[]; wgsl: ApiEntry[] }; page?: { files: string[]; packages: string[] } }
+
 let items: Map<string, Summary>;
 let artifacts: Map<string, Uint8Array>;
 let vgpuVersion: string;
+let site: Map<string, SiteData>;
 
 const base = (id: string) => id.replace(':', '/');
 const manifest = (id: string): Manifest =>
@@ -67,6 +72,7 @@ beforeAll(async () => {
   items = new Map((built.index.items as Summary[]).map((item) => [item.id, item]));
   artifacts = built.artifacts;
   vgpuVersion = built.index.vgpuVersion;
+  site = built.site as Map<string, SiteData>;
 });
 
 describe('registry catalogue publication', () => {
@@ -387,5 +393,92 @@ describe('registry catalogue publication', () => {
       'A long first sentence that keeps going on and on.'
     );
     expect(summarize('word '.repeat(80)).length).toBeLessThanOrEqual(180);
+  });
+});
+
+describe('site data', () => {
+  const api = (path: string) => (site.get(path) as SiteData).api;
+
+  it('documents exactly the exports the index names, and their types', () => {
+    for (const [path, { api: { typescript, wgsl } }] of site) {
+      const names = new Set([...typescript, ...wgsl].map(({ name }) => name));
+      const { exports } = items.get(path.replace('/', ':')) as Summary;
+      // An example's shaders are its own passes, not something to call.
+      if (path.startsWith('primitive/')) expect(exports.filter((name) => !names.has(name)), path).toEqual([]);
+    }
+  });
+
+  it('puts the function a README calls first, then what it returns and what it takes', () => {
+    const [create, returned, accepted] = api('primitive/sph-fluid').typescript;
+
+    expect(create).toMatchObject({ name: 'createSphFluid', signature: 'createSphFluid(\n  gpu: Gpu,\n  options: SphFluidOptions,\n): Promise<SphFluid>' });
+    expect(returned).toMatchObject({ name: 'SphFluid', role: 'returns' });
+    expect(accepted).toMatchObject({ name: 'SphFluidOptions', role: 'accepts' });
+    // An interface shows the members it inherits: a reader fills in one object, not two.
+    expect(accepted?.members?.map(({ signature }) => signature)).toEqual(
+      expect.arrayContaining(['positions: Float32Array', 'gravity?: readonly [number, number, number]'])
+    );
+    expect(returned?.members).toContainEqual({
+      signature: 'densities: StorageBuffer',
+      description: 'One f32 per particle at the start of the last step; zero after reset.',
+    });
+  });
+
+  it('starts with the shader when the README does', () => {
+    expect(api('primitive/sph-fluid').shaderFirst).toBe(false);
+    expect(api('primitive/ggx-microfacet-brdf').shaderFirst).toBe(true);
+  });
+
+  it('spells out an object a scene returns without a name', () => {
+    const create = api('example/honey-pancakes').typescript[0];
+
+    expect(create?.signature).toMatch(/Promise<\{ … \}>$/);
+    expect(create?.members?.map(({ signature }) => signature)).toContain('reset(): void');
+  });
+
+  it('prints nothing that only makes sense on the machine that built it', () => {
+    for (const [path, { api: { typescript, wgsl } }] of site) {
+      for (const { signature, members = [] } of [...typescript, ...wgsl]) {
+        for (const text of [signature, ...members.map((member) => member.signature)]) {
+          expect(text, path).not.toMatch(/import\(|\/\*|node_modules/);
+        }
+      }
+    }
+  });
+
+  it('lists the files a live page runs on, without the metadata of the site', () => {
+    const page = (site.get('example/translucent-statues') as SiteData).page;
+
+    expect(page?.files).toContain('registry/examples/translucent-statues/page.tsx');
+    // A worker is reached through `new URL`, not an import.
+    expect(page?.files).toContain('registry/examples/translucent-statues/demo/prepare.worker.ts');
+    expect(page?.files).toContain('registry/pcg-hash/pcg-hash.wgsl');
+    for (const [path, data] of site) {
+      if (path.startsWith('example/')) expect(data.page?.files.length, path).toBeLessThan(120);
+    }
+  });
+});
+
+describe('readWgsl', () => {
+  it('reads functions, structs and constants with the comments above them', () => {
+    expect(readWgsl(`// Copyright someone.
+
+// How dark a puff is.
+// Between 0 and 1.
+export fn puff(@location(0) uv: vec2f, field: texture_2d<f32>) -> @location(0) vec4f {
+  return vec4f(uv, 0.0, 1.0);
+}
+fn hidden() {}
+export struct Puff {
+  // Metres.
+  size: f32,
+  @align(16) tint: vec3f, // Linear.
+}
+export const PUFFS: u32 = 8u; // enough
+`)).toEqual([
+      { name: 'puff', kind: 'function', description: 'How dark a puff is. Between 0 and 1.', signature: 'puff(uv: vec2f, field: texture_2d<f32>) -> vec4f' },
+      { name: 'Puff', kind: 'type', description: undefined, signature: 'Puff', members: [{ signature: 'size: f32', description: 'Metres.' }, { signature: 'tint: vec3f', description: 'Linear.' }] },
+      { name: 'PUFFS', kind: 'value', description: undefined, signature: 'PUFFS: u32 = 8u' },
+    ]);
   });
 });

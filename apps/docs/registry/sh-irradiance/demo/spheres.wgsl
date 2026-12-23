@@ -42,7 +42,8 @@ fn shadeSphere(index: i32, n: vec3f, ray: vec3f) -> vec3f {
 
 @fragment fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let aspect = spheres.size.x / spheres.size.y;
-  let p = (frag.xy / spheres.size - 0.5) * vec2f(2.0 * aspect, -2.0);
+  // A view narrower than 16:10 steps back until the whole row fits.
+  let p = (frag.xy / spheres.size - 0.5) * vec2f(2.0 * aspect, -2.0) * max(1.0, 1.6 / aspect);
   // Camera at (0, 0.62, 5.3) looking slightly down at the row.
   let origin = vec3f(0.0, 0.62, 5.3);
   let forward = normalize(vec3f(0.0, -0.1, -1.0));

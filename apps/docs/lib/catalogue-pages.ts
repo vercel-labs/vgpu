@@ -2,14 +2,14 @@ import 'server-only';
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CatalogueItem, CatalogueItemRef } from './catalogue';
+import type { CatalogueItem, CatalogueItemRef, CatalogueKind } from './catalogue';
 import { catalogueItemsOf, getCatalogueItem } from './catalogue';
-import type { ItemFileRoles } from './item-meta';
 
 /**
  * What the item pages (`/examples/<slug>`, `/primitives/<slug>`) read from the catalogue beyond its
- * fields: the address of an item's page, the files a primitive installs and its README. The pages are
- * static (`generateStaticParams`, `dynamicParams = false`), so the files are read once, at build time.
+ * fields: the address of an item's page, its README and what to look at next. The pages are static
+ * (`generateStaticParams`, `dynamicParams = false`), so the files are read once, at build time.
+ * `item-files.ts` reads the source.
  */
 
 /** The page of an item. */
@@ -22,50 +22,15 @@ export function resolveCatalogueRefs(refs: readonly CatalogueItemRef[]): Catalog
   return refs.flatMap((ref) => getCatalogueItem(ref.kind, ref.slug) ?? []);
 }
 
-/** The installed files of a registry item, by role order: `wgsl`, `passes`, `typescript`. */
-export function installedFilesOf(files: ItemFileRoles): string[] {
-  return [files.wgsl, ...(files.passes ?? []), ...(files.typescript ? [files.typescript] : [])];
-}
-
 function folderOf(item: CatalogueItem): string {
   // Read at build time only (the pages are static): keep the bundler from tracing the whole app.
   return path.join(/* turbopackIgnore: true */ process.cwd(), item.folder);
 }
 
-function languageOf(file: string): string {
-  if (file.endsWith('.wgsl')) return 'wgsl';
-  if (file.endsWith('.tsx')) return 'tsx';
-  return 'typescript';
-}
-
-export interface CatalogueSourceFile {
-  readonly name: string;
-  readonly lang: string;
-  readonly code: string;
-}
-
-/** A registry item: its files are listed by role. Gallery examples list theirs in order instead. */
-export type RegistryCatalogueItem = CatalogueItem & { readonly meta: { readonly files: ItemFileRoles } };
-
-export function isRegistryCatalogueItem(item: CatalogueItem): item is RegistryCatalogueItem {
-  return !Array.isArray(item.meta.files);
-}
-
-/** The source of the files a registry item installs, for the example page's source viewer. */
-export async function readRegistrySources(item: RegistryCatalogueItem): Promise<CatalogueSourceFile[]> {
-  const folder = folderOf(item);
-  return Promise.all(
-    installedFilesOf(item.meta.files).map(async (name) => ({
-      name,
-      lang: languageOf(name),
-      code: await readFile(path.join(folder, name), 'utf8'),
-    })),
-  );
-}
-
-export function moreItems(item: CatalogueItem) {
-  return catalogueItemsOf(item.kind)
-    .filter((other) => other.slug !== item.slug)
+/** Other items of a kind, those of the same category first. */
+export function moreItems(item: CatalogueItem, kind: CatalogueKind = item.kind) {
+  return catalogueItemsOf(kind)
+    .filter((other) => other.kind !== item.kind || other.slug !== item.slug)
     .sort((a, b) => Number(b.category === item.category) - Number(a.category === item.category));
 }
 

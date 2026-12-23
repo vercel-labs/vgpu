@@ -82,6 +82,8 @@ Two sentences: what you see, and what it demonstrates.
 | Configure the structured JSON fallback for unknown `/api/*` paths | `lib/api-not-found.ts`, `app/api/[...notFound]/route.ts` |
 | Add request handling before or after Geistdocs routing | `proxy.ts` |
 | Edit the marketing home page | `app/[lang]/(home)/**` |
+| Change the page of an example or a primitive, its tabs or its preview controls | `components/catalogue-detail.tsx`, `components/item-*.tsx`, `components/example-preview.tsx` |
+| Change what the API tab and the item's Markdown say about an export | the comment above it in the item's code; `scripts/registry-reference.mjs` reads it |
 | Edit shared styles | `app/global.css`, `app/styles/geistdocs.css` |
 
 ## Content guidelines

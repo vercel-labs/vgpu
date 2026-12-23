@@ -3,6 +3,7 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { ExampleComponentLoader } from '@/lib/example-components';
 import { createDeduplicatedExampleErrorReporter, ExampleErrorReporterProvider } from '@/lib/example-error-reporter';
+import { followFramePlayback } from '@/lib/preview-playback';
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.stack || error.message : String(error);
@@ -110,7 +111,8 @@ function PreviewHost({ slug, loader }: { slug: string; loader: ExampleComponentL
     },
   ), [slug]);
 
-  // A layout effect, so the watch is in place before the lazily loaded example can draw.
+  // Layout effects, so both are in place before the lazily loaded example can draw.
+  useLayoutEffect(followFramePlayback, []);
   useLayoutEffect(watchFirstFrame, []);
 
   useEffect(() => {

@@ -56,7 +56,11 @@ const config: NextConfig = {
   // `check:examples-api-tracing` fails the build if any artifact-backed route loses the tree.
   outputFileTracingIncludes: {
     "/*/{registry,examples,primitives,sitemap}.md": ["./generated/registry-api/index.json"],
-    "/*/{examples,primitives}.md/*": ["./generated/registry-api/index.json", "./generated/registry-api/*/*/manifest.json"],
+    "/*/{examples,primitives}.md/*": [
+      "./generated/registry-api/index.json",
+      "./generated/registry-api/*/*/manifest.json",
+      "./generated/registry-site/*/*.json",
+    ],
     "/.well-known/vgpu-examples.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/latest.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/revisions/**": ["./generated/examples-api/**/*"],

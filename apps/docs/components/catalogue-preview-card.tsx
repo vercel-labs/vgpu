@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
+import { CatalogueKindIcon, catalogueKindLabel } from "@/components/catalogue-kind-icon";
 import { CatalogueLink } from "@/components/catalogue-link";
 import type { CatalogueKind } from "@/lib/catalogue";
 
@@ -30,19 +30,31 @@ export function CataloguePreviewCard({
             fill
             sizes={
               compact
-                ? "(max-width: 1023px) 32vw, 200px"
-                : "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 204px"
+                ? "(max-width: 1023px) 50vw, (max-width: 1279px) 168px, 212px"
+                : "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw"
             }
             className="object-cover"
           />
         ) : null}
       </div>
-      <span className="mt-2 flex items-center gap-1.5 text-copy-13 text-gray-900 group-hover:text-gray-1000">
-        <CatalogueKindIcon kind={kind} />
-        <span className="truncate" title={title}>
-          {title}
+      {compact ? (
+        <span className="mt-2 flex flex-col text-copy-14">
+          <span className="truncate text-gray-1000" title={title}>
+            {title}
+          </span>
+          <span className="flex items-center gap-1.5 text-gray-900">
+            <CatalogueKindIcon decorative kind={kind} />
+            {catalogueKindLabel(kind)}
+          </span>
         </span>
-      </span>
+      ) : (
+        <span className="mt-2 flex items-center gap-1.5 text-copy-13 text-gray-900 group-hover:text-gray-1000">
+          <CatalogueKindIcon kind={kind} />
+          <span className="truncate" title={title}>
+            {title}
+          </span>
+        </span>
+      )}
     </CatalogueLink>
   );
 }

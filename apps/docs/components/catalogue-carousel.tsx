@@ -45,11 +45,9 @@ export function Carousel({
   }, [shown]);
 
   return (
-    <section aria-label={title} className={compact ? "mt-4" : "mt-14"}>
-      <div className="mb-1 flex h-8 items-center justify-between">
-        <h2 className={compact ? "text-label-13 text-gray-900" : "text-heading-20 tracking-tight"}>
-          {title}
-        </h2>
+    <section aria-label={title} className={compact ? undefined : "mt-14"}>
+      <div className={`flex h-8 items-center justify-between ${compact ? "mb-3" : "mb-1"}`}>
+        <h2 className="text-heading-20 tracking-tight">{title}</h2>
         {browseHref ? (
           <Link
             href={browseHref}
@@ -86,7 +84,7 @@ export function Carousel({
         {shown.map((item) => (
           <li
             key={item.href}
-            className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)]" : "w-[calc((100%-1rem)/2)] min-[640px]:w-[calc((100%-3rem)/4)] min-[1024px]:w-[calc((100%-5rem)/6)]"}`}
+            className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)]" : "w-[calc((100%-1rem)/2)] min-[640px]:w-[calc((100%-3rem)/4)] min-[1024px]:w-[calc((100%-5rem)/6)]"}`}
           >
             <CataloguePreviewCard {...item} compact={compact} />
           </li>

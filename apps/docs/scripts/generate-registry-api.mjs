@@ -13,6 +13,10 @@
  * role or an import names it, or `lib/registry-api/authored.mjs` reviews it. An item whose tree is
  * incomplete is still published for reading, with `canPull: false` and the reason.
  *
+ * What only the site needs is written beside it, in generated/registry-site/<kind>/<slug>.json: the API
+ * reference it prints (`registry-reference.mjs`) and the files behind a live page
+ * (`registry-page-files.mjs`). It is not part of the public tree.
+ *
  *   node scripts/generate-registry-api.mjs            write the tree
  *   node scripts/generate-registry-api.mjs --check    build it in memory and report, write nothing
  */
@@ -26,6 +30,8 @@ import ts from "typescript";
 import { checkDependencies, checkItemImports, isInstalled, loadItems } from "../../../scripts/check-registry.mjs";
 import { isActiveRegistryItem } from "../lib/retired-examples.mjs";
 import { authoredItems, reviewedFiles } from "../lib/registry-api/authored.mjs";
+import { pageFiles } from "./registry-page-files.mjs";
+import { buildReferences } from "./registry-reference.mjs";
 
 const docsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(docsRoot, "../..");
@@ -263,14 +269,15 @@ function inventory(item, items) {
   if (entries.length > REGISTRY_LIMITS.files) throw new Error(`${id} publishes ${entries.length} files, over the limit`);
 
   const exports = [];
+  const modules = ordered ? [] : [files.typescript, ...(review.include ?? []), files.wgsl].filter(Boolean);
   if (!ordered) {
-    for (const path of [files.typescript, ...(review.include ?? []), files.wgsl].filter(Boolean)) {
+    for (const path of modules) {
       const text = readFileSync(join(item.dir, path), "utf8");
       const names = path.endsWith(".wgsl") ? wgslExports(text) : scriptExtensions.has(extname(path)) ? typescriptExports(path, text) : [];
       for (const name of names) if (!exports.includes(name)) exports.push(name);
     }
   }
-  return { entries, blockers, packages: [...packages].sort(), inputs, exports, importsWgsl };
+  return { entries, blockers, packages: [...packages].sort(), inputs, exports, modules, importsWgsl };
 }
 
 function notices(item, licence) {
@@ -310,8 +317,8 @@ function checkAuthored(built) {
 }
 
 /**
- * Builds the whole tree in memory: `index` (the parsed index document) and `artifacts`, a map from
- * each path relative to generated/registry-api to its bytes.
+ * Builds the whole tree in memory: `index` (the parsed index document), `artifacts`, a map from each
+ * path relative to generated/registry-api to its bytes, and `site`, the site's own data per item.
  */
 export async function buildRegistryApi({ root = docsRoot } = {}) {
   const items = (await loadItems(root)).filter(isActiveRegistryItem);
@@ -387,7 +394,14 @@ export async function buildRegistryApi({ root = docsRoot } = {}) {
   const indexBytes = encoder.encode(`${JSON.stringify(index)}\n`);
   if (indexBytes.byteLength > REGISTRY_LIMITS.index) throw new Error(`index.json is ${indexBytes.byteLength} bytes, over the limit`);
   artifacts.set("index.json", indexBytes);
-  return { index, artifacts };
+  // A downloadable example is a page with an ordered file list: it exports nothing and ships its page.
+  const described = built.filter(({ item }) => typeof item.apiOrder !== "number");
+  const references = buildReferences(described.map(({ item, modules }) => ({ kind: item.kind, slug: item.slug, dir: item.dir, modules })));
+  const site = new Map(described.map(({ item }) => {
+    const path = `${item.kind}/${item.slug}`;
+    return [path, { api: references.get(path), ...(item.kind === "example" && { page: pageFiles(item.dir) }) }];
+  }));
+  return { index, artifacts, site };
 }
 
 // Replace only a tree written by this generator. Never remove a caller-supplied directory.
@@ -425,6 +439,16 @@ export async function writeRegistryApi(artifacts, output) {
   }
 }
 
+/** Replaces `generated/registry-site`: one `<kind>/<slug>.json` per item but the downloadable examples. */
+async function writeSiteData(site, output) {
+  await rm(output, { recursive: true, force: true });
+  for (const [path, data] of site) {
+    const file = join(output, `${path}.json`);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, `${JSON.stringify(data)}\n`);
+  }
+}
+
 async function main(argv) {
   const check = argv.includes("--check");
   const unknown = argv.find((arg) => arg !== "--check");
@@ -433,8 +457,11 @@ async function main(argv) {
     return 1;
   }
   const output = resolve(docsRoot, "generated/registry-api");
-  const { index, artifacts } = await buildRegistryApi();
-  if (!check) await writeRegistryApi(artifacts, output);
+  const { index, artifacts, site } = await buildRegistryApi();
+  if (!check) {
+    await writeRegistryApi(artifacts, output);
+    await writeSiteData(site, resolve(docsRoot, "generated/registry-site"));
+  }
   const inspectOnly = index.items.filter((item) => !item.canPull);
   for (const item of inspectOnly) console.error(`inspect-only ${item.id}: ${item.blockedReason}`);
   console.log(JSON.stringify({
