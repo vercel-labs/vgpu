@@ -7,6 +7,7 @@ import type { PrimitiveSlug, RegistryExampleSlug } from './registry-index.genera
 import { meta as primitive_adaptive_cloud_layer } from '../registry/adaptive-cloud-layer/meta';
 import { meta as primitive_aerial_perspective_volume } from '../registry/aerial-perspective-volume/meta';
 import { meta as primitive_anisotropic_kuwahara } from '../registry/anisotropic-kuwahara/meta';
+import { meta as primitive_baked_subsurface } from '../registry/baked-subsurface/meta';
 import { meta as primitive_banded_diffuse_ramp } from '../registry/banded-diffuse-ramp/meta';
 import { meta as primitive_bezier_blade_grass } from '../registry/bezier-blade-grass/meta';
 import { meta as primitive_bitonic_sort } from '../registry/bitonic-sort/meta';
@@ -15,6 +16,7 @@ import { meta as primitive_blelloch_scan } from '../registry/blelloch-scan/meta'
 import { meta as primitive_block_cloud_layer } from '../registry/block-cloud-layer/meta';
 import { meta as primitive_boids } from '../registry/boids/meta';
 import { meta as primitive_bokeh_gather_dof } from '../registry/bokeh-gather-dof/meta';
+import { meta as primitive_breakable_rods } from '../registry/breakable-rods/meta';
 import { meta as primitive_bruneton_precomputed_scattering } from '../registry/bruneton-precomputed-scattering/meta';
 import { meta as primitive_brushed_grain } from '../registry/brushed-grain/meta';
 import { meta as primitive_card_grass } from '../registry/card-grass/meta';
@@ -72,6 +74,7 @@ import { meta as primitive_perlin_worley_cloud_noise } from '../registry/perlin-
 import { meta as primitive_pyramid_bloom } from '../registry/pyramid-bloom/meta';
 import { meta as primitive_quadratic_glyph_coverage } from '../registry/quadratic-glyph-coverage/meta';
 import { meta as primitive_radiance_cascades_2d } from '../registry/radiance-cascades-2d/meta';
+import { meta as primitive_random_walk_subsurface } from '../registry/random-walk-subsurface/meta';
 import { meta as primitive_ray_primitive_intersections } from '../registry/ray-primitive-intersections/meta';
 import { meta as primitive_raymarched_cloud_layer } from '../registry/raymarched-cloud-layer/meta';
 import { meta as primitive_sah_bvh } from '../registry/sah-bvh/meta';
@@ -168,6 +171,7 @@ import { meta as example_spring_choreography } from '../registry/examples/spring
 import { meta as example_still_life } from '../registry/examples/still-life/meta';
 import { meta as example_studio_turntable } from '../registry/examples/studio-turntable/meta';
 import { meta as example_three_tsl } from '../registry/examples/three-tsl/meta';
+import { meta as example_translucent_statues } from '../registry/examples/translucent-statues/meta';
 import { meta as example_transmission } from '../registry/examples/transmission/meta';
 import { meta as example_triangle_led_front } from '../registry/examples/triangle-led-front/meta';
 import { meta as example_tsl_exports } from '../registry/examples/tsl-exports/meta';
@@ -181,6 +185,7 @@ export const registryPrimitiveMetas = {
   'adaptive-cloud-layer': primitive_adaptive_cloud_layer,
   'aerial-perspective-volume': primitive_aerial_perspective_volume,
   'anisotropic-kuwahara': primitive_anisotropic_kuwahara,
+  'baked-subsurface': primitive_baked_subsurface,
   'banded-diffuse-ramp': primitive_banded_diffuse_ramp,
   'bezier-blade-grass': primitive_bezier_blade_grass,
   'bitonic-sort': primitive_bitonic_sort,
@@ -189,6 +194,7 @@ export const registryPrimitiveMetas = {
   'block-cloud-layer': primitive_block_cloud_layer,
   'boids': primitive_boids,
   'bokeh-gather-dof': primitive_bokeh_gather_dof,
+  'breakable-rods': primitive_breakable_rods,
   'bruneton-precomputed-scattering': primitive_bruneton_precomputed_scattering,
   'brushed-grain': primitive_brushed_grain,
   'card-grass': primitive_card_grass,
@@ -246,6 +252,7 @@ export const registryPrimitiveMetas = {
   'pyramid-bloom': primitive_pyramid_bloom,
   'quadratic-glyph-coverage': primitive_quadratic_glyph_coverage,
   'radiance-cascades-2d': primitive_radiance_cascades_2d,
+  'random-walk-subsurface': primitive_random_walk_subsurface,
   'ray-primitive-intersections': primitive_ray_primitive_intersections,
   'raymarched-cloud-layer': primitive_raymarched_cloud_layer,
   'sah-bvh': primitive_sah_bvh,
@@ -346,6 +353,7 @@ export const registryExampleMetas = {
   'still-life': example_still_life,
   'studio-turntable': example_studio_turntable,
   'three-tsl': example_three_tsl,
+  'translucent-statues': example_translucent_statues,
   'transmission': example_transmission,
   'triangle-led-front': example_triangle_led_front,
   'tsl-exports': example_tsl_exports,
