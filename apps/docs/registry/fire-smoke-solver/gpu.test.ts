@@ -119,6 +119,56 @@ it('reads the gas as a cubic B-spline', (ctx) => withGpu(ctx, async (gpu) => {
   }
 }));
 
+it('shares a wick among the cells around it, and adds up many', (ctx) => withGpu(ctx, async (gpu) => {
+  const size: V3 = [16, 24, 16], cell = 0.1, origin: V3 = [1, -2, 0.5];
+  // Metres, then strength: one between cells, two on the same spot, one half outside, one far away, one off.
+  const wicks = [[1.43, -1.12, 1.27, 0.8], [2.05, -0.55, 1.75, 0.9], [2.05, -0.55, 1.75, 0.9], [1.02, -1.5, 1, 1], [9, 9, 9, 1], [2.4, -1.4, 1.1, 0]];
+  const points = storage(gpu, 16 * wicks.length, 'read-write');
+  points.write(Float32Array.from(wicks.flat()));
+  const solver = await createFireSmokeSolver(gpu, { size, cell, origin, gas: { gravity: 0, smokeLife: 1e6 },
+    wicks: { points, fuel: 2, smoke: 5, temperature: 0, unrest: 0 } }); // cold: nothing lights, so fuel only gathers
+  const expected = new Float64Array(size[0] * size[1] * size[2]);
+  for (const [x, y, z, strength] of wicks as [number, number, number, number][]) {
+    for (let k = 0; k < expected.length; k++) {
+      const q = [k % size[0], Math.floor(k / size[0]) % size[1], Math.floor(k / size[0] / size[1])];
+      expected[k]! += strength * [x, y, z].reduce((w, v, a) => w * Math.max(0, 1 - Math.abs((v - origin[a]!) / cell - 0.5 - q[a]!)), 1);
+    }
+  }
+  frame(gpu, (f) => solver.encode(f, 0.1));
+  const g = await solver.gas.readFloats(all);
+  let worst = 0, total = 0;
+  expected.forEach((m, k) => {
+    const share = Math.min(m, 1);
+    total += share;
+    worst = Math.max(worst, Math.abs(g[4 * k + 2]! - 0.2 * share), Math.abs(g[4 * k + 1]! - 0.5 * share));
+  });
+  expect(total).toBeGreaterThan(2.5);
+  expect(worst).toBeLessThan(0.0005);
+  solver.set({ wicks: { fuel: 0, smoke: 0 } });
+  frame(gpu, (f) => solver.encode(f, 0.1));
+  const later = await solver.gas.readFloats(all);
+  expect(later.reduce((s, v, i) => (i % 4 === 2 ? s + v : s), 0)).toBeCloseTo(g.reduce((s, v, i) => (i % 4 === 2 ? s + v : s), 0), 2);
+  await expect(createFireSmokeSolver(gpu, { size, cell, wicks: { points, count: 7 } })).rejects.toThrow('wicks.count');
+  expect(() => solver.set({ wicks: { unrest: 2 } })).toThrow('wicks.unrest');
+  solver.dispose();
+}));
+
+it('is left alone by wicks that are out', (ctx) => withGpu(ctx, async (gpu) => {
+  const points = storage(gpu, 64, 'read-write');
+  points.write(Float32Array.from({ length: 16 }, (_, i) => (i % 4 === 3 ? 0 : 0.4)));
+  const run = async (wicks?: { points: typeof points; smoke: number }) => {
+    const solver = await createFireSmokeSolver(gpu, { size: [16, 24, 16], cell: 0.05, wicks, emitters: [{ center: [0, 0.2, 0], radius: [0.2, 0.1, 0.2], fuel: 8 }] });
+    for (let k = 0; k < 20; k++) frame(gpu, (f) => solver.encode(f, 0.02));
+    const gas = await solver.gas.readFloats(all);
+    solver.dispose();
+    return gas;
+  };
+  const alone = await run();
+  expect(Math.max(...alone)).toBeGreaterThan(300);
+  // Wicks that are out join no chain, so nothing of theirs may reach the gas.
+  expect(await run({ points, smoke: 50 })).toEqual(alone);
+}));
+
 it('starts over on reset and says what is wrong with its input', (ctx) => withGpu(ctx, async (gpu) => {
   const good = { size: [16, 16, 16] as const, cell: 0.1 };
   await expect(createFireSmokeSolver(gpu, { ...good, size: [16, 20, 16] })).rejects.toThrow('size[1]');

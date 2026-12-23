@@ -11,7 +11,7 @@ export function mountCampfire(canvas: HTMLCanvasElement) {
   const { signal } = events;
   let gpu: Gpu | undefined;
   let panel: GUI | undefined;
-  const state = { fuel: 1, detail: 'Medium' as keyof typeof DETAIL, paused: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const state = { fuel: 1, detail: 'Low' as keyof typeof DETAIL, paused: matchMedia('(prefers-reduced-motion: reduce)').matches };
   async function start() {
     const device = await init();
     if (signal.aborted) return device.dispose();
