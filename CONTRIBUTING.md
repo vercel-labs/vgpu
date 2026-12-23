@@ -153,6 +153,8 @@ is a separate GitHub setting; adding workflow YAML alone does not make a check m
 and registry preview comparisons. On item-only PRs, both Vitest jobs, example proofs and preview
 comparisons select changed items and baseline owners plus transitive importers (including WGSL,
 demos and tests, not just `meta.uses`). Shared tests and tests outside the catalogue still run.
+Name cross-catalogue assertions `catalogue.test.ts` so both jobs always include them, even
+when they live under an otherwise unrelated item.
 Only downloadable examples have proof renders; the artifact explains when none are affected.
 Shared helpers, missing items and unrecognized render inputs keep full coverage. If a test or
 preview loads another item outside static imports, update the selector and tests first.
