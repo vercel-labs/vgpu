@@ -10,6 +10,9 @@ struct Tick { dt: f32, seed: u32, wicks: u32, pad: u32 }
 @group(0) @binding(4) var<storage, read_write> sparks: array<Spark>;
 @group(0) @binding(5) var<storage, read> wicks: array<vec4f>;
 // The same sparks for drawing, two texels each: not every device lets a vertex shader read a storage buffer.
+// How fast the wood under each of them moves.
+@group(0) @binding(7) var<storage, read> owners: array<u32>;
+@group(0) @binding(8) var<storage, read> speeds: array<vec4f>;
 @group(0) @binding(6) var flight: texture_storage_2d<rgba16float, write>;
 fn random(a: u32, b: u32) -> vec4f { return vec4f(pcgHash4d(vec4u(a, tick.seed, b, 0u)) >> vec4u(8u)) / 16777216.0; }
 fn wind(p: vec3f) -> vec3f {
@@ -26,9 +29,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     // Try one branch: only a burning one throws a spark, so none fly from cold wood.
     let r = random(id.x, 1u);
     let q = random(id.x, 2u);
-    let wick = wicks[min(u32(r.x * f32(tick.wicks)), tick.wicks - 1u)];
-    s = Spark(wick.xyz, 0.0, vec3f(q.x - 0.5, 0.5 + q.y, q.z - 0.5) * 1.3, 0.0);
-    if (r.y < 0.035 * wick.w) { s.life = mix(0.7, 3.4, r.w * r.w); }
+    let i = min(u32(r.x * f32(tick.wicks)), tick.wicks - 1u);
+    let wick = wicks[i];
+    // Wood that comes crashing down throws them by the handful.
+    let speed = speeds[owners[i]].xyz;
+    let crash = smoothstep(0.6, 3.5, length(speed));
+    s = Spark(wick.xyz, 0.0, vec3f(q.x - 0.5, 0.5 + q.y, q.z - 0.5) * (1.3 + 3.2 * crash), 0.0);
+    if (r.y < mix(0.035, 0.6, crash) * wick.w) { s.life = mix(0.7, 3.4, r.w * r.w); }
   } else {
     let pull = 1.0 - exp(-4.5 * tick.dt);
     let shake = random(id.x, 3u) - 0.5;

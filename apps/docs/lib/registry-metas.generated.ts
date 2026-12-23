@@ -15,6 +15,7 @@ import { meta as primitive_blelloch_scan } from '../registry/blelloch-scan/meta'
 import { meta as primitive_block_cloud_layer } from '../registry/block-cloud-layer/meta';
 import { meta as primitive_boids } from '../registry/boids/meta';
 import { meta as primitive_bokeh_gather_dof } from '../registry/bokeh-gather-dof/meta';
+import { meta as primitive_breakable_rods } from '../registry/breakable-rods/meta';
 import { meta as primitive_bruneton_precomputed_scattering } from '../registry/bruneton-precomputed-scattering/meta';
 import { meta as primitive_brushed_grain } from '../registry/brushed-grain/meta';
 import { meta as primitive_card_grass } from '../registry/card-grass/meta';
@@ -184,6 +185,7 @@ export const registryPrimitiveMetas = {
   'block-cloud-layer': primitive_block_cloud_layer,
   'boids': primitive_boids,
   'bokeh-gather-dof': primitive_bokeh_gather_dof,
+  'breakable-rods': primitive_breakable_rods,
   'bruneton-precomputed-scattering': primitive_bruneton_precomputed_scattering,
   'brushed-grain': primitive_brushed_grain,
   'card-grass': primitive_card_grass,
