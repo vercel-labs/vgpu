@@ -5,7 +5,13 @@ import { PAGES } from './layout';
 export interface EngineSupport { readonly shared: boolean; readonly wide: boolean }
 
 export function engineSupport(): EngineSupport {
-  const wide = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 4, 1, 5, 1, 1]));
+  // Some browsers and Node 22 run modules with 64-bit memory, but cannot create that memory from here.
+  let wide = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 4, 1, 5, 1, 1]));
+  try {
+    new WebAssembly.Memory({ address: 'i64', initial: 0n, maximum: 0n } as unknown as WebAssembly.MemoryDescriptor);
+  } catch {
+    wide = false;
+  }
   return { shared: globalThis.crossOriginIsolated === true, wide };
 }
 

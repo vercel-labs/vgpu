@@ -124,9 +124,10 @@ const config: NextConfig = {
         ],
       },
       // And its workers, whose scripts have to agree with the page. The castle is the only page here
-      // that starts bundled workers, and on anything but a worker's script these headers do nothing.
+      // that starts bundled workers, and on anything but a worker's script these headers do nothing. A
+      // local build serves them from /_next/static/chunks, and Vercel from /_next/static/immutable/chunks.
       {
-        source: "/_next/static/chunks/:name(turbopack-worker-.*)",
+        source: "/_next/static/:folder*/:name(turbopack-worker-.*)",
         headers: [
           { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
           { key: "Document-Isolation-Policy", value: "isolate-and-require-corp" },
