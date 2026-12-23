@@ -26,8 +26,8 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
   if (i >= rules.count) { return; }
   let place = points[i].xyz;
   var state = states[i];
-  // A state of zeros is a point that was never touched: fresh, cold, with its own number.
-  if (state.w == 0.0) { state = vec4f(0.0, 1.0, 0.0, max(pcgHashToUnit(pcgHash(i + 1u)), 1e-3)); }
+  // Fresh, cold, with its own number.
+  if (rules.fresh > 0.0) { state = vec4f(0.0, 1.0, 0.0, max(pcgHashToUnit(pcgHash(i + 1u)), 1e-3)); }
   // The gas here, or just off the surface when this point sits on something solid.
   var around = heatAt(place);
   for (var k = 0u; k < 6u; k++) {
@@ -38,7 +38,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
   // Fresh air is drawn in where a flame starts, so the gas there is cold: a burning edge warms the surface
   // beside it by touch instead.
   var touch = state.z;
-  for (var k = 0u; k < 8u; k++) {
+  for (var k = 0u; k < 8u && rules.fresh == 0.0; k++) {
     let link = links[8u * i + k];
     if (link.x == 0xffffffffu) { break; }
     touch = max(touch, textureLoad(before, fireSpreadTexel(link.x), 0).z * exp(-bitcast<f32>(link.y) / max(rules.reach, 1e-6)));

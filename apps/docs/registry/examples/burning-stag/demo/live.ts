@@ -52,12 +52,12 @@ export function mountBurningStag(canvas: HTMLCanvasElement) {
       goal.height = Math.min(3, Math.max(0.5, goal.height + dy));
     };
     /** Hold a match to the branch under the pointer, if there is one. */
-    const strike = (x: number, y: number) => {
+    const strike = async (x: number, y: number) => {
       const box = canvas.getBoundingClientRect(), camera = stagCamera(output.size, view(), 0);
       const u = ((2 * (x - box.left)) / box.width - 1) * camera.aspect / camera.focal, v = (1 - (2 * (y - box.top)) / box.height) / camera.focal;
       const ray = [0, 1, 2].map((a) => camera.forward[a]! + u * camera.right[a]! + v * camera.up[a]!), length = Math.hypot(...ray);
       let best = Infinity, place: [number, number, number] | undefined;
-      const { points } = scene;
+      const points = await scene.places();
       for (let i = 0; i < points.length; i += 4) {
         const to = [0, 1, 2].map((a) => points[i + a]! - camera.eye[a]!);
         const along = to.reduce((s, c, a) => s + c * ray[a]!, 0) / length;
@@ -82,7 +82,7 @@ export function mountBurningStag(canvas: HTMLCanvasElement) {
       held.y = e.clientY;
     }, { signal });
     canvas.addEventListener('pointerup', (e) => {
-      if (held?.id === e.pointerId && held.moved <= 6) strike(e.clientX, e.clientY);
+      if (held?.id === e.pointerId && held.moved <= 6) void strike(e.clientX, e.clientY);
       held = undefined;
     }, { signal });
     canvas.addEventListener('pointercancel', () => { held = undefined; }, { signal });
