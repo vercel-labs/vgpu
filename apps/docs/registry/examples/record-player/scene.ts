@@ -29,9 +29,10 @@ export interface Pose {
 export const rest: Pose = { turn: 0.55, arm: 0, lift: 0 };
 export const playing: Pose = { turn: 0.55, arm: armAngle(1.16), lift: 0 };
 
-export async function createScene(gpu: Gpu, output: [number, number] | Surface) {
+/** `maps` is how many pixels wide to paint each texture. A software renderer needs them small. */
+export async function createScene(gpu: Gpu, output: [number, number] | Surface, { maps = 1024 } = {}) {
   const model = buildModel();
-  const textures = await paintTextures(gpu);
+  const textures = await paintTextures(gpu, maps);
   const room = paintRoom(gpu, sun);
   const view = await createMisView(
     gpu,

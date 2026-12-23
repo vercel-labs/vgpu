@@ -20,7 +20,7 @@ const colors = [0, 1, 2, 3, 4];
 const details = [5, 6, 7, 8, 9, 10, 11];
 
 /** Paint every map once. Takes a moment on the GPU and downloads nothing. */
-export async function paintTextures(gpu: Gpu, size = 1024) {
+export async function paintTextures(gpu: Gpu, size: number) {
   const color = createMisTextures(gpu, { size, layers: colors.length, label: 'record-player-color' });
   const detail = createMisTextures(gpu, { size, layers: details.length, label: 'record-player-detail' });
   const kernel = compute(gpu, paintShader, { label: 'record-player-paint' });

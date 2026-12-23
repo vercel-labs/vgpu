@@ -14,5 +14,5 @@ export const meta = {
     'Original articulated lamp and materials authored in Blender 5.2.3 LTS with demo/model.py. No external assets.',
   sources: [],
   frameMs: null,
-  thumb: { warmupFrames: 128 },
+  thumb: { warmupFrames: 24 },
 } as const satisfies ExampleItemMeta;

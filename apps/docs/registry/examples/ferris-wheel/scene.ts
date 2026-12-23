@@ -26,7 +26,7 @@ export function brightness({ along, string, kind, id }: Bulb, pattern: Pattern, 
   return 0.2 + 0.8 * Math.max(0, Math.sin(seconds * (1.6 + 1.8 * turn(own)) + 40 * turn(own * 1.7))) ** 3;
 }
 
-function paint(gpu: Gpu, size = 1024) {
+function paint(gpu: Gpu, size: number) {
   const color = createMisTextures(gpu, { size, layers: 3, label: 'ferris-wheel-color' });
   const detail = createMisTextures(gpu, { size, layers: 3, label: 'ferris-wheel-detail' });
   const kernel = compute(gpu, paintShader, { label: 'ferris-wheel-paint' });
@@ -63,17 +63,18 @@ export interface Pose {
 }
 export const rest: Pose = { turn: 0.11, sway: 0, pattern: 'Waves', seconds: 2.2 };
 
-export async function createScene(gpu: Gpu, output: [number, number] | Surface) {
+/** `maps` is how many pixels wide to paint each texture. A software renderer needs them small. */
+export async function createScene(gpu: Gpu, output: [number, number] | Surface, { maps = 1024 } = {}) {
   const model = buildModel();
-  const maps = paint(gpu);
+  const painted = paint(gpu, maps);
   const view = await createMisView(
     gpu,
     { ...model, eye: [4.1, 0.82, 9.7], aim: [0.52, 1.42, 0], fov: 45, fitAspect: 1.1 },
     [],
     output,
     {
-      textures: maps,
-      environment: { map: maps.sky },
+      textures: painted,
+      environment: { map: painted.sky },
       bounces: 2,
       indirectLimit: 4,
       glow: { intensity: 0.1, radius: 1 },
@@ -118,9 +119,9 @@ export async function createScene(gpu: Gpu, output: [number, number] | Surface) 
     },
     dispose() {
       view.dispose();
-      maps.color.destroy();
-      maps.detail.destroy();
-      maps.sky.destroy();
+      painted.color.destroy();
+      painted.detail.destroy();
+      painted.sky.destroy();
     },
   };
 }

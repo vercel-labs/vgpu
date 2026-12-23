@@ -66,7 +66,7 @@ it('keeps the table clean while the record spins, and turns the label', async (c
   try {
     const size: [number, number] = [288, 162];
     const out = target(gpu, { size, format: 'rgba8unorm' });
-    const view = await createScene(gpu, size);
+    const view = await createScene(gpu, size, { maps: 256 });
     const shoot = async (count: number, spin: number) => {
       for (let i = 0; i < count; i++) {
         if (spin) turn -= spin;

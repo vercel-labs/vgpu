@@ -59,7 +59,7 @@ it('mirrors the wheel in the wet ground and follows it as it turns', async (ctx)
   try {
     const size: [number, number] = [320, 180];
     const out = target(gpu, { size, format: 'rgba8unorm' });
-    const view = await createScene(gpu, size);
+    const view = await createScene(gpu, size, { maps: 256 });
     const shoot = async (turn: number) => {
       view.pose({ ...rest, turn, pattern: 'Steady' });
       for (let i = 0; i < 16; i++) {
