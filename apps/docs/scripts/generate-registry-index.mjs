@@ -17,6 +17,7 @@ export const generatedIndexFiles = {
   index: "lib/registry-index.generated.ts",
   metas: "lib/registry-metas.generated.ts",
   examplePages: "lib/registry-example-pages.generated.ts",
+  slugs: "lib/registry-slugs.generated.ts",
 };
 
 const header = [
@@ -82,9 +83,10 @@ const quote = (text) => `'${text}'`;
 // Include kind: fft-ocean is both an example and a primitive.
 const metaName = ({ kind, slug }) => `${kind}_${slug.replaceAll("-", "_")}`;
 
-function slugList(name, slugs) {
-  if (slugs.length === 0) return [`export const ${name} = [] as const;`];
-  return [`export const ${name} = [`, ...slugs.map((slug) => `  ${quote(slug)},`), "] as const;"];
+function slugList(name, slugs, type) {
+  const end = `] as const${type ? ` satisfies readonly ${type}[]` : ""};`;
+  if (slugs.length === 0) return [`export const ${name} = [${end}`];
+  return [`export const ${name} = [`, ...slugs.map((slug) => `  ${quote(slug)},`), end];
 }
 
 function renderApiSlugs(items) {
@@ -122,19 +124,26 @@ export function getExampleComponentLoader(slug: ExampleSlug): ExampleComponentLo
   ].join("\n");
 }
 
+const primitiveSlugs = (items) => items.filter((item) => item.kind === "primitive").map((item) => item.slug);
+
+/** The live examples: the downloads in API order, then the rest by name. */
+const activeExampleSlugs = (items) =>
+  [...downloads(items), ...items.filter((item) => item.kind === "example" && item.apiOrder === undefined)]
+    .filter(isActiveRegistryItem)
+    .map((item) => item.slug);
+
 /** The source of `lib/registry-index.generated.ts`. */
 export function renderRegistryIndex(items) {
   const primitives = items.filter((item) => item.kind === "primitive");
-  const examples = items.filter((item) => item.kind === "example" && item.apiOrder === undefined);
   return [
     ...header,
     "import type { ExampleComponentLoader } from './example-components';",
     "",
     "/** The registry primitives, by folder name. */",
-    ...slugList("registryPrimitiveSlugs", primitives.map((item) => item.slug)),
+    ...slugList("registryPrimitiveSlugs", primitiveSlugs(items)),
     "",
     "/** The registry examples, by folder name. */",
-    ...slugList("registryExampleSlugs", [...downloads(items), ...examples].filter(isActiveRegistryItem).map((item) => item.slug)),
+    ...slugList("registryExampleSlugs", activeExampleSlugs(items)),
     "",
     "export type PrimitiveSlug = (typeof registryPrimitiveSlugs)[number];",
     "",
@@ -168,6 +177,25 @@ export function renderRegistryExamplePages(items) {
       .filter((item) => item.hasPage)
       .map((item) => `  ${quote(item.slug)}: () => import('../${item.folder}/page'),`),
     "} satisfies Record<Exclude<RegistryExampleSlug, ExampleSlug>, ExampleComponentLoader>;",
+    "",
+  ].join("\n");
+}
+
+/**
+ * The source of `lib/registry-slugs.generated.ts`: the index's slugs, without its page loaders. Server
+ * code lists the registry from here. A server page ships every client module it can reach, even through
+ * an export it does not use, so reading the slugs next to the loaders would send every demo to the reader.
+ */
+export function renderRegistrySlugs(items) {
+  return [
+    ...header,
+    "import type { PrimitiveSlug, RegistryExampleSlug } from './registry-index.generated';",
+    "",
+    "/** The registry primitives, by folder name. */",
+    ...slugList("registryPrimitiveSlugs", primitiveSlugs(items), "PrimitiveSlug"),
+    "",
+    "/** The registry examples, by folder name. */",
+    ...slugList("registryExampleSlugs", activeExampleSlugs(items), "RegistryExampleSlug"),
     "",
   ].join("\n");
 }
@@ -206,6 +234,7 @@ export function registryIndexStatus(root = docsRoot) {
     index: renderRegistryIndex(items),
     metas: renderRegistryMetas(items),
     examplePages: renderRegistryExamplePages(items),
+    slugs: renderRegistrySlugs(items),
   };
   return Object.entries(generatedIndexFiles).map(([key, path]) => {
     const file = join(root, path);

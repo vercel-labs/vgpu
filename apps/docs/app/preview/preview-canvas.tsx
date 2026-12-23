@@ -1,6 +1,6 @@
 'use client';
 
-import { Component, lazy, Suspense, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { ExampleComponentLoader } from '@/lib/example-components';
 import { createDeduplicatedExampleErrorReporter, ExampleErrorReporterProvider } from '@/lib/example-error-reporter';
 
@@ -13,6 +13,43 @@ function postPreviewError(slug: string, message: string): void {
     { type: 'vgpu-example-error', slug, message },
     window.location.origin,
   );
+}
+
+/**
+ * The item page covers this preview with a picture until there is something to see; the mark on the
+ * frame lifts it (`components/example-preview.tsx`). No frame, nothing to do: a preview opened on its
+ * own, or rendered headless, runs untouched.
+ */
+function markLive(): void {
+  window.frameElement?.setAttribute('data-live', '');
+}
+
+/** Marks the preview live once its first WebGPU frame is on screen. Returns what undoes the watch. */
+function watchFirstFrame(): () => void {
+  if (!window.frameElement || typeof GPUCanvasContext === 'undefined') return () => {};
+  const { prototype } = GPUCanvasContext;
+  const { getCurrentTexture } = prototype;
+  const stop = () => {
+    prototype.getCurrentTexture = getCurrentTexture;
+  };
+  prototype.getCurrentTexture = function () {
+    stop();
+    // This frame reaches the screen before the second callback runs.
+    requestAnimationFrame(() => requestAnimationFrame(markLive));
+    return getCurrentTexture.call(this);
+  };
+  return stop;
+}
+
+/** Not every example draws at once: one may wait for the reader, behind controls the picture would hide. */
+const FIRST_FRAME_TIMEOUT_MS = 3000;
+
+function LiveWithoutFrame() {
+  useEffect(() => {
+    const timeout = setTimeout(markLive, FIRST_FRAME_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, []);
+  return null;
 }
 
 function ErrorDisplay({ message }: { message: string }) {
@@ -58,6 +95,7 @@ function ReactExampleCanvas({ loader }: { loader: ExampleComponentLoader }) {
   return (
     <Suspense fallback={<div className="h-full w-full bg-black" aria-label="Loading example" />}>
       <LazyExample />
+      <LiveWithoutFrame />
     </Suspense>
   );
 }
@@ -66,8 +104,14 @@ function PreviewHost({ slug, loader }: { slug: string; loader: ExampleComponentL
   const [asyncError, setAsyncError] = useState<string | null>(null);
   const reportError = useMemo(() => createDeduplicatedExampleErrorReporter(
     (error) => setAsyncError(messageOf(error)),
-    (error) => postPreviewError(slug, messageOf(error)),
+    (error) => {
+      markLive();
+      postPreviewError(slug, messageOf(error));
+    },
   ), [slug]);
+
+  // A layout effect, so the watch is in place before the lazily loaded example can draw.
+  useLayoutEffect(watchFirstFrame, []);
 
   useEffect(() => {
     const reportWindowError = (event: ErrorEvent) => {

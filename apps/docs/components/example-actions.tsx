@@ -21,7 +21,8 @@ import { useEffect, useRef, useState } from "react";
 interface ExampleActionsProps {
   readonly downloadUrl: string;
   readonly prompt: string;
-  readonly source: string;
+  /** Every source file as Markdown, fetched when the reader asks for it. */
+  readonly sourceUrl: string;
   readonly v0Url: string;
 }
 
@@ -45,18 +46,29 @@ function MenuItemContent({ description, icon, title }: MenuItemContentProps) {
   );
 }
 
-export function ExampleActions({ downloadUrl, prompt, source, v0Url }: ExampleActionsProps) {
+async function fetchText(url: string): Promise<Blob> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  return new Blob([await response.text()], { type: "text/plain" });
+}
+
+export function ExampleActions({ downloadUrl, prompt, sourceUrl, v0Url }: ExampleActionsProps) {
   const [copied, setCopied] = useState<CopiedAction | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(resetTimer.current), []);
 
-  const copy = async (action: CopiedAction, value: string) => {
-    await navigator.clipboard.writeText(value);
+  const copy = async (action: CopiedAction, write: Promise<void>) => {
+    await write;
     setCopied(action);
     clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setCopied(null), 2000);
   };
+
+  const copyPrompt = () => copy("prompt", navigator.clipboard.writeText(prompt));
+  // The clipboard takes the pending text, so the write still belongs to the click once it arrives.
+  const copySource = () =>
+    copy("source", navigator.clipboard.write([new ClipboardItem({ "text/plain": fetchText(sourceUrl) })]));
 
   const promptCopied = copied === "prompt";
 
@@ -64,7 +76,7 @@ export function ExampleActions({ downloadUrl, prompt, source, v0Url }: ExampleAc
     <ButtonGroup>
       <Button
         aria-label={promptCopied ? "Prompt copied" : "Copy prompt"}
-        onClick={() => void copy("prompt", prompt)}
+        onClick={() => void copyPrompt()}
         size="sm"
         type="button"
         variant="outline"
@@ -88,7 +100,7 @@ export function ExampleActions({ downloadUrl, prompt, source, v0Url }: ExampleAc
           sideOffset={8}
         >
           <DropdownMenuItem asChild className="h-auto w-full p-2">
-            <button onClick={() => void copy("prompt", prompt)} type="button">
+            <button onClick={() => void copyPrompt()} type="button">
               <MenuItemContent
                 description="Copy the pull command and agent instructions"
                 icon={copied === "prompt" ? <CheckIcon /> : <CopyIcon />}
@@ -97,7 +109,7 @@ export function ExampleActions({ downloadUrl, prompt, source, v0Url }: ExampleAc
             </button>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-auto w-full p-2">
-            <button onClick={() => void copy("source", source)} type="button">
+            <button onClick={() => void copySource()} type="button">
               <MenuItemContent
                 description="Copy every source file as Markdown"
                 icon={copied === "source" ? <CheckIcon /> : <FileTextIcon />}
