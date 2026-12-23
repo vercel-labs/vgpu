@@ -544,6 +544,7 @@ export async function createMisInstancedPathTracer(gpu: Gpu, options: MisInstanc
       reset() {
         live();
         motion?.forget();
+        preview = undefined;
         restart();
       },
       query(frame: Frame, batch: InstancedBvhBatch) {

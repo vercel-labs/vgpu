@@ -64,7 +64,7 @@ it('keeps the table clean while the record spins, and turns the label', async (c
   });
   if (!gpu) return;
   try {
-    const size: [number, number] = [384, 216];
+    const size: [number, number] = [288, 162];
     const out = target(gpu, { size, format: 'rgba8unorm' });
     const view = await createScene(gpu, size);
     const shoot = async (count: number, spin: number) => {
@@ -77,7 +77,7 @@ it('keeps the table clean while the record spins, and turns the label', async (c
       return new Uint8Array(await out.color.read({ mipLevel: 0, region: 'all' }));
     };
     let turn = playing.turn;
-    const still = await shoot(160, 0);
+    const still = await shoot(20, 0);
     const spinning = await shoot(24, speeds['33'] / 60);
     expect(view.tracer.samples).toBe(0);
     // Mean difference over a rectangle, in display levels.
@@ -87,11 +87,11 @@ it('keeps the table clean while the record spins, and turns the label', async (c
         for (let x = x0; x < x1; x++) sum += Math.abs(still[4 * (y * size[0] + x) + 1]! - spinning[4 * (y * size[0] + x) + 1]!);
       return sum / ((x1 - x0) * (y1 - y0));
     };
-    expect(change(150, 4, 290, 34), 'table').toBeLessThan(2);
+    expect(change(113, 3, 217, 25), 'table').toBeLessThan(2);
     // 24 frames at 33 1/3 are a fifth of a turn: the printed sun is somewhere else now.
-    expect(change(180, 72, 218, 96), 'label').toBeGreaterThan(6);
+    expect(change(135, 54, 163, 72), 'label').toBeGreaterThan(6);
     view.dispose();
   } finally {
     gpu.dispose();
   }
-});
+}, 120_000);

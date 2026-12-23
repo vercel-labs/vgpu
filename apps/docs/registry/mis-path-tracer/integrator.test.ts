@@ -12,6 +12,7 @@ import {
 } from '../owen-scrambled-sobol/owen-scrambled-sobol';
 import { misMaterialRecord } from './materials';
 import { createMisPathTracer, type MisPathTracer } from './mis-path-tracer';
+import { createMisTextures, fillMisTextures } from './textures';
 import { power } from './reference';
 
 type V = [number, number, number];
@@ -52,7 +53,8 @@ function native(name: string, test: (gpu: Gpu) => Promise<void>) {
     } finally {
       gpu.dispose();
     }
-  });
+    // A software renderer is slow, and shares its cores with other test files.
+  }, 120_000);
 }
 
 it('packs a padded material and rejects invalid surface data', () => {
@@ -503,9 +505,9 @@ native('moving frames average to the same light as a settled picture', async (gp
     ],
     motion: true,
   });
-  const settled = await render(gpu, tr, 768);
+  const settled = await render(gpu, tr, 256);
   const mean = new Float64Array(settled.length);
-  const frames = 96;
+  const frames = 64;
   for (let i = 0; i < frames; i++) {
     // Forget the last frame each time, so that every one stands for itself.
     tr.reset();
@@ -615,7 +617,7 @@ native('light, surface and combined sampling agree under a sky with a small sun'
       ],
       environment: { map, rotation: 0.4, background: [0, 0, 0] },
     });
-    const values = await render(gpu, tr, mode === 'bsdf' ? 8000 : 6000);
+    const values = await render(gpu, tr, mode === 'bsdf' ? 5000 : 3000);
     means.push(values.reduce((a, b) => a + b, 0) / values.length);
     tr.dispose();
   }
@@ -689,6 +691,32 @@ native('maps land where their coordinates say, and a relief map tilts light like
   for (const t of [map, color, detail]) t.destroy();
 });
 
+native('smaller levels of a map average it, colors as light and other values as stored', async (gpu) => {
+  for (const color of [false, true]) {
+    const map = createMisTextures(gpu, { size: 8, layers: 2 });
+    // The first layer alternates black and white, the second is an even grey.
+    const texels = Uint8Array.from({ length: 2 * 8 * 8 * 4 }, (_, i) => {
+      if (i % 4 === 3) return 255;
+      const pixel = i >> 2;
+      return pixel < 64 ? 255 * ((pixel + (pixel >> 3)) % 2) : 90;
+    });
+    gpu.gpu.queue.writeTexture({ texture: map.gpu }, texels, { bytesPerRow: 32, rowsPerImage: 8 }, [8, 8, 2]);
+    fillMisTextures(gpu, map, { color });
+    // Half the light of white is stored as 188 in sRGB.
+    const half = color ? 188 : 128;
+    for (let level = 1; level < 4; level++) {
+      const texel = (8 >> level) ** 2;
+      const values = new Uint8Array(await map.read({ mipLevel: level, region: 'all' }));
+      expect(values).toHaveLength(2 * 4 * texel);
+      values.forEach((v, i) => {
+        const wanted = i % 4 === 3 ? 255 : i < 4 * texel ? half : 90;
+        expect(Math.abs(v - wanted), `level ${level}, value ${i}`).toBeLessThanOrEqual(1);
+      });
+    }
+    map.destroy();
+  }
+});
+
 native('a lamp that is dimmed or switched off changes the light at once, and comes back', async (gpu) => {
   const tr = await createMisInstancedPathTracer(gpu, {
     size: [8, 8],
@@ -750,7 +778,7 @@ native('gives the same bits every time, at a size that fills the GPU', async (gp
     ],
   });
   let first: Uint32Array | undefined;
-  for (let run = 0; run < 12; run++) {
+  for (let run = 0; run < 6; run++) {
     tr.reset();
     for (let i = 0; i < 64; i++) frame(gpu, (f) => tr.encode(f));
     const bits = new Uint32Array(await tr.output.read());

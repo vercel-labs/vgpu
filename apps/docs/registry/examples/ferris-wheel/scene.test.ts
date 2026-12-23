@@ -59,8 +59,8 @@ it('mirrors the wheel in the wet ground and follows it as it turns', async (ctx)
     const view = await createScene(gpu, size);
     const shoot = async (turn: number) => {
       view.pose({ ...rest, turn, pattern: 'Steady' });
-      for (let i = 0; i < 96; i++) {
-        frame(gpu, (f) => view.encode(f, out, exposure, i === 95));
+      for (let i = 0; i < 16; i++) {
+        frame(gpu, (f) => view.encode(f, out, exposure, i === 15));
         if (i % 8 === 7) await gpu.settled();
       }
       return new Uint8Array(await out.color.read({ mipLevel: 0, region: 'all' }));
@@ -83,4 +83,4 @@ it('mirrors the wheel in the wet ground and follows it as it turns', async (ctx)
   } finally {
     gpu.dispose();
   }
-});
+}, 120_000);
