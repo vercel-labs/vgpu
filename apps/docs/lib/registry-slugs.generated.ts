@@ -16,6 +16,7 @@ export const registryPrimitiveSlugs = [
   'block-cloud-layer',
   'boids',
   'bokeh-gather-dof',
+  'breakable-rods',
   'bruneton-precomputed-scattering',
   'brushed-grain',
   'card-grass',
