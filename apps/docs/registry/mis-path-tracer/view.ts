@@ -59,8 +59,8 @@ export async function createMisView(
     motion?: MisMotion;
     /**
      * Pixels to draw per CSS pixel and side while things move, on displays that have more. The picture is
-     * scaled up from there. Costs grow with its square. A resting view, or one drawn to a target, always
-     * gets every pixel. Default 1.
+     * scaled up from there. Costs grow with its square. A resting view, or one drawn to a target,
+     * gets every pixel that the device can trace. Default 1.
      */
     density?: number;
     /** Let bright lights spill over like in a camera: how much of the picture to blur, and how far. */
