@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
+import { IntentLink } from "@/components/intent-link";
 import type { CatalogueKind } from "@/lib/catalogue";
 
 export function CataloguePreviewCard({
@@ -17,9 +17,8 @@ export function CataloguePreviewCard({
   compact?: boolean;
 }) {
   return (
-    <Link
+    <IntentLink
       href={href}
-      prefetch={false}
       className="group block rounded-(--card-radius) focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <div className="relative aspect-video overflow-hidden rounded-(--card-radius) border border-gray-200 bg-gray-100 group-hover:border-gray-600">
@@ -43,6 +42,6 @@ export function CataloguePreviewCard({
           {title}
         </span>
       </span>
-    </Link>
+    </IntentLink>
   );
 }

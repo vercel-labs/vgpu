@@ -1,8 +1,8 @@
 import Image from "next/image";
 import type { CatalogueKind } from "@/lib/catalogue";
-import Link from "next/link";
 import { Badge } from "@vercel/geistdocs/components/badge";
 import { CatalogueKindIcon } from "@/components/catalogue-kind-icon";
+import { IntentLink } from "@/components/intent-link";
 import {
   Card,
   CardContent,
@@ -97,8 +97,8 @@ export function CatalogueCard({ item, eager = false, sizes = DEFAULT_SIZES }: Ca
 
   if (!item.href) return <div className="block">{card}</div>;
   return (
-    <Link className="block no-underline" href={item.href} prefetch={false}>
+    <IntentLink className="block no-underline" href={item.href}>
       {card}
-    </Link>
+    </IntentLink>
   );
 }

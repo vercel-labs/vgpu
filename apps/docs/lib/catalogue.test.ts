@@ -32,7 +32,7 @@ describe('catalogue', () => {
     expect(getCatalogueItem('primitive', 'gradient')).toBeUndefined();
   });
 
-  test('a gallery example keeps its metadata, preview, page loader and folder, and uses no primitive', () => {
+  test('a gallery example keeps its metadata, preview and folder, has a page loader, and uses no primitive', () => {
     for (const meta of examplesMetadata) {
       if (Object.hasOwn(retiredExamples, meta.slug)) continue;
       const item = getCatalogueItem('example', meta.slug);
@@ -45,7 +45,7 @@ describe('catalogue', () => {
         preview: { card: meta.thumbnail, hero: meta.hero },
         uses: [],
       });
-      expect(item?.loadPage).toBe(exampleComponentLoaders[meta.slug]);
+      expect(exampleComponentLoaders[meta.slug], meta.slug).toBeTypeOf('function');
       expect(item?.meta).toMatchObject({ slug: meta.slug, files: meta.files, tags: meta.tags });
     }
   });
@@ -59,7 +59,7 @@ describe('catalogue', () => {
         preview: { card: `/registry/${slug}.card.png`, hero: undefined },
       });
       expect(itemCategories).toContain(item?.category);
-      expect(item?.loadPage).toBe(primitivePageLoaders[slug]);
+      expect(primitivePageLoaders[slug], slug).toBeTypeOf('function');
     }
   });
 
@@ -71,7 +71,7 @@ describe('catalogue', () => {
       preview: { card: '/registry/realistic-ocean.card.png', hero: '/registry/realistic-ocean.hero.png' },
       uses: ['fft-ocean', 'jacobian-foam', 'microfacet-water', 'sky-view-lut', 'raymarched-cloud-layer', 'pyramid-bloom'],
     });
-    expect(ocean?.loadPage).toBe(registryExamplePageLoaders['realistic-ocean']);
+    expect(registryExamplePageLoaders['realistic-ocean']).toBeTypeOf('function');
   });
 
   test('"used by" is the exact inverse of "uses"', () => {

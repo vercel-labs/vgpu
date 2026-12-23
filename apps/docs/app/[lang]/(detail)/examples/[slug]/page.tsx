@@ -27,7 +27,7 @@ export async function generateMetadata({
   const example = getExample(slug);
   if (!example) {
     const item = getCatalogueItem("example", slug);
-    if (!item?.loadPage) return {};
+    if (!item) return {};
     return {
       title: item.title,
       description: item.description,
@@ -64,7 +64,7 @@ export async function generateMetadata({
 const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
   const { lang, slug } = await params;
   const item = getCatalogueItem("example", slug);
-  if (!item?.loadPage) notFound();
+  if (!item) notFound();
   const example = getExample(slug);
 
   return (

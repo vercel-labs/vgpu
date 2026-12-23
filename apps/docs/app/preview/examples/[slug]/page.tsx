@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { isRegistryExamplePageName, registryExamplePageNames } from '@/lib/registry-example-pages';
+import { isRegistryExamplePageSlug, registryExamplePageSlugs } from '@/lib/registry-slugs';
 import { RegistryExampleCanvas } from './registry-example-canvas';
 
 /**
@@ -14,11 +14,11 @@ interface PreviewPageProps {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return registryExamplePageNames.map((slug) => ({ slug }));
+  return registryExamplePageSlugs.map((slug) => ({ slug }));
 }
 
 export default async function RegistryExamplePreviewPage({ params }: PreviewPageProps) {
   const { slug } = await params;
-  if (!isRegistryExamplePageName(slug)) notFound();
+  if (!isRegistryExamplePageSlug(slug)) notFound();
   return <RegistryExampleCanvas slug={slug} />;
 }
