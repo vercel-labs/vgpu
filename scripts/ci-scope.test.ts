@@ -51,6 +51,15 @@ describe("registry preview inputs", () => {
     ])).toBe('["registry/foam","registry/ocean"]');
   });
 
+  it("ignores the generated slug list only alongside identifiable registry changes", () => {
+    const slugs = "apps/docs/lib/registry-slugs.generated.ts";
+    const items = ["apps/docs/registry/foam/meta.ts", "apps/docs/registry/examples/reef/meta.ts"];
+    expect(previewScope("pull_request", [...items, slugs])).toBe('["registry/examples/reef","registry/foam"]');
+    expect(previewScope("pull_request", [slugs])).toBe("all");
+    expect(previewScope("pull_request", [...items, slugs, "apps/docs/lib/registry-slugs.ts"])).toBe("all");
+    expect(previewScope("push", [...items, slugs])).toBe("all");
+  });
+
   it("keeps both fft-ocean folders distinct and maps each baseline to its owner", () => {
     const example = "apps/docs/registry/examples/fft-ocean/render-thumbnail.ts";
     expect(previewScope("pull_request", [example, "apps/docs/lib/examples-source.generated.ts"])).toBe('["registry/examples/fft-ocean"]');
