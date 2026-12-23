@@ -106,8 +106,8 @@ fn carve(smoke: f32, bite: f32) -> f32 {
       weight += before - acc.w;
       if (acc.w < 0.03) { break; }
     }
-    // Stride where the ash is shredded to nothing, so rays that graze it do not hold up the rest.
-    t += select(plume.cell * 1.1, ds, density > 0.02);
+    // Stride past places shredded to nothing, so rays that graze the ash do not hold up the rest.
+    t += select(plume.cell * 1.1, ds, density > 0.002);
   }
   if (weight > 0.0) {
     // Air between the eye and the ash.
