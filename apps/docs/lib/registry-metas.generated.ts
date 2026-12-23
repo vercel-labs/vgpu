@@ -49,6 +49,7 @@ import { meta as primitive_interior_mapping } from '../registry/interior-mapping
 import { meta as primitive_jacobian_foam } from '../registry/jacobian-foam/meta';
 import { meta as primitive_jump_flood } from '../registry/jump-flood/meta';
 import { meta as primitive_length_preserving_wind_bend } from '../registry/length-preserving-wind-bend/meta';
+import { meta as primitive_light_tree } from '../registry/light-tree/meta';
 import { meta as primitive_loop_blinn_curves } from '../registry/loop-blinn-curves/meta';
 import { meta as primitive_ltc_area_lights } from '../registry/ltc-area-lights/meta';
 import { meta as primitive_luma_edge_aa } from '../registry/luma-edge-aa/meta';
@@ -109,12 +110,14 @@ import { meta as example_after_rain } from '../registry/examples/after-rain/meta
 import { meta as example_agent_radiance_cascades } from '../registry/examples/agent-radiance-cascades/meta';
 import { meta as example_air_painting } from '../registry/examples/air-painting/meta';
 import { meta as example_anti_aliasing } from '../registry/examples/anti-aliasing/meta';
+import { meta as example_articulated_lamp } from '../registry/examples/articulated-lamp/meta';
 import { meta as example_ashfall } from '../registry/examples/ashfall/meta';
 import { meta as example_atmosphere } from '../registry/examples/atmosphere/meta';
 import { meta as example_batch_rendering } from '../registry/examples/batch-rendering/meta';
 import { meta as example_black_hole } from '../registry/examples/black-hole/meta';
 import { meta as example_burning_stag } from '../registry/examples/burning-stag/meta';
 import { meta as example_campfire } from '../registry/examples/campfire/meta';
+import { meta as example_ceramic_keyboard } from '../registry/examples/ceramic-keyboard/meta';
 import { meta as example_chrome_logo } from '../registry/examples/chrome-logo/meta';
 import { meta as example_city_at_dusk } from '../registry/examples/city-at-dusk/meta';
 import { meta as example_clipping } from '../registry/examples/clipping/meta';
@@ -126,6 +129,7 @@ import { meta as example_earth } from '../registry/examples/earth/meta';
 import { meta as example_environment_map } from '../registry/examples/environment-map/meta';
 import { meta as example_eroded_island } from '../registry/examples/eroded-island/meta';
 import { meta as example_evening_gust } from '../registry/examples/evening-gust/meta';
+import { meta as example_ferris_wheel } from '../registry/examples/ferris-wheel/meta';
 import { meta as example_fft_ocean } from '../registry/examples/fft-ocean/meta';
 import { meta as example_fft_ocean_surface } from '../registry/examples/fft-ocean-surface/meta';
 import { meta as example_fluid } from '../registry/examples/fluid/meta';
@@ -155,6 +159,7 @@ import { meta as example_planet_from_orbit } from '../registry/examples/planet-f
 import { meta as example_radiance_cascades } from '../registry/examples/radiance-cascades/meta';
 import { meta as example_raymarched_fractal } from '../registry/examples/raymarched-fractal/meta';
 import { meta as example_realistic_ocean } from '../registry/examples/realistic-ocean/meta';
+import { meta as example_record_player } from '../registry/examples/record-player/meta';
 import { meta as example_reef } from '../registry/examples/reef/meta';
 import { meta as example_rocky_coast } from '../registry/examples/rocky-coast/meta';
 import { meta as example_slime_creature } from '../registry/examples/slime-creature/meta';
@@ -218,6 +223,7 @@ export const registryPrimitiveMetas = {
   'jacobian-foam': primitive_jacobian_foam,
   'jump-flood': primitive_jump_flood,
   'length-preserving-wind-bend': primitive_length_preserving_wind_bend,
+  'light-tree': primitive_light_tree,
   'loop-blinn-curves': primitive_loop_blinn_curves,
   'ltc-area-lights': primitive_ltc_area_lights,
   'luma-edge-aa': primitive_luma_edge_aa,
@@ -282,12 +288,14 @@ export const registryExampleMetas = {
   'agent-radiance-cascades': example_agent_radiance_cascades,
   'air-painting': example_air_painting,
   'anti-aliasing': example_anti_aliasing,
+  'articulated-lamp': example_articulated_lamp,
   'ashfall': example_ashfall,
   'atmosphere': example_atmosphere,
   'batch-rendering': example_batch_rendering,
   'black-hole': example_black_hole,
   'burning-stag': example_burning_stag,
   'campfire': example_campfire,
+  'ceramic-keyboard': example_ceramic_keyboard,
   'chrome-logo': example_chrome_logo,
   'city-at-dusk': example_city_at_dusk,
   'clipping': example_clipping,
@@ -299,6 +307,7 @@ export const registryExampleMetas = {
   'environment-map': example_environment_map,
   'eroded-island': example_eroded_island,
   'evening-gust': example_evening_gust,
+  'ferris-wheel': example_ferris_wheel,
   'fft-ocean': example_fft_ocean,
   'fft-ocean-surface': example_fft_ocean_surface,
   'fluid': example_fluid,
@@ -328,6 +337,7 @@ export const registryExampleMetas = {
   'radiance-cascades': example_radiance_cascades,
   'raymarched-fractal': example_raymarched_fractal,
   'realistic-ocean': example_realistic_ocean,
+  'record-player': example_record_player,
   'reef': example_reef,
   'rocky-coast': example_rocky_coast,
   'slime-creature': example_slime_creature,

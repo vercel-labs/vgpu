@@ -25,7 +25,7 @@ export function resolveCatalogueRefs(refs: readonly CatalogueItemRef[]): Catalog
 
 /** The installed files of a registry item, by role order: `wgsl`, `passes`, `typescript`. */
 export function installedFilesOf(files: ItemFileRoles): string[] {
-  return [files.wgsl, ...(files.passes ?? []), ...(files.typescript ? [files.typescript] : [])];
+  return [...(files.wgsl ? [files.wgsl] : []), ...(files.passes ?? []), ...(files.typescript ? [files.typescript] : [])];
 }
 
 function folderOf(item: CatalogueItem): string {
