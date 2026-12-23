@@ -27,7 +27,7 @@ clip = camera * vec4f(v.place, 1.0);                        // v.across is the n
 | `gap` | 0.9 of the spacing | How far apart fallen points keep. |
 | `ground`, `gravity`, `drag`, `grip` | 0, -9.81 down, 0.3, 0.6 | The floor, the pull, air drag, and friction. |
 
-`rods.set({ ... })` changes all but `tie`, `gap` and `ground`. `reset()` builds it up again, and `dispose()` frees it.
+`rods.set({ ... })` changes all but `tie`, `gap` and `ground`. `reset()` builds it up again at the next `encode`, and `dispose()` frees it.
 ## Keep in mind
 - Space the points evenly, 3 to 6 cm for branches. `breakableRodsPlan(points, counts).loose` counts points nothing holds up.
 - Standing parts do not sway. Loose rods are stiff, so this is not for rope or cloth. Every point weighs the same.

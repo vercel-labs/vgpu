@@ -159,11 +159,13 @@ fn inverse(a: vec3f, b: vec3f, c: vec3f) -> mat3x3f {
     strain[i] = max(strain[i], length(bending));
   }
 
-  // A piece that is slow and nearly in balance lies still, until something tips it out of balance.
+  // A piece that is slow and nearly in balance lies still, until something tips it out of balance. A piece in the
+  // air never is: all of gravity pulls at it, however weak that is.
+  let weight = length(rules.gravity);
   let effort = length(pull) + length(turning) * reach;
   let pace = length(speed) + length(own.spin.xyz) * reach;
   let lies = own.speed.w > 0.5;
-  if ((lies && effort < 6.0) || (pace < 0.05 && effort < 2.0)) { stateOut[i] = RodState(vec4f(own.place.xyz, 0.0), vec4f(0.0, 0.0, 0.0, 1.0), own.turn, vec4f(0.0, 0.0, 0.0, forces[i].w)); return; }
+  if ((lies && effort < 0.6 * weight) || (pace < 0.05 && effort < 0.2 * weight)) { stateOut[i] = RodState(vec4f(own.place.xyz, 0.0), vec4f(0.0, 0.0, 0.0, 1.0), own.turn, vec4f(0.0, 0.0, 0.0, forces[i].w)); return; }
 
   let keep = exp(-rules.drag * rules.dt);
   speed = (speed + pull * rules.dt) * keep;

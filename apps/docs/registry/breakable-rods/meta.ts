@@ -11,7 +11,7 @@ export const meta = {
   files: {
     wgsl: 'breakable-rods.wgsl',
     typescript: 'breakable-rods.ts',
-    passes: ['passes/hold.wgsl', 'passes/fall.wgsl', 'passes/show.wgsl'],
+    passes: ['passes/restore.wgsl', 'passes/hold.wgsl', 'passes/fall.wgsl', 'passes/show.wgsl'],
     page: ['page.tsx', 'demo/view.ts', 'demo/tower.ts', 'demo/shared.wgsl', 'demo/bamboo.wgsl', 'demo/cast.wgsl', 'demo/ground.wgsl', 'demo/show.wgsl'],
     tests: ['gpu.test.ts'],
   },

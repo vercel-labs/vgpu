@@ -9,6 +9,7 @@
 import { compute, storage, texture, type Compute, type Frame, type Gpu, type StorageBuffer, type Texture } from 'vgpu';
 import fallShader from './passes/fall.wgsl';
 import holdShader from './passes/hold.wgsl';
+import restoreShader from './passes/restore.wgsl';
 import showShader from './passes/show.wgsl';
 
 export type Vec3 = readonly [number, number, number];
@@ -53,7 +54,7 @@ export interface BreakableRods {
   set(controls: BreakableRodsControls): void;
   /** Advance by `dt` seconds. */
   encode(frame: Frame, dt: number): void;
-  /** Whole and standing again. */
+  /** Whole and standing again from the next `encode` on, with a strength of 1 everywhere. */
   reset(): void;
   dispose(): void;
 }
@@ -207,7 +208,7 @@ export async function createBreakableRods(gpu: Gpu, options: BreakableRodsOption
   const buffers: StorageBuffer[] = [], passes: Compute[] = [];
   const buffer = (bytes: number) => { const b = storage(gpu, bytes, 'read-write'); buffers.push(b); return b; };
   const rest = buffer(16 * count), links = buffer(32 * count), bonds = buffer(4 * count), strength = buffer(4 * count);
-  const steps = [buffer(8 * count), buffer(8 * count)] as const, state = [buffer(64 * count), buffer(64 * count)] as const, places = buffer(16 * count), speeds = buffer(16 * count);
+  const steps = [buffer(8 * count), buffer(8 * count)] as const, state = [buffer(64 * count), buffer(64 * count)] as const, places = buffer(16 * count), speeds = buffer(16 * count), built = buffer(8 * count);
   const heads = buffer(4 * 16384), following = buffer(8 * count), forces = buffer(16 * count), strain = buffer(4 * count);
   const shown = texture(gpu, { kind: '2d', size: [256, 2 * Math.ceil(count / 256)], format: 'rgba32float', usage: ['texture_binding', 'storage_binding', 'copy_src'], label: 'breakable-rods' });
   const standing = Float32Array.from(points, (v, i) => (i % 4 === 3 ? -1 : v));
@@ -215,16 +216,8 @@ export async function createBreakableRods(gpu: Gpu, options: BreakableRodsOption
   const still = Float32Array.from({ length: 16 * count }, (_, i) => (i % 16 < 4 ? standing[4 * (i >> 4) + (i % 16)]! : i % 16 === 11 ? 1 : 0));
   let disposed = false;
   const active = () => { if (disposed) throw new Error('breakableRods: used after dispose().'); };
-  function reset() {
-    active();
-    bonds.write(plan.bonds.slice());
-    strength.write(new Float32Array(count).fill(1));
-    for (const s of steps) s.write(plan.steps.slice());
-    for (const s of state) s.write(still.slice());
-    places.write(standing.slice());
-    strain.write(new Float32Array(count));
-    speeds.write(new Float32Array(4 * count));
-  }
+  const sound = () => strength.write(new Float32Array(count).fill(1));
+  let restoring = false;
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -235,12 +228,17 @@ export async function createBreakableRods(gpu: Gpu, options: BreakableRodsOption
   try {
     rest.write(points.slice());
     links.write(plan.links);
-    reset();
+    bonds.write(plan.bonds.slice());
+    for (const b of [built, ...steps]) b.write(plan.steps.slice());
+    for (const b of state) b.write(still.slice());
+    places.write(standing.slice());
+    sound();
     const pass = (shader: typeof fallShader, entry: string, set: Record<string, unknown>) => {
       const p = compute(gpu, shader, { label: `breakable-rods-${entry}`, entry, set });
       passes.push(p);
       return p;
     };
+    const restore = pass(restoreShader, 'main', { rest, links, built, bonds, strain, steps: steps[0], state: state[0], places });
     const cut = pass(holdShader, 'snap', { rest, links, bonds, strength, strain, stepsIn: steps[0], places });
     const hold = [0, 1].map((k) => pass(holdShader, 'hold', { rest, links, bonds, strength, stepsIn: steps[k], stepsOut: steps[1 - k] }));
     const clear = pass(fallShader, 'clear', { heads });
@@ -269,6 +267,7 @@ export async function createBreakableRods(gpu: Gpu, options: BreakableRodsOption
         const now = { ...rules, dt: h, count, limit, ground, gap, spacing, pad0: 0, pad1: 0 };
         for (const p of passes) if (p !== clear) p.set({ rules: now });
         frame.computePass({ label: 'breakable-rods' }, (run) => {
+          if (restoring) run.dispatch(restore, groups);
           run.dispatch(cut, groups);
           for (let i = 0; i < PASSES; i++) run.dispatch(hold[i % 2]!, groups);
           for (let s = 0; s < SUBSTEPS; s++) {
@@ -278,8 +277,14 @@ export async function createBreakableRods(gpu: Gpu, options: BreakableRodsOption
           }
           run.dispatch(show, groups);
         });
+        restoring = false;
       },
-      reset, dispose,
+      reset() {
+        active();
+        restoring = true;
+        sound();
+      },
+      dispose,
     };
   } catch (error) {
     dispose();

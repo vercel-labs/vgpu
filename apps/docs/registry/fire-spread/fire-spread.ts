@@ -53,7 +53,7 @@ export interface FireSpread {
   ignite(center: Vec3, radius: number): void;
   /** Advance by `dt` seconds. Call it before the solver's own `encode`. */
   encode(frame: Frame, fire: FireSpreadGas, dt: number): void;
-  /** Fresh, cold and whole again. `state` shows it after the next `encode`. */
+  /** Fresh, cold and whole again from the next `encode` on. */
   reset(): void;
   dispose(): void;
 }
@@ -249,8 +249,6 @@ export async function createFireSpread(gpu: Gpu, options: FireSpreadOptions): Pr
       },
       reset() {
         active();
-        states.write(new Float32Array(4 * count));
-        wicks.write(new Float32Array(4 * count));
         fresh = 1;
         sparks = [];
       },

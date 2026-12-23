@@ -74,7 +74,8 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
     expect(height(starts)).toBeGreaterThan(0.9);
     expect(height(fallen)).toBeLessThan(0.45);
     expect(Math.min(...fallen.filter((_, i) => i % 4 === 1))).toBeGreaterThan(-0.06);
-    scene.relight();
+    // As the page does it: in the middle of a frame, between a step of the old fire and one of the new.
+    frame(gpu, (f) => { scene.step(f, 1 / 30); scene.relight(); scene.step(f, 1 / 30); });
     scene.spread.set({ burnTime: 30 });
     await run(20);
     expect(height(await scene.places())).toBeCloseTo(height(starts), 6);

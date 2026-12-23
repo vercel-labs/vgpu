@@ -249,6 +249,37 @@ it('drops what reaches out too far, and snaps weak wood where sound wood holds',
   } finally { gpu.dispose(); }
 }, 60_000);
 
+it('falls in weak gravity too, instead of taking a slow start for rest', async (ctx) => {
+  const gpu = await open(ctx);
+  try {
+    const { points, counts } = build(rod([0, 1, 0], [0.5, 1, 0]));
+    const rods = await createBreakableRods(gpu, { points, counts, drag: 0, gravity: [0, -1, 0] });
+    await run(gpu, rods, 60);
+    // Half a metre in the first second, and it is still in the air.
+    expect(1 - (await read(rods.places))[1]!).toBeCloseTo(0.5, 1);
+    rods.dispose();
+  } finally { gpu.dispose(); }
+}, 60_000);
+
+it('comes back whole when it is reset in the middle of a frame', async (ctx) => {
+  const gpu = await open(ctx);
+  try {
+    const { points, counts } = gate(), rods = await createBreakableRods(gpu, { points, counts });
+    const cut = new Float32Array(rods.count).fill(1);
+    cut[8] = cut[21 + 8] = 0;
+    rods.strength.write(cut);
+    await run(gpu, rods, 90);
+    expect((await read(rods.places)).some((w, i) => i % 4 === 3 && w === 0)).toBe(true);
+    // Steps encoded before the reset reach the GPU after everything the reset writes.
+    frame(gpu, (f) => { rods.encode(f, STEP); rods.reset(); });
+    await run(gpu, rods, 40);
+    const again = await read(rods.places);
+    for (let i = 0; i < again.length; i++) expect(again[i]).toBe(i % 4 === 3 ? -1 : points[i]);
+    expect((await joined(rods)).filter((w) => w < 1)).toHaveLength(counts.length);
+    rods.dispose();
+  } finally { gpu.dispose(); }
+}, 60_000);
+
 it('refuses numbers it cannot use', async (ctx) => {
   const gpu = await open(ctx);
   try {

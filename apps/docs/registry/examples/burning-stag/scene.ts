@@ -141,11 +141,8 @@ export async function createBurningStag(gpu: Gpu, output: Target | Surface, opti
       // An evening breeze off the land: from the right, never quite steady.
       const wave = (rate: number, phase: number) => Math.sin(rate * burning + phase);
       solver.set({ gas: { wind: [-0.34 - 0.20 * wave(0.41, 0.6) * wave(0.17, 1.1) - 0.10 * wave(1.3, 2), 0, 0.10 * wave(0.33, 2.2)] } });
-      // A fresh stag is sound, whatever the picture of the last one still says.
-      if (burning > 0) {
-        weaken.set({ state: spread.state, count: rods.count });
-        frame.computePass((pass) => pass.dispatch(weaken, Math.ceil(rods.count / 64)));
-      }
+      weaken.set({ state: spread.state, now: { count: rods.count, fresh: Number(burning === 0) } });
+      frame.computePass((pass) => pass.dispatch(weaken, Math.ceil(rods.count / 64)));
       rods.encode(frame, dt);
       frame.computePass((pass) => pass.dispatch(carry, Math.ceil(spread.count / 64)));
       spread.encode(frame, solver, dt);
