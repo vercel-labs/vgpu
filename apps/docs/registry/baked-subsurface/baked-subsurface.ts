@@ -232,11 +232,14 @@ export async function createBakedSubsurface(gpu: Gpu, options: BakedSubsurfaceOp
     let row = 0;
     let done = 0;
     let part = 0;
+    // Rows of `sums` that a bake cut short has left something in.
+    let stale = 0;
     let version = 0;
     let shown = 0;
     let grainy = false;
     let waiting: { medium: SubsurfaceMedium; walks: number } | undefined;
     function restart(next: { medium: SubsurfaceMedium; walks: number }) {
+      if (done > 0) stale = Math.max(stale, Math.min(rows, vertices - row));
       ({ medium, walks } = next);
       waiting = undefined;
       stage = 'sketch';
@@ -303,6 +306,13 @@ export async function createBakedSubsurface(gpu: Gpu, options: BakedSubsurfaceOp
         links,
         spacing,
       };
+      if (stale) {
+        // Keeping links clears their sums. What it writes is replaced when these rows are baked.
+        const count = stale;
+        keep.set({ bake: { ...bake, firstRow: 0, rows: count }, links: back.links, shares: back.shares });
+        frame.computePass({ label: 'baked-subsurface-clear' }, (p) => p.dispatch(keep, count));
+        stale = 0;
+      }
       walk.set({ bake });
       frame.computePass({ label: 'baked-subsurface-walk' }, (p) =>
         p.dispatch(walk, Math.ceil(amount / (64 * walksPerThread)), block)

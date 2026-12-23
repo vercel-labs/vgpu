@@ -226,6 +226,23 @@ describe('on a GPU', () => {
     item.dispose();
   }, 60_000);
 
+  it('starts clean when the material changes in the middle of a bake', async (ctx) => {
+    if (!gpu) return ctx.skip('No native adapter');
+    const mesh = box([1, 1, 1], 8);
+    const before = subsurfaceMedium({ colour: [0.8, 0.8, 0.8], radius: [0.1, 0.05, 0.03] });
+    const after = { colour: [0.4, 0.5, 0.6], radius: [0.05, 0.05, 0.05] } as const;
+    const expected = await shine(await bake(mesh, after, 1024), () => 1);
+    const item = await createBakedSubsurface(gpu, { ...mesh, medium: before, walks: 1024 });
+    while (!item.fresh) await frame(gpu, (f) => item.encodeBake(f)).done;
+    // Half of the walks of the first rows are counted, and then not needed.
+    await frame(gpu, (f) => item.encodeBake(f)).done;
+    item.set({ medium: subsurfaceMedium(after) });
+    while (item.progress < 1) await frame(gpu, (f) => item.encodeBake(f)).done;
+    const lit = await shine(item, () => 1);
+    lit.forEach((x, i) => expect(Math.abs(x - expected[i]!)).toBeLessThan(1e-4));
+    item.dispose();
+  }, 60_000);
+
   it('fades from one bake to the next at the pace the caller sets', async (ctx) => {
     if (!gpu) return ctx.skip('No native adapter');
     const mesh = box([1, 1, 1], 6);

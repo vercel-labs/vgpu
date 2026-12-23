@@ -239,7 +239,8 @@ export async function createScene(
         lightFrame = Math.min(lightFrame, 6);
         samples = 0;
       }
-      const wanted = mediumOf(state.material);
+      // Finding the medium for a colour takes milliseconds: only when the material changed.
+      const wanted = same(state.material, old.material) ? medium : mediumOf(state.material);
       if (!same(wanted, medium)) {
         medium = wanted;
         baked.set({ medium });
