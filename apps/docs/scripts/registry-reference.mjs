@@ -52,6 +52,17 @@ function callText(name, parameters, tail) {
   return `${name}(\n${parameters.map((parameter) => `  ${parameter},`).join("\n")}\n)${tail}`;
 }
 
+/** A type over several lines, as its author laid it out, with every comment as `//` lines. */
+function laidOut(text) {
+  return text.replace(/^([ \t]*)\/\*\*?([\s\S]*?)\*\//gm, (_, indent, comment) =>
+    comment
+      .split("\n")
+      .map((line) => line.replace(/^\s*\*? ?/, "").trim())
+      .filter(Boolean)
+      .map((line) => `${indent}// ${line}`)
+      .join("\n"));
+}
+
 function typescriptReader(files) {
   const config = ts.getParsedCommandLineOfConfigFile(
     join(docsRoot, "tsconfig.json"),
@@ -185,9 +196,11 @@ function typescriptReader(files) {
       }
       if (isType({ declaration })) {
         const type = checker.getTypeAtLocation(declaration);
-        const object = ts.isInterfaceDeclaration(declaration) || ts.isTypeLiteralNode(declaration.type) || ts.isIntersectionTypeNode(declaration.type);
+        // One list of fields cannot say "either this or that", so a type with alternatives stays as written.
+        const either = !ts.isInterfaceDeclaration(declaration) && type.isUnion() && declaration.type.getText().includes("{");
+        const object = !either && (ts.isInterfaceDeclaration(declaration) || ts.isTypeLiteralNode(declaration.type) || ts.isIntersectionTypeNode(declaration.type));
         const members = object ? membersOf(type) : [];
-        const value = !object && typeText(declaration.type);
+        const value = either ? laidOut(declaration.type.getText()) : !object && typeText(declaration.type);
         return {
           name,
           kind: "type",

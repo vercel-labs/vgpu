@@ -16,6 +16,11 @@ import {
   summarize,
   writeRegistryApi,
 } from './generate-registry-api.mjs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ItemApi } from '../components/item-api';
+import { apiMarkdown } from '../lib/api-markdown';
+import type { ApiReference } from '../lib/registry-site';
 import { readWgsl } from './registry-reference.mjs';
 
 interface Summary {
@@ -434,6 +439,31 @@ describe('site data', () => {
 
     expect(create?.signature).toMatch(/Promise<\{ … \}>$/);
     expect(create?.members?.map(({ signature }) => signature)).toContain('reset(): void');
+  });
+
+  it('keeps the alternatives of a type instead of merging them into one list', () => {
+    const batch = api('primitive/instanced-bvh').typescript.find(({ name }) => name === 'InstancedBvhBatch');
+
+    expect(batch?.members).toBeUndefined();
+    expect(batch?.signature).toContain("{ mode?: 'closest'; hits: StorageBuffer; blocked?: never }");
+    expect(batch?.signature).toContain("{ mode: 'any'; blocked: StorageBuffer; hits?: never }");
+  });
+
+  it('shows every signature on the page and in the Markdown', () => {
+    const squash = (text: string) => text.replace(/\s+/g, '');
+    const unescape = (html: string) =>
+      html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+    for (const [path, { api: reference }] of site) {
+      const page = squash(unescape(renderToStaticMarkup(createElement(ItemApi, { api: reference as ApiReference }))));
+      const markdown = squash(apiMarkdown(reference as ApiReference));
+      for (const { signature, members = [] } of [...reference.typescript, ...reference.wgsl]) {
+        // The Markdown puts the members of a nameless object where its signature says `…`.
+        for (const text of [...signature.split('{ … }'), ...members.map((member) => member.signature)]) {
+          expect(page.includes(squash(text)), `${path} page: ${text}`).toBe(true);
+          expect(markdown.includes(squash(text)), `${path} Markdown: ${text}`).toBe(true);
+        }
+      }
+    }
   });
 
   it('prints nothing that only makes sense on the machine that built it', () => {

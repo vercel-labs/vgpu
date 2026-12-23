@@ -81,26 +81,27 @@ function Entry({ entry, id, note }: { entry: ApiEntry; id: string; note?: string
   );
 }
 
-/** One language of the API. Functions and constants with nothing but a line each share one list. */
+/** One language of the API. Exports that are a single line each share one list. */
 function Language({ title, note, entries, prefix }: { title: string; note: string; entries: readonly ApiEntry[]; prefix: string }) {
   if (entries.length === 0) return null;
   // The functions the README calls, with the types around them, get room; the rest is a list to look up.
   const lastRole = entries.findLastIndex(({ role }) => role);
   const lead = entries.slice(0, Math.max(lastRole + 1, entries[0]!.members ? 1 : 0));
   const rest = entries.slice(lead.length);
-  const lines = rest.filter(({ kind, members }) => kind !== "type" || !members);
-  const types = rest.filter(({ kind, members }) => kind === "type" && members);
+  const lines = rest.filter(({ members }) => !members);
+  const functions = rest.filter(({ kind, members }) => kind === "function" && members);
+  const types = rest.filter(({ kind, members }) => kind !== "function" && members);
   return (
     <section className="flex flex-col gap-8">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-heading-20 tracking-tight text-gray-1000">{title}</h2>
         <span className="text-copy-13 text-gray-900">{note}</span>
       </div>
-      {lead.map((entry) => (
+      {[...lead, ...functions].map((entry) => (
         <Entry entry={entry} id={`${prefix}-${entry.name}`} key={entry.name} />
       ))}
       {lines.length > 0 ? (
-        <div className={lead.length > 0 ? "border-t border-gray-200" : "-mt-5"}>
+        <div className={lead.length + functions.length > 0 ? "border-t border-gray-200" : "-mt-5"}>
           <Rows rows={lines} />
         </div>
       ) : null}
