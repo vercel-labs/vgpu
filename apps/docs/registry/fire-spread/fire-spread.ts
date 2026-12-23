@@ -53,7 +53,7 @@ export interface FireSpread {
   ignite(center: Vec3, radius: number): void;
   /** Advance by `dt` seconds. Call it before the solver's own `encode`. */
   encode(frame: Frame, fire: FireSpreadGas, dt: number): void;
-  /** Fresh, cold and whole again. */
+  /** Fresh, cold and whole again. `state` shows it after the next `encode`. */
   reset(): void;
   dispose(): void;
 }
@@ -78,9 +78,10 @@ export function fireSpreadRules(controls: FireSpreadControls = {}) {
 
 /**
  * Even points over a triangle mesh, about `spacing` metres apart: `[x, y, z, 1]` each. Keep the spacing at or
- * under a cell of the solver. The same input gives the same points.
+ * under a cell of the solver. The same input gives the same points. Pass an array as `triangles` to also get the
+ * triangle each point sits on, for carrying the points along with a mesh that moves.
  */
-export function fireSpreadPoints(positions: ArrayLike<number>, indices: ArrayLike<number>, spacing: number): Float32Array<ArrayBuffer> {
+export function fireSpreadPoints(positions: ArrayLike<number>, indices: ArrayLike<number>, spacing: number, triangles?: number[]): Float32Array<ArrayBuffer> {
   number('spacing', spacing, 1e-6, 1e6);
   if (indices.length % 3 || indices.length === 0) fail('indices', 'must hold whole triangles', indices.length);
   const corner = (i: number): Vec3 => {
@@ -102,6 +103,7 @@ export function fireSpreadPoints(positions: ArrayLike<number>, indices: ArrayLik
       let r = (0.5 + placed * 0.7548776662466927) % 1, s = (0.5 + placed * 0.5698402909980532) % 1;
       if (r + s > 1) { r = 1 - r; s = 1 - s; }
       out.push(a[0] + r * u[0] + s * w[0], a[1] + r * u[1] + s * w[1], a[2] + r * u[2] + s * w[2], 1);
+      triangles?.push(t / 3);
     }
   }
   if (out.length === 0) fail('spacing', 'is too wide for this mesh: no point fits', spacing);
@@ -202,7 +204,7 @@ export async function createFireSpread(gpu: Gpu, options: FireSpreadOptions): Pr
   // Two textures take turns: neighbours are read from the last step while this one is written.
   const sheet = (label: string) => texture(gpu, { kind: '2d', size: [256, Math.ceil(count / 256)], format: 'rgba16float', usage: ['texture_binding', 'storage_binding', 'copy_src'], label });
   const sheets = [sheet('fire-spread-a'), sheet('fire-spread-b')] as const;
-  let turn = 0;
+  let turn = 0, fresh = 1;
   let step: Compute | undefined;
   let disposed = false;
   let sparks: [number, number, number, number][] = [];
@@ -237,10 +239,11 @@ export async function createFireSpread(gpu: Gpu, options: FireSpreadOptions): Pr
       encode(frame, fire, dt) {
         active();
         if (!(dt > 0 && dt <= 0.25)) fail('dt', 'must be above 0 and at most 0.25 seconds', dt);
-        kernel.set({ rules: { ...rules, dt, count, sparks: sparks.length, pad0: 0, pad1: 0, pad2: 0 }, grid: fire.grid, gas: fire.gas, samp: fire.sampler,
+        kernel.set({ rules: { ...rules, dt, count, sparks: sparks.length, fresh, pad0: 0, pad1: 0 }, grid: fire.grid, gas: fire.gas, samp: fire.sampler,
           before: sheets[turn]!, shown: sheets[1 - turn]!,
           sparks: Array.from({ length: 8 }, (_, i) => sparks[i] ?? [0, 0, 0, 0]) });
         sparks = [];
+        fresh = 0;
         turn = 1 - turn;
         frame.computePass({ label: 'fire-spread' }, (pass) => pass.dispatch(kernel, across, Math.ceil(groups / across)));
       },
@@ -248,6 +251,7 @@ export async function createFireSpread(gpu: Gpu, options: FireSpreadOptions): Pr
         active();
         states.write(new Float32Array(4 * count));
         wicks.write(new Float32Array(4 * count));
+        fresh = 1;
         sparks = [];
       },
       dispose,

@@ -1,4 +1,5 @@
 import { compute, draw, effect, geometry, storage, target, texture, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import { createBreakableRods } from '../../breakable-rods/breakable-rods';
 import { filmicToneCurvesHableUniform } from '../../filmic-tone-curves/filmic-tone-curves';
 import { createFireSmokeSolver } from '../../fire-smoke-solver/fire-smoke-solver';
 import { createFireSpread, fireSpreadNearest, fireSpreadPoints, type Vec3 } from '../../fire-spread/fire-spread';
@@ -7,6 +8,7 @@ import { createPyramidBloom } from '../../pyramid-bloom/pyramid-bloom';
 import { createVolumeLighting } from '../../volume-lighting/volume-lighting';
 import { stagModel } from './model';
 import beachShader from './passes/beach.wgsl';
+import carryShader from './passes/carry.wgsl';
 import finishShader from './passes/finish.wgsl';
 import fireShader from './passes/fire.wgsl';
 import layShader from './passes/lay.wgsl';
@@ -15,6 +17,7 @@ import mirrorShader from './passes/mirror.wgsl';
 import sparksShader from './passes/sparks.wgsl';
 import sparksDrawShader from './passes/sparks-draw.wgsl';
 import stagShader from './passes/stag.wgsl';
+import weakenShader from './passes/weaken.wgsl';
 
 export interface StagView {
   /** Radians around the stag, 0 with it seen from the side. */
@@ -26,7 +29,7 @@ export interface StagView {
 }
 export const STAG_VIEW: StagView = { yaw: 0, height: 1.22, distance: 8.4 };
 const LOOK: Vec3 = [0.95, 1.36, 0];
-const SPARKS = 420;
+const SPARKS = 900;
 /** Where the fire starts: at the hind hooves and the raised foreleg. */
 const MATCHES: readonly (readonly [Vec3, number])[] = [[[-0.66, 0.08, 0.16], 0.12], [[-0.5, 0.08, -0.16], 0.12], [[0.56, 0.1, 0.15], 0.1]];
 
@@ -61,10 +64,23 @@ export async function createBurningStag(gpu: Gpu, output: Target | Surface, opti
   const cells = [3.8, 4.2, 1.6].map((metres) => 8 * Math.round(metres / cell / 8)) as [number, number, number];
   const origin: Vec3 = [-2.45, 0, -0.5 * cells[2] * cell];
   const model = stagModel();
-  const points = fireSpreadPoints(model.positions, model.indices, cell);
+  const triangles: number[] = [];
+  const points = fireSpreadPoints(model.positions, model.indices, cell, triangles);
   // Antler tips and slivers give less than the thick branches low down.
   for (let i = 0; i < points.length; i += 4) points[i + 3] = points[i + 1]! > 1.95 ? 0.45 : 1;
-  const spread = await createFireSpread(gpu, { points, catchTime: 1.0, burnTime: 30, variety: 0.7, reach: 0.045, coolTime: 5 });
+  const rods = await createBreakableRods(gpu, { points: model.path, counts: model.counts, overhang: 0.95 });
+  // Every burning point rides on the piece of branch it was placed on, and every piece weakens with its own points.
+  const owner = Uint32Array.from(triangles, (t) => model.pieces[model.indices[3 * t]!]! >> 2);
+  const inside = Float32Array.from(points, (v, i) => (i % 4 === 3 ? v : v - model.path[4 * owner[i >> 2]! + (i % 4)]!));
+  const watch = new Uint32Array(4 * rods.count), seen = new Uint8Array(rods.count);
+  owner.forEach((piece, i) => { if (seen[piece]! < 4) watch[4 * piece + seen[piece]!++] = i; });
+  const closest = fireSpreadNearest(model.path.filter((_, i) => i % 4 < 3), points);
+  for (let i = 0; i < rods.count; i++) for (let k = seen[i]!; k < 4; k++) watch[4 * i + k] = seen[i] ? watch[4 * i + (k % seen[i]!)]! : closest[i]!;
+  const fixed = <T extends Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>>(data: T) => { const b = storage(gpu, data.byteLength, 'read-write'); b.write(data); return b; };
+  const owners = fixed(owner), insides = fixed(inside), watches = fixed(watch), places = fixed(points.slice());
+  const spread = await createFireSpread(gpu, { points, places, catchTime: 1.0, burnTime: 30, variety: 0.7, reach: 0.045, coolTime: 5 });
+  const weaken = compute(gpu, weakenShader, { set: { watch: watches, rest: fixed(model.path), strength: rods.strength } });
+  const carry = compute(gpu, carryShader, { set: { owners, insides, places, shown: rods.shown } });
   const solver = await createFireSmokeSolver(gpu, { size: cells, cell, origin, wicks: { points: spread.wicks, fuel: 9, scale: 0.12, unrest: 0.85 },
     gas: { gravity: 6, swirl: 0.45, expansion: 1.8, burnRate: 7, flameLife: 0.12, mixing: 1, smokeYield: 0.95, smokeLife: 6, cooling: 1.1 } });
   const half = cells.map((n) => n / 2) as [number, number, number];
@@ -86,13 +102,16 @@ export async function createBurningStag(gpu: Gpu, output: Target | Surface, opti
   const smooth = createLumaEdgeAa(gpu);
 
   const mesh = geometry(gpu, { indices: model.indices, buffers: [
-    { data: model.positions, attributes: { point: { format: 'float32x3', location: 0 } } },
-    { data: model.looks, attributes: { look: { format: 'float32x4', location: 1 } } },
-    { data: fireSpreadNearest(model.positions, points), attributes: { nearest: { format: 'uint32', location: 2 } } },
+    { data: model.offsets, attributes: { offset: { format: 'float32x3', location: 0 } } },
+    { data: model.across, attributes: { across: { format: 'float32x3', location: 1 } } },
+    { data: model.strides, attributes: { stride: { format: 'float32x3', location: 2 } } },
+    { data: model.pieces, attributes: { piece: { format: 'uint32', location: 3 } } },
+    { data: model.looks, attributes: { look: { format: 'float32', location: 4 } } },
+    { data: fireSpreadNearest(model.positions, points), attributes: { nearest: { format: 'uint32', location: 5 } } },
   ] });
   const { lamp } = lighting;
   const wood = () => draw(gpu, { shader: stagShader, geometry: mesh, depth: { compare: 'less', write: true },
-    set: { lamp, grid: solver.grid, gas: solver.gas, samp: solver.sampler } });
+    set: { lamp, grid: solver.grid, gas: solver.gas, samp: solver.sampler, shown: rods.shown } });
   const flames = () => effect(gpu, fireShader, { set: { grid: solver.grid, box: lighting.box, gas: solver.gas, light: lighting.light, samp: solver.sampler } });
   const stag = wood(), glassStag = wood(), march = flames(), glassMarch = flames();
   const beach = draw(gpu, { shader: beachShader, vertices: 3, depth: { compare: 'always', write: false }, set: { samp: solver.sampler, lamp } });
@@ -101,25 +120,34 @@ export async function createBurningStag(gpu: Gpu, output: Target | Surface, opti
   const thicken = compute(gpu, mediumShader, { set: { gas: solver.gas, medium } });
   const sparks = storage(gpu, 32 * SPARKS, 'read-write');
   const flight = texture(gpu, { kind: '2d', size: [SPARKS, 2], format: 'rgba16float', usage: ['texture_binding', 'storage_binding'] });
-  const fly = compute(gpu, sparksShader, { set: { sparks, flight, wicks: spread.wicks, velocity: solver.velocity, samp: solver.sampler } });
+  const fly = compute(gpu, sparksShader, { set: { sparks, flight, wicks: spread.wicks, owners, speeds: rods.speeds, velocity: solver.velocity, samp: solver.sampler } });
   const streaks = draw(gpu, { shader: sparksDrawShader, vertices: 6, instances: SPARKS, blend: 'additive', depth: false, set: { flight } });
   const finish = effect(gpu, finishShader, { set: { curve: filmicToneCurvesHableUniform({ whitePoint: 9 }) } });
   let burning = 0, tick = 0;
 
   return {
-    solver, spread, points,
+    solver, spread, rods,
+    /** Where the points that burn are now: `[x, y, z, strength]` each. */
+    async places() { return new Float32Array(await places.read()); },
     /** Seconds since the first match. */
     get time() { return burning; },
     /** Hold a match to the wood within `radius` metres of a place. */
     ignite(place: Vec3, radius = 0.12) { spread.ignite(place, radius); },
     /** A fresh stag, lit again at its feet. */
-    relight() { spread.reset(); burning = 0; },
+    relight() { spread.reset(); rods.reset(); burning = 0; },
     /** Advance the fire by `dt` seconds. */
     step(frame: Frame, dt: number) {
       if (burning === 0) for (const [place, radius] of MATCHES) spread.ignite(place, radius);
       // An evening breeze off the land: from the right, never quite steady.
       const wave = (rate: number, phase: number) => Math.sin(rate * burning + phase);
       solver.set({ gas: { wind: [-0.34 - 0.20 * wave(0.41, 0.6) * wave(0.17, 1.1) - 0.10 * wave(1.3, 2), 0, 0.10 * wave(0.33, 2.2)] } });
+      // A fresh stag is sound, whatever the picture of the last one still says.
+      if (burning > 0) {
+        weaken.set({ state: spread.state, count: rods.count });
+        frame.computePass((pass) => pass.dispatch(weaken, Math.ceil(rods.count / 64)));
+      }
+      rods.encode(frame, dt);
+      frame.computePass((pass) => pass.dispatch(carry, Math.ceil(spread.count / 64)));
       spread.encode(frame, solver, dt);
       solver.encode(frame, dt);
       burning += dt;
@@ -160,9 +188,9 @@ export async function createBurningStag(gpu: Gpu, output: Target | Surface, opti
       smooth.encode(frame, graded, out);
     },
     dispose() {
-      for (const item of [solver, spread, lighting, bloom, smooth, stag, glassStag, march, glassMarch, beach, join, lay, thicken, fly, streaks, finish]) item.dispose();
+      for (const item of [solver, spread, rods, weaken, carry, lighting, bloom, smooth, stag, glassStag, march, glassMarch, beach, join, lay, thicken, fly, streaks, finish]) item.dispose();
       for (const t of [medium, flight]) t.destroy();
-      (sparks as { destroy?: () => void }).destroy?.();
+      for (const b of [sparks, owners, insides, watches, places]) (b as { destroy?: () => void }).destroy?.();
       mesh.destroy();
       for (const t of [glass, glassFire, glassLit, scene, fire, lit, glowing, graded]) (t as { destroy?: () => void }).destroy?.();
     },

@@ -5,7 +5,8 @@
 export struct FireSpreadRules {
   ignition: f32, catchTime: f32, coolTime: f32, burnTime: f32,
   variety: f32, dt: f32, count: u32, sparks: u32,
-  reach: f32, pad0: f32, pad1: f32, pad2: f32,
+  // 1 right after a reset, when the picture of the neighbours is still the old one.
+  reach: f32, fresh: f32, pad0: f32, pad1: f32,
 }
 
 // The state texture holds 256 points a row.
