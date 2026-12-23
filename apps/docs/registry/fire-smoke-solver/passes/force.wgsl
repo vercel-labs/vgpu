@@ -1,6 +1,10 @@
 // Push the faces: lift, swirl (vorticity confinement, Fedkiw et al. 2001), emitters and wind.
 import { FireSmokeGrid, FireSmokeGas, FireSmokeEmitter, fireSmokeLift, fireSmokeEmitterMask, FIRE_SMOKE_REACH } from "../fire-smoke-solver.wgsl";
-struct Emitters { count: u32, time: f32, pad0: f32, pad1: f32, items: array<FireSmokeEmitter, 16> }
+struct Emitters {
+  count: u32, time: f32, wicks: u32, wickFuel: f32,
+  wickSmoke: f32, wickTemperature: f32, wickUnrest: f32, wickScale: f32,
+  items: array<FireSmokeEmitter, 16>,
+}
 @group(0) @binding(0) var<uniform> grid: FireSmokeGrid;
 @group(0) @binding(1) var<uniform> medium: FireSmokeGas;
 @group(0) @binding(2) var<uniform> emitters: Emitters;
