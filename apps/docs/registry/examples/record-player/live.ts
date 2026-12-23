@@ -79,6 +79,7 @@ export function mount(canvas: HTMLCanvasElement) {
       moved = false,
       grip: 'view' | 'record' | 'press' | undefined,
       last = 0,
+      turned = 0,
       revision = 0;
     async function pick(e: PointerEvent) {
       const rect = canvas.getBoundingClientRect();
@@ -98,15 +99,18 @@ export function mount(canvas: HTMLCanvasElement) {
       grip = undefined;
       wake();
     }
+    /** Add up the turn around the spindle move by move: only the way there tells which way round it went. */
+    function follow() {
+      const now = angle(toX, toY);
+      turned += now - last - 2 * Math.PI * Math.round((now - last) / (2 * Math.PI));
+      last = now;
+    }
     /** Until the GPU answers what is under the pointer, a drag waits here. Then all of it counts. */
     function drag() {
       if (!moved || !grip) return;
       if (grip === 'record') {
-        const now = angle(toX, toY);
-        let turn = now - last;
-        turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI));
-        last = now;
-        player.push(turn);
+        player.push(turned);
+        turned = 0;
       } else {
         orbit(rig, (fromX - toX) * 0.006, (toY - fromY) * 0.005, { minPitch: 0.16, maxPitch: 1.45 });
         view.updateCamera();
@@ -127,6 +131,7 @@ export function mount(canvas: HTMLCanvasElement) {
         moved = false;
         grip = undefined;
         last = angle(startX, startY);
+        turned = 0;
         const id = ++revision;
         const part = await pick(e);
         if (signal.aborted || id !== revision) return;
@@ -147,6 +152,7 @@ export function mount(canvas: HTMLCanvasElement) {
         if (e.pointerId !== pointer) return;
         toX = e.clientX;
         toY = e.clientY;
+        if (grip !== 'view') follow();
         moved ||= Math.hypot(toX - startX, toY - startY) >= 5;
         drag();
       },

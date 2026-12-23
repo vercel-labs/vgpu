@@ -76,21 +76,25 @@ export function mount(canvas: HTMLCanvasElement) {
     let pointer = -1,
       grip: 'wheel' | 'view' | undefined,
       last = 0,
+      turned = 0,
       // Where the pointer is, and up to where its way was applied.
       toX = 0,
       toY = 0,
       fromX = 0,
       fromY = 0,
       revision = 0;
+    /** Add up the turn around the hub move by move: only the way there tells which way round it went. */
+    function follow() {
+      const now = angle(toX, toY);
+      turned += now - last - 2 * Math.PI * Math.round((now - last) / (2 * Math.PI));
+      last = now;
+    }
     /** Until the GPU answers what is under the pointer, a drag waits here. Then all of it counts. */
     function drag() {
-      if (!grip || (toX === fromX && toY === fromY)) return;
+      if (!grip || (toX === fromX && toY === fromY && !turned)) return;
       if (grip === 'wheel') {
-        const now = angle(toX, toY);
-        let turn = now - last;
-        turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI));
-        last = now;
-        wheel.push(turn);
+        wheel.push(turned);
+        turned = 0;
       } else {
         orbit(rig, (fromX - toX) * 0.005, (toY - fromY) * 0.004, limits);
         view.updateCamera();
@@ -115,6 +119,7 @@ export function mount(canvas: HTMLCanvasElement) {
         fromX = toX = e.clientX;
         fromY = toY = e.clientY;
         last = angle(toX, toY);
+        turned = 0;
         const id = ++revision,
           rect = canvas.getBoundingClientRect();
         rays.write(view.ray((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height));
@@ -138,6 +143,7 @@ export function mount(canvas: HTMLCanvasElement) {
         if (e.pointerId !== pointer) return;
         toX = e.clientX;
         toY = e.clientY;
+        if (grip !== 'view') follow();
         drag();
       },
       { signal },
