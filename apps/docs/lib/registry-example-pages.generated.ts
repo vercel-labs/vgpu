@@ -29,6 +29,7 @@ export const registryExamplePageLoaders = {
   'slime-creature': () => import('../registry/examples/slime-creature/page'),
   'still-life': () => import('../registry/examples/still-life/page'),
   'studio-turntable': () => import('../registry/examples/studio-turntable/page'),
+  'translucent-statues': () => import('../registry/examples/translucent-statues/page'),
   'undertow': () => import('../registry/examples/undertow/page'),
   'wind-meadow': () => import('../registry/examples/wind-meadow/page'),
 } satisfies Record<Exclude<RegistryExampleSlug, ExampleSlug>, ExampleComponentLoader>;
