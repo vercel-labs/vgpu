@@ -1,6 +1,7 @@
 // The branches: grey driftwood, blackening, glowing where they burn, and thinning as they are used up.
 import { Camera, GLOW_REFERENCE, SUNSET, project, axialDepth, flameGlow } from "../burning-stag.wgsl";
 import { fireSpreadTexel, fireSpreadChar } from "../../../fire-spread/fire-spread.wgsl";
+import { rodSkin } from "../../../breakable-rods/breakable-rods.wgsl";
 import { FireSmokeGrid, fireSmokeUv } from "../../../fire-smoke-solver/fire-smoke-solver.wgsl";
 import { VolumeLamp, volumeLampIrradiance } from "../../../volume-lighting/volume-lighting.wgsl";
 import { blackbodyColor } from "../../../blackbody-color/blackbody-color.wgsl";
@@ -11,6 +12,7 @@ import { simplexNoise3 } from "../../../simplex-noise/simplex-noise.wgsl";
 @group(0) @binding(3) var<uniform> grid: FireSmokeGrid;
 @group(0) @binding(4) var gas: texture_3d<f32>;
 @group(0) @binding(5) var samp: sampler;
+@group(0) @binding(6) var shown: texture_2d<f32>;
 struct Vertex {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -18,13 +20,14 @@ struct Vertex {
   @location(2) state: vec4f,
   @location(3) look: vec2f,
 }
-@vertex fn vs_main(@location(0) point: vec3f, @location(1) look: vec4f, @location(2) nearest: u32) -> Vertex {
+@vertex fn vs_main(@location(0) offset: vec3f, @location(1) across: vec3f, @location(2) stride: vec3f, @location(3) piece: u32,
+  @location(4) look: f32, @location(5) nearest: u32) -> Vertex {
   let s = textureLoad(state, fireSpreadTexel(nearest), 0);
-  // look.xyz points out from the middle of the branch; look.w holds its tone, and twice its view of the sky.
-  let open = floor(look.w * 0.5);
+  // Tone of the branch, and twice its view of the sky.
+  let open = floor(look * 0.5);
   let used = smoothstep(0.35, 1.0, 1.0 - s.y);
-  let world = point - look.xyz * 0.52 * used;
-  return Vertex(project(camera, world), world, look.xyz, s, vec2f(look.w - 2.0 * open, open / 255.0));
+  let bark = rodSkin(shown, piece, offset, across, stride, 1.0 - 0.52 * used);
+  return Vertex(project(camera, bark.place), bark.place, bark.across, s, vec2f(look - 2.0 * open, open / 255.0));
 }
 @fragment fn fs_main(in: Vertex) -> @location(0) vec4f {
   let n = normalize(in.normal + vec3f(0.0, 1e-6, 0.0));
