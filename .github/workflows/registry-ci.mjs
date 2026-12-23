@@ -17,10 +17,11 @@ export function registryCommands(lane, items, scope) {
   if (lane !== "workspace" && lane !== "registry") throw new Error(`Unknown test lane: ${lane}`);
   // Exclude only known, unaffected folders. Shared tests (e.g. page-support),
   // uncatalogued files and all non-registry workspace tests keep running.
+  // catalogue.test.ts can assert reverse links from any other item (usedBy).
   const args = ["exec", "vitest", "run"];
   if (lane === "registry") args.push("apps/docs/registry");
   for (const item of items) {
-    if (!selected.has(item)) args.push(`--exclude=apps/docs/${item.folder}/**`);
+    if (!selected.has(item)) args.push(`--exclude=apps/docs/${item.folder}/**/!(catalogue).test.ts`);
   }
   return [args];
 }

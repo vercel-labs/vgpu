@@ -96,7 +96,10 @@ describe("registry execution plan", () => {
         item("registry/examples/honey", "gpu.test.ts", "export {};"),
       ];
       const change = previewScope("pull_request", ["apps/docs/registry/heat/heat.wgsl"]);
-      const exclude = ["--exclude=apps/docs/registry/examples/heat/**", "--exclude=apps/docs/registry/examples/honey/**"];
+      const exclude = [
+        "--exclude=apps/docs/registry/examples/heat/**/!(catalogue).test.ts",
+        "--exclude=apps/docs/registry/examples/honey/**/!(catalogue).test.ts",
+      ];
       expect(registryCommands("registry", items, change)).toEqual([["exec", "vitest", "run", "apps/docs/registry", ...exclude]]);
       expect(registryCommands("workspace", items, change)).toEqual([["exec", "vitest", "run", ...exclude]]);
       expect(registryCommands("proofs", items, change)).toEqual([]);
