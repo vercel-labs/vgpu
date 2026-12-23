@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { init } from 'vgpu/node';
 
 import { pcgToUnitReference } from '../pcg-hash/reference';
-import { MODE_4D, MODE_BITS, MODE_FLOATS, MODE_SCRAMBLE, MODE_SOBOL, runProbe, type NodeGpu } from './probe';
+import { MODE_4D, MODE_BITS, MODE_FLOATS, MODE_PLAIN, MODE_SCRAMBLE, MODE_SOBOL, runProbe, type NodeGpu } from './probe';
+import { sobolOwenPlainBitsCpu } from './owen-scrambled-sobol';
 import { scrambleReference, bitsReference, sobolReference } from './reference';
 
 let gpu: NodeGpu | undefined;
@@ -61,6 +62,13 @@ describe('owen-scrambled-sobol on the GPU', () => {
     const wrong = CASES.filter((c, i) => result[i * 4] !== bitsReference(c[0]!, c[1]!, c[2]!));
     console.log(`sobolOwenBits: ${wrong.length} of ${CASES.length} differ from the reference`);
     expect(wrong).toEqual([]);
+  });
+
+  it('sobolOwenPlainBits is the value sobolOwenBits scrambles, on both sides', async (context) => {
+    if (!gpu) return context.skip(`no native adapter: ${unavailable}`);
+    const result = await runProbe(gpu, CASES, MODE_PLAIN);
+    expect(CASES.filter((c, i) => result[i * 4] !== sobolOwenPlainBitsCpu(c[0]!, c[1]!))).toEqual([]);
+    expect(CASES.filter((c, i) => result[i * 4 + 1] !== bitsReference(c[0]!, c[1]!, c[2]!))).toEqual([]);
   });
 
   it('sobolOwen, sobolOwen2d and sobolOwen4d give the floats of those bits', async (context) => {

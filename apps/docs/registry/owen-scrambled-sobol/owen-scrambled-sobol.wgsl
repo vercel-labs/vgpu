@@ -93,9 +93,14 @@ fn sobolBasis(index: u32, group: u32) -> u32 {
   return selector;
 }
 
+// Any dimension before its values are scrambled. XOR it onto a scrambled value to
+// step one point set through a second counter without paying for a second tree.
+export fn sobolOwenPlainBits(index: u32, dimension: u32) -> u32 {
+  return sobolOwenSobol(sobolBasis(index, dimension >> 2u), dimension & 3u);
+}
+
 export fn sobolOwenBits(index: u32, dimension: u32, seed: u32) -> u32 {
-  let coordinate = sobolOwenSobol(sobolBasis(index, dimension >> 2u), dimension & 3u);
-  return sobolOwenScramble(coordinate, sobolOwenHashCombine(seed, dimension));
+  return sobolOwenScramble(sobolOwenPlainBits(index, dimension), sobolOwenHashCombine(seed, dimension));
 }
 
 export fn sobolOwen(index: u32, dimension: u32, seed: u32) -> f32 {
