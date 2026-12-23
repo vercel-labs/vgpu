@@ -45,6 +45,9 @@ it('swings the cabins when the wheel is pushed, and settles again', () => {
   for (; busy && steps < 3600; steps++) busy = wheel.step(1 / 60);
   expect(busy).toBe(false);
   expect(wheel.pose.sway).toBe(0);
+  // The page asks with no time passed before it draws again, so a new speed must count at once.
+  wheel.speed = 0.3;
+  expect(wheel.step(0)).toBe(true);
 });
 
 it('mirrors the wheel in the wet ground and follows it as it turns', async (ctx) => {

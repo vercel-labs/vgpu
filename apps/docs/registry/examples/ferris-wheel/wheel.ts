@@ -40,7 +40,7 @@ export function createWheel(start: Pick<Pose, 'turn'>, { speed = 0.16 } = {}) {
       pose.sway = Math.max(-0.6, Math.min(0.6, pose.sway + swing * dt));
       if (Math.abs(swing) < 0.002 && Math.abs(pose.sway) < 0.0004 && !pull) pose.sway = swing = 0;
       pose.seconds += dt;
-      return velocity !== 0 || hand !== undefined || pose.sway !== 0 || pose.pattern !== 'Steady';
+      return this.speed !== 0 || velocity !== 0 || hand !== undefined || pose.sway !== 0 || pose.pattern !== 'Steady';
     },
   };
 }
