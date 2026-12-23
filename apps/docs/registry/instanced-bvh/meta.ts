@@ -34,7 +34,7 @@ export const meta = {
   derivation: {
     equations: [
       'For world transform M, trace M⁻¹(o,1) + t M⁻¹(d,0) without normalising the direction: the same t applies in both spaces.',
-      'Enclose each transformed mesh box in a world-axis box. Build the instance hierarchy from the current boxes, bounding each group before partitioning it.',
+      'Enclose each transformed mesh box in a world-axis box. Build the instance hierarchy from the current boxes, bounding each group before partitioning it where surface area times count is least over 12 bins per axis.',
     ],
   },
   licence: 'MIT',

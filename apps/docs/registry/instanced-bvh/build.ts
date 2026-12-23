@@ -174,46 +174,129 @@ export function buildInstancedBvh(options: InstancedBvhOptions, limit: number) {
     return { slot, box, root: mesh.root };
   });
 
-  // A balanced tree always has 2n - 1 nodes, so every rebuild fits the same table.
+  // One item per leaf always makes 2n - 1 nodes, so every rebuild fits the same table.
   const topNodes = new Uint32Array(8 * Math.max(1, 2 * count - 1));
   const values = new Float32Array(topNodes.buffer);
-  // Top-down median split along the widest axis of each group. Each node takes its bounds
-  // from its own group of boxes before splitting it. Ties keep input slot order, so the tree
-  // depends only on the current boxes. Leaves reference record slots, so records never move.
+  // Top-down, each node taking its bounds from its own group before splitting it. A ray
+  // enters a box about as often as its surface is large, so cut where the two halves
+  // have the least surface times number of items: a floor then parts from the many small
+  // things on it at once. Ties keep input slot order, so the tree depends only on the
+  // current boxes. Leaves reference record slots, so records never move.
   // In preorder the right child begins immediately after the left subtree; an interior node
   // stores the index just past its subtree as its escape.
+  const bins = 12;
+  const order = new Uint32Array(count);
+  const boxes = new Float32Array(6 * count);
+  const cells = new Float64Array(7 * bins);
+  const right = new Float64Array(bins);
+  const run = new Float64Array(7);
   let next = 0;
-  function build(items: typeof leaves) {
+  function clear(b: Float64Array, at: number) {
+    b.fill(Infinity, at, at + 3).fill(-Infinity, at + 3, at + 6)[at + 6] = 0;
+  }
+  function merge(from: number) {
+    for (let k = 0; k < 3; k++) {
+      if (cells[from + k]! < run[k]!) run[k] = cells[from + k]!;
+      if (cells[from + 3 + k]! > run[3 + k]!) run[3 + k] = cells[from + 3 + k]!;
+    }
+    run[6] = run[6]! + cells[from + 6]!;
+  }
+  function cost() {
+    if (!run[6]) return 0;
+    const [x, y, z] = [run[3]! - run[0]!, run[4]! - run[1]!, run[5]! - run[2]!];
+    return run[6]! * (x * y + y * z + z * x);
+  }
+  function split(start: number, end: number) {
+    let best = Infinity,
+      axis = -1,
+      cut = 0,
+      wide = 0,
+      widest = -1;
+    for (let k = 0; k < 3; k++) {
+      let low = Infinity,
+        high = -Infinity;
+      for (let j = start; j < end; j++) {
+        const at = 6 * order[j]! + k;
+        const c = boxes[at]! + boxes[at + 3]!;
+        if (c < low) low = c;
+        if (c > high) high = c;
+      }
+      if (high - low > widest) {
+        widest = high - low;
+        wide = k;
+      }
+      if (!(high > low)) continue;
+      const scale = bins / (high - low);
+      for (let c = 0; c < bins; c++) clear(cells, 7 * c);
+      for (let j = start; j < end; j++) {
+        const box = 6 * order[j]!;
+        const cell = 7 * Math.min(bins - 1, Math.floor((boxes[box + k]! + boxes[box + k + 3]! - low) * scale));
+        for (let a = 0; a < 3; a++) {
+          if (boxes[box + a]! < cells[cell + a]!) cells[cell + a] = boxes[box + a]!;
+          if (boxes[box + 3 + a]! > cells[cell + 3 + a]!) cells[cell + 3 + a] = boxes[box + 3 + a]!;
+        }
+        cells[cell + 6] = cells[cell + 6]! + 1;
+      }
+      clear(run, 0);
+      for (let c = bins - 1; c > 0; c--) {
+        merge(7 * c);
+        right[c] = run[6] ? cost() : Infinity;
+      }
+      clear(run, 0);
+      for (let c = 1; c < bins; c++) {
+        merge(7 * (c - 1));
+        const total = run[6] ? cost() + right[c]! : Infinity;
+        if (total < best) {
+          best = total;
+          axis = k;
+          cut = low + c / scale;
+        }
+      }
+    }
+    if (axis >= 0) {
+      let mid = start;
+      for (let j = start; j < end; j++) {
+        const slot = order[j]!;
+        if (boxes[6 * slot + axis]! + boxes[6 * slot + axis + 3]! >= cut) continue;
+        order[j] = order[mid]!;
+        order[mid++] = slot;
+      }
+      if (mid > start && mid < end) return mid;
+    }
+    // Everything sits on one spot, or rounding emptied a side: halve the list instead.
+    const centre = (slot: number) => boxes[6 * slot + wide]! + boxes[6 * slot + wide + 3]!;
+    order.subarray(start, end).sort((a, b) => centre(a) - centre(b) || a - b);
+    return (start + end) >> 1;
+  }
+  function build(start: number, end: number) {
     const offset = next;
     next += 8;
-    for (let i = 0; i < 3; i++) {
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (const { box } of items) {
-        lo = Math.min(lo, box[i]!);
-        hi = Math.max(hi, box[i + 3]!);
+    values.fill(Infinity, offset, offset + 3).fill(-Infinity, offset + 4, offset + 7);
+    for (let j = start; j < end; j++) {
+      const box = 6 * order[j]!;
+      for (let k = 0; k < 3; k++) {
+        if (boxes[box + k]! < values[offset + k]!) values[offset + k] = boxes[box + k]!;
+        if (boxes[box + 3 + k]! > values[offset + 4 + k]!) values[offset + 4 + k] = boxes[box + 3 + k]!;
       }
-      values[offset + i] = lo;
-      values[offset + 4 + i] = hi;
     }
-    if (items.length === 1) {
-      topNodes[offset + 3] = items[0]!.slot;
-      topNodes[offset + 7] = items[0]!.slot + 1;
+    if (end - start === 1) {
+      topNodes[offset + 3] = order[start]!;
+      topNodes[offset + 7] = order[start]! + 1;
       return;
     }
-    const spans = [0, 1, 2].map((i) => values[offset + 4 + i]! - values[offset + i]!);
-    const axis = spans.indexOf(Math.max(...spans));
-    const center = (box: Float32Array) => box[axis]! + box[axis + 3]!;
-    items.sort((a, b) => center(a.box) - center(b.box) || a.slot - b.slot);
-    const mid = Math.floor(items.length / 2);
-    build(items.slice(0, mid));
-    build(items.slice(mid));
+    const mid = split(start, end);
+    build(start, mid);
+    build(mid, end);
     topNodes[offset + 3] = next / 8;
     topNodes[offset + 7] = 0; // Interior nodes carry no pending leaf range.
   }
   function rebuild() {
     next = 0;
-    build(leaves.slice());
+    for (let slot = 0; slot < count; slot++) {
+      order[slot] = slot;
+      boxes.set(leaves[slot]!.box, 6 * slot);
+    }
+    build(0, count);
   }
   if (count) rebuild();
   else topNodes[3] = 1; // Empty root with no pending records.
