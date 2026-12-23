@@ -29,12 +29,34 @@ it('raises a column that is lit from the right and darker than the sky on its le
   });
   try {
     const output = target(gpu, { size: [160, 90], format: 'rgba8unorm' });
-    const scene = await createAshfall(gpu, output, { cell: 48 });
-    const draw = async (steps: number) => {
-      for (let i = 1; i <= steps; i++) frame(gpu, (f) => { scene.step(f, 0.25); if (i === steps) scene.encode(f, output, i / 4); });
+    const scene = await createAshfall(gpu, output, { cell: 64, recordCell: 64, length: { frames: 8, overlap: 4, seconds: 16, rise: 26 } });
+    const shot = async (time: number) => {
+      frame(gpu, (f) => scene.encode(f, output, time));
       return output.color.read({ mipLevel: 0, region: 'all' });
     };
-    const before = await draw(1), after = await draw(110);
+    const before = await shot(0);
+    expect(scene.ready).toBe(false);
+    // With nothing recorded yet, the summit stands in the sun.
+    const summit = (pixels: Uint8Array) => { let sum = 0; for (let y = 58; y < 64; y++) for (let x = 58; x < 70; x++) sum += pixels[4 * (y * 160 + x)]!; return sum / 72; };
+    const bare = summit(before);
+    // About 143; 112 when an empty recording is taken for solid ash.
+    expect(bare).toBeGreaterThan(127);
+    let seen = 0;
+    while (!scene.loop.ready) {
+      frame(gpu, (f) => scene.bake(f, 6));
+      await gpu.settled();
+      expect(scene.progress).toBeGreaterThan(seen);
+      seen = scene.progress;
+    }
+    expect(seen).toBeCloseTo(1, 9);
+    scene.settle();
+    expect(scene.ready).toBe(true);
+    const after = await shot(6);
+    // The end of the loop leads into its beginning: across the seam the picture changes no more than elsewhere.
+    const change = async (time: number) => { const [a, b] = [await shot(time), await shot(time + 0.5)]; return a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / a.length; };
+    const usual = (await change(4.25) + await change(8.25) + await change(12.25)) / 3;
+    expect(await change(15.75)).toBeLessThan(1.4 * usual);
+    expect(usual).toBeGreaterThan(0.05);
     // The pixels the ash covers, and how bright its left and right edges are.
     let covered = 0, left = 0, right = 0, rows = 0;
     for (let y = 8; y < 52; y++) {
@@ -52,4 +74,4 @@ it('raises a column that is lit from the right and darker than the sky on its le
   } finally {
     gpu.dispose();
   }
-}, 120_000); // carving the mountain and raising the ash takes a software renderer most of a minute
+}, 300_000); // carving the mountain and baking the eruption takes a software renderer about a minute

@@ -8,7 +8,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var sum = vec4f(0.0);
   for (var k = 0u; k < 8u; k++) {
     let cell = textureLoad(gas, 2u * id + vec3u(k & 1u, (k >> 1u) & 1u, k >> 2u), 0);
-    sum += vec4f(ashGlow(cell), ASH_EXTINCTION * min(cell.y, 1.5));
+    sum += vec4f(ashGlow(cell.x, cell.y), ASH_EXTINCTION * min(cell.y, 1.5));
   }
   textureStore(medium, id, sum * 0.125);
 }
