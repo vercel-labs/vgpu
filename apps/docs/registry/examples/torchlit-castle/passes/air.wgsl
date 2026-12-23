@@ -132,7 +132,8 @@ fn strength(lamp: Lamp, p: vec3f) -> f32 {
   let i = slot(c);
   var light = lit[i];
   if (frame.fresh == 1u) { light = vec4f(0.0); }
-  if ((u32(c.x + c.z * 2) + u32(c.y) * 3u + frame.index) % 4u == 0u) {
+  let turn = select(frame.index, frame.index / 2u, frame.low == 1u); // at low quality this runs every other frame
+  if ((u32(c.x + c.z * 2) + u32(c.y) * 3u + turn) % 4u == 0u) {
     var rng = seed(vec2u(id.x + id.y * 256u, id.z), frame.index);
     let p = centre(c) + (vec3f(random(&rng), random(&rng), random(&rng)) - 0.5) * frame.cell;
     var now = sky(vec3f(0.0, 1.0, 0.0)) * 0.55 + sky(vec3f(-0.7, 0.1, -0.7)) * 0.25;

@@ -42,8 +42,8 @@ fn airlight(p: vec3f, n: vec3f, away: f32) -> vec3f {
   return textureSampleLevel(lightVolume, linear, (p + n * away * frame.cell) / span + vec3f(0.5, 0.0, 0.5), 0.0).rgb;
 }
 // Together these make the low quality as bright as the high one.
-const AIR = 0.08;
-const OPEN = 0.42; // sky that finds its way in between the walls
+const AIR = 0.04;
+const OPEN = 0.36; // sky that finds its way in between the walls
 
 /** The light that comes from where one ray ends. A surface there is lit as it was in the last frame, so light keeps bouncing. */
 fn bounce(origin: vec3f, ray: vec3f) -> vec3f {

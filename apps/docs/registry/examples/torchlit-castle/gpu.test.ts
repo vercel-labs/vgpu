@@ -14,7 +14,7 @@ beforeAll(async () => {
 afterAll(() => gpu?.dispose());
 
 const SIZE = [160, 90] as const;
-/** Mean colours, 0 to 255: the gatehouse and the towers beside it, the mist to the left, and the sky. */
+/** Mean colours, 0 to 255: the mist in front, the gatehouse and the towers beside it, the mist to the left, and the sky. */
 async function look(output: ReturnType<typeof target>) {
   const pixels = await output.color.read({ mipLevel: 0, region: 'all' });
   const mean = (x0: number, y0: number, x1: number, y1: number) => {
@@ -22,7 +22,7 @@ async function look(output: ReturnType<typeof target>) {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (const c of [0, 1, 2]) sum[c]! += pixels[4 * (y * SIZE[0] + x) + c]!;
     return sum.map((v) => v / ((x1 - x0) * (y1 - y0))) as [number, number, number];
   };
-  return { walls: mean(54, 48, 106, 66), mist: mean(4, 30, 30, 60), sky: mean(4, 1, 60, 6) };
+  return { front: mean(30, 84, 130, 90), walls: mean(54, 48, 106, 66), mist: mean(4, 30, 30, 60), sky: mean(4, 1, 60, 6) };
 }
 
 /** The share of pixels whose red differs clearly. */
@@ -61,6 +61,22 @@ it('lights the walls with torches, and stays as bright at low quality and anothe
   } finally {
     still.dispose();
   }
+}, 120_000);
+
+it('lights all of the air at low quality too, though it moves every other frame', async (ctx) => {
+  if (!gpu) return ctx.skip(reason);
+  const output = target(gpu, { size: [...SIZE], format: 'rgba8unorm' }), front: number[] = [];
+  for (const low of [false, true]) {
+    const still = await createStill(gpu, output, { lite: true, low });
+    try {
+      await still.run(48);
+      front.push((await look(output)).front[2]);
+    } finally {
+      still.dispose();
+    }
+  }
+  expect(front[1]! / front[0]!).toBeGreaterThan(0.94);
+  expect(front[1]! / front[0]!).toBeLessThan(1.06);
 }, 120_000);
 
 it('shows what the physics does', async (ctx) => {
