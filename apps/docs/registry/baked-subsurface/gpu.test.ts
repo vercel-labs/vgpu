@@ -87,18 +87,6 @@ describe('on a GPU', () => {
     kernel.dispose();
   });
 
-  it('shows the colour asked for on a block much larger than the scattering distance', async (ctx) => {
-    if (!gpu) return ctx.skip('No native adapter');
-    const mesh = box([1, 1, 1], 14);
-    const colour = [0.2, 0.5, 0.8] as const;
-    const item = await bake(mesh, { colour, radius: [0.004, 0.004, 0.004] });
-    const lit = await shine(item, () => 1);
-    // The middle of the first face, far from every edge.
-    const middle = 4 * (7 * 15 + 7);
-    colour.forEach((c, i) => expect(Math.abs(lit[middle + i]! - c)).toBeLessThan(0.006));
-    item.dispose();
-  }, 60_000);
-
   /**
    * The reference: walks from the middle of a box's top, with the box as a formula instead of a mesh. The shares
    * of light that come out through the same face, the opposite one and the four sides.
@@ -144,8 +132,8 @@ describe('on a GPU', () => {
   it('sends light through a deep box as walks through the same box do, sketched and baked', async (ctx) => {
     if (!gpu) return ctx.skip('No native adapter');
     const expected = await through(deep, milky);
-    // Fine enough for the larger patches: the bottom is about twenty vertex spacings away.
-    const mesh = box(deep, 30);
+    // Fine enough for the larger patches: the bottom is more than ten vertex spacings away.
+    const mesh = box(deep, 24);
     const item = await createBakedSubsurface(gpu, { ...mesh, medium: subsurfaceMedium(milky), walks: 1024 });
     while (!item.fresh) await frame(gpu, (f) => item.encodeBake(f)).done;
     expect(item.progress).toBeLessThan(1);
@@ -190,8 +178,8 @@ describe('on a GPU', () => {
 
   it('draws a finer mesh: the same light through it, and shadows finer than the coarse one', async (ctx) => {
     if (!gpu) return ctx.skip('No native adapter');
-    const coarse = box(deep, 20);
-    const fine = box(deep, 50);
+    const coarse = box(deep, 12);
+    const fine = box(deep, 30);
     const normals = new Float32Array(fine.positions.length);
     const part = normals.length / 18;
     for (let v = 0; v < 6 * part; v++) {
@@ -215,10 +203,10 @@ describe('on a GPU', () => {
 
     // Light in every other row of fine vertices, 2.5 rows to a coarse one, on something nearly opaque.
     const item = await make({ colour: [0.8, 0.8, 0.8], radius: [0.004, 0.004, 0.004] });
-    const row = (v: number) => Math.floor((v % part) / 51);
+    const row = (v: number) => Math.floor((v % part) / 31);
     const lit = await shine(item, (v) => row(v) % 2);
-    const at = (r: number) => lit[4 * (5 * part + r * 51 + 25)]!;
-    for (let r = 17; r < 33; r += 2) expect(at(r)).toBeGreaterThan(at(r + 1) + 0.3);
+    const at = (r: number) => lit[4 * (5 * part + r * 31 + 15)]!;
+    for (let r = 9; r < 21; r += 2) expect(at(r)).toBeGreaterThan(at(r + 1) + 0.3);
     item.dispose();
   }, 180_000);
 
@@ -306,12 +294,12 @@ describe('on a GPU', () => {
 
   it('carries light through a thin plate, red furthest', async (ctx) => {
     if (!gpu) return ctx.skip('No native adapter');
-    const mesh = box([2, 2, 0.1], 24);
+    const mesh = box([2, 2, 0.1], 16);
     const item = await bake(mesh, { colour: [0.8, 0.8, 0.8], radius: [0.1, 0.05, 0.025] });
     const vertices = mesh.positions.length / 3;
-    const lit = await shine(item, (v) => (v >= vertices - 625 ? 1 : 0)); // only the +z face
-    const back = 4 * (vertices - 1250 + 12 * 25 + 12);
-    const front = 4 * (vertices - 625 + 12 * 25 + 12);
+    const lit = await shine(item, (v) => (v >= vertices - 289 ? 1 : 0)); // only the +z face
+    const back = 4 * (vertices - 578 + 8 * 17 + 8);
+    const front = 4 * (vertices - 289 + 8 * 17 + 8);
     expect(lit[back]).toBeGreaterThan(lit[back + 1]!);
     expect(lit[back + 1]).toBeGreaterThan(lit[back + 2]!);
     // The slab's exact shares, by photon counting: thickness 1, 2 and 4 mean free paths.

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { frame, type Gpu, type Target } from 'vgpu';
+import { effect, frame, target, type Gpu, type Target } from 'vgpu';
+import shrinkShader from './demo/shrink.wgsl';
 import { statues, studioOf } from './looks';
 import { unpackModel } from './model';
 import { createScene } from './scene';
@@ -15,8 +16,11 @@ export async function renderThumbnail(
   const look = studioOf('Eagle', 'Dark', 'Jade');
   // Lighter than the page: cards are drawn without a graphics card.
   const scene = await createScene(gpu, model, look, { walks: 256, grid: 256 });
+  // Drawn at twice the size and shrunk: the device that draws the cards cannot multisample.
+  const large = target(gpu, { size: [2 * output.size[0], 2 * output.size[1]], format: 'rgba8unorm' });
+  const shrink = effect(gpu, shrinkShader, { set: { large } });
   try {
-    scene.resize(output);
+    scene.resize(large);
     while (scene.baked.progress < 1) {
       frame(gpu, (f) => scene.baked.encodeBake(f));
       await gpu.settled();
@@ -30,10 +34,12 @@ export async function renderThumbnail(
     }
     frame(gpu, (f) => {
       scene.render(f);
-      scene.develop(f, output, 0);
+      scene.develop(f, large, 0);
+      f.pass(output, shrink);
     });
     await gpu.settled();
   } finally {
+    shrink.dispose();
     scene.dispose();
   }
 }

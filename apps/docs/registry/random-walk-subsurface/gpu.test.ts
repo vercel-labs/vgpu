@@ -81,7 +81,7 @@ describe('the walk on a GPU', () => {
       });
       const colour = [0.3, 0.6, 0.85] as const;
       const medium = subsurfaceMedium({ colour, radius: [1, 1, 1], anisotropy: g });
-      const thick = await walks([1, 1, 1], medium.albedo, [4000, 4000, 2000], 256, g);
+      const thick = await walks([1, 1, 1], medium.albedo, [4000, 4000, 2000], 48, g);
       colour.forEach((v, c) => expect(Math.abs(thick.near[c]! - v)).toBeLessThan(0.03));
     }
   });

@@ -277,7 +277,11 @@ export async function createScene(
       release(mean);
       mean = storage(gpu, 16 * size[0] * size[1]);
       if (live) live.resize(size);
-      else live = target(gpu, { size, format: 'rgba16float', depth: true, msaa: 4 });
+      else {
+        // Compatibility-mode devices cannot multisample this format: edges are rougher there.
+        const msaa = !gpu.device.isCompatibilityMode;
+        live = target(gpu, { size, format: 'rgba16float', depth: true, msaa });
+      }
       samples = 0;
     },
     trace(frame: Frame) {

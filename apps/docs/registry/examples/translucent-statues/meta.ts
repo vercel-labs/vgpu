@@ -23,7 +23,7 @@ export const meta = {
     wgsl: 'floor.wgsl',
     typescript: 'scene.ts',
     passes: ['passes/light.wgsl', 'passes/solid.wgsl', 'passes/ground.wgsl', 'passes/trace.wgsl', 'passes/film.wgsl'],
-    demo: ['demo/model.py', 'demo/live.ts', 'demo/prepare.worker.ts'],
+    demo: ['demo/model.py', 'demo/live.ts', 'demo/prepare.worker.ts', 'demo/shrink.wgsl'],
     page: ['page.tsx'],
     tests: ['gpu.test.ts'],
   },
