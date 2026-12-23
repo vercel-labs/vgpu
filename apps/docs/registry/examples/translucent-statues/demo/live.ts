@@ -113,9 +113,11 @@ export function liveStatues(canvas: HTMLCanvasElement) {
       maxHeight: 'calc(100% - 24px)',
       maxWidth: 'calc(100% - 24px)',
     });
-    // In a small view the open panel would hide the statue: start with only its title, no wider than that needs.
+    // In a small view the open panel would hide the statue: start with only its title, tucked into the corner.
     if (canvas.clientWidth < 900) {
-      const fit = () => panel.domElement.style.setProperty('--width', panel._closed ? '170px' : '290px');
+      const fit = () => panel.domElement.style.setProperty('--width', panel._closed ? '126px' : '290px');
+      Object.assign(panel.domElement.style, { top: '8px', right: '8px' });
+      Object.assign(panel.$title.style, { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
       panel.close();
       panel.onOpenClose(fit);
       fit();
