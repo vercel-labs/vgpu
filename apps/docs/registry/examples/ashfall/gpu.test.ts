@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { ashfallCamera, ASHFALL_VIEW, createAshfall } from './scene';
 import { coneField, LAND_CELLS } from './terrain';
 
+// CI selection probe only: this draft intentionally changes no test behavior.
 it('starts from a cone with a crater in it', () => {
   const field = coneField();
   const metres = (x: number, z: number) => field[4 * ((LAND_CELLS / 2 + Math.round(z / 12)) * LAND_CELLS + LAND_CELLS / 2 + Math.round(x / 12))]! * 12;
