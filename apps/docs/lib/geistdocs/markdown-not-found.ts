@@ -1,7 +1,6 @@
 import { createNotFoundResponse, shouldServeMarkdown } from "@vercel/agent-readability";
-import { isPrimitivePageName } from "../primitive-pages";
 import { isExampleSlug } from "../example-slugs";
-import { isRegistryExamplePageName } from "../registry-example-pages";
+import { isPrimitiveSlug, isRegistryExamplePageSlug } from "../registry-slugs";
 import { localizedSitePath } from "../site";
 
 const HTML_ROUTE_PATHS = new Set([
@@ -55,10 +54,10 @@ function isKnownHtmlRoute(pathname: string): boolean {
     pathname === "/docs" ||
     pathname === "/registry" ||
     pathname === "/primitives" ||
-    (primitive !== null && isPrimitivePageName(primitive[1])) ||
+    (primitive !== null && isPrimitiveSlug(primitive[1])) ||
     pathname === "/examples" ||
     (exampleRoute !== null && isExampleSlug(exampleRoute[1])) ||
-    (registryRoute !== null && isRegistryExamplePageName(registryRoute[1])) ||
+    (registryRoute !== null && isRegistryExamplePageSlug(registryRoute[1])) ||
     HTML_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }

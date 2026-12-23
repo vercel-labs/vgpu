@@ -9,6 +9,7 @@ import { retiredExamples } from './retired-examples.mjs';
 import { exampleComponentLoaders } from './example-components';
 import { isExampleSlug } from './example-slugs';
 import { registryExamplePageLoaders } from './registry-example-pages';
+import { isRegistryExamplePageSlug } from './registry-slugs';
 
 vi.mock('server-only', () => ({}));
 
@@ -36,7 +37,7 @@ describe('registry example pages', () => {
     if (replacement) {
       expect(isExampleSlug(slug)).toBe(true);
       expect(getCatalogueItem('example', slug)).toBeUndefined();
-      expect(getCatalogueItem('example', replacement)?.loadPage).toBeDefined();
+      expect(getCatalogueItem('example', replacement)).toBeDefined();
       expect(buildDocsRedirects([])).toContainEqual({
         source: `/examples/${slug}`,
         destination: `/examples/${replacement}`,
@@ -49,8 +50,9 @@ describe('registry example pages', () => {
     expect(existsSync(path.join(docsRoot, 'registry', 'examples', slug, page))).toBe(true);
     const loaders = downloadable ? exampleComponentLoaders : registryExamplePageLoaders;
     const item = getCatalogueItem('example', slug);
-    expect(item?.loadPage).toBeDefined();
-    expect(item?.loadPage).toBe(Reflect.get(loaders, slug));
+    expect(item).toBeDefined();
+    expect(Reflect.get(loaders, slug)).toBeTypeOf('function');
+    expect(isRegistryExamplePageSlug(slug)).toBe(!downloadable);
     expect(catalogueItemHref(item!)).toBe(`/examples/${slug}`);
     for (const picture of [item!.preview.card, item!.preview.hero]) {
       expect(existsSync(path.join(docsRoot, 'public', picture!)), `public${picture}`).toBe(true);
@@ -61,8 +63,7 @@ describe('registry example pages', () => {
 
     // The primitives it uses resolve to primitives with a page, for the detail page's carousel.
     for (const used of item!.uses) {
-      const primitive = getCatalogueItem('primitive', used);
-      expect(primitive?.loadPage, `${slug} uses ${used}`).toBeDefined();
+      expect(getCatalogueItem('primitive', used), `${slug} uses ${used}`).toBeDefined();
     }
   });
 });

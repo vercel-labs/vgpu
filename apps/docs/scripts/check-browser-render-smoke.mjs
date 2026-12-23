@@ -760,7 +760,7 @@ export async function waitForServer(
   );
 }
 
-async function startServer() {
+export async function startServer() {
   const bin = join(APP_ROOT, "node_modules", ".bin", "next");
   if (!existsSync(bin))
     throw new Error(`cannot find Next at ${bin}; run pnpm install`);

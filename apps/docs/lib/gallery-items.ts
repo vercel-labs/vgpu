@@ -6,7 +6,7 @@ import { catalogueItemHref } from './catalogue-pages';
 import { examplesNewestFirst } from './examples-metadata';
 
 /**
- * What the galleries list, from the catalogue: `/examples` shows the registry examples with a page,
+ * What the galleries list, from the catalogue: `/examples` shows the registry examples,
  * then the gallery examples newest first; `/primitives` shows the registry primitives. Plain data for
  * the client list, which filters it without running any shader: every picture is a committed preview.
  */
@@ -31,7 +31,7 @@ function galleryItemOf(item: CatalogueItem): GalleryItem {
 
 export function exampleGalleryItems(): GalleryItem[] {
   const galleryExamples = examplesNewestFirst.flatMap((meta) => getCatalogueItem('example', meta.slug) ?? []);
-  const scenes = catalogueItemsOf('example').filter((item) => item.meta.apiOrder === undefined && item.loadPage);
+  const scenes = catalogueItemsOf('example').filter((item) => item.meta.apiOrder === undefined);
   return [...scenes, ...galleryExamples].map(galleryItemOf);
 }
 
