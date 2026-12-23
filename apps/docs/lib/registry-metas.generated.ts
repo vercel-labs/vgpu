@@ -76,6 +76,7 @@ import { meta as primitive_radiance_cascades_2d } from '../registry/radiance-cas
 import { meta as primitive_random_walk_subsurface } from '../registry/random-walk-subsurface/meta';
 import { meta as primitive_ray_primitive_intersections } from '../registry/ray-primitive-intersections/meta';
 import { meta as primitive_raymarched_cloud_layer } from '../registry/raymarched-cloud-layer/meta';
+import { meta as primitive_refit_bvh } from '../registry/refit-bvh/meta';
 import { meta as primitive_sah_bvh } from '../registry/sah-bvh/meta';
 import { meta as primitive_sdf_operators } from '../registry/sdf-operators/meta';
 import { meta as primitive_sdf_soft_shadows } from '../registry/sdf-soft-shadows/meta';
@@ -166,6 +167,7 @@ import { meta as example_spring_choreography } from '../registry/examples/spring
 import { meta as example_still_life } from '../registry/examples/still-life/meta';
 import { meta as example_studio_turntable } from '../registry/examples/studio-turntable/meta';
 import { meta as example_three_tsl } from '../registry/examples/three-tsl/meta';
+import { meta as example_torchlit_castle } from '../registry/examples/torchlit-castle/meta';
 import { meta as example_translucent_statues } from '../registry/examples/translucent-statues/meta';
 import { meta as example_transmission } from '../registry/examples/transmission/meta';
 import { meta as example_triangle_led_front } from '../registry/examples/triangle-led-front/meta';
@@ -249,6 +251,7 @@ export const registryPrimitiveMetas = {
   'random-walk-subsurface': primitive_random_walk_subsurface,
   'ray-primitive-intersections': primitive_ray_primitive_intersections,
   'raymarched-cloud-layer': primitive_raymarched_cloud_layer,
+  'refit-bvh': primitive_refit_bvh,
   'sah-bvh': primitive_sah_bvh,
   'sdf-operators': primitive_sdf_operators,
   'sdf-soft-shadows': primitive_sdf_soft_shadows,
@@ -343,6 +346,7 @@ export const registryExampleMetas = {
   'still-life': example_still_life,
   'studio-turntable': example_studio_turntable,
   'three-tsl': example_three_tsl,
+  'torchlit-castle': example_torchlit_castle,
   'translucent-statues': example_translucent_statues,
   'transmission': example_transmission,
   'triangle-led-front': example_triangle_led_front,

@@ -3,8 +3,9 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@vercel/geistdocs/components/tooltip";
 import { Maximize, Pause, Play, RotateCcw } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { openedPicture } from "@/components/catalogue-link";
+import { linkPreview, tellPaused } from "@/lib/preview-frame";
 
 /**
  * The live scene of an item: its `/preview` page in an iframe, the errors that page reports with
@@ -15,6 +16,7 @@ import { openedPicture } from "@/components/catalogue-link";
  *
  * The bar below works for every scene without the scene's help: a paused iframe is marked `data-paused`
  * and its preview stops the frames and the clock (`lib/preview-playback.ts`); a restart is a new iframe.
+ * A preview that is isolated hears and says all of this in messages (`lib/preview-frame.ts`).
  */
 interface ExamplePreviewProps {
   slug: string;
@@ -64,6 +66,7 @@ export function ExamplePreview({ slug, title, src, href, picture }: ExamplePrevi
   const [cardPicture] = useState(() => openedPicture(href));
   const [paused, setPaused] = useState(false);
   const [run, setRun] = useState(0);
+  const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -75,6 +78,9 @@ export function ExamplePreview({ slug, title, src, href, picture }: ExamplePrevi
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [slug]);
+
+  useEffect(() => linkPreview(() => frame.current), []);
+  useEffect(() => tellPaused(frame.current, paused), [paused]);
 
   function restart() {
     setPaused(false);
@@ -90,6 +96,7 @@ export function ExamplePreview({ slug, title, src, href, picture }: ExamplePrevi
           className="peer absolute inset-0 h-full w-full border-0 bg-black"
           data-paused={paused ? "" : undefined}
           key={run}
+          ref={frame}
           src={src}
           suppressHydrationWarning
           title={`${title} preview`}

@@ -1,3 +1,5 @@
+import { followFrame, isFramed } from './preview-frame';
+
 /**
  * Pause for any live scene, whatever it draws with. A scene asks for animation frames and reads the
  * clock; while paused it gets no frame and time stands still, so it continues exactly where it stopped
@@ -67,20 +69,15 @@ export function installPlayback(host: PlaybackHost): Playback {
 }
 
 /**
- * Lets the page around a preview pause it: the page marks its iframe `data-paused`, and the preview
- * follows the mark. A mark cannot be missed the way a message sent before the scene loads can. A preview
- * opened on its own, or rendered headless, has no frame and runs untouched.
+ * Lets the page around a preview pause it (`./preview-frame.ts`). A preview opened on its own, or
+ * rendered headless, has no frame and runs untouched.
  */
 export function followFramePlayback(): (() => void) | undefined {
-  const frame = window.frameElement;
-  if (!frame) return;
+  if (!isFramed()) return;
   const playback = installPlayback(window);
-  const follow = () => playback.setPaused(frame.hasAttribute('data-paused'));
-  const observer = new MutationObserver(follow);
-  observer.observe(frame, { attributeFilter: ['data-paused'] });
-  follow();
+  const stop = followFrame(playback.setPaused);
   return () => {
-    observer.disconnect();
+    stop();
     playback.dispose();
   };
 }
