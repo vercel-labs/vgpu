@@ -16,6 +16,17 @@ async function withGpu(ctx: TestContext, run: (gpu: Gpu) => Promise<void>) {
 }
 const all = { mipLevel: 0, region: 'all' } as const;
 
+it('finds what is near on a flat sheet as fast as on a solid', () => {
+  // A square of 24,000 points with no thickness at all.
+  const positions = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], indices = [0, 1, 2, 0, 2, 3];
+  const points = fireSpreadPoints(positions, indices, 1 / 155), places = points.filter((_, i) => i % 4 < 3);
+  expect(points.length / 4).toBeGreaterThan(24_000);
+  const start = performance.now(), nearest = fireSpreadNearest(places, points);
+  // Comparing every pair takes many seconds.
+  expect(performance.now() - start).toBeLessThan(1500);
+  nearest.forEach((n, i) => { if (n !== i) throw new Error(`point ${i} found ${n}`); });
+});
+
 it('covers a mesh evenly, by area', () => {
   // A 2 x 1 rectangle cut into one large and many thin triangles, and a small square far away.
   const positions = [0, 0, 0, 2, 0, 0, 2, 1, 0], indices = [0, 1, 2];
