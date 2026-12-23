@@ -12,9 +12,8 @@ import type { ItemFileRoles } from './item-meta';
  * static (`generateStaticParams`, `dynamicParams = false`), so the files are read once, at build time.
  */
 
-/** The page of an item, or undefined while it has none. */
-export function catalogueItemHref(item: CatalogueItem): string | undefined {
-  if (!item.loadPage) return undefined;
+/** The page of an item. */
+export function catalogueItemHref(item: CatalogueItem): string {
   return item.kind === 'primitive' ? `/primitives/${item.slug}` : `/examples/${item.slug}`;
 }
 
@@ -66,7 +65,7 @@ export async function readRegistrySources(item: RegistryCatalogueItem): Promise<
 
 export function moreItems(item: CatalogueItem) {
   return catalogueItemsOf(item.kind)
-    .filter((other) => other.loadPage && other.slug !== item.slug)
+    .filter((other) => other.slug !== item.slug)
     .sort((a, b) => Number(b.category === item.category) - Number(a.category === item.category));
 }
 

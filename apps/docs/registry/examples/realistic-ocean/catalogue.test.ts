@@ -12,6 +12,6 @@ describe('realistic-ocean in the catalogue', () => {
       preview: { card: '/registry/realistic-ocean.card.png', hero: '/registry/realistic-ocean.hero.png' },
       uses: ['fft-ocean', 'jacobian-foam', 'microfacet-water', 'sky-view-lut', 'raymarched-cloud-layer', 'pyramid-bloom'],
     });
-    expect(ocean?.loadPage).toBe(registryExamplePageLoaders['realistic-ocean']);
+    expect(registryExamplePageLoaders['realistic-ocean']).toBeTypeOf('function');
   });
 });

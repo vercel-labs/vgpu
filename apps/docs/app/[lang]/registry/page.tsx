@@ -56,8 +56,7 @@ const features: { slug: string; roles: Partial<Record<PrimitiveSlug, string>> }[
 function featuredScenes() {
   return features.map(({ slug, roles }) => {
     const scene = getCatalogueItem("example", slug);
-    if (!scene?.preview.hero || !scene.loadPage)
-      throw new Error(`Missing featured example: ${slug}`);
+    if (!scene?.preview.hero) throw new Error(`Missing featured example: ${slug}`);
     const parts = scene.uses
       .filter((id) => roles[id])
       .map((id) => {
@@ -75,7 +74,7 @@ function featuredScenes() {
       total: scene.uses.length,
       title: scene.title,
       image: scene.preview.hero,
-      href: catalogueItemHref(scene)!,
+      href: catalogueItemHref(scene),
       parts,
     };
   });
@@ -91,10 +90,10 @@ function Command({ code }: { code: string }) {
 }
 
 const searchCards = Object.fromEntries(
-  catalogue.flatMap((item) => {
-    const href = catalogueItemHref(item);
-    return href ? [[`${item.kind}:${item.slug}`, { href, image: item.preview.card }]] : [];
-  }),
+  catalogue.map((item) => [
+    `${item.kind}:${item.slug}`,
+    { href: catalogueItemHref(item), image: item.preview.card },
+  ]),
 );
 
 export default function RegistryPage() {
@@ -116,15 +115,13 @@ export default function RegistryPage() {
         title="Explore examples"
         browseHref="/examples"
         items={catalogueItemsOf("example")
-          .filter((item) => item.loadPage && item.uses.length)
+          .filter((item) => item.uses.length)
           .slice(0, 16)}
       />
       <CatalogueCards
         title="Explore primitives"
         browseHref="/primitives"
-        items={catalogueItemsOf("primitive")
-          .filter((item) => item.loadPage)
-          .slice(0, 16)}
+        items={catalogueItemsOf("primitive").slice(0, 16)}
       />
       <section className="mt-20 grid gap-8 border-t border-gray-300 pt-12 md:grid-cols-2 md:gap-14">
         <div>
