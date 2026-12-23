@@ -13,6 +13,9 @@ export struct Camera {
 // Metres across the eroded square, and across the ridges round it.
 export const LAND = 6144.0;
 export const FAR = 60000.0;
+// Smoke in a full cell of the recording, and the optical depth its shade falls by e over.
+export const ASH_FULL = 2.6;
+export const SHADE_FALL = 5.0;
 export const ASH_EXTINCTION = 0.055;
 export const ASH_ALBEDO = vec3f(0.40, 0.365, 0.335);
 
@@ -40,10 +43,18 @@ export fn farLand(p: vec2f) -> f32 {
   let away = smoothstep(2500.0, 16000.0, length(p));
   return 120.0 + (130.0 + 300.0 * away) * max(h + 0.25, 0.0) * (0.55 + 0.6 * simplexNoise2(p / 14000.0, 97u) + 0.3);
 }
-// Rock hot enough to glow near the vent. gas: temperature above the air (K), smoke, fuel, flame.
-export fn ashGlow(gas: vec4f) -> vec3f {
-  if (gas.x < 640.0) { return vec3f(0.0); }
-  return blackbodyColor(gas.x + 440.0, 1500.0) * min(gas.y, 1.2) * 0.55 * smoothstep(640.0, 900.0, gas.x);
+// Height of the ground (x), its water, fresh deposit and outflow: the eroded square, easing into the ridges.
+export fn landHeight(land: texture_2d<f32>, ridges: texture_2d<f32>, linear: sampler, p: vec2f) -> vec4f {
+  let here = textureSampleLevel(land, linear, p / LAND + 0.5, 0.0);
+  let edge = max(abs(p.x), abs(p.y)) / (0.5 * LAND);
+  let blend = smoothstep(0.62, 0.96, edge);
+  if (blend <= 0.0) { return here; }
+  return vec4f(mix(here.x, textureSampleLevel(ridges, linear, p / FAR + 0.5, 0.0).x, blend), here.yzw * (1.0 - blend));
+}
+// Rock hot enough to glow near the vent, from its temperature above the air (K) and how much of it there is.
+export fn ashGlow(kelvin: f32, smoke: f32) -> vec3f {
+  if (kelvin < 640.0) { return vec3f(0.0); }
+  return blackbodyColor(kelvin + 440.0, 1500.0) * min(smoke, 1.2) * 0.55 * smoothstep(640.0, 900.0, kelvin);
 }
 // Low cloud lying in the valleys: share of light lost between the eye and a point, and none above it.
 export fn valleyMist(eye: vec3f, world: vec3f, billow: f32) -> f32 {
