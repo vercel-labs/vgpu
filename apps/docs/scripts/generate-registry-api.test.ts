@@ -20,7 +20,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ItemApi } from '../components/item-api';
 import { apiMarkdown } from '../lib/api-markdown';
-import type { ApiReference } from '../lib/registry-site';
+import type { RegistrySiteData } from '../lib/registry-site';
 import { readWgsl } from './registry-reference.mjs';
 
 interface Summary {
@@ -51,13 +51,10 @@ interface Manifest {
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const decode = (bytes: Uint8Array) => new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 
-interface ApiEntry { name: string; kind: string; signature: string; description?: string; role?: string; members?: { signature: string; description?: string }[] }
-interface SiteData { api: { shaderFirst: boolean; typescript: ApiEntry[]; wgsl: ApiEntry[] }; page?: { files: string[]; packages: string[] } }
-
 let items: Map<string, Summary>;
 let artifacts: Map<string, Uint8Array>;
 let vgpuVersion: string;
-let site: Map<string, SiteData>;
+let site: Map<string, RegistrySiteData>;
 
 const base = (id: string) => id.replace(':', '/');
 const manifest = (id: string): Manifest =>
@@ -77,7 +74,7 @@ beforeAll(async () => {
   items = new Map((built.index.items as Summary[]).map((item) => [item.id, item]));
   artifacts = built.artifacts;
   vgpuVersion = built.index.vgpuVersion;
-  site = built.site as Map<string, SiteData>;
+  site = built.site as Map<string, RegistrySiteData>;
 });
 
 describe('registry catalogue publication', () => {
@@ -402,7 +399,7 @@ describe('registry catalogue publication', () => {
 });
 
 describe('site data', () => {
-  const api = (path: string) => (site.get(path) as SiteData).api;
+  const api = (path: string) => (site.get(path) as RegistrySiteData).api;
 
   it('documents exactly the exports the index names, and their types', () => {
     for (const [path, { api: { typescript, wgsl } }] of site) {
@@ -454,8 +451,8 @@ describe('site data', () => {
     const unescape = (html: string) =>
       html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
     for (const [path, { api: reference }] of site) {
-      const page = squash(unescape(renderToStaticMarkup(createElement(ItemApi, { api: reference as ApiReference }))));
-      const markdown = squash(apiMarkdown(reference as ApiReference));
+      const page = squash(unescape(renderToStaticMarkup(createElement(ItemApi, { api: reference }))));
+      const markdown = squash(apiMarkdown(reference));
       for (const { signature, members = [] } of [...reference.typescript, ...reference.wgsl]) {
         // The Markdown puts the members of a nameless object where its signature says `…`.
         for (const text of [...signature.split('{ … }'), ...members.map((member) => member.signature)]) {
@@ -477,7 +474,7 @@ describe('site data', () => {
   });
 
   it('lists the files a live page runs on, without the metadata of the site', () => {
-    const page = (site.get('example/translucent-statues') as SiteData).page;
+    const page = (site.get('example/translucent-statues') as RegistrySiteData).page;
 
     expect(page?.files).toContain('registry/examples/translucent-statues/page.tsx');
     // A worker is reached through `new URL`, not an import.
