@@ -1,3 +1,7 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { registryCommands } from "../.github/workflows/registry-ci.mjs";
 import { describe, expect, it } from "vitest";
 import { ciScope, previewScope } from "../.github/workflows/ci-scope.mjs";
 
@@ -71,5 +75,42 @@ describe("registry preview inputs", () => {
     expect(previewScope("push", [source])).toBe("all");
     expect(previewScope("pull_request", [])).toBe("all");
     expect(previewScope("pull_request", ["apps/docs/lib/registry-metas.generated.ts"])).toBe("all");
+  });
+});
+
+describe("registry execution plan", () => {
+  it("shares the import closure across Vitest and proofs without dropping non-item tests", () => {
+    const root = mkdtempSync(join(tmpdir(), "registry-ci-"));
+    function item(folder: string, file: string, source: string, apiOrder?: number) {
+      const dir = join(root, folder);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, file), source);
+      return { folder, dir, slug: folder.split("/").at(-1)!, meta: {}, apiOrder };
+    }
+    try {
+      const items = [
+        item("registry/heat", "heat.wgsl", "export fn heat() {}"),
+        item("registry/gas", "gas.wgsl", 'import { heat } from "../heat/heat.wgsl";'),
+        item("registry/examples/fire", "gpu.test.ts", 'import gas from "../../gas/gas.wgsl";'),
+        item("registry/examples/heat", "demo.ts", "export {};", 0),
+        item("registry/examples/honey", "gpu.test.ts", "export {};"),
+      ];
+      const change = previewScope("pull_request", ["apps/docs/registry/heat/heat.wgsl"]);
+      const exclude = ["--exclude=apps/docs/registry/examples/heat/**", "--exclude=apps/docs/registry/examples/honey/**"];
+      expect(registryCommands("registry", items, change)).toEqual([["exec", "vitest", "run", "apps/docs/registry", ...exclude]]);
+      expect(registryCommands("workspace", items, change)).toEqual([["exec", "vitest", "run", ...exclude]]);
+      expect(registryCommands("proofs", items, change)).toEqual([]);
+      items.push(item("registry/examples/other", "demo.ts", "export {};", 1));
+      expect(registryCommands("proofs", items, '["registry/examples/heat"]')).toEqual([
+        ["--filter", "docs", "render:proof", "--", "--only", "heat"],
+      ]);
+      for (const scope of [undefined, "all", "[]", '["registry/missing"]', '["registry/page-support"]']) {
+        expect(registryCommands("registry", items, scope)).toEqual([["exec", "vitest", "run", "apps/docs/registry"]]);
+        expect(registryCommands("workspace", items, scope)).toEqual([["exec", "vitest", "run"]]);
+        expect(registryCommands("proofs", items, scope)).toEqual([["--filter", "docs", "render:proof"]]);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
