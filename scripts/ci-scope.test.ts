@@ -121,7 +121,9 @@ describe("registry execution plan", () => {
         "--exclude=apps/docs/registry/examples/heat/**/!(catalogue).test.ts",
         "--exclude=apps/docs/registry/examples/honey/**/!(catalogue).test.ts",
       ];
-      expect(registryCommands("registry", items, change)).toEqual([["exec", "vitest", "run", "apps/docs/registry", ...exclude]]);
+      const registry = ["exec", "vitest", "run", "apps/docs/registry", "--testTimeout=120000",
+        "--reporter=default", "--reporter=./.github/workflows/registry-ci.mjs"];
+      expect(registryCommands("registry", items, change)).toEqual([[...registry, ...exclude]]);
       expect(registryCommands("workspace", items, change)).toEqual([["exec", "vitest", "run", ...exclude]]);
       expect(registryCommands("proofs", items, change)).toEqual([]);
       items.push(item("registry/examples/other", "demo.ts", "export {};", 1));
@@ -129,7 +131,7 @@ describe("registry execution plan", () => {
         ["--filter", "docs", "render:proof", "--", "--only", "heat"],
       ]);
       for (const scope of [undefined, "all", "[]", '["registry/missing"]', '["registry/page-support"]']) {
-        expect(registryCommands("registry", items, scope)).toEqual([["exec", "vitest", "run", "apps/docs/registry"]]);
+        expect(registryCommands("registry", items, scope)).toEqual([registry]);
         expect(registryCommands("workspace", items, scope)).toEqual([["exec", "vitest", "run"]]);
         expect(registryCommands("proofs", items, scope)).toEqual([["--filter", "docs", "render:proof"]]);
       }

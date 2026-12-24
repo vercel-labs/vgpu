@@ -147,7 +147,22 @@ is a separate GitHub setting; adding workflow YAML alone does not make a check m
   docs build and browser smoke, parity, and examples API checks. Render inputs (including the home
   prism, examples and registry) also keep Docker GPU validation.
 - Package, lockfile, workflow, unknown and cross-area changes default to the full suite. Pushes to
-  `canary` and `main` always run it for release and production authorization.
+  `canary` and `main` always select it for release and production authorization.
+
+A push does not repeat GPU checks that a pull request run already passed on the same code. When a PR
+passes all of them unscoped, `docker-gpu` signs an
+[attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) for the Git
+tree they ran on. After the merge, [`ci-reuse.mjs`](.github/workflows/ci-reuse.mjs) verifies it, and
+`docker-gpu` passes with a link to that run. The push still repeats every other job, so only the
+code has to match, not how the PR was merged or whether the rest of that run passed.
+
+The certificate names the commit the workflow ran from, and that commit must have the pushed tree. A
+run of the same PR head against another base, with another `ci.yml`, therefore proves nothing. The
+push runs every GPU check itself when the PR was scoped or came from a fork, when the merged tree
+differs, and when the attestation or GitHub's API is unavailable.
+
+`docker-gpu` can sign, so it must never run repository code. If another selector can narrow a GPU
+check, `docker-gpu` must not sign that run as full.
 
 `docker-gpu` gates three parallel jobs: GPU validation and example renders, registry tests,
 and registry preview comparisons. On item-only PRs, both Vitest jobs, example proofs and preview
@@ -161,8 +176,8 @@ preview loads another item outside static imports, update the selector and tests
 
 Required job names stay registered. Out-of-scope matrix entries report the decision on Linux
 without running platform tests. When adding test inputs, update the selector and
-`scripts/ci-scope.test.ts` together. Synchronize `ci.yml`, `ci-scope.mjs` and `registry-ci.mjs`
-together to `main`.
+`scripts/ci-scope.test.ts` together. Synchronize `ci.yml`, `ci-scope.mjs`, `ci-reuse.mjs` and
+`registry-ci.mjs` together to `main`.
 
 ## Visual tests
 

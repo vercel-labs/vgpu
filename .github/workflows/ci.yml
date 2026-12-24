@@ -18,9 +18,14 @@ permissions:
 jobs:
   # Plan in a required job: a failed diff cannot turn into a green set of skipped checks.
   release-migrations:
+    permissions:
+      contents: read
+      attestations: read # Look up the signed GPU coverage of this code after a merge.
     outputs:
       scope: ${{ steps.plan.outputs.scope || 'full' }}
       previews: ${{ steps.plan.outputs.previews || 'all' }}
+      tree: ${{ steps.reuse.outputs.tree }}
+      gpu-proof: ${{ steps.reuse.outputs.gpu-proof }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +40,11 @@ jobs:
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node .github/workflows/ci-scope.mjs >> "$GITHUB_OUTPUT"
+      - name: Find the GPU checks this code already passed
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/workflows/ci-reuse.mjs >> "$GITHUB_OUTPUT"
 
   visual-snapshots:
     needs: release-migrations
@@ -130,7 +140,8 @@ jobs:
       matrix:
         lane: [validation, registry-tests, registry-previews]
     needs: release-migrations
-    if: needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render'
+    # A push skips these only when a pull request run passed all of them, unscoped, on the same tree.
+    if: needs.release-migrations.outputs.gpu-proof == '' && (needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -253,12 +264,38 @@ jobs:
 
   # Keep the required release/production check stable. A failed or skipped
   # matrix must not silently skip this check when GPU coverage is required.
+  # A matrix skipped for an earlier run passes only with the link to that run.
   docker-gpu:
     needs: [release-migrations, gpu-checks]
+    permissions:
+      contents: read
+      # Sign the coverage record. Never run repository code in this job.
+      id-token: write
+      attestations: write
     if: ${{ !cancelled() && (needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render') }}
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.gpu-checks.result }}" = success
+      - name: Require the GPU checks, here or in a pull request run of the same code
+        env:
+          RESULT: ${{ needs.gpu-checks.result }}
+          GPU_PROOF: ${{ needs.release-migrations.outputs.gpu-proof }}
+          TREE: ${{ needs.release-migrations.outputs.tree }}
+        run: |
+          if [ "$RESULT" = skipped ] && [ -n "$GPU_PROOF" ]; then
+            echo "A pull request run passed every GPU check on this exact code: $GPU_PROOF" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            test "$RESULT" = success
+          fi
+          echo "docker-gpu-full $TREE" > docker-gpu-full.txt
+      # ci-reuse.mjs verifies this after the merge. Without it, the push runs every GPU check.
+      - name: Sign full GPU coverage of this code
+        if: github.event_name == 'pull_request' && needs.release-migrations.outputs.previews == 'all'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: docker-gpu-full.txt
+          predicate-type: https://vgpu.sh/attestations/docker-gpu-full/v1
+          predicate: '{}'
 
   wgsl-cachekey-determinism:
     needs: release-migrations
