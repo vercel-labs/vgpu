@@ -8,10 +8,10 @@ import { openedPicture } from "@/components/catalogue-link";
 
 /**
  * The live scene of an item: its `/preview` page in an iframe, the errors that page reports with
- * `postMessage`, and the item's picture until the scene has drawn. The picture starts as the one on the
- * card the reader clicked, already on screen a moment ago, so opening a card never shows an empty box.
- * The preview lifts it by marking its own iframe `data-live` (`app/preview/preview-canvas.tsx`), which
- * works even when the scene is up before this page hydrates.
+ * `postMessage`, and a spinner until the scene has drawn. Behind the spinner are the colours of the
+ * item's picture, far out of focus: the card's small picture is on screen already, and at this size it
+ * can only be a tint. The preview ends the wait by marking its own iframe `data-live`
+ * (`app/preview/preview-canvas.tsx`), which works even when the scene is up before this page hydrates.
  *
  * The bar below works for every scene without the scene's help: a paused iframe is marked `data-paused`
  * and its preview stops the frames and the clock (`lib/preview-playback.ts`); a restart is a new iframe.
@@ -23,6 +23,7 @@ interface ExamplePreviewProps {
   src: string;
   /** The address of the item's page, to find the card that was clicked. */
   href: string;
+  /** Undefined for a scene that waits for the reader: it has nothing to load. */
   picture?: string;
 }
 
@@ -82,7 +83,7 @@ export function ExamplePreview({ slug, title, src, href, picture }: ExamplePrevi
   }
 
   return (
-    <div className="dark flex flex-col overflow-hidden rounded-xl border border-gray-400 bg-black text-gray-1000 lg:h-[calc(100svh-5.5rem)] lg:min-h-96">
+    <div className="dark flex flex-col overflow-hidden rounded-xl border border-gray-400 bg-black text-gray-1000 lg:min-h-0 lg:flex-1">
       <div className="relative aspect-video w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
         <iframe
           allow="fullscreen"
@@ -94,24 +95,30 @@ export function ExamplePreview({ slug, title, src, href, picture }: ExamplePrevi
           title={`${title} preview`}
         />
         {picture ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 transition-[opacity,visibility] duration-300 peer-data-live:invisible peer-data-live:opacity-0"
-          >
-            {cardPicture ? (
-              <Image alt="" className="object-cover" decoding="sync" fill loading="eager" src={cardPicture} unoptimized />
-            ) : null}
-            <Image
-              alt=""
-              className="object-cover"
-              fetchPriority="high"
-              fill
-              loading="eager"
-              // Beside the column the picture covers the full height, so a 16:9 one is as wide as that asks.
-              sizes="(min-width: 1280px) max(calc(100vw - 33.5rem), calc(177vh - 14rem)), (min-width: 1024px) max(calc(100vw - 28rem), calc(177vh - 14rem)), 100vw"
-              src={picture}
-            />
-          </div>
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden bg-black motion-safe:transition-[opacity,visibility] motion-safe:duration-500 peer-data-live:invisible peer-data-live:opacity-0 peer-data-uncovered:invisible peer-data-uncovered:opacity-0"
+            >
+              <Image
+                alt=""
+                className="scale-125 object-cover opacity-50 blur-3xl"
+                decoding="sync"
+                fill
+                loading="eager"
+                sizes="128px"
+                src={cardPicture ?? picture}
+                unoptimized={cardPicture !== undefined}
+              />
+            </div>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center peer-data-live:hidden">
+              <span
+                role="status"
+                aria-label={`Loading ${title} preview`}
+                className="size-6 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin"
+              />
+            </div>
+          </>
         ) : null}
         {error ? (
           <div className="absolute inset-0 overflow-auto bg-black/85 p-5 text-sm text-red-300 backdrop-blur-sm">

@@ -5,6 +5,25 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { CataloguePreviewCard, type CataloguePreviewCardItem } from "@/components/catalogue-preview-card";
 
+/** Where the row is: across a page, in the reading column of an item, or under its scene. */
+export type CarouselPlace = "page" | "column" | "scene";
+
+const PLACES: Record<CarouselPlace, { section: string; header: string; title: string; card: string }> = {
+  page: {
+    section: "mt-14",
+    header: "mb-1",
+    title: "text-heading-20 tracking-tight",
+    card: "w-[calc((100%-1rem)/2)] min-[640px]:w-[calc((100%-3rem)/4)] min-[1024px]:w-[calc((100%-5rem)/6)]",
+  },
+  column: { section: "", header: "mb-3", title: "text-heading-20 tracking-tight", card: "w-[calc((100%-1rem)/2)]" },
+  scene: {
+    section: "shrink-0",
+    header: "",
+    title: "text-label-14 text-gray-900",
+    card: "w-[calc((100%-1rem)/2)] min-[640px]:w-[calc((100%-2rem)/3)] min-[1280px]:w-[calc((100%-4rem)/5)] min-[1800px]:w-[calc((100%-6rem)/7)]",
+  },
+};
+
 /** Two screens of cards, at most six to a screen. */
 const FIRST_CARDS = 12;
 
@@ -15,14 +34,15 @@ const FIRST_CARDS = 12;
 export function Carousel({
   title,
   browseHref,
-  compact,
+  place,
   items,
 }: {
   title: string;
   browseHref?: string;
-  compact: boolean;
+  place: CarouselPlace;
   items: readonly CataloguePreviewCardItem[];
 }) {
+  const styles = PLACES[place];
   const list = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
   const shown = useDeferredValue(items, items.slice(0, FIRST_CARDS));
@@ -45,9 +65,9 @@ export function Carousel({
   }, [shown]);
 
   return (
-    <section aria-label={title} className={compact ? undefined : "mt-14"}>
-      <div className={`flex h-8 items-center justify-between ${compact ? "mb-3" : "mb-1"}`}>
-        <h2 className="text-heading-20 tracking-tight">{title}</h2>
+    <section aria-label={title} className={styles.section}>
+      <div className={`flex h-8 items-center justify-between ${styles.header}`}>
+        <h2 className={styles.title}>{title}</h2>
         {browseHref ? (
           <Link
             href={browseHref}
@@ -84,9 +104,9 @@ export function Carousel({
         {shown.map((item) => (
           <li
             key={item.href}
-            className={`shrink-0 snap-start ${compact ? "w-[calc((100%-1rem)/2)]" : "w-[calc((100%-1rem)/2)] min-[640px]:w-[calc((100%-3rem)/4)] min-[1024px]:w-[calc((100%-5rem)/6)]"}`}
+            className={`shrink-0 snap-start ${styles.card}`}
           >
-            <CataloguePreviewCard {...item} compact={compact} />
+            <CataloguePreviewCard {...item} place={place} />
           </li>
         ))}
       </ul>

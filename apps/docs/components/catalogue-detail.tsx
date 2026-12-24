@@ -71,6 +71,7 @@ export async function CatalogueDetail({ item, guide }: { item: CatalogueItem; gu
   const primitive = kind === "primitive";
   const uses = resolveCatalogueRefs(item.uses.map((used) => ({ kind: "primitive", slug: used })));
   const usedBy = resolveCatalogueRefs(item.usedBy);
+  const examples = usedBy.filter((user) => user.kind === "example");
   const papers = item.meta.sources;
   const files = sources.map(({ name }) => name);
   // A camera scene opens on its own controls and draws once the reader allows it: no picture over them.
@@ -113,8 +114,8 @@ export async function CatalogueDetail({ item, guide }: { item: CatalogueItem; gu
           <CatalogueReadme markdown={readme.options} table={primitive ? "options" : "controls"} />
         </CatalogueSection>
       ) : null}
-      <CatalogueCards compact items={uses} title="Uses" />
-      <CatalogueCards compact items={usedBy} title="Used by" />
+      {primitive ? <CatalogueCards items={uses} place="column" title="Uses" /> : null}
+      <CatalogueCards items={usedBy.filter((user) => user.kind === "primitive")} place="column" title="Used by" />
       {api ? null : notes}
     </>
   );
@@ -122,7 +123,7 @@ export async function CatalogueDetail({ item, guide }: { item: CatalogueItem; gu
   return (
     <main className="px-4 pb-24 sm:px-6" data-wide-page>
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_27.5rem]">
-        <div className="min-w-0 lg:sticky lg:top-16">
+        <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-16 lg:h-[calc(100svh-5.5rem)] lg:min-h-[28rem]">
           <ExamplePreview
             key={href}
             slug={slug}
@@ -136,6 +137,11 @@ export async function CatalogueDetail({ item, guide }: { item: CatalogueItem; gu
                   ? `/preview/examples/${slug}`
                   : `/preview/${slug}`
             }
+          />
+          <CatalogueCards
+            items={primitive ? examples : uses}
+            place="scene"
+            title={primitive ? "Examples that use it" : "Primitives used"}
           />
         </div>
         <article className="min-w-0">

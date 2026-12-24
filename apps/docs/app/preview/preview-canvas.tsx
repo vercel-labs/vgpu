@@ -17,9 +17,9 @@ function postPreviewError(slug: string, message: string): void {
 }
 
 /**
- * The item page covers this preview with a picture until there is something to see; the mark on the
- * frame lifts it (`components/example-preview.tsx`). No frame, nothing to do: a preview opened on its
- * own, or rendered headless, runs untouched.
+ * The item page shows this preview as loading until there is something to see; the mark on the frame ends
+ * that (`components/example-preview.tsx`). No frame, nothing to do: a preview opened on its own, or
+ * rendered headless, runs untouched.
  */
 function markLive(): void {
   window.frameElement?.setAttribute('data-live', '');
@@ -42,12 +42,12 @@ function watchFirstFrame(): () => void {
   return stop;
 }
 
-/** Not every example draws at once: one may wait for the reader, behind controls the picture would hide. */
-const FIRST_FRAME_TIMEOUT_MS = 3000;
+/** A scene may take longer, with a panel worth reading meanwhile: the cover lifts, the spinner stays. */
+const COVERED_MS = 3000;
 
-function LiveWithoutFrame() {
+function UncoverSlowScene() {
   useEffect(() => {
-    const timeout = setTimeout(markLive, FIRST_FRAME_TIMEOUT_MS);
+    const timeout = setTimeout(() => window.frameElement?.setAttribute('data-uncovered', ''), COVERED_MS);
     return () => clearTimeout(timeout);
   }, []);
   return null;
@@ -96,7 +96,7 @@ function ReactExampleCanvas({ loader }: { loader: ExampleComponentLoader }) {
   return (
     <Suspense fallback={<div className="h-full w-full bg-black" aria-label="Loading example" />}>
       <LazyExample />
-      <LiveWithoutFrame />
+      <UncoverSlowScene />
     </Suspense>
   );
 }

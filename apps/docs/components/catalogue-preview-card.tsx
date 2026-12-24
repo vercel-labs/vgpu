@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { CatalogueKindIcon, catalogueKindLabel } from "@/components/catalogue-kind-icon";
 import { CatalogueLink } from "@/components/catalogue-link";
+import type { CarouselPlace } from "@/components/catalogue-carousel";
 import type { CatalogueKind } from "@/lib/catalogue";
 
 export interface CataloguePreviewCardItem {
@@ -10,13 +11,20 @@ export interface CataloguePreviewCardItem {
   readonly image?: string;
 }
 
+/** The width of a card in each place, for the browser to pick a picture. */
+const SIZES: Record<CarouselPlace, string> = {
+  page: "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw",
+  column: "(max-width: 1023px) 50vw, (max-width: 1279px) 168px, 212px",
+  scene: "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) calc((100vw - 30rem) / 3), (max-width: 1799px) calc((100vw - 37rem) / 5), calc((100vw - 39rem) / 7)",
+};
+
 export function CataloguePreviewCard({
   href,
   title,
   kind,
   image,
-  compact = false,
-}: CataloguePreviewCardItem & { compact?: boolean }) {
+  place = "page",
+}: CataloguePreviewCardItem & { place?: CarouselPlace }) {
   return (
     <CatalogueLink
       href={href}
@@ -28,16 +36,12 @@ export function CataloguePreviewCard({
             alt=""
             src={image}
             fill
-            sizes={
-              compact
-                ? "(max-width: 1023px) 50vw, (max-width: 1279px) 168px, 212px"
-                : "(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw"
-            }
+            sizes={SIZES[place]}
             className="object-cover"
           />
         ) : null}
       </div>
-      {compact ? (
+      {place === "column" ? (
         <span className="mt-2 flex flex-col text-copy-14">
           <span className="truncate text-gray-1000" title={title}>
             {title}
