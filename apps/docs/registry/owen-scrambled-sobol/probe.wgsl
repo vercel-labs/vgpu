@@ -4,7 +4,8 @@
 //   2: sobolOwenScramble(value, seed) in x           3: sobolOwenSobol(index, dimension) in x
 //   4: the bits of sobolOwen(index, dimension, seed) and of sobolOwen2d(index, seed) in x, y, z
 //   w: the same scalar selected from its four-axis group
-import { sobolOwen, sobolOwen2d, sobolOwen4d, sobolOwenBits, sobolOwenGroup, sobolOwenScramble, sobolOwenSobol } from "./owen-scrambled-sobol.wgsl";
+//   5: sobolOwenPlainBits(index, dimension) in x, scrambled with the key of sobolOwenBits in y
+import { sobolOwen, sobolOwen2d, sobolOwen4d, sobolOwenBits, sobolOwenGroup, sobolOwenHashCombine, sobolOwenPlainBits, sobolOwenScramble, sobolOwenSobol } from "./owen-scrambled-sobol.wgsl";
 
 struct Probe { mode: u32, count: u32 }
 
@@ -25,6 +26,10 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
     case 1u: { result = bitcast<vec4u>(sobolOwen4d(v.x, v.z)); }
     case 2u: { result.x = sobolOwenScramble(v.w, v.z); }
     case 3u: { result.x = sobolOwenSobol(v.x, v.y); }
+    case 5u: {
+      result.x = sobolOwenPlainBits(v.x, v.y);
+      result.y = sobolOwenScramble(result.x, sobolOwenHashCombine(v.z, v.y));
+    }
     default: {
       let group = sobolOwenGroup(v.x, v.y >> 2u, v.z);
       result = bitcast<vec4u>(vec4f(sobolOwen(v.x, v.y, v.z), sobolOwen2d(v.x, v.z), group[v.y & 3u]));

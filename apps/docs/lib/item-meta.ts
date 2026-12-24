@@ -63,8 +63,8 @@ export interface ItemDerivation {
  * `*.test.ts`.
  */
 export interface ItemFileRoles {
-  /** WGSL functions and structs with no bindings, at the item's root. */
-  readonly wgsl: string;
+  /** Shared shader. Scenes composed entirely of primitives can use their passes instead. */
+  readonly wgsl?: string;
   /** The item's own render and compute passes. */
   readonly passes?: readonly string[];
   /** The TypeScript that creates the item's resources and encodes its passes. */
@@ -136,7 +136,7 @@ export interface ExampleItemMeta extends ItemMetaBase {
 export interface PrimitiveItemMeta extends ItemMetaBase {
   readonly kind: 'primitive';
   readonly category: ItemCategory;
-  readonly files: ItemFileRoles;
+  readonly files: ItemFileRoles & { readonly wgsl: string };
   readonly dependencies: readonly string[];
   readonly sources: readonly ItemSource[];
   readonly derivation: ItemDerivation;

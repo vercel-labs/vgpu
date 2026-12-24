@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { catalogueItemsOf, getCatalogueItem } from './catalogue';
-import { moreItems, pageCopy } from './catalogue-pages';
+import { installedFilesOf, moreItems, pageCopy } from './catalogue-pages';
 
 vi.mock('server-only', () => ({}));
 
@@ -30,4 +30,8 @@ test('a paragraph directly following a registry table stays outside the table', 
   const item = getCatalogueItem('primitive', 'fft-ocean')!;
   const table = '| Name | Default |\n| --- | --- |\n| wind | 12 |';
   expect(pageCopy(item, `${table}\nAll options`).markdown).toBe(`${table}\n\nAll options`);
+});
+
+test('scenes composed from existing shaders show their TypeScript entry without a missing shader path', () => {
+  expect(installedFilesOf({ typescript: 'scene.ts' })).toEqual(['scene.ts']);
 });

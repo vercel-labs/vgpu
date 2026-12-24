@@ -20,6 +20,7 @@ const [u, v] = sobolOwen2dCpu(i, pixelIndex);
 - Keep the pixel key fixed across frames. Never hash the counter or choose dimensions by pixel. Allocate groups by path decision, not by changing the key on the same axes.
 - `sobolOwen4d` is group zero. Group `g` covers dimensions `4g` through `4g + 3` (0 ≤ g < 2³⁰). Each group uses a fixed triangular change of basis, identical for all pixels.
 - The first two axes of each group put one point in every dyadic box of area 2⁻ᵐ after 2ᵐ samples. This is not a guarantee about arbitrary cross-group pairs.
+- `sobolOwenPlainBits` is that value before scrambling. XOR it onto `sobolOwenBits(place, dimension, seed)` to step a set shared by several pixels through time, as `misSample` in [mis-path-tracer](../mis-path-tracer) does.
 - `sobolOwenBits` gives all 32 bits. Floats use the top 24 bits in [0, 1). `sobolOwenSobol` gives an unmodified axis, clamped to 0–3.
 - Each coordinate costs 32 prefix hashes plus key and direction selection. The tree hashes a node before reading its next digit, so equal prefixes see the same swaps.
 - The previous sequence and `sobolOwenLaineKarras` helper are gone. Regenerate deterministic outputs and restart accumulation when updating. Keep the BSD-style direction-number notices in both installed files.

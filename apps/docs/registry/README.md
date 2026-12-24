@@ -103,6 +103,7 @@ from `apps/docs/lib/item-meta.ts`, so a wrong or missing field fails `pnpm typec
 | `thumb` | optional | What the preview needs to show the item over time. |
 | `otherCostsMs` | optional | Other measured times, named by what they time (`null` when not measured). |
 
+An example that only uses shaders from its `uses` list can omit `files.wgsl` and provide its TypeScript entry instead.
 An example needs `slug`, `title`, `description`, `kind: 'example'` and `files`. Use `page.tsx`
 for its live scene. The website lists active examples at `/examples/<slug>`.
 

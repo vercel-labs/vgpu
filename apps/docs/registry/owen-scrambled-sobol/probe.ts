@@ -10,6 +10,7 @@ export const MODE_4D = 1;
 export const MODE_SCRAMBLE = 2;
 export const MODE_SOBOL = 3;
 export const MODE_FLOATS = 4;
+export const MODE_PLAIN = 5;
 
 /** Evaluates `mode` on every input (index, dimension, seed, value) and returns four u32 per input. */
 export async function runProbe(gpu: NodeGpu, inputs: readonly (readonly number[])[], mode: number): Promise<Uint32Array> {

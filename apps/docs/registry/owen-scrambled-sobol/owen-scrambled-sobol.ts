@@ -79,11 +79,10 @@ export function sobolOwenHashCombineCpu(seed: number, value: number): number {
   return pcgHashCpu((seed ^ pcgHashCpu(value >>> 0)) >>> 0);
 }
 
-/** `sobolOwenBits(index, dimension, seed)`: 32 bits of sample `index`, any dimension. */
-export function sobolOwenBitsCpu(index: number, dimension: number, seed = 0): number {
+/** `sobolOwenPlainBits(index, dimension)`: any dimension before its values are scrambled. */
+export function sobolOwenPlainBitsCpu(index: number, dimension: number): number {
   checkU32(index, 'index');
   checkU32(dimension, 'dimension');
-  checkU32(seed, 'seed');
   const group = dimension >>> 2;
   // A fixed upper triangular basis per group, independent of the value key.
   let selector = index;
@@ -94,8 +93,13 @@ export function sobolOwenBitsCpu(index: number, dimension: number, seed = 0): nu
       selector ^= pcgHashCpu((tag ^ j) >>> 0) & (2 ** j - 1);
     }
   }
-  const coordinate = sobolOwenSobolCpu(selector >>> 0, dimension & 3);
-  return sobolOwenScrambleCpu(coordinate, sobolOwenHashCombineCpu(seed, dimension));
+  return sobolOwenSobolCpu(selector >>> 0, dimension & 3);
+}
+
+/** `sobolOwenBits(index, dimension, seed)`: 32 bits of sample `index`, any dimension. */
+export function sobolOwenBitsCpu(index: number, dimension: number, seed = 0): number {
+  checkU32(seed, 'seed');
+  return sobolOwenScrambleCpu(sobolOwenPlainBitsCpu(index, dimension), sobolOwenHashCombineCpu(seed, dimension));
 }
 
 /** `sobolOwen(index, dimension, seed)`: a float in [0, 1). */

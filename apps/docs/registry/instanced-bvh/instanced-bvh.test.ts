@@ -193,7 +193,7 @@ it('rebuilds the top-level tree after instances cross, matching a fresh build by
   // Slot 0 crosses all others, then slot 3 crosses back over slot 1.
   const steps: [number[], number[][]][] = [
     [[40, 10, 20, 30], [[1, 2], [0, 3]]],
-    [[40, 10, 20, 5], [[1, 3], [0, 2]]],
+    [[40, 10, 20, 5], [[1, 2, 3], [0]]],
   ];
   for (const [xs, halves] of steps) {
     query.set({ transforms: xs.map((x, slot) => ({ instanceId: 40 + slot, world: at(12, x) })) });
@@ -208,6 +208,19 @@ it('rebuilds the top-level tree after instances cross, matching a fresh build by
   expect(published.triangles).toEqual([]);
   expect(allocate).not.toHaveBeenCalled();
   query.dispose();
+});
+
+it('parts a wide floor from the small things standing on it at the first split', () => {
+  const instances = Array.from({ length: 9 }, (_, slot) => ({
+    instanceId: slot,
+    meshId: 7,
+    // The floor is slot 4, in the middle of the list and of the scene.
+    world: slot === 4 ? at(0, 400) : at(12, slot * 3 - 12),
+  }));
+  const { topNodes } = buildInstancedBvh({ meshes: [tri(7)], instances }, 2 ** 31);
+  const halves = [slotsUnder(topNodes, 1), slotsUnder(topNodes, topNodes[8 + 3]!)].map((half) => half.length);
+  expect(Math.min(...halves)).toBe(1);
+  expect(topNodes.length / 8).toBe(17);
 });
 
 it('checks batches before encoding: one compute pass per batch, none for zero rays', async () => {
