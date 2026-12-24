@@ -93,6 +93,8 @@ it('keeps a settled street steady across consecutive frames at both scales', asy
       for (let i = 0; i < CYCLE; i++) frame(gpu, f => scene.encode(f, output, time));
       return output.color.readFloats({ mipLevel:0, region:'all' });
     }
+    // The first frames after a change of mode are still filling the history, so let those pass.
+    await settled(0);
     const start = await settled(0);
     const rippled = await settled(2);
     expect(rippled.some((v,i) => i > start.length/2 && Math.abs(v-start[i]!) > 0.01)).toBe(true);
