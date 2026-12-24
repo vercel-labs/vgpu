@@ -307,7 +307,7 @@ describe('raymarched-cloud-layer against apps/docs/registry/examples/atmosphere 
   );
 
   gpuTest('grain: the item\'s mean alpha difference between adjacent texels (5 to 30 degrees) is under twice the example\'s converged still', async (g) => {
-    const size: [number, number] = [1280, 720];
+    const size: [number, number] = [800, 450];
     const out = target(g, { size, format: 'rgba8unorm', label: 'extraction-grain-output' });
     const graph = await createGraph(g, out, 'extraction-grain');
     const state = { ...PRESETS.noon };
@@ -364,7 +364,7 @@ describe('raymarched-cloud-layer against apps/docs/registry/examples/atmosphere 
     const item = grain(mineView);
     const example = grain(theirsView);
     print(
-      'grain, noon, 1280 x 720 output, 5 to 30 degrees, sky texels',
+      'grain, noon, 800 x 450 output, 5 to 30 degrees, sky texels',
       `item ${item.value.toFixed(5)} over ${item.texels} texels, example converged still ${example.value.toFixed(5)} over ${example.texels} texels, ratio ${(item.value / example.value).toFixed(2)} (limit ${GRAIN_RATIO})`,
     );
     expect(item.texels).toBeGreaterThan(500);

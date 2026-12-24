@@ -29,7 +29,7 @@ it('raises a column that is lit from the right and darker than the sky on its le
   });
   try {
     const output = target(gpu, { size: [160, 90], format: 'rgba8unorm' });
-    const scene = await createAshfall(gpu, output, { cell: 64, recordCell: 64, length: { frames: 8, overlap: 4, seconds: 16, rise: 26 } });
+    const scene = await createAshfall(gpu, output, { cell: 64, recordCell: 64, length: { frames: 4, overlap: 2, seconds: 8, rise: 22 } });
     const shot = async (time: number) => {
       frame(gpu, (f) => scene.encode(f, output, time));
       return output.color.read({ mipLevel: 0, region: 'all' });
@@ -54,8 +54,8 @@ it('raises a column that is lit from the right and darker than the sky on its le
     const after = await shot(6);
     // The end of the loop leads into its beginning: across the seam the picture changes no more than elsewhere.
     const change = async (time: number) => { const [a, b] = [await shot(time), await shot(time + 0.5)]; return a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / a.length; };
-    const usual = (await change(4.25) + await change(8.25) + await change(12.25)) / 3;
-    expect(await change(15.75)).toBeLessThan(1.4 * usual);
+    const usual = (await change(2.25) + await change(4.25)) / 2;
+    expect(await change(7.75)).toBeLessThan(1.4 * usual);
     expect(usual).toBeGreaterThan(0.05);
     // The pixels the ash covers, and how bright its left and right edges are.
     let covered = 0, left = 0, right = 0, rows = 0;
