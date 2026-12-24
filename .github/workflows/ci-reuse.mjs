@@ -8,6 +8,7 @@ const WORKFLOW_PATH = ".github/workflows/ci.yml";
 // `docker-gpu` uploads this artifact only after a pull request passed the unscoped GPU checks.
 // A Git tree ID covers every tracked file, this workflow included.
 export const proofName = (tree) => `docker-gpu-full-${tree}`;
+export const proofStep = "Record that this pull request passed every GPU check";
 
 // Only a merge commit names the pull request head it brought in, as its second parent.
 export function mergedHead(revision) {
@@ -20,11 +21,16 @@ export async function findProof({ api, repository, repositoryId, head, tree }) {
   for (const { expired, name, workflow_run: source } of artifacts) {
     if (expired || name !== proofName(tree) || source?.head_sha !== head) continue;
     // A fork can upload any artifact name from its own copy of the workflow.
-    if (source.repository_id !== repositoryId || source.head_repository_id !== repositoryId) continue;
+    if (source.head_repository_id !== repositoryId) continue;
     const run = await api(`actions/runs/${source.id}`);
-    if (run.path === WORKFLOW_PATH && run.event === "pull_request" && run.head_sha === head &&
-        run.head_repository?.full_name === repository &&
-        run.status === "completed" && run.conclusion === "success") return run.html_url;
+    if (run.path !== WORKFLOW_PATH || run.event !== "pull_request" || run.head_sha !== head ||
+        run.head_repository?.full_name !== repository || run.conclusion !== "success") continue;
+    // The artifact says which tree was tested, but any job could upload one and it outlives a rerun.
+    // `docker-gpu` needs every GPU job, so its own step in the attempt that succeeded says they all ran.
+    const { jobs } = await api(`actions/runs/${source.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
+    const gates = jobs.filter((job) => job.name === "docker-gpu");
+    if (gates.length === 1 && gates[0].conclusion === "success" &&
+        gates[0].steps.some((step) => step.name === proofStep && step.conclusion === "success")) return run.html_url;
   }
   return undefined;
 }
