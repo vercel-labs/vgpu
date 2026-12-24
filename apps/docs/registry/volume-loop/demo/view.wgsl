@@ -3,7 +3,8 @@ import { VolumeLoop, volumeLoopSample } from "../volume-loop.wgsl";
 import { blackbodyColor } from "../../blackbody-color/blackbody-color.wgsl";
 import { volumeSegmentStart, volumeSegmentStep } from "../../volume-segment/segment.wgsl";
 import { Ray, rayAt, rayAabb } from "../../ray-primitive-intersections/ray-primitive-intersections.wgsl";
-struct View { size: vec2f, time: f32, done: f32, overlap: f32, pad0: f32, pad1: f32, pad2: f32 }
+import { orbitEye, orbitRay } from "../../page-support/orbit.wgsl";
+struct View { size: vec2f, time: f32, done: f32, orbit: vec3f, overlap: f32 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> loop_: VolumeLoop;
 @group(0) @binding(2) var recording: texture_3d<f32>;
@@ -11,7 +12,9 @@ struct View { size: vec2f, time: f32, done: f32, overlap: f32, pad0: f32, pad1: 
 fn encode(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.4)) - 0.055, 12.92 * c, c <= vec3f(0.0031308)); }
 @fragment fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let uv = (pos.xy - 0.5 * view.size) * vec2f(1, -1) / min(view.size.y, view.size.x * 0.8);
-  let ray = Ray(vec3f(0.0, 0.56, 3.0), 0.0, normalize(vec3f(uv * 0.46, -1.0)), 100.0);
+  let front = vec3f(0.0, 0.56, 3.0);
+  let pivot = vec3f(0.0, 0.56, 0.0);
+  let ray = Ray(orbitEye(front, pivot, view.orbit), 0.0, orbitRay(normalize(vec3f(uv * 0.46, -1.0)), front, pivot, view.orbit), 100.0);
   let low = vec3f(-0.4, 0.0, -0.4);
   let extent = vec3f(0.8, 1.2, 0.8);
   let span = rayAabb(ray, low, low + extent);
