@@ -5,6 +5,7 @@ node_modules
 .source
 generated/examples-api
 generated/registry-api
+generated/registry-site
 
 # test and build output
 coverage

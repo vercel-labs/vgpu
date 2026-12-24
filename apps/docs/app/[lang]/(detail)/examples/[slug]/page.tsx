@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@vercel/geistdocs/components/button";
-import { ExampleActions } from "@/components/example-actions";
 import { CatalogueDetail } from "@/components/catalogue-detail";
 import { translations } from "@/geistdocs";
 import { catalogueItemsOf, getCatalogueItem } from "@/lib/catalogue";
 import { getExample } from "@/lib/examples-registry";
-import { buildExamplePrompt, buildV0OpenUrl } from "@/lib/example-actions";
 import { localizedSitePath, pageOpenGraph, siteUrl } from "@/lib/site";
 
 interface ExampleDetailPageProps {
@@ -64,26 +62,19 @@ const ExampleDetailPage = async ({ params }: ExampleDetailPageProps) => {
   const { lang, slug } = await params;
   const item = getCatalogueItem("example", slug);
   if (!item) notFound();
-  const example = getExample(slug);
+  const guide = getExample(slug)?.meta.guide;
 
   return (
-    <CatalogueDetail item={item}>
-      {example ? (
-        <div className="mt-8 flex flex-wrap items-center gap-2">
-          {example.meta.guide ? (
-            <Button asChild size="sm" variant="outline">
-              <Link href={localizedSitePath(example.meta.guide, lang)}>Read guide</Link>
-            </Button>
-          ) : null}
-          <ExampleActions
-            downloadUrl={`/examples/${slug}/download`}
-            prompt={buildExamplePrompt(example)}
-            sourceUrl={`/examples/${slug}/source.md`}
-            v0Url={buildV0OpenUrl(example)}
-          />
-        </div>
-      ) : null}
-    </CatalogueDetail>
+    <CatalogueDetail
+      guide={
+        guide ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href={localizedSitePath(guide, lang)}>Read guide</Link>
+          </Button>
+        ) : null
+      }
+      item={item}
+    />
   );
 };
 

@@ -10,19 +10,10 @@ vi.mock('server-only', () => ({}));
 vi.mock('@vercel/geistdocs/components/button', () => ({
   Button: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/components/example-actions', () => ({
-  ExampleActions: 'example-actions',
-}));
-vi.mock('@/components/example-preview', () => ({ ExamplePreview: () => null }));
-vi.mock('@/components/example-source', () => ({ ExampleSource: () => null }));
 vi.mock('@/components/catalogue-detail', () => ({ CatalogueDetail: 'catalogue-detail' }));
 vi.mock('@/geistdocs', () => ({ translations: { en: {} } }));
 vi.mock('@/lib/catalogue', async () => import('./catalogue'));
 vi.mock('@/lib/registry-example-pages', async () => import('./registry-example-pages'));
-vi.mock('@/lib/example-actions', () => ({
-  buildExamplePrompt: () => 'example prompt',
-  buildV0OpenUrl: () => 'https://v0.dev/chat',
-}));
 vi.mock('@/lib/catalogue', async () => import('./catalogue'));
 vi.mock('@/lib/examples-registry', async () => import('./examples-registry'));
 vi.mock('@/lib/site', () => ({
@@ -70,13 +61,10 @@ function hasLink(node: ReactNode, href: string, label: string): boolean {
     : hasLink(props.children, href, label);
 }
 
-function hasElementType(node: ReactNode, type: string): boolean {
-  if (!isValidElement(node)) return false;
-  if (node.type === type) return true;
-  const props = node.props as { children?: ReactNode };
-  return Array.isArray(props.children)
-    ? props.children.some((child) => hasElementType(child, type))
-    : hasElementType(props.children, type);
+/** What the example page hands to the shared detail page. */
+function detailProps(page: ReactNode): { item: { slug: string }; guide?: ReactNode } {
+  if (!isValidElement(page) || page.type !== 'catalogue-detail') throw new Error('not the detail page');
+  return page.props as { item: { slug: string }; guide?: ReactNode };
 }
 
 test('Three examples publish stable slugs with descriptive titles', () => {
@@ -116,7 +104,7 @@ test('the three tag includes both Three.js examples in catalog filtering', () =>
   expect(matches).toEqual(expect.arrayContaining(['three-tsl', 'tsl-exports']));
 });
 
-test('example detail keeps its actions and renders a guide CTA only when declared', async () => {
+test('example detail links a guide only when the example declares one', async () => {
   const three = await ExampleDetailPage({
     params: Promise.resolve({ lang: 'en', slug: 'three-tsl' }),
   });
@@ -124,22 +112,16 @@ test('example detail keeps its actions and renders a guide CTA only when declare
     params: Promise.resolve({ lang: 'en', slug: 'gradient' }),
   });
 
-  expect(hasLink(three, '/docs/guides/threejs', 'Read guide')).toBe(true);
-  expect(hasLink(gradient, '/docs/guides/threejs', 'Read guide')).toBe(false);
-  // Fullscreen now belongs to the preview, not the gallery action group.
-  expect(hasLink(three, '/preview/three-tsl', 'Open fullscreen')).toBe(false);
-  expect(hasElementType(three, 'example-actions')).toBe(true);
-  expect(hasElementType(gradient, 'example-actions')).toBe(true);
+  expect(hasLink(detailProps(three).guide, '/docs/guides/threejs', 'Read guide')).toBe(true);
+  expect(detailProps(gradient).guide).toBeNull();
 });
 
-test('a live registry scene opens in the catalogue detail page without offering a gallery download', async () => {
+test('a live registry scene opens in the same detail page as a gallery example', async () => {
   const scene = await ExampleDetailPage({
     params: Promise.resolve({ lang: 'en', slug: 'curl-smoke' }),
   });
-  // The detail page shows the live preview (with its fullscreen link) beside the guide.
-  expect(hasElementType(scene, 'catalogue-detail')).toBe(true);
-  expect(isValidElement(scene) && (scene.props as { item?: { slug?: string } }).item?.slug).toBe('curl-smoke');
-  expect(hasElementType(scene, 'example-actions')).toBe(false);
+
+  expect(detailProps(scene).item.slug).toBe('curl-smoke');
 });
 
 test('example detail keeps the current language in its guide CTA', async () => {
@@ -147,7 +129,7 @@ test('example detail keeps the current language in its guide CTA', async () => {
     params: Promise.resolve({ lang: 'cn', slug: 'three-tsl' }),
   });
 
-  expect(hasLink(three, '/cn/docs/guides/threejs', 'Read guide')).toBe(true);
+  expect(hasLink(detailProps(three).guide, '/cn/docs/guides/threejs', 'Read guide')).toBe(true);
 });
 
 test('Three guide metadata stays internal to the docs site', () => {

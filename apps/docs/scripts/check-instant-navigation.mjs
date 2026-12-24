@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Opening a card must not wait for the network. For each page that lists the registry this lets the
- * browser settle, takes it offline, clicks the first card and expects the item's page, with the card's
- * picture where the live scene will be. Whatever is missing was not ready before the click.
+ * browser settle, takes it offline, clicks the first card and expects the item's page, with the colours of
+ * the card's picture behind the spinner of the live scene. Whatever is missing was not ready before the click.
  *
  * Runs the production build (`next build` first) in the same Chrome as the render smoke check. Pass
  * `--base-url=<url>` to use a running server.
@@ -83,12 +83,18 @@ async function checkList(baseUrl, { path, card }) {
         if (location.pathname === ${JSON.stringify(href)} && title && title !== before) {
           const ms = Math.round(performance.now() - start);
           const picture = document.querySelector("iframe ~ div img");
-          return { ms, picture: Boolean(picture?.complete && picture.naturalWidth) };
+          const spinner = document.querySelector('iframe ~ div [role="status"]');
+          return {
+            ms,
+            picture: Boolean(picture?.complete && picture.naturalWidth),
+            loading: spinner?.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          };
         }
       }
       return null;
     })()`).catch(() => null); // The router's last resort is a full page load, which ends this script.
     if (!opened) throw new Error(`${href} did not open from ${path} without the network: it was not loaded before the click`);
+    if (!opened.loading) throw new Error(`${href} opened from ${path} without a visible loading indicator`);
     if (!opened.picture) throw new Error(`${href} opened from ${path} without the card's picture`);
     console.log(`ok   ${path} -> ${href} in ${opened.ms} ms, offline`);
   } finally {

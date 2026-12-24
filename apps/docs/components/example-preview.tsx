@@ -1,17 +1,20 @@
 "use client";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@vercel/geistdocs/components/tooltip";
-import { Maximize } from "lucide-react";
+import { Maximize, Pause, Play, RotateCcw } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { openedPicture } from "@/components/catalogue-link";
 
 /**
  * The live scene of an item: its `/preview` page in an iframe, the errors that page reports with
- * `postMessage`, and the item's picture until the scene has drawn. The picture starts as the one on the
- * card the reader clicked, already on screen a moment ago, so opening a card never shows an empty box.
- * The preview lifts it by marking its own iframe `data-live` (`app/preview/preview-canvas.tsx`), which
- * works even when the scene is up before this page hydrates.
+ * `postMessage`, and a spinner until the scene has drawn. Behind the spinner are the colours of the
+ * item's picture, far out of focus: the card's small picture is on screen already, and at this size it
+ * can only be a tint. The preview ends the wait by marking its own iframe `data-live`
+ * (`app/preview/preview-canvas.tsx`), which works even when the scene is up before this page hydrates.
+ *
+ * The bar below works for every scene without the scene's help: a paused iframe is marked `data-paused`
+ * and its preview stops the frames and the clock (`lib/preview-playback.ts`); a restart is a new iframe.
  */
 interface ExamplePreviewProps {
   slug: string;
@@ -20,6 +23,7 @@ interface ExamplePreviewProps {
   src: string;
   /** The address of the item's page, to find the card that was clicked. */
   href: string;
+  /** Undefined for a scene that waits for the reader: it has nothing to load. */
   picture?: string;
 }
 
@@ -39,9 +43,27 @@ function isPreviewErrorMessage(value: unknown): value is PreviewErrorMessage {
   );
 }
 
+const CONTROL =
+  "grid size-8 cursor-pointer place-items-center rounded-md text-gray-1000 hover:bg-gray-alpha-200 focus-visible:outline-2";
+
+function Control({ label, children, ...props }: ComponentProps<"button"> & { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button {...props} aria-label={label} className={CONTROL} type="button">
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent sideOffset={6}>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ExamplePreview({ slug, title, src, href, picture }: ExamplePreviewProps) {
   const [error, setError] = useState<string | null>(null);
   const [cardPicture] = useState(() => openedPicture(href));
+  const [paused, setPaused] = useState(false);
+  const [run, setRun] = useState(0);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -54,54 +76,77 @@ export function ExamplePreview({ slug, title, src, href, picture }: ExamplePrevi
     return () => window.removeEventListener("message", onMessage);
   }, [slug]);
 
+  function restart() {
+    setPaused(false);
+    setError(null);
+    setRun((current) => current + 1);
+  }
+
   return (
-    <div className="group/preview relative aspect-video w-full overflow-hidden rounded-lg border border-gray-200 bg-black lg:max-h-[var(--preview-height)]">
-      <iframe
-        allow="fullscreen"
-        className="peer h-full w-full border-0 bg-black"
-        src={src}
-        suppressHydrationWarning
-        title={`${title} preview`}
-      />
-      {picture ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-[opacity,visibility] duration-300 peer-data-live:invisible peer-data-live:opacity-0"
-        >
-          {cardPicture ? (
-            <Image alt="" className="object-cover" decoding="sync" fill loading="eager" src={cardPicture} unoptimized />
-          ) : null}
-          <Image
-            alt=""
-            className="object-cover"
-            fetchPriority="high"
-            fill
-            loading="eager"
-            sizes="(min-width: 1360px) 632px, (min-width: 1024px) 48vw, 100vw"
-            src={picture}
-          />
+    <div className="dark flex flex-col overflow-hidden rounded-xl border border-gray-400 bg-black text-gray-1000 lg:min-h-0 lg:flex-1">
+      <div className="relative aspect-video w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
+        <iframe
+          allow="fullscreen"
+          className="peer absolute inset-0 h-full w-full border-0 bg-black"
+          data-paused={paused ? "" : undefined}
+          key={run}
+          src={src}
+          suppressHydrationWarning
+          title={`${title} preview`}
+        />
+        {picture ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden bg-black motion-safe:transition-[opacity,visibility] motion-safe:duration-500 peer-data-live:invisible peer-data-live:opacity-0 peer-data-uncovered:invisible peer-data-uncovered:opacity-0"
+            >
+              <Image
+                alt=""
+                className="scale-125 object-cover opacity-50 blur-3xl"
+                decoding="sync"
+                fill
+                loading="eager"
+                sizes="128px"
+                src={cardPicture ?? picture}
+                unoptimized={cardPicture !== undefined}
+              />
+            </div>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center peer-data-live:hidden">
+              <span
+                role="status"
+                aria-label={`Loading ${title} preview`}
+                className="size-6 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin"
+              />
+            </div>
+          </>
+        ) : null}
+        {error ? (
+          <div className="absolute inset-0 overflow-auto bg-black/85 p-5 text-sm text-red-300 backdrop-blur-sm">
+            <div className="mb-3 font-semibold text-red-200">Preview error</div>
+            <pre className="whitespace-pre-wrap rounded-md border border-red-800/40 bg-red-950/40 p-3 font-mono text-xs leading-5">
+              {error}
+            </pre>
+          </div>
+        ) : null}
+      </div>
+      <div className="flex h-12 shrink-0 items-center justify-between px-2.5">
+        <div className="flex items-center gap-1">
+          <Control label={paused ? "Play" : "Pause"} onClick={() => setPaused(!paused)}>
+            {paused ? <Play aria-hidden="true" fill="currentColor" size={16} /> : <Pause aria-hidden="true" fill="currentColor" size={16} />}
+          </Control>
+          <Control label="Restart" onClick={restart}>
+            <RotateCcw aria-hidden="true" size={16} />
+          </Control>
         </div>
-      ) : null}
-      {error ? (
-        <div className="absolute inset-0 overflow-auto bg-black/85 p-5 text-sm text-red-300 backdrop-blur-sm">
-          <div className="mb-3 font-semibold text-red-200">Preview error</div>
-          <pre className="whitespace-pre-wrap rounded-md border border-red-800/40 bg-red-950/40 p-3 font-mono text-xs leading-5">
-            {error}
-          </pre>
-        </div>
-      ) : null}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <a
-            aria-label="Open fullscreen"
-            href={src}
-            className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-md bg-black/65 text-white hover:bg-black/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:transition-opacity [@media(hover:hover)]:opacity-0 group-hover/preview:opacity-100 focus-visible:opacity-100"
-          >
-            <Maximize aria-hidden="true" size={16} />
-          </a>
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={6}>Open fullscreen</TooltipContent>
-      </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <a aria-label="Open fullscreen" className={CONTROL} href={src}>
+              <Maximize aria-hidden="true" size={16} />
+            </a>
+          </TooltipTrigger>
+          <TooltipContent sideOffset={6}>Open fullscreen</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   );
 }
