@@ -38,7 +38,7 @@ jobs:
       - name: Select PR checks
         id: plan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node .github/workflows/ci-scope.mjs >> "$GITHUB_OUTPUT"
       - name: Find the GPU checks this code already passed
         id: reuse

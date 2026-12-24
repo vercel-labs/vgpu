@@ -3,7 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { registryCommands } from "../.github/workflows/registry-ci.mjs";
 import { describe, expect, it } from "vitest";
-import { ciScope, previewScope } from "../.github/workflows/ci-scope.mjs";
+import { ciScope, previewScope, testedBase } from "../.github/workflows/ci-scope.mjs";
+
+describe("tested PR merge", () => {
+  it("uses the actual first parent even when GitHub has rebuilt the merge", () => {
+    expect(testedBase("merge newer-base pr-head\n", "merge", "pr-head")).toBe("newer-base");
+  });
+
+  it.each(["merge", "merge base", "other base pr-head", "merge base other", "merge base pr-head extra"])(
+    "keeps full coverage for an unverified checkout: %s", (revision) => {
+      expect(testedBase(revision, "merge", "pr-head")).toBeUndefined();
+    },
+  );
+});
 
 describe("PR CI scope", () => {
   it.each([
