@@ -13,11 +13,13 @@ export interface RefitBvhOptions {
    */
   readonly bounds: StorageBuffer;
 }
+/** A tree whose boxes follow the items, and the two buffers a shader walks it with. */
 export interface RefitBvh {
   /** Bind as `array<RefitBvhNode>`. */
   readonly nodes: StorageBuffer;
   /** Bind as `array<u32>`: the item in each slot, or REFIT_BVH_GAP. */
   readonly order: StorageBuffer;
+  /** How many slots `order` has: a power of two, at least twice `count`. */
   readonly slots: number;
   /**
    * Choose each item's slot: from `boxes` on the CPU here and now, or an `order` that
@@ -26,10 +28,13 @@ export interface RefitBvh {
   set(values: { boxes: Float32Array; order?: never } | { order: Uint32Array<ArrayBuffer>; boxes?: never }): void;
   /** Fit every box to the current bounds. One compute pass. */
   encode(frame: Frame): void;
+  /** Free the tree's buffers and pipelines. `bounds` stays yours. */
   dispose(): void;
 }
 
-export async function createRefitBvh(gpu: Gpu, { count, bounds }: RefitBvhOptions): Promise<RefitBvh> {
+/** Make a tree for `count` items. Call `set` once before the first `encode`. */
+export async function createRefitBvh(gpu: Gpu, options: RefitBvhOptions): Promise<RefitBvh> {
+  const { count, bounds } = options;
   const { slots, nodes: nodeCount, levels, top } = refitBvhShape(count);
   if (!bounds || bounds.size < 32 * count) throw new RangeError(`refit-bvh: bounds needs ${32 * count} bytes for ${count} items`);
   const owned: { destroy?: () => void }[] = [], kernels: Compute[] = [];

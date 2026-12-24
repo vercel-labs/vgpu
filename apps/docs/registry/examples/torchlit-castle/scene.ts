@@ -238,7 +238,9 @@ export async function createCastleScene(gpu: Gpu, output: Target | Surface, cast
     slots: tree.slots,
     /** Forget the past: the bodies jumped, or the camera cut. */
     reset() { last = undefined; },
-    encode(frame: Frame, { view = CASTLE_VIEW, time, delta, alpha = 1, warmth = 1 }: CastleMoment) {
+    /** Add one frame of the castle to `frame`, drawn into the output. */
+    encode(frame: Frame, moment: CastleMoment) {
+      const { view = CASTLE_VIEW, time, delta, alpha = 1, warmth = 1 } = moment;
       for (const free of stale) free();
       stale = [];
       if (!equal(output.size, screen.shown)) change(follow ? output.size : screen.size, low);

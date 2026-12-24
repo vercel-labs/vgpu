@@ -17,28 +17,29 @@
 // the exact numbers would have (Ize, "Robust BVH Ray Traversal", 2013).
 import { Ray, rayInverseDirection } from "../ray-primitive-intersections/ray-primitive-intersections.wgsl";
 
-/** The boxes of four children: `minX[c]` is the low x of child c. A box with min > max is empty. */
+// The boxes of four children: `minX[c]` is the low x of child c. A box with min > max is empty.
 export struct RefitBvhNode { minX: vec4f, minY: vec4f, minZ: vec4f, maxX: vec4f, maxY: vec4f, maxZ: vec4f }
-/** The box around one item, 32 bytes. An item with min > max on any axis is absent. */
+// The box around one item, 32 bytes. An item with min > max on any axis is absent.
 export struct RefitBvhBounds { min: vec3f, max: vec3f }
 
-/** An empty slot in `order`. */
+// An empty slot in `order`.
 export const REFIT_BVH_GAP: u32 = 0xffffffffu;
-/** `walk.first` at a node whose children are nodes. */
+// `walk.first` at a node whose children are nodes.
 export const REFIT_BVH_INNER: u32 = 0xffffffffu;
-/** The entry distance of a child the ray misses. */
+// The entry distance of a child the ray misses.
 export const REFIT_BVH_MISS: f32 = 3.4e38;
 
+// Where a walk is. `refitBvhStart` makes one and `refitBvhVisit` moves it on.
 export struct RefitBvhWalk {
   origin: vec3f,
   tMin: f32,
   inverse: vec3f,
-  /** Lower it to the distance of each hit you accept, and the walk skips everything behind it. */
+  // Lower it to the distance of each hit you accept, and the walk skips everything behind it.
   tMax: f32,
-  /** The node to read next. Meaningless once `done`. */
+  // The node to read next. Meaningless once `done`.
   node: u32,
   done: bool,
-  /** After a visit to a leaf: the slot of its first item. Otherwise REFIT_BVH_INNER. */
+  // After a visit to a leaf: the slot of its first item. Otherwise REFIT_BVH_INNER.
   first: u32,
   top: u32,
   inner: u32,
@@ -47,7 +48,7 @@ export struct RefitBvhWalk {
   stack: array<u32, 32>,
 }
 
-/** Begin a walk along `ray` through a tree of `nodeCount` nodes, usually `arrayLength(&nodes)`. */
+// Begin a walk along `ray` through a tree of `nodeCount` nodes, usually `arrayLength(&nodes)`.
 export fn refitBvhStart(ray: Ray, nodeCount: u32) -> RefitBvhWalk {
   var walk: RefitBvhWalk;
   walk.origin = ray.origin;
@@ -65,7 +66,7 @@ export fn refitBvhStart(ray: Ray, nodeCount: u32) -> RefitBvhWalk {
   return walk;
 }
 
-/** Where the ray enters each of a node's four children, at least `tMin`, or REFIT_BVH_MISS. */
+// Where the ray enters each of a node's four children, at least `tMin`, or REFIT_BVH_MISS.
 export fn refitBvhEntry(node: RefitBvhNode, origin: vec3f, inverse: vec3f, tMin: f32, tMax: f32) -> vec4f {
   let x0 = (node.minX - origin.x) * inverse.x;
   let x1 = (node.maxX - origin.x) * inverse.x;
@@ -79,11 +80,9 @@ export fn refitBvhEntry(node: RefitBvhNode, origin: vec3f, inverse: vec3f, tMin:
   return select(vec4f(REFIT_BVH_MISS), near, (near <= far) & (near <= vec4f(tMax)) & (node.minX <= node.maxX));
 }
 
-/**
- * Visit the node the walk asked for, `nodes[(*walk).node]`, and move on to the next one: the nearest
- * child first. Returns where the ray enters each child. When `first` is a slot, those children are
- * the items `order[first]` to `order[first + 3]`: test each one whose entry is at most `tMax`.
- */
+// Visit the node the walk asked for, `nodes[(*walk).node]`, and move on to the next one: the nearest
+// child first. Returns where the ray enters each child. When `first` is a slot, those children are
+// the items `order[first]` to `order[first + 3]`: test each one whose entry is at most `tMax`.
 export fn refitBvhVisit(walk: ptr<function, RefitBvhWalk>, node: RefitBvhNode) -> vec4f {
   let near = refitBvhEntry(node, (*walk).origin, (*walk).inverse, (*walk).tMin, (*walk).tMax);
   let k = (*walk).node;
@@ -113,7 +112,7 @@ export fn refitBvhVisit(walk: ptr<function, RefitBvhWalk>, node: RefitBvhNode) -
   return near;
 }
 
-/** The box around a box with half extents `half`, turned by the unit quaternion `turn`. */
+// The box around a box with half extents `half`, turned by the unit quaternion `turn`.
 export fn refitBvhBoxBounds(center: vec3f, half: vec3f, turn: vec4f) -> RefitBvhBounds {
   let q = turn.xyz;
   let x = vec3f(1.0, 0.0, 0.0) + 2.0 * cross(q, cross(q, vec3f(1.0, 0.0, 0.0)) + turn.w * vec3f(1.0, 0.0, 0.0));
