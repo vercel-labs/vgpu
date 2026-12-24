@@ -1,5 +1,6 @@
 import { compute, draw, effect, geometry, target, texture, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { createFireSmokeSolver } from '../../fire-smoke-solver/fire-smoke-solver';
+import { NO_ORBIT, orbitEye, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import { createVolumeLighting } from '../../volume-lighting/volume-lighting';
 import { createFireSpread, fireSpreadNearest, fireSpreadPoints } from '../fire-spread';
 import fireShader from './fire.wgsl';
@@ -38,16 +39,20 @@ export async function createView(gpu: Gpu, output: Target | Surface) {
     if (burning > ROUND) { spread.reset(); burning = 0; }
   }
   return {
+    orbit: { pitch: [-0.12, 1.1], zoom: [0.5, 1.6] } satisfies PageOrbitOptions,
     step,
     /** Fixed steps, so the fire spreads at the same pace on any screen. */
-    encode(frame: Frame, out: Target | Surface, time: number, delta = 0) {
+    encode(frame: Frame, out: Target | Surface, time: number, delta = 0, orbit: PageOrbitView = NO_ORBIT) {
       owed = Math.min(owed + delta, 3 * STEP);
       for (; owed >= 0.999 * STEP; owed -= STEP) step(frame);
       if (scene.size[0] !== out.size[0] || scene.size[1] !== out.size[1]) scene.resize(out.size);
       const aspect = out.size[0] / out.size[1], turn = 0.35 * Math.sin(0.12 * time), back = 2.5 * Math.max(1, 0.9 / aspect);
-      const s = Math.sin(turn), c = Math.cos(turn), dip = 0.06;
-      const view = { eye: [s * back, 0.62 + dip * back, c * back], focal: 3.3, right: [c, 0, -s], aspect,
-        up: [-s * dip, 1, -c * dip], time, forward: [-s, -dip, -c], pad: 0 };
+      const pivot = [0, 0.62, 0] as const, front = [Math.sin(turn) * back, 0.62 + 0.06 * back, Math.cos(turn) * back] as const;
+      const eye = [...orbitEye(front, pivot, orbit)] as [number, number, number];
+      // Stay well above the floor, or it shrinks to a line.
+      eye[1] = Math.max(eye[1], 0.3);
+      const to = pivot.map((v, i) => v - eye[i]!), length = Math.hypot(...to), [x, y, z] = to.map((v) => v / length) as [number, number, number], flat = Math.hypot(x, z);
+      const view = { eye, focal: 3.3, right: [-z / flat, 0, x / flat], aspect, up: [(-x * y) / flat, flat, (-z * y) / flat], time, forward: [x, y, z], pad: 0 };
       frame.computePass((pass) => pass.dispatch(thicken, 12, 17, 9));
       lighting.encode(frame);
       surface.set({ view, state: spread.state });

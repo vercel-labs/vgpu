@@ -1,4 +1,5 @@
 import { compute, effect, texture, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
+import { NO_ORBIT, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import { createVolumeLighting } from '../volume-lighting';
 import puffShader from './puff.wgsl';
 import shader from './view.wgsl';
@@ -11,12 +12,13 @@ export async function createView(gpu: Gpu) {
   const puff = compute(gpu, puffShader, { set: { medium, box: lighting.box } });
   const draw = effect(gpu, shader, { label: 'volume-lighting', set: { box: lighting.box, medium, light: lighting.light, samp: lighting.sampler } });
   return {
-    encode(frame: Frame, output: Target | Surface, time: number) {
+    orbit: { pitch: [-1, 1], zoom: [0.6, 1.6] } satisfies PageOrbitOptions,
+    encode(frame: Frame, output: Target | Surface, time: number, _delta = 0, orbit: PageOrbitView = NO_ORBIT) {
       puff.set({ puff: { time, glow: 1 + 0.18 * Math.sin(7 * time) * Math.sin(3.1 * time), pad0: 0, pad1: 0 } });
       frame.computePass((pass) => pass.dispatch(puff, 28, 28, 28));
       lighting.encode(frame);
       const [width, height] = output.size;
-      draw.set({ view: { size: [width, height], pad: [0, 0] } });
+      draw.set({ view: { size: [width, height], pad: [0, 0], orbit: [orbit.yaw, orbit.pitch, orbit.zoom], pad1: 0 } });
       frame.pass(output, draw);
     },
     dispose() {
