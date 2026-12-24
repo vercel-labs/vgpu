@@ -149,14 +149,17 @@ is a separate GitHub setting; adding workflow YAML alone does not make a check m
 - Package, lockfile, workflow, unknown and cross-area changes default to the full suite. Pushes to
   `canary` and `main` always select it for release and production authorization.
 
-A push does not repeat GPU checks its pull request already passed on the same code. When a PR passes
-all of them unscoped, `docker-gpu` signs an [attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
-for the Git tree they ran on. After the merge, [`ci-reuse.mjs`](.github/workflows/ci-reuse.mjs)
-verifies it, and `docker-gpu` passes with a link to the PR's run. The certificate names the commit
-the workflow ran from, and that commit must have the pushed tree. A run of the same PR head against
-another base, with another `ci.yml`, therefore proves nothing. The push runs every GPU check itself
-when the PR was scoped or came from a fork, when the merged tree differs, and when the attestation or
-GitHub's API is unavailable. Every other job always runs again.
+A push does not repeat GPU checks that a pull request run already passed on the same code. When a PR
+passes all of them unscoped, `docker-gpu` signs an
+[attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) for the Git
+tree they ran on. After the merge, [`ci-reuse.mjs`](.github/workflows/ci-reuse.mjs) verifies it, and
+`docker-gpu` passes with a link to that run. The push still repeats every other job, so only the
+code has to match, not how the PR was merged or whether the rest of that run passed.
+
+The certificate names the commit the workflow ran from, and that commit must have the pushed tree. A
+run of the same PR head against another base, with another `ci.yml`, therefore proves nothing. The
+push runs every GPU check itself when the PR was scoped or came from a fork, when the merged tree
+differs, and when the attestation or GitHub's API is unavailable.
 
 `docker-gpu` can sign, so it must never run repository code. If another selector can narrow a GPU
 check, `docker-gpu` must not sign that run as full.

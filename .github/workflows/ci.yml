@@ -20,7 +20,7 @@ jobs:
   release-migrations:
     permissions:
       contents: read
-      attestations: read # Look up the pull request's signed GPU coverage after a merge.
+      attestations: read # Look up the signed GPU coverage of this code after a merge.
     outputs:
       scope: ${{ steps.plan.outputs.scope || 'full' }}
       previews: ${{ steps.plan.outputs.previews || 'all' }}
@@ -140,7 +140,7 @@ jobs:
       matrix:
         lane: [validation, registry-tests, registry-previews]
     needs: release-migrations
-    # A push skips these only when its pull request passed all of them, unscoped, on the same tree.
+    # A push skips these only when a pull request run passed all of them, unscoped, on the same tree.
     if: needs.release-migrations.outputs.gpu-proof == '' && (needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render')
     runs-on: ubuntu-24.04
     steps:
@@ -275,14 +275,14 @@ jobs:
     if: ${{ !cancelled() && (needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render') }}
     runs-on: ubuntu-latest
     steps:
-      - name: Require the GPU checks, here or in the merged pull request
+      - name: Require the GPU checks, here or in a pull request run of the same code
         env:
           RESULT: ${{ needs.gpu-checks.result }}
           GPU_PROOF: ${{ needs.release-migrations.outputs.gpu-proof }}
           TREE: ${{ needs.release-migrations.outputs.tree }}
         run: |
           if [ "$RESULT" = skipped ] && [ -n "$GPU_PROOF" ]; then
-            echo "The merged pull request passed every GPU check on this exact code: $GPU_PROOF" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "A pull request run passed every GPU check on this exact code: $GPU_PROOF" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             test "$RESULT" = success
           fi
