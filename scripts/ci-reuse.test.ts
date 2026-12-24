@@ -6,54 +6,45 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { findProof, mergedHead, proofName, proofStep } from "../.github/workflows/ci-reuse.mjs";
+import { findProof, mergedHead, proofStep } from "../.github/workflows/ci-reuse.mjs";
 
-const head = "a".repeat(40), tree = "b".repeat(40), repository = "vercel-labs/vgpu", repositoryId = 7;
-const artifact = {
-  name: proofName(tree), expired: false,
-  workflow_run: { id: 1, head_sha: head, repository_id: repositoryId, head_repository_id: repositoryId },
-};
+const head = "a".repeat(40), tree = "b".repeat(40), repository = "vercel-labs/vgpu";
 const run = {
-  path: ".github/workflows/ci.yml", event: "pull_request", status: "completed", conclusion: "success",
-  head_sha: head, head_repository: { full_name: repository }, html_url: "https://github.com/run/1", run_attempt: 2,
+  id: 1, run_attempt: 2, event: "pull_request", conclusion: "success", head_sha: head,
+  head_repository: { full_name: repository }, html_url: "https://github.com/run/1",
 };
-const recorded = { name: proofStep, conclusion: "success" };
-const gate = { name: "docker-gpu", conclusion: "success", steps: [{ name: "Require", conclusion: "success" }, recorded] };
+const recorded = { name: proofStep(tree), conclusion: "success" };
+const gateFor = (tested: string) => ({
+  name: "docker-gpu", conclusion: "success",
+  steps: [{ name: "Require", conclusion: "success" }, { name: proofStep(tested), conclusion: "success" }],
+});
+const gate = gateFor(tree);
 const lane = { name: "gpu-checks (validation)", conclusion: "success", steps: [] };
-const find = (artifacts: unknown[], source: object = run, jobs: Record<string, unknown[]> = { 2: [lane, gate] }) => findProof({
-  repository, repositoryId, head, tree,
+const find = (runs: object[], jobs: Record<string, unknown[]> = { 2: [lane, gate] }) => findProof({
+  repository, head, tree,
   api: async (path: string) => {
-    if (path.startsWith("actions/artifacts?")) return { artifacts };
+    if (path.startsWith("actions/workflows/ci.yml/runs?")) return { workflow_runs: runs };
     const attempt = /^actions\/runs\/1\/attempts\/(\d+)\/jobs\?/.exec(path)?.[1];
     if (attempt) return { jobs: jobs[attempt] ?? [] };
-    if (path === "actions/runs/1") return source;
     throw new Error(`Unexpected request ${path}`);
   },
 });
 
 describe("reusing the GPU checks of a merged pull request", () => {
   it("links the run that passed them in full on the same tree", async () => {
-    expect(await find([artifact])).toBe(run.html_url);
-    expect(await find([{ ...artifact, expired: true }, artifact])).toBe(run.html_url);
+    expect(await find([run])).toBe(run.html_url);
+    expect(await find([{ ...run, conclusion: "failure" }, run])).toBe(run.html_url);
+  });
+
+  it("runs everything when the pull request has no successful run", async () => {
+    expect(await find([])).toBeUndefined();
   });
 
   it.each([
-    ["no record", []],
-    ["an expired record", [{ ...artifact, expired: true }]],
-    ["another tree", [{ ...artifact, name: proofName("c".repeat(40)) }]],
-    ["another pull request head", [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_sha: tree } }]],
-    ["a fork", [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_repository_id: 8 } }]],
-    ["a record without a run", [{ ...artifact, workflow_run: null }]],
-  ])("runs everything for %s", async (_, artifacts) => {
-    expect(await find(artifacts)).toBeUndefined();
-  });
-
-  it.each([
-    { path: ".github/workflows/other.yml" }, { event: "push" }, { event: "workflow_dispatch" },
-    { status: "in_progress", conclusion: null }, { conclusion: "failure" }, { conclusion: "cancelled" },
+    { event: "push" }, { event: "workflow_dispatch" }, { conclusion: null }, { conclusion: "failure" }, { conclusion: "cancelled" },
     { head_sha: tree }, { head_repository: { full_name: "someone/vgpu" } }, { head_repository: null },
-  ])("runs everything when the source run has %j", async (change) => {
-    expect(await find([artifact], { ...run, ...change })).toBeUndefined();
+  ])("runs everything when the run has %j", async (change) => {
+    expect(await find([{ ...run, ...change }])).toBeUndefined();
   });
 
   it.each<[string, Record<string, unknown[]>]>([
@@ -62,10 +53,11 @@ describe("reusing the GPU checks of a merged pull request", () => {
     ["a skipped docker-gpu", { 2: [{ ...gate, conclusion: "skipped", steps: [] }] }],
     ["two docker-gpu jobs", { 2: [gate, gate] }],
     ["scoped checks, which skip the record", { 2: [{ ...gate, steps: [gate.steps[0], { ...recorded, conclusion: "skipped" }] }] }],
+    ["a record of another tree", { 2: [gateFor("c".repeat(40))] }],
     ["a record uploaded by another job", { 2: [{ ...gate, steps: [] }, { ...lane, steps: [recorded] }] }],
     ["a record only an earlier attempt made", { 1: [gate], 2: [{ ...gate, steps: [{ ...recorded, conclusion: "skipped" }] }] }],
   ])("runs everything for %s", async (_, jobs) => {
-    expect(await find([artifact], run, jobs)).toBeUndefined();
+    expect(await find([run], jobs)).toBeUndefined();
   });
 
   it("only takes the head of a two-parent merge", () => {
@@ -102,7 +94,7 @@ describe("the lookup in CI", () => {
       const { stdout, stderr } = await promisify(execFile)(process.execPath, [script], {
         cwd: directory,
         env: {
-          ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REPOSITORY: repository, GITHUB_REPOSITORY_ID: String(repositoryId),
+          ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REPOSITORY: repository,
           GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, GITHUB_TOKEN: "token",
         },
       });
@@ -113,9 +105,8 @@ describe("the lookup in CI", () => {
     }
   }
   const passed = (path: string, merged: { head: string; tree: string }): [number, object] => {
-    if (path.includes("/attempts/2/jobs?")) return [200, { jobs: [lane, gate] }];
-    if (path.endsWith("/actions/runs/1")) return [200, { ...run, head_sha: merged.head }];
-    return [200, { artifacts: [{ ...artifact, name: proofName(merged.tree), workflow_run: { ...artifact.workflow_run, head_sha: merged.head } }] }];
+    if (path.includes("/attempts/2/jobs?")) return [200, { jobs: [lane, gateFor(merged.tree)] }];
+    return [200, { workflow_runs: [{ ...run, head_sha: merged.head }] }];
   };
 
   it("reports the proof for a push", async () => {
@@ -158,10 +149,8 @@ describe("the docker-gpu gate", () => {
   });
 
   it("records coverage only for a pull request that selected everything", () => {
-    expect(job).toContain(`- name: ${proofStep}\n`);
+    expect(job).toContain(`- name: ${proofStep("${{ needs.release-migrations.outputs.tree }}")}\n`);
     expect(job).toContain("needs: [release-migrations, gpu-checks]");
     expect(job).toContain("if: github.event_name == 'pull_request' && needs.release-migrations.outputs.previews == 'all'");
-    expect(job).toContain("name: docker-gpu-full-${{ needs.release-migrations.outputs.tree }}");
-    expect(proofName("${{ needs.release-migrations.outputs.tree }}")).toBe("docker-gpu-full-${{ needs.release-migrations.outputs.tree }}");
   });
 });

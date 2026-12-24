@@ -280,17 +280,10 @@ jobs:
           else
             test "$RESULT" = success
           fi
-          echo "$GITHUB_RUN_ID" > docker-gpu-full.txt
-      # ci-reuse.mjs looks for this name after the merge. Without it, the push runs every GPU check.
-      - name: Record that this pull request passed every GPU check
+      # The name of this step is the record: ci-reuse.mjs looks for it after the merge.
+      - name: Record full GPU coverage of tree ${{ needs.release-migrations.outputs.tree }}
         if: github.event_name == 'pull_request' && needs.release-migrations.outputs.previews == 'all'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: docker-gpu-full-${{ needs.release-migrations.outputs.tree }}
-          path: docker-gpu-full.txt
-          overwrite: true
-          retention-days: 30
+        run: echo 'A push that merges this exact tree does not repeat these GPU checks.'
 
   wgsl-cachekey-determinism:
     needs: release-migrations

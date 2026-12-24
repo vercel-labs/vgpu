@@ -150,12 +150,12 @@ is a separate GitHub setting; adding workflow YAML alone does not make a check m
   `canary` and `main` always select it for release and production authorization.
 
 A push does not repeat GPU checks its pull request already passed on the same code. When a PR passes
-all of them unscoped, `docker-gpu` records the Git tree it tested in an artifact.
-[`ci-reuse.mjs`](.github/workflows/ci-reuse.mjs) looks for that record after the merge, and
+all of them unscoped, a step of `docker-gpu` records the Git tree they ran on in its name.
+[`ci-reuse.mjs`](.github/workflows/ci-reuse.mjs) looks for that step after the merge, and
 `docker-gpu` then passes with a link to the PR's run. The push runs every GPU check itself when
-the PR was scoped, came from a fork or was squashed, when the merged tree differs, and when the
-record or GitHub's API is missing. Every other job always runs again. If another selector can narrow
-a GPU check, `docker-gpu` must not record that run as full.
+the PR was scoped, came from a fork or was squashed, when the merged tree differs, and when
+GitHub's API does not answer. Every other job always runs again. If another selector can narrow a
+GPU check, `docker-gpu` must not record that run as full.
 
 `docker-gpu` gates three parallel jobs: GPU validation and example renders, registry tests,
 and registry preview comparisons. On item-only PRs, both Vitest jobs, example proofs and preview

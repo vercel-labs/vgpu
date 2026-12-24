@@ -3,12 +3,9 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const WORKFLOW_PATH = ".github/workflows/ci.yml";
-
-// `docker-gpu` uploads this artifact only after a pull request passed the unscoped GPU checks.
-// A Git tree ID covers every tracked file, this workflow included.
-export const proofName = (tree) => `docker-gpu-full-${tree}`;
-export const proofStep = "Record that this pull request passed every GPU check";
+// `docker-gpu` runs a step with this name only after a pull request passed the unscoped GPU checks.
+// A Git tree ID covers every tracked file, the workflow included.
+export const proofStep = (tree) => `Record full GPU coverage of tree ${tree}`;
 
 // Only a merge commit names the pull request head it brought in, as its second parent.
 export function mergedHead(revision) {
@@ -16,28 +13,25 @@ export function mergedHead(revision) {
   return base && head && !extra ? head : undefined;
 }
 
-export async function findProof({ api, repository, repositoryId, head, tree }) {
-  const { artifacts } = await api(`actions/artifacts?per_page=100&name=${proofName(tree)}`);
-  for (const { expired, name, workflow_run: source } of artifacts) {
-    if (expired || name !== proofName(tree) || source?.head_sha !== head) continue;
-    // A fork can upload any artifact name from its own copy of the workflow.
-    if (source.head_repository_id !== repositoryId) continue;
-    const run = await api(`actions/runs/${source.id}`);
-    if (run.path !== WORKFLOW_PATH || run.event !== "pull_request" || run.head_sha !== head ||
-        run.head_repository?.full_name !== repository || run.conclusion !== "success") continue;
-    // The artifact says which tree was tested, but any job could upload one and it outlives a rerun.
-    // `docker-gpu` needs every GPU job, so its own step in the attempt that succeeded says they all ran.
-    const { jobs } = await api(`actions/runs/${source.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
+export async function findProof({ api, repository, head, tree }) {
+  const { workflow_runs: runs } = await api(`actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=${head}&per_page=100`);
+  for (const run of runs) {
+    // A fork runs its own copy of the workflow, so its steps prove nothing.
+    if (run.event !== "pull_request" || run.conclusion !== "success" || run.head_sha !== head ||
+        run.head_repository?.full_name !== repository) continue;
+    // Read the attempt that succeeded. `docker-gpu` needs every GPU job, and its step names the tree
+    // they ran on: `head_sha` is the pull request head, not the merge that was tested.
+    const { jobs } = await api(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
     const gates = jobs.filter((job) => job.name === "docker-gpu");
     if (gates.length === 1 && gates[0].conclusion === "success" &&
-        gates[0].steps.some((step) => step.name === proofStep && step.conclusion === "success")) return run.html_url;
+        gates[0].steps.some((step) => step.name === proofStep(tree) && step.conclusion === "success")) return run.html_url;
   }
   return undefined;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { GITHUB_EVENT_NAME: event, GITHUB_REPOSITORY: repository, GITHUB_REPOSITORY_ID: id,
-    GITHUB_API_URL: url = "https://api.github.com", GITHUB_TOKEN: token } = process.env;
+  const { GITHUB_EVENT_NAME: event, GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token,
+    GITHUB_API_URL: url = "https://api.github.com" } = process.env;
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const tree = git("rev-parse", "HEAD^{tree}");
   console.log(`tree=${tree}`);
@@ -52,7 +46,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       return response.json();
     };
     try {
-      const proof = await findProof({ api, repository, repositoryId: Number(id), head, tree });
+      const proof = await findProof({ api, repository, head, tree });
       if (proof) console.log(`gpu-proof=${proof}`);
       console.warn(proof ? `GPU checks already passed on tree ${tree}: ${proof}` : `No full GPU run found for tree ${tree}; running every GPU check.`);
     } catch (error) {
