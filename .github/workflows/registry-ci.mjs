@@ -2,8 +2,29 @@
 // catalogue and reverse import graph for thumbnail comparisons.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { affectedPreviews, loadItems } from "../../scripts/check-registry.mjs";
+
+// Vitest loads this same module as a reporter; only the CLI entry point runs pnpm.
+export default class RegistryTimings {
+  onTestRunEnd(modules) {
+    const timings = [];
+    for (const file of modules) {
+      for (const test of file.children.allTests()) {
+        const duration = test.diagnostic()?.duration;
+        if (duration != null && test.result().state !== "skipped") {
+          timings.push({ duration, file: relative(process.cwd(), file.moduleId), name: test.fullName });
+        }
+      }
+    }
+    if (!timings.length) return;
+    console.log("\nSlowest registry tests:");
+    for (const { duration, file, name } of timings.sort((a, b) => b.duration - a.duration).slice(0, 10)) {
+      console.log(`  ${Math.round(duration)} ms  ${file} > ${name}`);
+    }
+  }
+}
 
 export function registryCommands(lane, items, scope) {
   const selected = new Set(scope && scope !== "all" ? affectedPreviews(items, JSON.parse(scope)) : items);
@@ -19,7 +40,11 @@ export function registryCommands(lane, items, scope) {
   // uncatalogued files and all non-registry workspace tests keep running.
   // catalogue.test.ts can assert reverse links from any other item (usedBy).
   const args = ["exec", "vitest", "run"];
-  if (lane === "registry") args.push("apps/docs/registry");
+  if (lane === "registry") {
+    // Software rendering varies across runners. Keep the cost visible even on green runs.
+    args.push("apps/docs/registry", "--testTimeout=120000", "--reporter=default",
+      "--reporter=./.github/workflows/registry-ci.mjs");
+  }
   for (const item of items) {
     if (!selected.has(item)) args.push(`--exclude=apps/docs/${item.folder}/**/!(catalogue).test.ts`);
   }
