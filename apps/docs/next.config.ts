@@ -56,7 +56,11 @@ const config: NextConfig = {
   // `check:examples-api-tracing` fails the build if any artifact-backed route loses the tree.
   outputFileTracingIncludes: {
     "/*/{registry,examples,primitives,sitemap}.md": ["./generated/registry-api/index.json"],
-    "/*/{examples,primitives}.md/*": ["./generated/registry-api/index.json", "./generated/registry-api/*/*/manifest.json"],
+    "/*/{examples,primitives}.md/*": [
+      "./generated/registry-api/index.json",
+      "./generated/registry-api/*/*/manifest.json",
+      "./generated/registry-site/*/*.json",
+    ],
     "/.well-known/vgpu-examples.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/latest.json": ["./generated/examples-api/**/*"],
     "/api/examples/v1/revisions/**": ["./generated/examples-api/**/*"],
@@ -105,6 +109,28 @@ const config: NextConfig = {
             key: "Link",
             value: homepageLinkHeader,
           },
+        ],
+      },
+      // Threads of WebAssembly share memory, which a browser only allows on an isolated page. This is
+      // that one page: isolation breaks embeds and logins from other sites, so it must not spread.
+      // Chrome isolates the preview frame by the last header alone. Safari needs the first two, and
+      // only when the preview is opened by itself. Anywhere else the castle runs on one thread.
+      {
+        source: "/preview/examples/torchlit-castle",
+        headers: [
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+          { key: "Document-Isolation-Policy", value: "isolate-and-require-corp" },
+        ],
+      },
+      // And its workers, whose scripts have to agree with the page. The castle is the only page here
+      // that starts bundled workers, and on anything but a worker's script these headers do nothing. A
+      // local build serves them from /_next/static/chunks, and Vercel from /_next/static/immutable/chunks.
+      {
+        source: "/_next/static/:folder*/:name(turbopack-worker-.*)",
+        headers: [
+          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+          { key: "Document-Isolation-Policy", value: "isolate-and-require-corp" },
         ],
       },
       // canary.vgpu.sh documents unreleased APIs; robots.txt blocks crawling and this header keeps

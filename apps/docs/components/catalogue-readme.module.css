@@ -1,22 +1,36 @@
 .readme {
-  font-size: 1rem;
-  line-height: 1.7;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-gray-900);
   overflow-wrap: anywhere;
 }
 
-.readme h2 {
-  margin: 2.5rem 0 0.75rem;
-  font-size: 1.25rem;
-  line-height: 1.4;
-  font-weight: 500;
-  letter-spacing: -0.035em;
+.readme.lead {
+  font-size: 1rem;
+  line-height: 1.625;
+}
+
+.readme > * > :first-child,
+.readme > :first-child {
+  margin-top: 0;
+}
+
+.readme > * > :last-child,
+.readme > :last-child {
+  margin-bottom: 0;
 }
 
 .readme :is(p, ul, ol) {
   margin: 0.75rem 0;
 }
 
+.readme :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
 .readme a {
+  color: var(--color-gray-1000);
   font-weight: inherit;
   text-decoration-thickness: 1px;
   text-decoration-color: var(--color-gray-600);
@@ -28,16 +42,19 @@
 
 .readme :not(pre) > code {
   border: 0;
-  padding: 0.1em 0.25em;
+  padding: 0;
+  background: none;
+  color: var(--color-gray-1000);
+  font-size: 0.8125rem;
+  font-weight: inherit;
 }
 
 .readme table {
   width: 100%;
   margin: 0;
   border-collapse: collapse;
-  overflow-wrap: normal;
   font-size: 0.875rem;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .readme :is(table, thead, tbody, tr, th, td) {
@@ -47,35 +64,87 @@
   box-shadow: none;
 }
 
+/* The column names say nothing the rows do not, but a screen reader still needs them. */
+.readme thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .readme :is(th, td) {
-  padding: 0.75rem 1rem 0.75rem 0;
+  padding: 0.875rem 0;
   vertical-align: top;
   text-align: left;
 }
 
-.readme th {
-  white-space: nowrap;
-  font-weight: 500;
+.readme td:first-child {
+  color: var(--color-gray-1000);
 }
 
-.readme td {
+.readme tbody tr + tr {
   border-top: 1px solid var(--color-gray-200);
 }
 
+.readme tbody tr:first-child td {
+  padding-top: 0;
+}
+
+.readme[data-table="controls"] td:first-child {
+  width: 36%;
+  padding-right: 1.5rem;
+}
+
+.readme[data-table="options"] :is(table, tbody) {
+  display: block;
+}
+
+.readme[data-table="options"] tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1.5rem;
+  padding: 0.875rem 0;
+}
+
+.readme[data-table="options"] tbody tr:first-child {
+  padding-top: 0;
+}
+
+.readme[data-table="options"] td {
+  padding: 0;
+}
+
+.readme[data-table="options"] td:not(:last-child) {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+
+.readme[data-table="options"] td:nth-child(2):not(:last-child) {
+  max-width: 14rem;
+  text-align: right;
+}
+
+.readme[data-table="options"] td:last-child {
+  grid-column: 1 / -1;
+}
+
 .code {
-  margin: 1rem 0;
+  margin: 0.75rem 0;
   overflow-x: auto;
   border-radius: 0.5rem;
   background: var(--color-gray-100);
   font-size: 0.8125rem;
-  line-height: 1.625;
+  line-height: 1.6875;
   scrollbar-width: thin;
 }
 
 .code pre {
   width: max-content;
   margin: 0;
-  padding: 1rem 0;
+  /* The highlighter's lines bring 1rem of their own. */
+  padding: 1rem 0.25rem;
   background: transparent !important;
 }
 

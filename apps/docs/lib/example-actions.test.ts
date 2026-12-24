@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildExamplePrompt, buildExampleV0RegistryItem, buildV0OpenUrl } from "./example-actions";
+import { buildExampleV0RegistryItem, buildItemPrompt, buildPageV0RegistryItem, buildV0OpenUrl } from "./example-actions";
 import { examples, getExample } from "./examples-registry";
 
 const gradient = getExample("gradient");
@@ -34,11 +34,42 @@ const publicAssetExamples = [
 
 describe("example actions", () => {
   it("builds an agent prompt with the verified pull command and integration instructions", () => {
-    const prompt = buildExamplePrompt(gradient);
+    const prompt = buildItemPrompt({ kind: "example", slug: "gradient", title: "Simple Gradient" });
 
     expect(prompt).toContain("npx vgpu registry pull example:gradient --out ./gradient --dry-run");
     expect(prompt).toContain("install any required dependencies");
     expect(prompt).toContain("Preserve its WebGPU behavior and resource cleanup");
+  });
+
+  it("asks an agent to add a primitive instead of starting from it", () => {
+    const prompt = buildItemPrompt({ kind: "primitive", slug: "sph-fluid", title: "SPH fluid" });
+
+    expect(prompt).toContain("Add the “SPH fluid” vgpu primitive to my project.");
+    expect(prompt).toContain("npx vgpu registry pull primitive:sph-fluid --out ./sph-fluid --dry-run");
+  });
+
+  it("sends a registry example to v0 in the folders its files import each other from", () => {
+    const item = buildPageV0RegistryItem(
+      { slug: "campfire", title: "Campfire", description: "Flames." },
+      {
+        files: [
+          { path: "registry/examples/campfire/page.tsx", content: 'fetch("/models/campfire/logs.glb")' },
+          { path: "registry/pcg-hash/pcg-hash.wgsl", content: "// hash" },
+        ],
+        packages: ["react", "vgpu"],
+      },
+    );
+
+    expect(item.dependencies).toEqual(["@vgpu/wgsl", "react", "vgpu"]);
+    expect(item.files[0].content).toContain('import { Example } from "@/registry/examples/campfire/page"');
+    expect(item.files.map(({ target }) => target)).toEqual([
+      "app/page.tsx",
+      "~/registry/examples/campfire/page.tsx",
+      "~/registry/pcg-hash/pcg-hash.wgsl",
+      "~/next.config.mjs",
+      "~/wgsl-env.d.ts",
+    ]);
+    expect(item.files[1].content).toContain('"https://vgpu.sh/models/campfire/logs.glb"');
   });
 
   it("builds an explicit v0 page with its source and WGSL configuration", () => {
@@ -123,7 +154,7 @@ describe("example actions", () => {
   });
 
   it("opens v0 with the public registry endpoint", () => {
-    const url = new URL(buildV0OpenUrl(gradient));
+    const url = new URL(buildV0OpenUrl({ title: "Simple Gradient", path: "/examples/gradient/v0.json" }));
 
     expect(url.origin + url.pathname).toBe("https://v0.app/chat/api/open");
     expect(url.searchParams.get("url")).toBe("https://vgpu.sh/examples/gradient/v0.json");

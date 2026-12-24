@@ -1,3 +1,4 @@
+import type { CatalogueKind } from "./catalogue";
 import type { ExampleRecord } from "./examples-registry";
 import { portableExampleSource } from "./example-export";
 import { siteUrl } from "./site";
@@ -67,19 +68,28 @@ function externalDependencies(example: ExampleRecord): string[] {
   return [...dependencies].sort();
 }
 
-export function buildExamplePrompt(example: ExampleRecord): string {
-  const { slug, title } = example.meta;
+interface ActionItem {
+  readonly kind: CatalogueKind;
+  readonly slug: string;
+  readonly title: string;
+}
 
-  return `Use the “${title}” vgpu example as a starting point for my project.
+export function buildItemPrompt({ kind, slug, title }: ActionItem): string {
+  const goal =
+    kind === "example"
+      ? `Use the “${title}” vgpu example as a starting point for my project.`
+      : `Add the “${title}” vgpu primitive to my project.`;
+
+  return `${goal}
 
 Inspect the registry entry first. If canPull is false, stop and explain the restriction. Otherwise preview the download and remove --dry-run to copy the verified files into a new directory:
 
 \`\`\`bash
-npx vgpu registry show example:${slug}
-npx vgpu registry pull example:${slug} --out ./${slug} --dry-run
+npx vgpu registry show ${kind}:${slug}
+npx vgpu registry pull ${kind}:${slug} --out ./${slug} --dry-run
 \`\`\`
 
-Then inspect the downloaded files, install any required dependencies, and integrate the example into the existing app. Preserve its WebGPU behavior and resource cleanup, adapt only what the project needs, and explain the changes you make.`;
+Then inspect the downloaded files, install any required dependencies, and integrate the ${kind} into the existing app. Preserve its WebGPU behavior and resource cleanup, adapt only what the project needs, and explain the changes you make.`;
 }
 
 export function buildExampleV0RegistryItem(example: ExampleRecord) {
@@ -135,13 +145,62 @@ export default function Page() {
   } as const;
 }
 
-export function buildV0OpenUrl(example: ExampleRecord): string {
-  const { slug, title } = example.meta;
+interface PageFiles {
+  readonly files: readonly { readonly path: string; readonly content: string }[];
+  readonly packages: readonly string[];
+}
+
+/** A registry example in v0: the files its live page runs on, in the folders they import each other from. */
+export function buildPageV0RegistryItem(
+  { slug, title, description }: { slug: string; title: string; description: string },
+  { files, packages }: PageFiles,
+) {
+  return {
+    $schema: "https://ui.shadcn.com/schema/registry-item.json",
+    name: `vgpu-${slug}`,
+    type: "registry:block",
+    title,
+    description,
+    dependencies: [...new Set([...packages, V0_WGSL_DEPENDENCY])].sort(),
+    files: [
+      {
+        path: "app/page.tsx",
+        content: `import { Example } from "@/registry/examples/${slug}/page";
+
+export default function Page() {
+  return (
+    <main className="h-svh w-full overflow-hidden">
+      <Example />
+    </main>
+  );
+}
+`,
+        type: "registry:page",
+        target: "app/page.tsx",
+      },
+      ...files.map(({ path, content }) => ({
+        path,
+        content: portableExampleSource(content),
+        type: "registry:file",
+        target: `~/${path}`,
+      })),
+      { path: "next.config.mjs", content: v0NextConfig, type: "registry:file", target: "~/next.config.mjs" },
+      { path: "wgsl-env.d.ts", content: v0WgslTypes, type: "registry:file", target: "~/wgsl-env.d.ts" },
+    ],
+    meta: {
+      command: `npx vgpu registry show example:${slug}`,
+      source: siteUrl(`/examples/${slug}`),
+    },
+  } as const;
+}
+
+/** `path` is where the site serves the registry item v0 reads. */
+export function buildV0OpenUrl({ title, path }: { title: string; path: string }): string {
   const query = new URLSearchParams({
     title,
     prompt:
       "Use the provided app/page.tsx as the entry point. Preserve next.config.mjs and wgsl-env.d.ts so the included WGSL imports compile with Turbopack and webpack. Keep the example source files together and do not replace the WGSL modules with raw strings.",
-    url: siteUrl(`/examples/${slug}/v0.json`),
+    url: siteUrl(path),
   });
   return `https://v0.app/chat/api/open?${query.toString()}`;
 }

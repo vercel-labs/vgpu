@@ -48,3 +48,9 @@
 header [data-slot="button"].shadow-none {
   border-radius: var(--header-control-radius);
 }
+
+/* An item page uses the whole width (`components/catalogue-detail.tsx`), so the header and the footer
+   give up their centred column there and line up with its edges. */
+body:has(main[data-wide-page]) :is(header > div, footer > div, footer, nav[aria-label="vgpu project links"]) {
+  max-width: none;
+}
