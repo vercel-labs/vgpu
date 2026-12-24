@@ -16,6 +16,12 @@ export const authoredItems = {
   'primitive:jump-flood': {
     aliases: ['distance field', 'signed distance transform', 'mask distance', 'jump flooding', 'JFA'],
   },
+  'primitive:random-walk-subsurface': {
+    aliases: ['subsurface scattering', 'SSS', 'translucency', 'skin', 'wax', 'volumetric scattering'],
+  },
+  'primitive:baked-subsurface': {
+    aliases: ['subsurface scattering', 'real-time SSS', 'translucent material', 'jade', 'marble', 'precomputed light transport'],
+  },
   'primitive:thin-film-iridescence': {
     aliases: ['iridescent', 'thin film interference', 'oil slick', 'soap bubble'],
   },
@@ -69,5 +75,8 @@ export const reviewedFiles = {
   },
   'primitive:msdf-text': {
     include: ['atlas-texture.ts', 'atlas.json'],
+  },
+  'example:translucent-statues': {
+    include: ['looks.ts', 'model.ts'],
   },
 };
