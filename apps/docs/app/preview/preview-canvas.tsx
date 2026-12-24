@@ -3,6 +3,7 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { ExampleComponentLoader } from '@/lib/example-components';
 import { createDeduplicatedExampleErrorReporter, ExampleErrorReporterProvider } from '@/lib/example-error-reporter';
+import { isFramed, markFrame } from '@/lib/preview-frame';
 import { followFramePlayback } from '@/lib/preview-playback';
 
 function messageOf(error: unknown): string {
@@ -22,12 +23,12 @@ function postPreviewError(slug: string, message: string): void {
  * rendered headless, runs untouched.
  */
 function markLive(): void {
-  window.frameElement?.setAttribute('data-live', '');
+  markFrame('data-live');
 }
 
 /** Marks the preview live once its first WebGPU frame is on screen. Returns what undoes the watch. */
 function watchFirstFrame(): () => void {
-  if (!window.frameElement || typeof GPUCanvasContext === 'undefined') return () => {};
+  if (!isFramed() || typeof GPUCanvasContext === 'undefined') return () => {};
   const { prototype } = GPUCanvasContext;
   const { getCurrentTexture } = prototype;
   const stop = () => {
@@ -47,7 +48,7 @@ const COVERED_MS = 3000;
 
 function UncoverSlowScene() {
   useEffect(() => {
-    const timeout = setTimeout(() => window.frameElement?.setAttribute('data-uncovered', ''), COVERED_MS);
+    const timeout = setTimeout(() => markFrame('data-uncovered'), COVERED_MS);
     return () => clearTimeout(timeout);
   }, []);
   return null;
