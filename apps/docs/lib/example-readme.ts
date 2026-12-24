@@ -1,6 +1,5 @@
 import type { ExampleRecord } from "./examples-registry";
 import { portableExampleSource } from "./example-export";
-import { siteUrl } from "./site";
 
 function backtickFence(value: string, minimumLength: number): string {
   let longestRun = 0;
@@ -21,38 +20,24 @@ function fencedSource(code: string, language: string): string {
   return `${fence}${language}\n${normalizedCode}${fence}`;
 }
 
-export function buildExampleReadme(example: ExampleRecord): string {
-  const { description, slug, title } = example.meta;
-  const files = example.sources
-    .map(({ name }) => `- ${inlineCode(name)}`)
-    .join("\n");
-
-  return `# ${title}
-
-${description}
-
-## Explore
-
-- [Interactive example](${siteUrl(`/examples/${slug}`)})
-- [Fullscreen preview](${siteUrl(`/preview/${slug}`)})
-- [Complete source](${siteUrl(`/examples/${slug}/source.md`)})
-
-## Included files
-
-${files}
-`;
-}
-
-export function buildExampleSourceMarkdown(example: ExampleRecord): string {
-  const files = example.sources
+/** Files as one Markdown document, each under its name. */
+export function buildSourceMarkdown(
+  title: string,
+  sources: readonly { readonly name: string; readonly lang: string; readonly code: string }[],
+): string {
+  const files = sources
     .map(
       ({ code, lang, name }) =>
         `## ${inlineCode(name)}\n\n${fencedSource(portableExampleSource(code), lang)}`,
     )
     .join("\n\n");
 
-  return `# ${example.meta.title} source
+  return `# ${title} source
 
 ${files}
 `;
+}
+
+export function buildExampleSourceMarkdown(example: ExampleRecord): string {
+  return buildSourceMarkdown(example.meta.title, example.sources);
 }

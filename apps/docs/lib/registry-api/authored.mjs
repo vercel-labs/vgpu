@@ -37,6 +37,12 @@ export const authoredItems = {
   'primitive:anisotropic-kuwahara': {
     aliases: ['edge preserving filter', 'painterly smoothing', 'simplify image'],
   },
+  'primitive:refit-bvh': {
+    aliases: ['dynamic BVH', 'bounding volume hierarchy for moving objects', 'ray trace moving boxes', 'rigid body shadows'],
+  },
+  'example:torchlit-castle': {
+    aliases: ['rigid body physics', 'destruction', 'demolition', 'WebAssembly threads', 'ray traced torches'],
+  },
   'primitive:jacobian-foam': {
     aliases: ['whitecaps', 'whitecap', 'breaking waves', 'sea foam'],
     inputs: [
@@ -64,6 +70,10 @@ export const authoredItems = {
  * leaves it out and says why. An unreviewed file of this kind makes its item inspect-only.
  */
 export const reviewedFiles = {
+  'example:torchlit-castle': {
+    // The page starts these: the workers' URLs are not imports. The engine comes with its source.
+    include: ['simulation.ts', 'quality.ts', 'physics/physics.worker.ts', 'physics/helper.worker.ts', 'physics/arrange.worker.ts', 'physics/engine.hex', 'physics/build.mjs'],
+  },
   'primitive:gerstner-waves': {
     exclude: { 'parity.wgsl': 'entry shader of the GPU parity test, a probe' },
   },

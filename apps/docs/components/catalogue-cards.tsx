@@ -1,4 +1,4 @@
-import { Carousel } from "@/components/catalogue-carousel";
+import { Carousel, type CarouselPlace } from "@/components/catalogue-carousel";
 import type { CatalogueItem } from "@/lib/catalogue";
 import { catalogueItemHref } from "@/lib/catalogue-pages";
 
@@ -6,12 +6,12 @@ export function CatalogueCards({
   items,
   title,
   browseHref,
-  compact = false,
+  place = "page",
 }: {
   items: readonly CatalogueItem[];
   title: string;
   browseHref?: string;
-  compact?: boolean;
+  place?: CarouselPlace;
 }) {
   if (items.length === 0) return null;
   const cards = items.map((item) => ({
@@ -20,5 +20,5 @@ export function CatalogueCards({
     kind: item.kind,
     image: item.preview.card,
   }));
-  return <Carousel title={title} browseHref={browseHref} compact={compact} items={cards} />;
+  return <Carousel title={title} browseHref={browseHref} place={place} items={cards} />;
 }

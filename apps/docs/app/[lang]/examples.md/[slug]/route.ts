@@ -1,5 +1,4 @@
 import { getExample } from "../../../../lib/examples-registry";
-import { buildExampleReadme } from "../../../../lib/example-readme";
 import { translations } from "../../../../geistdocs";
 import { registryDetail } from "../../../../lib/registry-markdown";
 import { registryExampleSlugs } from "../../../../lib/registry-slugs";
@@ -16,6 +15,5 @@ export async function GET(
   { params }: { params: Promise<{ lang: string; slug: string }> },
 ) {
   const { lang, slug } = await params;
-  const example = getExample(slug);
-  return registryDetail(lang, "example", slug, example ? () => buildExampleReadme(example) : undefined);
+  return registryDetail(lang, "example", slug, getExample(slug)?.sources.map(({ name }) => name));
 }

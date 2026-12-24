@@ -1,0 +1,1736 @@
+; A rigid-body physics engine for up to 32,768 boxes and spheres on several threads.
+; Hand-authored WebAssembly bytes, target wasm64-browser-threads. One import: the
+; shared memory every thread works in.
+;
+; One line is one statement. The comment says what the bytes do, in terms of
+; the memory map in layout.ts. Every function sits in a fixed slot: a ruler
+; opens it, a ruler closes it, and unused bytes stay 00 (unreachable).
+;
+; Indices are i32 and are masked before they become addresses (ad = extend to
+; 64 bits), so Zero can prove each load and store in bounds, and each loop finite.
+
+0000: 0061736d 01000000
+; type section, 91 bytes, 12 types
+      01 db80808000 0c
+      60 00 00                                ; T0  ()
+      60 03 7f7f7d 01 7f                      ; T1  (a, b, margin) -> points
+      60 03 7f7f7f 00                         ; T2  (i32 x3)
+      60 01 7f 00                             ; T3  (i32)
+      60 05 7f7f7f7f7f 00                     ; T4  (i32 x5)
+      60 01 7f 01 7f                          ; T5  (i32) -> i32
+      60 02 7f7f 00                           ; T6  (i32, i32)
+      60 05 7f7f7f7f7d 01 7f                  ; T7  (a, b, i, j, separation) -> points
+      60 06 7f7f7f7d7f7d 01 7f                ; T8  (x, y, i, sign, flip, margin) -> points
+      60 0a 7f7f7b7b7b7b7b7b7b7b 01 7b        ; T9  (batch, row, point, direction, spin, mass) -> K
+      60 09 7b7b7b7b7b7b7b7b7b 01 7b          ; T10 nine vectors -> v128
+      60 02 7f7f 01 7f                        ; T11 (i32, i32) -> i32
+; import section: env.memory, shared, 64-bit, 3,840 pages
+      02 9280808000 01 03 656e76 06 6d656d6f7279 02 07 801e 801e
+; function section, 37 functions
+      03 a680808000 25
+      0b 00 00 05                             ; 0 update, 1 sort, 2 tree, 3 walk
+      01 01 02 03                             ; 4 boxbox, 5 sphere, 6 record, 7 narrow
+      00 03 04 06                             ; 8 assign, 9 place, 10 gather, 11 prepare
+      09 02 02 02                             ; 12 row, 13 warm, 14 solve, 15 bounce
+      06 06 06 03                             ; 16 integrateV, 17 integrateP, 18 finalize, 19 store
+      02 00 03 03                             ; 20 insert, 21 islands, 22 keep, 23 halt
+      02 05 06 0b                             ; 24 publish, 25 find, 26 union, 27 lookup
+      07 08 0a 03                             ; 28 edges, 29 face, 30 edge9, 31 barrier
+      02 06 00 03 02                          ; 32 stage, 33 help, 34 post, 35 enter, 36 sweep
+; global section: this thread's scratch offset, and the last job it ran
+      06 8b80808000 02 7f01 41000b 7f01 41000b
+; export section, 213 bytes, 24 exports
+      07 d581808000 18
+      06 757064617465 00 00                   ; update
+      04 736f7274 00 01                       ; sort
+      04 74726565 00 02                       ; tree
+      04 77616c6b 00 03                       ; walk
+      06 626f78626f78 00 04                   ; boxbox
+      06 737068657265 00 05                   ; sphere
+      06 7265636f7264 00 06                   ; record
+      06 6e6172726f77 00 07                   ; narrow
+      06 61737369676e 00 08                   ; assign
+      05 706c616365 00 09                     ; place
+      07 70726570617265 00 0b                 ; prepare
+      04 7761726d 00 0d                       ; warm
+      05 736f6c7665 00 0e                     ; solve
+      06 626f756e6365 00 0f                   ; bounce
+      0a 696e7465677261746556 00 10           ; integrateV
+      0a 696e7465677261746550 00 11           ; integrateP
+      08 66696e616c697a65 00 12               ; finalize
+      05 73746f7265 00 13                     ; store
+      07 69736c616e6473 00 15                 ; islands
+      07 7075626c697368 00 18                 ; publish
+      05 7374616765 00 20                     ; stage
+      04 68656c70 00 21                       ; help
+      04 706f7374 00 22                       ; post
+      05 656e746572 00 23                     ; enter
+; code section, 37 bodies
+0199: 0a bad3828000 25
+
+; ---------------------------------------------------------------------------
+; 0 update: rotation, world inverse-inertia root S, swept box and Morton key
+; of bodies from .. to. Returns how many are awake.
+; Angular velocity is stored as w~ = S^-1 w, so the solver never touches a
+; 3x3 matrix: with J~ = S (r x n), K gains |J~|^2 and an impulse adds J~ P.
+01a0: 808e808000
+04 027e 027f 0c7b 137d                        ; i to | p s | awake j | q R0 R1 R2 RX RY RZ t H P e I | floats
+4200 2a0220 2112                              ; dt
+4200 2a0250 430000003f 94 2113                ; hm = margin / 2
+0240 0340                                     ; for each body i
+2000 2001 4f 0d01
+2000 41ffff01 71 2205 4108 74 4180808004 6a ad 2102 ; p = BODY + 256 j
+2005 4106 74 4180808002 6a ad 2103            ; s = SOLVER + 64 j
+2002 fd000400 210f                            ; P
+2005 4102 74 ad 2802808030 45 0440            ; if awake
+  2004 4101 6a 2104                           ; awake++
+  2005 4102 74 ad 2005 3602808018             ; it starts the step as its own island
+  2002 fd000410 2106                          ; q
+  2006 fd1f00 2115 2015 2015 92 2119          ; x, 2x
+  2006 fd1f01 2116 2016 2016 92 211a          ; y, 2y
+  2006 fd1f02 2117 2017 2017 92 211b          ; z, 2z
+  2006 fd1f03 2118                            ; w
+  430000803f 2016 201a 94 2017 201b 94 92 93 211c ; r00 = 1 - (y 2y + z 2z)
+  2015 201a 94 2018 201b 94 92 211d           ; r01 = x 2y + w 2z
+  2015 201b 94 2018 201a 94 93 211e           ; r02 = x 2z - w 2y
+  2015 201a 94 2018 201b 94 93 211f           ; r10 = x 2y - w 2z
+  430000803f 2015 2019 94 2017 201b 94 92 93 2120 ; r11 = 1 - (x 2x + z 2z)
+  2016 201b 94 2018 2019 94 92 2121           ; r12 = y 2z + w 2x
+  2015 201b 94 2018 201a 94 92 2122           ; r20 = x 2z + w 2y
+  2016 201b 94 2018 2019 94 93 2123           ; r21 = y 2z - w 2x
+  430000803f 2015 2019 94 2016 201a 94 92 93 2124 ; r22 = 1 - (x 2x + y 2y)
+  2002 201c fd13 201d fd2001 201e fd2002 2207 fd0b0440   ; columns R0
+  2002 201f fd13 2020 fd2001 2021 fd2002 2208 fd0b0450   ; R1
+  2002 2022 fd13 2023 fd2001 2024 fd2002 2209 fd0b0460   ; R2
+  2002 201c fd13 201f fd2001 2022 fd2002 220a fd0b04d001 ; rows RX
+  2002 201d fd13 2020 fd2001 2023 fd2002 220b fd0b04e001 ; RY
+  2002 201e fd13 2021 fd2001 2024 fd2002 220c fd0b04f001 ; RZ
+  2002 fd000430 2111                          ; I = sqrt of inverse inertia, body axes
+  2011 200a fde601 210d                       ; S0 = R diag(I) RX
+  2002 2007 200d fd1f00 fd13 fde601 2008 200d fd1f01 fd13 fde601 fde401 2009 200d fd1f02 fd13 fde601 fde401 fd0b048001
+  2011 200b fde601 210d                       ; S1 = R diag(I) RY
+  2002 2007 200d fd1f00 fd13 fde601 2008 200d fd1f01 fd13 fde601 fde401 2009 200d fd1f02 fd13 fde601 fde401 fd0b049001
+  2011 200c fde601 210d                       ; S2 = R diag(I) RZ
+  2002 2007 200d fd1f00 fd13 fde601 2008 200d fd1f01 fd13 fde601 fde401 2009 200d fd1f02 fd13 fde601 fde401 fd0b04a001
+  2003 fd000400 220d 200d fde601 210d         ; reach = min(0.5, dt |v|)
+  200d fd1f00 200d fd1f01 92 200d fd1f02 92 91 2012 94 430000003f 96 2114
+  2002 fd000420 210e                          ; H = half extents, radius
+  200e fd1f03 4300000000 5e 047b              ; e = sphere ? radius : |R| h
+    200e fd1f03 fd13
+  05
+    2007 fde001 200e fd1f00 fd13 fde601
+    2008 fde001 200e fd1f01 fd13 fde601 fde401
+    2009 fde001 200e fd1f02 fd13 fde601 fde401
+  0b
+  2013 2014 92 fd13 fde401 2110               ; e += hm + reach
+  2002 200f 2010 fde501 fd0b04b001            ; lo
+  2002 200f 2010 fde401 2014 fd2003 fd0b04c001 ; hi, reach
+  2002 fd000470 210d                          ; w~ = R (R^T w / I)
+  200a 200d fd1f00 fd13 fde601 200b 200d fd1f01 fd13 fde601 fde401 200c 200d fd1f02 fd13 fde601 fde401
+  2011 4308e53c1e fd13 fde901 fde701 210d
+  2003 2007 200d fd1f00 fd13 fde601 2008 200d fd1f01 fd13 fde601 fde401 2009 200d fd1f02 fd13 fde601 fde401 fd0b0410
+  2003 4300000000 fd13 fd0b0420               ; displacement = 0
+  2003 4300000000 fd13 fd0b0430               ; rotation = 0
+0b
+200f fd0c cdcccc4200008041cdcccc4200000000 fde401 ; cell = clamp((P + (102.4, 16, 102.4)) * 5), 20 cm cells
+430000a040 fd13 fde601 4300000000 fd13 fde901 4300c07f44 fd13 fde801 fdf901 210d
+200d 200d 4110 fdab01 fd50 41ff818018 fd11 fd4e 210d ; spread 10 bits, three axes at once
+200d 200d 4108 fdab01 fd50 418fe08318 fd11 fd4e 210d
+200d 200d 4104 fdab01 fd50 41c3e1b018 fd11 fd4e 210d
+200d 200d 4102 fdab01 fd50 41c9a492c900 fd11 fd4e 210d
+2005 4103 74 ad 200d fd1b00 200d fd1b01 4101 74 72 200d fd1b02 4102 74 72 4101 76
+2005 4102 74 ad 2802808030 411d 74 72 3602808040 ; key = asleep, then 29 Morton bits: sleepers sort last
+2005 4103 74 ad 2005 3602848040               ; body
+2000 4101 6a 2100 0c00
+0b 0b
+2004 0f
+08a4: 0b
+
+; ---------------------------------------------------------------------------
+; 1 sort: radix sort of { Morton key, body } pairs, three 10-bit digits.
+; Three passes leave the result in KEYS2.
+08a5: 8086808000
+01 0c7f                                       ; i n h at sum d c from to k pass _
+42808001 4100 4280e000 fc0b00                 ; clear 3 histograms
+4200 280200 41ffff03 71 2101                  ; n
+0240 0340                                     ; count all three digits in one pass
+2000 2001 4f 0d01
+2000 4103 74 ad 2802808040 2109               ; k = key
+2009 41ff07 71 4102 74 2206 ad 2006 ad 2802808001 4101 6a 3602808001
+2009 410a 76 41ff07 71 4102 74 2206 ad 2006 ad 280280a001 4101 6a 360280a001
+2009 4114 76 41ff07 71 4102 74 2206 ad 2006 ad 280280c001 4101 6a 360280c001
+2000 4101 6a 2100 0c00
+0b 0b
+0340                                          ; for each pass
+  200a 4101 71 4112 74 2107                   ; from = KEYS or KEYS2
+  4101 200a 4101 71 6b 4112 74 2108           ; to = the other
+  200a 4103 71 410c 74 2102                   ; h = this digit's histogram
+  4100 2104 4100 2105
+  0340                                        ; prefix sum
+    2002 2005 4102 74 6a 2206 ad 2802808001 2103 ; at = count[d]
+    2006 ad 2004 3602808001                   ; count[d] = sum
+    2004 2003 6a 2104                         ; sum += at
+    2005 4101 6a 2205 418008 49 0d00
+  0b
+  4100 2100
+  0240 0340                                   ; scatter in order
+    2000 2001 4f 0d01
+    2007 2000 4103 74 6a 2206 ad 2802808040 2109 ; k
+    2002 2009 200a 410a 6c 76 41ff07 71 4102 74 6a 2205 ad 2802808001 2103 ; at = count[digit]
+    2005 ad 2003 4101 6a 3602808001           ; count[digit]++
+    2008 2003 41ffff01 71 4103 74 6a ad 2006 ad 2903808040 3703808040 ; move the pair
+    2000 4101 6a 2100 0c00
+  0b 0b
+  200a 4101 6a 220a 4103 49 0d00
+0b
+0f
+0ba9: 0b
+
+; ---------------------------------------------------------------------------
+; 2 tree: two 4-ary trees over the sorted bodies, 10,922 nodes of 96 B.
+; The children of node k are 4k + 2 .. 4k + 5, so there are no pointers.
+; Children are stored as min xyz and -max xyz: every union is a min.
+0baa: 8088808000
+05 027f 027e 017f 017f 057b                   ; leaf n | o p | f | k | a b c d m
+4200 280200 41ffff03 71 2101                  ; n
+4280f000 43caf24971 fd13 fd0b04b001             ; a body that nothing touches, at 0x3800
+4280f000 43caf249f1 fd13 fd0b04c001
+0340                                          ; for each of 32,768 leaves
+  2000 4102 76 41e000 6c 2000 4103 71 4102 74 6a ad 2102 ; o = lane in its leaf node
+  2000 41ffff01 71 4103 74 ad 2802848050 41ffff01 71 4108 74 4180808004 6a
+  4180f000 2000 2001 49 1b ad 2103              ; p = body, or the empty one
+  2002 2003 2a02b001 3802c0ff8f03             ; min x
+  2002 2003 2a02b401 3802d0ff8f03             ; min y
+  2002 2003 2a02b801 3802e0ff8f03             ; min z
+  2002 2003 2a02c001 8c 3802f0ff8f03          ; -max x
+  2002 2003 2a02c401 8c 380280809003          ; -max y
+  2002 2003 2a02c801 8c 380290809003          ; -max z
+  2000 4101 6a 2200 41808002 49 0d00
+0b
+4100 2100
+0340                                          ; inner nodes, last to first
+  41a915 2000 41ff1f 71 6b 2205 41e000 6c ad 2102 ; o = 96 k, k = 2729 - i
+  2005 418003 6c 41c001 6a ad 2103            ; p = 96 (4k + 2)
+  4100 2104
+  0340                                        ; for each of 6 fields
+    2003 2004 4104 74 ad 7c fd000480808003 2106 ; this field of child 0
+    2003 2004 4104 74 ad 7c fd0004e0808003 2107
+    2006 2007 fd0d 00010203101112130405060714151617
+    2006 2007 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f fde801 210a ; min of a, b pairs
+    2003 2004 4104 74 ad 7c fd0004c0818003 2108
+    2003 2004 4104 74 ad 7c fd0004a0828003 2109
+    2008 2009 fd0d 00010203101112130405060714151617
+    2008 2009 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f fde801 2108 ; min of c, d pairs
+    2002 2004 4104 74 ad 7c
+    200a 2008 fd0d 00010203040506071011121314151617
+    200a 2008 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fde801
+    fd0b0480808003                            ; min over each child's four lanes
+    2004 4101 6a 2204 4106 49 0d00
+  0b
+  2000 4101 6a 2200 41aa15 49 0d00
+0b
+0f
+0fae: 0b
+
+; ---------------------------------------------------------------------------
+; 3 walk: list what the box of sorted body i touches, among bodies later in the
+; order. Sleepers sort last, so that covers awake with awake once, and awake with
+; asleep. The walk starts from the later siblings along the path from the body's
+; own leaf to the root. A stack entry is node | children << 14.
+0faf: 8088808000
+03 087f 067b 037e                             ; i | a sp turn e bits first count _ | lx ly lz hx hy hz | box scratch node
+2000 41ffff01 71 2200
+4103 74 ad 2802848050 41ffff01 71 2201        ; a
+4108 74 4180808004 6a ad 220f                 ; its box, one value per vector
+fd0902b001 2109 200f fd0902b401 210a 200f fd0902b801 210b
+200f fd0902c001 210c 200f fd0902c401 210d 200f fd0902c801 210e
+2300 41808007 71 41808004 6a ad 2110
+2000 4102 76 41aa15 6a 2104                   ; e = own leaf node
+2000 4103 71 2106                             ; and place in it
+0240 0340                                     ; climb
+  2003 4107 4f 0d01
+  2003 4101 6a 2103
+  2010 2002 413f 71 4102 74 ad 7c             ; push the later siblings, if any
+  2004 411e 2006 74 410e 71 2205 410e 74 72 36028018
+  2002 2005 4100 47 6a 2102
+  2004 4102 6b 2206 4103 71 2006 4102 76 2104 2106
+0c00
+0b 0b
+2010 2002 413f 71 4102 74 ad 7c 4181800f 36028018 2002 2000 41808001 49 6a 2102 ; from the first tree, all of the second is later
+4100 2103
+0240 0340
+  2003 4180c000 4f 0d01                       ; Zero needs a bound; a walk visits far fewer
+  2003 4101 6a 2103
+  2002 45 0d01                                ; until the stack is empty
+  2010 2002 4101 6b 2202 413f 71 4102 74 ad 7c 28028018 2204 ; pop
+  41ffff00 71 41e000 6c ad 2111               ; its address
+  2011 fd000480808003 200c fde501             ; gap = max over axes of node.min - hi,
+  2011 fd000490808003 200d fde501 fde901
+  2011 fd0004a0808003 200e fde501 fde901
+  2009 2011 fd0004b0808003 fde401 fde901      ; and lo - node.max
+  200a 2011 fd0004c0808003 fde401 fde901
+  200b 2011 fd0004d0808003 fde401 fde901
+  4300000000 fd13 fd45 fda401 2004 410e 76 71 2105 ; bits = wanted children with gap <= 0
+  2004 41ffff00 71 2204 4102 74 4102 6a 2106  ; first = 4 node + 2
+  2004 41aa15 49 0440                         ; inner node: push the hits, no branches
+    2010 2002 413f 71 4102 74 ad 7c 2006 4180800f 72 36028018
+    2002 2005 4101 71 6a 2102
+    2010 2002 413f 71 4102 74 ad 7c 2006 4101 6a 4180800f 72 36028018
+    2002 2005 4101 76 4101 71 6a 2102
+    2010 2002 413f 71 4102 74 ad 7c 2006 4102 6a 4180800f 72 36028018
+    2002 2005 4102 76 4101 71 6a 2102
+    2010 2002 413f 71 4102 74 ad 7c 2006 4103 6a 4180800f 72 36028018
+    2002 2005 4103 76 4101 71 6a 2102
+  05                                          ; leaf node: list the hits
+    4100 2108
+    0240 0340
+      2008 4104 4f 0d01
+      2008 4101 6a 2108
+      2005 45 0d01
+      2010 2007 41ff0f 71 4102 74 ad 7c
+      2006 2005 68 6a 41aad500 6b 41ffff01 71 4103 74 ad 2802848050 36028020
+      2007 4101 6a 2107
+      2005 2005 4101 6b 71 2105
+      0c00
+    0b 0b
+  0b
+  0c00
+0b 0b
+2007 418010 2007 418010 49 1b 0f              ; at most 2,048
+13b3: 0b
+
+; ---------------------------------------------------------------------------
+; 4 boxbox: separating axes for two boxes: 3 + 3 faces, then 9 edge pairs.
+; Leaves early on the first gap wider than the margin. The best axis picks
+; edges() or face(), which write the contact points.
+13b4: 8090808000
+04 057f 077d 1a7b 037e                             ; m e flip ia ib | sE s fa fb x y z | vectors | pa pb scratch
+2000 41ffff01 71 4108 74 4180808004 6a ad 2129 ; a, b = body pointers
+2001 41ffff01 71 4108 74 4180808004 6a ad 212a
+2300 41808007 71 41808004 6a ad 212b         ; this thread's scratch
+2029 fd0004d001 210f 2029 fd0004e001 2110 2029 fd0004f001 2111 ; A's rotation, by rows
+202a fd000400 2029 fd000400 fde501 2112       ; d = Pb - Pa
+200f 2012 fd1f00 fd13 fde601 2010 2012 fd1f01 fd13 fde601 fde401 2011 2012 fd1f02 fd13 fde601 fde401 211b ; tA = d on A's axes
+2029 fd000420 2113 202a fd000420 2114         ; hA, hB
+200f 202a fd090240 fde601 2010 202a fd090244 fde601 fde401 2011 202a fd090248 fde601 fde401 2115 ; C0 = B's x axis on A's axes
+200f 202a fd090250 fde601 2010 202a fd090254 fde601 fde401 2011 202a fd090258 fde601 fde401 2116 ; C1
+200f 202a fd090260 fde601 2010 202a fd090264 fde601 fde401 2011 202a fd090268 fde601 fde401 2117 ; C2
+43bd378635 fd13 2124                          ; A = |C| + epsilon
+2015 fde001 2024 fde401 2118 2016 fde001 2024 fde401 2119 2017 fde001 2024 fde401 211a
+201b fde001 2013 fde501                       ; sA = |tA| - hA - A hB
+2018 202a fd090220 fde601 fde501 2019 202a fd090224 fde601 fde501 201a 202a fd090228 fde601 fde501 211d
+2002 fd13 211f
+201d 201f fd44 fda401 4107 71 0440 4100 0f 0b ; a gap on A's faces: done
+202a fd0004d001 2125 202a fd0004e001 2126 202a fd0004f001 2127 ; B's rotation, by rows
+2025 2012 fd1f00 fd13 fde601 2026 2012 fd1f01 fd13 fde601 fde401 2027 2012 fd1f02 fd13 fde601 fde401 211c ; tB
+201c fde001 2014 fde501                       ; sB = |tB| - hB - A^T hA
+2025 2029 fd090240 fde601 2026 2029 fd090244 fde601 fde401 2027 2029 fd090248 fde601 fde401 fde001 2029 fd090220 fde601 fde501
+2025 2029 fd090250 fde601 2026 2029 fd090254 fde601 fde401 2027 2029 fd090258 fde601 fde401 fde001 2029 fd090224 fde601 fde501
+2025 2029 fd090260 fde601 2026 2029 fd090264 fde601 fde401 2027 2029 fd090268 fde601 fde401 fde001 2029 fd090228 fde601 fde501
+211e
+201e 201f fd44 fda401 4107 71 0440 4100 0f 0b ; a gap on B's faces: done
+201b 201b fd0d 0405060708090a0b000102030c0d0e0f 2120 ; tA.yzx, tA.zxy, hA.yzx, hA.zxy
+201b 201b fd0d 08090a0b00010203040506070c0d0e0f 2121
+2013 2013 fd0d 0405060708090a0b000102030c0d0e0f 2122
+2013 2013 fd0d 08090a0b00010203040506070c0d0e0f 2123
+2015 2019 201a 202a fd090224 202a fd090228 2020 2021 2022 2023 101e 2128 ; A's axes x B's x
+202b 2028 fd0b04800f 2028 201f fd44 fda401 4107 71 0440 4100 0f 0b
+2016 201a 2018 202a fd090228 202a fd090220 2020 2021 2022 2023 101e 2128 ; x B's y
+202b 2028 fd0b04900f 2028 201f fd44 fda401 4107 71 0440 4100 0f 0b
+2017 2018 2019 202a fd090220 202a fd090224 2020 2021 2022 2023 101e 2128 ; x B's z
+202b 2028 fd0b04a00f 2028 201f fd44 fda401 4107 71 0440 4100 0f 0b
+43caf249f1 2108 4100 2103
+0340                                          ; best edge pair e = i + 4j
+  2003 4103 71 4103 47 0440
+    202b 2003 410f 71 4102 74 ad 7c 2a02800f 2209 2008 5e 0440 2009 2108 2003 2104 0b
+  0b
+  2003 4101 6a 2203 410c 49 0d00
+0b
+201d fd1f00 210c 201d fd1f01 210d 201d fd1f02 210e ; best face of A
+4102 200d 200c 5e 200e 200c 200d 97 5e 1b 2106 200c 200d 97 200e 97 210a
+201e fd1f00 210c 201e fd1f01 210d 201e fd1f02 210e ; best face of B
+4102 200d 200c 5e 200e 200c 200d 97 5e 1b 2107 200c 200d 97 200e 97 210b
+200b 200a 436f12033b 92 5e 2105               ; prefer A by 2 mm, so the choice does not flicker
+2008 200b 200a 2005 1b 436f12833b 92 5e 0440  ; prefer faces over edges by 4 mm
+  2000 2001 2004 4103 71 2004 4102 76 2008 101c 0f
+0b
+2005 0440
+  202b 201c fd0b04b00f
+  2001 2000 2007 43000080bf 430000803f 202b 2007 4103 71 4102 74 ad 7c 2a02b00f 4300000000 5e 1b 4101 2002 101d 0f
+0b
+202b 201b fd0b04b00f
+2000 2001 2006 430000803f 43000080bf 202b 2006 4103 71 4102 74 ad 7c 2a02b00f 4300000000 5e 1b 4100 2002 101d 0f
+1bb8: 0b
+
+; ---------------------------------------------------------------------------
+; 5 sphere: sphere against sphere, or sphere against box in either order.
+1bb9: 808a808000
+04 037f 087d 077b 057e                             ; _ _ k | ra rb l sep r x y z | d p q diff h n mask | pa pb X Y scratch
+2000 41ffff01 71 4108 74 4180808004 6a ad 2115
+2001 41ffff01 71 4108 74 4180808004 6a ad 2116
+2300 41808007 71 41808004 6a ad 2119
+2015 2a022c 2106 2016 2a022c 2107             ; radii, 0 for a box
+2006 4300000000 5e 2007 4300000000 5e 71 0440 ; two spheres
+  2016 fd000400 2015 fd000400 fde501 220e 200e fde601 2114 ; d = Pb - Pa
+  2014 fd1f00 2014 fd1f01 92 2014 fd1f02 92 91 2108
+  2008 2006 93 2007 93 2209 2002 5e 0440 4100 0f 0b ; separation
+  200e 2008 fd13 fde701 fd0c 000000000000803f0000000000000000
+  2008 fd13 43bd378635 fd13 fd44 fd52 2113    ; n = d / l, or up if they coincide
+  2019 2013 fd0b048008
+  2019 2015 fd000400 2013 2006 2009 430000003f 94 92 fd13 fde601 fde401 2009 fd2003 fd0b049008
+  4101 0f
+0b
+2016 2015 2006 4300000000 5e 1b 2117          ; X = the box, Y = the sphere
+2015 2016 2006 4300000000 5e 1b 2118
+2018 2a022c 210a
+2018 fd000400 2017 fd000400 fde501 210e       ; p = sphere centre in the box's frame
+2017 fd0004d001 200e fd1f00 fd13 fde601 2017 fd0004e001 200e fd1f01 fd13 fde601 fde401 2017 fd0004f001 200e fd1f02 fd13 fde601 fde401 210f
+2017 fd000420 2112
+200f 2012 fde801 2012 fde101 fde901 2110      ; q = p clamped to the box
+200f 2010 fde501 2211 2011 fde601 210e
+200e fd1f00 200e fd1f01 92 200e fd1f02 92 2208 43ffe6db2e 5e 0440
+  2008 91 2108                                ; outside: n = (p - q) / l
+  2011 2008 fd13 fde701 2113
+  2008 200a 93 2109
+05                                            ; centre inside: leave by the nearest face
+  200f fde001 2012 fde501 220e fd1f00 210b 200e fd1f01 210c 200e fd1f02 210d
+  4102 200c 200b 5e 200d 200b 200c 97 5e 1b 2105
+  200b 200c 97 200d 97 200a 93 2109
+  2005 fd11 fd0c 00000000010000000200000003000000 fd37 2114
+  430000803f fd13 200f 4300000080 fd13 fd4e fd50 2014 fd4e 2113 ; n = sign(p) on that axis
+  2013 2012 fde601 2010 2014 fd52 2110
+0b
+2009 2002 5e 0440 4100 0f 0b
+2017 fd000440 2013 fd1f00 fd13 fde601         ; n in world space
+2017 fd000450 2013 fd1f01 fd13 fde601 fde401
+2017 fd000460 2013 fd1f02 fd13 fde601 fde401 2113
+2019
+2017 fd000400
+2017 fd000440 2010 fd1f00 fd13 fde601 fde401
+2017 fd000450 2010 fd1f01 fd13 fde601 fde401
+2017 fd000460 2010 fd1f02 fd13 fde601 fde401
+2013 2009 430000003f 94 fd13 fde601 fde401 2009 fd2003 fd0b049008
+2019 2013 fde101 2013 2006 4300000000 5e 1b fd0b048008 ; from A to B
+4101 0f
+20bd: 0b
+
+; ---------------------------------------------------------------------------
+; 6 record: append the manifold in scratch to this thread's list of contacts.
+; Its points are named by where they sit on A, and take over the impulses of the
+; nearest old point, so a pile starts each step already holding itself up.
+20be: 808c808000
+04 077f 047e 047b 047f                        ; a b points | key k at free hit j index | pa pb scratch o | d h t old | sleepsA sleepsB mover sleeper
+2300 41808007 71 41808004 6a ad 210c
+200c 280200 2209 41808008 4f 0440             ; the list is full: count the loss
+  200c 200c 280204 4101 6a 360204 0f
+0b
+200c 2009 4101 6a 360200
+2300 41808007 71 4103 74 2009 41ffff07 71 6a 41a001 6c 4180808028 6a ad 210d ; o = CONTACTS + 160 (131,072 thread + index)
+2000 41ffff01 71 4108 74 4180808004 6a ad 210a
+2001 41ffff01 71 4108 74 4180808004 6a ad 210b
+2000 2001 410f 74 72 2103                     ; key = a | b << 15
+200d 200c fd00048008 200a 2a023c 200b 2a023c 94 91 fd2003 fd0b0400 ; normal, mu = sqrt(muA muB)
+200d 4300000000 fd13 fd0b0410
+200d 2000 360220 200d 2001 360224 200d 2003 360228 200d 2002 36022c ; a, b, key, points
+200d 4300000000 fd13 fd0b048001
+200d 200a 2a020c 200b 2a020c 97 38029001      ; bounce = max
+200d                                          ; a sleeper ignores a touch that could not move it: it counts as fixed, and sleeps on
+  2000 41ffff01 71 4102 74 ad 2802808030 2212
+  2001 41ffff01 71 4102 74 ad 2802808030 2213 73 047f
+    2001 2000 2012 1b 41ffff01 71 2114 2000 2001 2012 1b 41ffff01 71 2115
+    2014 4106 74 ad fd000480808002 220e 200e fde601 2210 fd1f00 2010 fd1f01 92 2010 fd1f02 92
+    2014 4108 74 ad fd0004f0808004 2210 2010 fde601 2210 fd1f00 2010 fd1f01 92 2010 fd1f02 92 43cdcccc3d 94 92
+    2015 4106 74 ad 2a028c808002 200e fd1f03 95 fd13 2210 2010 fde601 fd1f00 94 ; speed^2 (mass / sleeper's mass)^2
+    4300001040 5d 047f 4101 4102 2012 1b 05 4100 0b
+  05 4100 0b
+36029c01
+200a fd000420 210f
+0340                                          ; copy each point; feature = where it is on A, -100 .. 100 per axis
+  200d 2004 4104 74 ad 7c 200c 2004 4104 74 ad 7c fd00049008 220e fd0b0430
+  200e 200a fd000400 fde501 210e
+  200d 2004 4102 74 ad 7c
+  200a fd0004d001 200e fd1f00 fd13 fde601 200a fd0004e001 200e fd1f01 fd13 fde601 fde401 200a fd0004f001 200e fd1f02 fd13 fde601 fde401
+  430000c842 fd13 fde601 200f fde701 fdf801 2210 2010 fd8501 2210 2010 fd65 fd1b00 41ffffff07 71
+  360270
+  2004 4101 6a 2204 4104 49 0d00
+0b
+4100 2003 101b 2205 45 0440                   ; last step's entry, or for a body that just woke, the one it slept with
+  2000 41ffff01 71 4102 74 ad 2a02808020 4300000000 5d
+  2001 41ffff01 71 4102 74 ad 2a02808020 4300000000 5d 72 0440 4101 2003 101b 2105 0b
+0b
+2005 45 0440 0f 0b
+2005 41c0ffff0f 71 2205 ad fd000410 2111
+410f 2106 4100 2104
+0340                                          ; give each point the impulse of the nearest old one
+  2004 2002 49 0440
+    200d 2004 4102 74 ad 7c 280270 fd11 2011 fd72 fd60 4114 fd0f fd2a ; every byte within 20 of it
+    417f fd11 fd37 fda401 2006 71 2207 0440
+      200d 2004 4102 74 ad 7c
+      2005 2007 68 2208 4103 71 4102 74 6a ad 2a0220 38028001
+      2006 4101 2008 74 417f 73 71 2106
+    0b
+  0b
+  2004 4101 6a 2204 4104 49 0d00
+0b
+200d 2005 ad fd000430 fd0b0410                ; friction and twist carry over
+0f
+26c2: 0b
+
+; ---------------------------------------------------------------------------
+; 7 narrow: find and collide everything that touches 64 consecutive sorted bodies.
+; Chunks go to whichever thread is free; the chunk table remembers where each
+; chunk's contacts landed, so later phases read them in one fixed order.
+26c3: 8086808000
+04 0b7f 027d 037e 017b                        ; chunk | i end n k own other a b count points first | margin reach | scratch A B | relative velocity
+2300 41808007 71 41808004 6a ad 210e
+4200 2a0250 210c
+200e 280200 210b                              ; where this chunk's contacts start
+2000 41ff03 71 4106 74 2101
+4200 280218 2202 2001 41c000 6a 2002 2001 41c000 6a 49 1b 2102 ; end = min(64 (chunk + 1), awake)
+0240 0340                                     ; for each body
+2001 2002 4f 0d01
+2001 41ffff01 71 4103 74 ad 2802848050 2105   ; own
+2001 1003 2103
+4100 2104
+0240 0340                                     ; for each neighbour
+  2004 2003 4f 0d01
+  200e 2004 41ff0f 71 4102 74 ad 7c 28028020 2106
+  2005 2006 2005 2006 49 1b 2107 2006 2005 2005 2006 49 1b 2108 ; a < b
+  2007 41ffff01 71 4108 74 4180808004 6a ad 210f
+  2008 41ffff01 71 4108 74 4180808004 6a ad 2110
+  200f 2a02cc01 2010 2a02cc01 92              ; fast bodies look further ahead,
+  2007 41ffff01 71 4106 74 ad fd000480808002 2008 41ffff01 71 4106 74 ad fd000480808002 fde501
+  2211 2011 fde601 2211 fd1f00 2011 fd1f01 92 2011 fd1f02 92 91 4200 2a0220 94
+  96 200c 92 210d                             ; but never past what they can close on each other in a step
+  200f 2a022c 4300000000 5e 2010 2a022c 4300000000 5e 72 047f
+    2007 2008 200d 1005                       ; sphere
+  05
+    2007 2008 200d 1004                       ; boxbox
+  0b
+  2209 0440 2007 2008 2009 1006 200a 2009 6a 210a 0b ; record
+  2004 4101 6a 2104 0c00
+0b 0b
+2001 4101 6a 2101 0c00
+0b 0b
+2000 41ff03 71 4104 74 ad 2300 41808007 71 4103 74 200b 6a 36028020 ; first
+2000 41ff03 71 4104 74 ad 200e 280200 200b 6b 36028420 ; contacts
+2000 41ff03 71 4104 74 ad 200a 36028820       ; points
+0f
+29c7: 0b
+
+; ---------------------------------------------------------------------------
+; 8 assign: give every contact a colour, so that no colour has a moving body twice.
+; Contacts of one colour can then be solved in any order, by any thread. One thread
+; walks the chunks in order, which keeps the result the same for any thread count.
+; Bit c of mask[body] says the body is in colour c. Group 16 takes what is left.
+29c8: 808a808000
+02 137f 027e                                  ; c chunks n k first a b liveA liveB used color total points touched at wide open size blank | o t
+428014 4100 428001 fc0b00                    ; no contacts in any colour
+42808010 4100 42808008 fc0b00                 ; no body in any colour
+4100 2103
+0340                                          ; add up what full lists had to drop
+  4200 4200 28021c 2003 410e 74 ad 2802848004 6a 36021c
+  2003 4101 6a 2203 4108 49 0d00
+0b
+4200 280218 413f 6a 4106 76 41ff07 71 2101    ; chunks
+0240 0340                                     ; for each chunk
+2000 2001 4f 0d01
+2000 41ff03 71 4104 74 ad 2214 28028020 2104  ; first contact
+2014 28028420 41ffff0f 71 2102                ; contacts
+200c 2014 28028820 6a 210c                    ; points
+2014 200b 36028c20                            ; where its contacts start, counted over all chunks
+200b 2002 6a 210b
+4100 2103
+0240 0340                                     ; for each contact
+  2003 2002 4f 0d01
+  2004 2003 6a 41ffff3f 71 41a001 6c 4180808028 6a ad 2213
+  280220 41ffff01 71 2105                     ; a
+  2013 280224 41ffff01 71 2106                ; b
+  2005 4106 74 ad 2a028c808002 4300000000 5e 2013 28029c01 4101 47 71 2107 ; does each side move?
+  2006 4106 74 ad 2a028c808002 4300000000 5e 2013 28029c01 4102 47 71 2108
+  2005 4102 74 ad 2802808010 4100 2007 1b
+  2006 4102 74 ad 2802808010 4100 2008 1b 72 41808004 72 417f 73 68 220a ; first colour with neither
+  4110 200a 4110 49 1b 210a
+  2013 200a 36029401
+  2013 200a 4102 74 ad 2214 28028014 36029801 ; its place in that colour
+  2014 2014 28028014 4101 6a 36028014
+  200a 4110 49 0440
+    2007 0440 2005 4102 74 ad 2214 2014 2802808010 4101 200a 74 72 3602808010 0b
+    2008 0440 2006 4102 74 ad 2214 2014 2802808010 4101 200a 74 72 3602808010 0b
+  0b
+  2007 2008 71 0440
+    200d 2005 4102 74 ad 2802808030 2006 4102 74 ad 2802808030 73 72 210d ; did an awake body meet a sleeper?
+    2005 2006 101a                            ; union
+  0b
+  2003 4101 6a 2103 0c00
+0b 0b
+2000 4101 6a 2100 0c00
+0b 0b
+4100 2100 4101 2110
+0340                                          ; lay the colours out as batches of four, one after another
+  2000 4102 74 ad 2214 28028014 2102          ; n
+  2014 200e 36028015                          ; first batch
+  2002 418001 49 2000 4110 46 72 0440 4100 2110 0b ; from the first small colour on, one thread does the rest
+  200f 2010 6a 210f
+  2000 4110 49 047f 2002 4103 6a 4102 76 05 2002 0b 2111 ; batches
+  2000 4110 49 047f 2002 4103 71 4100 47 05 2002 0b 2112 ; of which not filled completely
+  200e 2011 6a 2012 6b 2203 41808002 2003 41808002 49 1b 2203 ; clear those
+  41ffff03 71 41800a 6c 4180808014 6a ad 4100
+  200e 2011 6a 2202 41808002 2002 41808002 49 1b 2003 6b 41ffff03 71 41800a 6c ad fc0b00
+  200e 2011 6a 210e
+  2000 4101 6a 2200 4111 49 0d00
+0b
+4200 200f 360270
+4200 200f 41ff00 71 4102 74 ad 28028015 2202 41808002 2002 41808002 49 1b 360274 ; tail
+4200 200e 41808002 200e 41808002 49 1b 360208 ; batches
+4200 200b 41808008 200b 41808008 49 1b 360210 ; contacts
+4200 200b 41808008 200b 41808008 49 1b 36020c
+4200 200c 360214
+4200 200d 360278
+0f
+2ecc: 0b
+
+; ---------------------------------------------------------------------------
+; 9 place: write one chunk's contacts into their lanes. No two contacts share a
+; lane, so any number of threads can do this at once.
+2ecd: 808a808000
+03 0b7f 047e 017b                             ; chunk | first n k colour slot batch lane points j _ _ | contact o q p | on
+2000 41ff03 71 4104 74 ad 210c
+200c 28028020 2101 200c 28028420 41ffff0f 71 2102
+4100 2103
+0240 0340                                     ; for each contact
+2003 2002 4f 0d01
+2001 2003 6a 41ffff3f 71 41a001 6c 4180808028 6a ad 210c
+200c 28029401 411f 71 2104 200c 28029801 2105
+2004 4110 49 047f 2005 4102 76 05 2005 0b     ; four to a batch, but one each in the last group
+2004 4102 74 ad 28028015 6a 2106
+2004 4110 49 047f 2005 4103 71 05 4100 0b 2107
+200c 2006 36029401 200c 2007 36029801         ; store() reads it back from here
+2006 41808002 49 0440
+  2006 41ffff01 71 41800a 6c 2007 4103 71 4102 74 6a 4180808014 6a ad 210d ; o = this lane of the batch
+  200d 200c 280220 41ffff01 71 4106 74 200c 28029c01 4101 47 6c 360200 ; a, b, key, points; the ground stands in for a sleeper
+  200d 200c 280224 41ffff01 71 4106 74 200c 28029c01 4102 47 6c 360210
+  200d 200c 280228 360220
+  200d 200c 28022c 2208 360230
+  200d 200c 2a0200 380240 200d 200c 2a0204 380250 200d 200c 2a0208 380260 ; normal
+  200d 200c 2a0210 380270 200d 200c 2a0214 38028001 200d 200c 2a0218 38029001 ; last friction, in world space
+  200d 200c 2a021c 3802d004                   ; last twist
+  200d 200c 2a020c 3802d001                   ; mu
+  200d 200c 2a029001 3802f004                 ; bounce
+  4100 2109
+  0340                                        ; points; missing ones are zero, so they never push
+    200d 2009 41a001 6c ad 7c 210e
+    200c 2009 4104 74 ad 7c fd000430 417f 4100 2009 2008 49 1b fd11 fd4e 2110
+    200e 2010 fd1f00 38028005 200e 2010 fd1f01 38029005 200e 2010 fd1f02 3802a005 200e 2010 fd1f03 3802e005
+    200c 2009 4102 74 ad 7c 210f
+    200e 200f 2a028001 4300000000 2009 2008 49 1b 38028006 ; warm impulse
+    200e 200f 280270 4100 2009 2008 49 1b 36029006 ; feature
+    2009 4101 6a 2209 4104 49 0d00
+  0b
+0b
+2003 4101 6a 2103 0c00
+0b 0b
+0f
+33d1: 0b
+
+; ---------------------------------------------------------------------------
+; 10 gather: load one vector for each of a batch's four bodies and transpose.
+; Side 0 is A, side 1 is B; an address is base + (body offset << shift).
+33d2: 8084808000
+02 027e 087b                                  ; to batch side base shift | ids d | a b c d | ab cd in two halves
+2001 41ffff01 71 41800a 6c 2002 4101 71 4104 74 6a 4180808014 6a ad 2105 ; where the batch keeps this side's four bodies
+2300 41808007 71 2000 41f01f 71 6a 41808004 6a ad 2106
+2005 280200 2004 74 2003 6a 41f0ffff07 71 ad fd000400 2107
+2005 280204 2004 74 2003 6a 41f0ffff07 71 ad fd000400 2108
+2005 280208 2004 74 2003 6a 41f0ffff07 71 ad fd000400 2109
+2005 28020c 2004 74 2003 6a 41f0ffff07 71 ad fd000400 210a
+2007 2008 fd0d 00010203101112130405060714151617 210b
+2009 200a fd0d 00010203101112130405060714151617 210c
+2007 2008 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 210d
+2009 200a fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 210e
+2006 200b 200c fd0d 00010203040506071011121314151617 fd0b0400
+2006 200b 200c fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2006 200d 200e fd0d 00010203040506071011121314151617 fd0b0420
+2006 200d 200e fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0430
+0f
+35d6: 0b
+
+; ---------------------------------------------------------------------------
+; 11 prepare: turn the raw contacts of batches from .. to into solver rows, in place.
+35d7: 8090808000
+06 017e 027f 017e 1e7b 017e 017f              ; b to | o k most q | n xyz, count, centre xyz, share, spread, meanA xyz, meanB xyz, mass, p xyz, on, K, t1 xyz, t2 xyz, sign, a, m | scratch batch
+2300 41808007 71 41808004 6a ad 2124
+0240 0340                                     ; for each batch
+2000 2001 4f 0d01
+2000 41ffff01 71 2225 41800a 6c 4180808014 6a ad 2102
+418010 2025 4100 4180808004 4102 100a              ; body A: P, S, v, w~ as SoA scratch
+41c010 2025 4100 4180818004 4102 100a
+418011 2025 4100 4190818004 4102 100a
+41c011 2025 4100 41a0818004 4102 100a
+418012 2025 4100 4180808002 4100 100a
+41c012 2025 4100 4190808002 4100 100a
+418013 2025 4101 4180808004 4102 100a      ; body B
+41c013 2025 4101 4180818004 4102 100a
+418014 2025 4101 4190818004 4102 100a
+41c014 2025 4101 41a0818004 4102 100a
+418015 2025 4101 4180808002 4100 100a
+41c015 2025 4101 4190808002 4100 100a
+2002 fd000440 2106 2002 fd000450 2107 2002 fd000460 2108 ; n
+2002 fd000430 2109                            ; points per lane
+430000803f fd13 2009 fdfa01 430000803f fd13 fde901 fde701 210d ; share = 1 / points
+4300000000 fd13 220a 220b 220c 220e 220f 2210 2211 2212 2213 2114
+4100 2103 4100 2104
+0240 0340                                     ; centre = mean contact point
+  2003 4104 4f 0d01
+  2009 2003 fd11 fd3b fd53 45 0d01            ; until no lane has a point k
+  2002 2003 41a001 6c ad 7c 2105
+  200a 2005 fd00048005 200d fde601 fde401 210a
+  200b 2005 fd00049005 200d fde601 fde401 210b
+  200c 2005 fd0004a005 200d fde601 fde401 210c
+  2003 4101 6a 2203 2104 0c00
+0b 0b
+2024 fd0004b012 2024 fd0004b015 fde401 2115   ; mass = 1/mA + 1/mB
+4100 2103
+0240 0340                                     ; one normal row per point
+  2003 2004 4f 0d01 2003 4104 4f 0d01
+  2002 2003 41a001 6c ad 7c 2105
+  2009 2003 fd11 fd3b 2119                    ; on = lane has this point
+  2005 fd00048005 2116 2005 fd00049005 2117 2005 fd0004a005 2118
+  2005
+  2025 2003 41a001 6c 418005 6a 2016 2017 2018 2006 2007 2008 4300000000 fd13 2015 100c 211a
+  430000803f fd13 201a fde701 2019 fd4e fd0b04f005 ; effective mass
+  2016 200a fde501 2116 2017 200b fde501 2117 2018 200c fde501 2118
+  200e                                        ; mean square distance from the centre
+  2016 2016 fde601 2017 2017 fde601 fde401 2018 2018 fde601 fde401
+  200d 2019 fd4e 221a fde601 fde401 210e
+  200f 2005 fd00048005 201a fde601 fde401 210f ; mean rows, for the approach speed
+  2010 2005 fd00049005 201a fde601 fde401 2110
+  2011 2005 fd0004a005 201a fde601 fde401 2111
+  2012 2005 fd0004b005 201a fde601 fde401 2112
+  2013 2005 fd0004c005 201a fde601 fde401 2113
+  2014 2005 fd0004d005 201a fde601 fde401 2114
+  2003 4101 6a 2103 0c00
+0b 0b
+43000080bf fd13 430000803f fd13 2008 4300000000 fd13 fd43 fd52 2121 ; tangents, without a branch (Duff et al. 2017)
+43000080bf fd13 2021 2008 fde401 fde701 2122
+2006 2007 fde601 2022 fde601 2123
+430000803f fd13 2021 2006 fde601 2006 fde601 2022 fde601 fde401 211b
+2021 2023 fde601 211c
+2021 2006 fde601 fde101 211d
+2023 211e
+2021 2007 2007 fde601 2022 fde601 fde401 211f
+2007 fde101 2120
+2009 4100 fd11 fd3b 2119                      ; on = lane is used
+2002 fd000470 2116 2002 fd00048001 2117 2002 fd00049001 2118 ; last friction
+2002 430000803f fd13
+2025 41e001 200a 200b 200c 201b 201c 201d 4300000000 fd13 2015 100c
+fde701 2019 fd4e fd0b04c002                   ; two friction rows at the centre
+2002 430000803f fd13
+2025 41e002 200a 200b 200c 201e 201f 2020 4300000000 fd13 2015 100c
+fde701 2019 fd4e fd0b04c003
+2002 430000803f fd13
+2025 41e003 200a 200b 200c 2006 2007 2008 417f fd11 4300000000 fd13 100c
+fde701 2019 fd4e fd0b04c004                   ; and one that resists twisting
+2002 2016 201b fde601 2017 201c fde601 fde401 2018 201d fde601 fde401 fd0b04d002 ; last friction on the new tangents
+2002 2016 201e fde601 2017 201f fde601 fde401 2018 2020 fde601 fde401 fd0b04d003
+2002 200e fde301 438fc2f53c fd13 fde401 fd0b04e004 ; twist radius, 3 cm at least: real contacts are patches
+2002 201b fd0b0470 2002 201c fd0b048001 2002 201d fd0b049001
+2002 201e fd0b04a001 2002 201f fd0b04b001 2002 2020 fd0b04c001
+2002 2002 fd0004f004                          ; bounce speed = restitution max(0, approach - 1)
+2024 fd00048015 2024 fd00048012 fde501 2006 fde601
+2024 fd00049015 2024 fd00049012 fde501 2007 fde601 fde401
+2024 fd0004a015 2024 fd0004a012 fde501 2008 fde601 fde401
+2024 fd0004c015 2012 fde601 fde401 2024 fd0004d015 2013 fde601 fde401 2024 fd0004e015 2014 fde601 fde401
+2024 fd0004c012 200f fde601 fde501 2024 fd0004d012 2010 fde601 fde501 2024 fd0004e012 2011 fde601 fde501
+fde101 430000803f fd13 fde501 4300000000 fd13 fde901 fde601 fd0b04f004
+2002 2004 360230                              ; the solver needs only the largest count
+2000 4101 6a 2100 0c00
+0b 0b
+0f
+3ddb: 0b
+
+; ---------------------------------------------------------------------------
+; 12 row: one constraint row for four contacts. J~ = S (r x d), or S d for a
+; twist, for both bodies; returns K = mass + |J~A|^2 + |J~B|^2.
+3ddc: 8088808000
+02 0a7b 027e                                  ; batch row | point direction spin mass | rx ry rz cx cy cz jx jy jz K | q scratch
+2000 41ffff01 71 41800a 6c 2001 41f00f 71 6a 4180808014 6a ad 2114
+2300 41808007 71 41808004 6a ad 2115
+2002 2015 fd00048010 fde501 210a              ; r = point - PA
+2003 2015 fd00049010 fde501 210b
+2004 2015 fd0004a010 fde501 210c
+2005 200b 2007 fde601 200c 2006 fde601 fde501 2008 fd52 210d ; c = spin ? d : r x d
+2006 200c 2005 fde601 200a 2007 fde601 fde501 2008 fd52 210e
+2007 200a 2006 fde601 200b 2005 fde601 fde501 2008 fd52 210f
+2014 2015 fd0004c010 200d fde601 2015 fd00048011 200e fde601 fde401 2015 fd0004c011 200f fde601 fde401 2210 fd0b0400
+2014 2015 fd0004d010 200d fde601 2015 fd00049011 200e fde601 fde401 2015 fd0004d011 200f fde601 fde401 2211 fd0b0410
+2014 2015 fd0004e010 200d fde601 2015 fd0004a011 200e fde601 fde401 2015 fd0004e011 200f fde601 fde401 2212 fd0b0420
+2009 2010 2010 fde601 fde401 2011 2011 fde601 fde401 2012 2012 fde601 fde401 2113
+2002 2015 fd00048013 fde501 210a              ; r = point - PB
+2003 2015 fd00049013 fde501 210b
+2004 2015 fd0004a013 fde501 210c
+2005 200b 2007 fde601 200c 2006 fde601 fde501 2008 fd52 210d
+2006 200c 2005 fde601 200a 2007 fde601 fde501 2008 fd52 210e
+2007 200a 2006 fde601 200b 2005 fde601 fde501 2008 fd52 210f
+2014 2015 fd0004c013 200d fde601 2015 fd00048014 200e fde601 fde401 2015 fd0004c014 200f fde601 fde401 2210 fd0b0430
+2014 2015 fd0004d013 200d fde601 2015 fd00049014 200e fde601 fde401 2015 fd0004d014 200f fde601 fde401 2211 fd0b0440
+2014 2015 fd0004e013 200d fde601 2015 fd0004a014 200e fde601 fde401 2015 fd0004e014 200f fde601 fde401 2212 fd0b0450
+2013 2010 2010 fde601 fde401 2011 2011 fde601 fde401 2012 2012 fde601 fde401 0f
+41e0: 0b
+
+; ---------------------------------------------------------------------------
+; 13 warm: start each substep from the impulses that held the pile last time.
+41e1: 8098808000
+06 017e 017f 087e 017f 017e 1a7b                ; _ b to | o most a0-3 b0-3 k q | vA mA w~A _ vB mB w~B _ t0-3 P xyz j1 j2 j
+0240 0340                                     ; for each batch
+2001 2002 4f 0d01
+2001 41ffff01 71 41800a 6c 4180808014 6a ad 2103
+2003 280230 2104
+2003 280200 41c0ffff00 71 4180808002 6a ad 2105 2003 280204 41c0ffff00 71 4180808002 6a ad 2106 ; the eight bodies
+2003 280208 41c0ffff00 71 4180808002 6a ad 2107 2003 28020c 41c0ffff00 71 4180808002 6a ad 2108
+2003 280210 41c0ffff00 71 4180808002 6a ad 2109 2003 280214 41c0ffff00 71 4180808002 6a ad 210a
+2003 280218 41c0ffff00 71 4180808002 6a ad 210b 2003 28021c 41c0ffff00 71 4180808002 6a ad 210c
+2005 fd000400 211f 2006 fd000400 2120 2007 fd000400 2121 2008 fd000400 2122 ; vA, 1/mA
+201f 2020 fd0d 00010203101112130405060714151617 210f 2021 2022 fd0d 00010203101112130405060714151617 2110
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2111 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2112
+200f 2010 fd0d 00010203040506071011121314151617 211f 200f 2010 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2110 201f 210f
+2011 2012 fd0d 00010203040506071011121314151617 211f 2011 2012 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2112 201f 2111
+2005 fd000410 211f 2006 fd000410 2120 2007 fd000410 2121 2008 fd000410 2122 ; w~A
+201f 2020 fd0d 00010203101112130405060714151617 2113 2021 2022 fd0d 00010203101112130405060714151617 2114
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2115 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2116
+2013 2014 fd0d 00010203040506071011121314151617 211f 2013 2014 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2114 201f 2113
+2015 2016 fd0d 00010203040506071011121314151617 211f 2015 2016 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2116 201f 2115
+2009 fd000400 211f 200a fd000400 2120 200b fd000400 2121 200c fd000400 2122 ; vB, 1/mB
+201f 2020 fd0d 00010203101112130405060714151617 2117 2021 2022 fd0d 00010203101112130405060714151617 2118
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2119 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211a
+2017 2018 fd0d 00010203040506071011121314151617 211f 2017 2018 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2118 201f 2117
+2019 201a fd0d 00010203040506071011121314151617 211f 2019 201a fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211a 201f 2119
+2009 fd000410 211f 200a fd000410 2120 200b fd000410 2121 200c fd000410 2122 ; w~B
+201f 2020 fd0d 00010203101112130405060714151617 211b 2021 2022 fd0d 00010203101112130405060714151617 211c
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211d 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211e
+201b 201c fd0d 00010203040506071011121314151617 211f 201b 201c fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211c 201f 211b
+201d 201e fd0d 00010203040506071011121314151617 211f 201d 201e fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211e 201f 211d
+2003 fd00048006 2003 fd0004a007 fde401 2003 fd0004c008 fde401 2003 fd0004e009 fde401 2128 ; total normal impulse
+2003 fd0004d002 2126 2003 fd0004d003 2127     ; friction
+2003 fd000440 2028 fde601 2003 fd000470 2026 fde601 fde401 2003 fd0004a001 2027 fde601 fde401 2123 ; P
+2003 fd000450 2028 fde601 2003 fd00048001 2026 fde601 fde401 2003 fd0004b001 2027 fde601 fde401 2124
+2003 fd000460 2028 fde601 2003 fd00049001 2026 fde601 fde401 2003 fd0004c001 2027 fde601 fde401 2125
+200f 2023 2012 fde601 fde501 210f 2010 2024 2012 fde601 fde501 2110 2011 2025 2012 fde601 fde501 2111
+2017 2023 201a fde601 fde401 2117 2018 2024 201a fde601 fde401 2118 2019 2025 201a fde601 fde401 2119
+2003 fd0004d004 2128                          ; twist
+2013 2003 fd0004e001 2026 fde601 fde501 2003 fd0004e002 2027 fde601 fde501 2003 fd0004e003 2028 fde601 fde501 2113
+2014 2003 fd0004f001 2026 fde601 fde501 2003 fd0004f002 2027 fde601 fde501 2003 fd0004f003 2028 fde601 fde501 2114
+2015 2003 fd00048002 2026 fde601 fde501 2003 fd00048003 2027 fde601 fde501 2003 fd00048004 2028 fde601 fde501 2115
+201b 2003 fd00049002 2026 fde601 fde401 2003 fd00049003 2027 fde601 fde401 2003 fd00049004 2028 fde601 fde401 211b
+201c 2003 fd0004a002 2026 fde601 fde401 2003 fd0004a003 2027 fde601 fde401 2003 fd0004a004 2028 fde601 fde401 211c
+201d 2003 fd0004b002 2026 fde601 fde401 2003 fd0004b003 2027 fde601 fde401 2003 fd0004b004 2028 fde601 fde401 211d
+4100 210d
+0240 0340                                     ; contact points
+  200d 2004 4f 0d01 200d 4104 4f 0d01
+  2003 200d 41a001 6c ad 7c 220e fd00048006 2128
+  2013 200e fd00048005 2028 fde601 fde501 2113 2014 200e fd00049005 2028 fde601 fde501 2114 2015 200e fd0004a005 2028 fde601 fde501 2115
+  201b 200e fd0004b005 2028 fde601 fde401 211b 201c 200e fd0004c005 2028 fde601 fde401 211c 201d 200e fd0004d005 2028 fde601 fde401 211d
+  200d 4101 6a 210d 0c00
+0b 0b
+200f 2010 fd0d 00010203101112130405060714151617 211f 2011 2012 fd0d 00010203101112130405060714151617 2120 ; put the velocities back
+200f 2010 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2011 2012 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2005 201f 2020 fd0d 00010203040506071011121314151617 fd0b0400 2006 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+2007 2021 2022 fd0d 00010203040506071011121314151617 fd0b0400 2008 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+2013 2014 fd0d 00010203101112130405060714151617 211f 2015 2016 fd0d 00010203101112130405060714151617 2120
+2013 2014 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2015 2016 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2005 201f 2020 fd0d 00010203040506071011121314151617 fd0b0410 2006 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2007 2021 2022 fd0d 00010203040506071011121314151617 fd0b0410 2008 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2017 2018 fd0d 00010203101112130405060714151617 211f 2019 201a fd0d 00010203101112130405060714151617 2120
+2017 2018 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2019 201a fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2009 201f 2020 fd0d 00010203040506071011121314151617 fd0b0400 200a 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+200b 2021 2022 fd0d 00010203040506071011121314151617 fd0b0400 200c 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+201b 201c fd0d 00010203101112130405060714151617 211f 201d 201e fd0d 00010203101112130405060714151617 2120
+201b 201c fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 201d 201e fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2009 201f 2020 fd0d 00010203040506071011121314151617 fd0b0410 200a 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+200b 2021 2022 fd0d 00010203040506071011121314151617 fd0b0410 200c 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2001 4101 6a 2101 0c00
+0b 0b
+0f
+4de5: 0b
+
+; ---------------------------------------------------------------------------
+; 14 solve: one Gauss-Seidel sweep over every batch, four contacts at a time.
+; soft = 1 pushes overlap out with a stiff spring; soft = 0 then removes the
+; speed the spring added. Order: twist, friction, then each contact point.
+; Applying an impulse j is v += n j / m and w~ += J~ j. No matrices.
+4de6: 80a8808000
+06 017e 017f 087e 017f 017e 2a7b                ; soft b to | o most a0-3 b0-3 k q | vA mA w~A _ vB mB w~B _ t0-3 n load jx jy dj s moved invH slop push rate _ ms is _ dA dB
+4200 2a0264 fd13 212c 4200 2a0254 fd13 212d 4200 2a0234 8c fd13 212e ; 1/h, slop, -max push
+2000 0440
+  4200 2a0228 fd13 212f 4200 2a022c fd13 2130 4200 2a0230 fd13 2131 ; bias rate, mass and impulse scale
+05
+  430000803f fd13 2130                        ; 0, 1, 0
+0b
+0240 0340                                     ; for each batch
+2001 2002 4f 0d01
+2001 41ffff01 71 41800a 6c 4180808014 6a ad 2103
+2003 280230 2104
+2003 280200 41c0ffff00 71 4180808002 6a ad 2105 2003 280204 41c0ffff00 71 4180808002 6a ad 2106 ; the eight bodies
+2003 280208 41c0ffff00 71 4180808002 6a ad 2107 2003 28020c 41c0ffff00 71 4180808002 6a ad 2108
+2003 280210 41c0ffff00 71 4180808002 6a ad 2109 2003 280214 41c0ffff00 71 4180808002 6a ad 210a
+2003 280218 41c0ffff00 71 4180808002 6a ad 210b 2003 28021c 41c0ffff00 71 4180808002 6a ad 210c
+2005 fd000400 211f 2006 fd000400 2120 2007 fd000400 2121 2008 fd000400 2122 ; vA, 1/mA
+201f 2020 fd0d 00010203101112130405060714151617 210f 2021 2022 fd0d 00010203101112130405060714151617 2110
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2111 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2112
+200f 2010 fd0d 00010203040506071011121314151617 211f 200f 2010 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2110 201f 210f
+2011 2012 fd0d 00010203040506071011121314151617 211f 2011 2012 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2112 201f 2111
+2005 fd000410 211f 2006 fd000410 2120 2007 fd000410 2121 2008 fd000410 2122 ; w~A
+201f 2020 fd0d 00010203101112130405060714151617 2113 2021 2022 fd0d 00010203101112130405060714151617 2114
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2115 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2116
+2013 2014 fd0d 00010203040506071011121314151617 211f 2013 2014 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2114 201f 2113
+2015 2016 fd0d 00010203040506071011121314151617 211f 2015 2016 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2116 201f 2115
+2009 fd000400 211f 200a fd000400 2120 200b fd000400 2121 200c fd000400 2122 ; vB, 1/mB
+201f 2020 fd0d 00010203101112130405060714151617 2117 2021 2022 fd0d 00010203101112130405060714151617 2118
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2119 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211a
+2017 2018 fd0d 00010203040506071011121314151617 211f 2017 2018 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2118 201f 2117
+2019 201a fd0d 00010203040506071011121314151617 211f 2019 201a fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211a 201f 2119
+2009 fd000410 211f 200a fd000410 2120 200b fd000410 2121 200c fd000410 2122 ; w~B
+201f 2020 fd0d 00010203101112130405060714151617 211b 2021 2022 fd0d 00010203101112130405060714151617 211c
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211d 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211e
+201b 201c fd0d 00010203040506071011121314151617 211f 201b 201c fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211c 201f 211b
+201d 201e fd0d 00010203040506071011121314151617 211f 201d 201e fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211e 201f 211d
+2003 fd000440 2123 2003 fd000450 2124 2003 fd000460 2125 ; n
+2009 fd000420 2005 fd000420 fde501 211f 200a fd000420 2006 fd000420 fde501 2120 ; how far B has moved from A along n this step
+200b fd000420 2007 fd000420 fde501 2121 200c fd000420 2008 fd000420 fde501 2122
+201f 2020 fd0d 00010203101112130405060714151617 2133 2021 2022 fd0d 00010203101112130405060714151617 2134
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2135 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2132
+2033 2034 fd0d 00010203040506071011121314151617 211f 2033 2034 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2134 201f 2133
+2035 2032 fd0d 00010203040506071011121314151617 211f 2035 2032 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2132 201f 2135
+2033 2023 fde601 2034 2024 fde601 fde401 2035 2025 fde601 fde401 212b
+2005 fd000430 211f 2006 fd000430 2120 2007 fd000430 2121 2008 fd000430 2122 ; rotation of A and B this step
+201f 2020 fd0d 00010203101112130405060714151617 2133 2021 2022 fd0d 00010203101112130405060714151617 2134
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2135 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2132
+2033 2034 fd0d 00010203040506071011121314151617 211f 2033 2034 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2134 201f 2133
+2035 2032 fd0d 00010203040506071011121314151617 211f 2035 2032 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2132 201f 2135
+2009 fd000430 211f 200a fd000430 2120 200b fd000430 2121 200c fd000430 2122
+201f 2020 fd0d 00010203101112130405060714151617 2136 2021 2022 fd0d 00010203101112130405060714151617 2137
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2138 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2132
+2036 2037 fd0d 00010203040506071011121314151617 211f 2036 2037 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2137 201f 2136
+2038 2032 fd0d 00010203040506071011121314151617 211f 2038 2032 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2132 201f 2138
+2003 fd00048006 2003 fd0004a007 fde401 2003 fd0004c008 fde401 2003 fd0004e009 fde401 ; load = mu x total normal impulse
+2003 fd0004d001 fde601 2126
+2026 2003 fd0004e004 fde601 211f              ; twist: |impulse| <= load x radius
+2003 fd0004d004 2220
+2003 fd0004c004
+201b 2003 fd00049004 fde601 201c 2003 fd0004a004 fde601 fde401 201d 2003 fd0004b004 fde601 fde401
+2013 2003 fd0004e003 fde601 fde501 2014 2003 fd0004f003 fde601 fde501 2015 2003 fd00048004 fde601 fde501
+fde601 fde501 201f fde801 201f fde101 fde901 2121
+2003 2021 fd0b04d004 2021 2020 fde501 2129
+2013 2003 fd0004e003 2029 fde601 fde501 2113 2014 2003 fd0004f003 2029 fde601 fde501 2114 2015 2003 fd00048004 2029 fde601 fde501 2115
+201b 2003 fd00049004 2029 fde601 fde401 211b 201c 2003 fd0004a004 2029 fde601 fde401 211c 201d 2003 fd0004b004 2029 fde601 fde401 211d
+2017 200f fde501 211f 2018 2010 fde501 2120 2019 2011 fde501 2121 ; friction: both tangents from the same velocity
+2003 fd0004d002 2003 fd0004c002
+201f 2003 fd000470 fde601 2020 2003 fd00048001 fde601 fde401 2021 2003 fd00049001 fde601 fde401
+201b 2003 fd00049002 fde601 fde401 201c 2003 fd0004a002 fde601 fde401 201d 2003 fd0004b002 fde601 fde401
+2013 2003 fd0004e001 fde601 fde501 2014 2003 fd0004f001 fde601 fde501 2015 2003 fd00048002 fde601 fde501
+fde601 fde501 2127
+2003 fd0004d003 2003 fd0004c003
+201f 2003 fd0004a001 fde601 2020 2003 fd0004b001 fde601 fde401 2021 2003 fd0004c001 fde601 fde401
+201b 2003 fd00049003 fde601 fde401 201c 2003 fd0004a003 fde601 fde401 201d 2003 fd0004b003 fde601 fde401
+2013 2003 fd0004e002 fde601 fde501 2014 2003 fd0004f002 fde601 fde501 2015 2003 fd00048003 fde601 fde501
+fde601 fde501 2128
+430000803f fd13                               ; shrink the pair into the friction circle
+2026 2027 2027 fde601 2028 2028 fde601 fde401 fde301 4308e53c1e fd13 fde901 fde701 fde801 2122
+2027 2022 fde601 2227 2003 fd0004d002 fde501 211f
+2028 2022 fde601 2228 2003 fd0004d003 fde501 2120
+2003 2027 fd0b04d002 2003 2028 fd0b04d003
+2003 fd000470 201f fde601 2003 fd0004a001 2020 fde601 fde401 2121 ; push both bodies along the tangents
+200f 2021 2012 fde601 fde501 210f 2017 2021 201a fde601 fde401 2117
+2003 fd00048001 201f fde601 2003 fd0004b001 2020 fde601 fde401 2121
+2010 2021 2012 fde601 fde501 2110 2018 2021 201a fde601 fde401 2118
+2003 fd00049001 201f fde601 2003 fd0004c001 2020 fde601 fde401 2121
+2011 2021 2012 fde601 fde501 2111 2019 2021 201a fde601 fde401 2119
+2013 2003 fd0004e001 201f fde601 fde501 2003 fd0004e002 2020 fde601 fde501 2113
+2014 2003 fd0004f001 201f fde601 fde501 2003 fd0004f002 2020 fde601 fde501 2114
+2015 2003 fd00048002 201f fde601 fde501 2003 fd00048003 2020 fde601 fde501 2115
+201b 2003 fd00049002 201f fde601 fde401 2003 fd00049003 2020 fde601 fde401 211b
+201c 2003 fd0004a002 201f fde601 fde401 2003 fd0004a003 2020 fde601 fde401 211c
+201d 2003 fd0004b002 201f fde601 fde401 2003 fd0004b003 2020 fde601 fde401 211d
+4100 210d
+0240 0340                                     ; contact points
+  200d 2004 4f 0d01 200d 4104 4f 0d01
+  2003 200d 41a001 6c ad 7c 210e
+  200e fd0004e005 202b fde401                 ; s = separation now
+  2036 200e fd0004b005 fde601 fde401 2037 200e fd0004c005 fde601 fde401 2038 200e fd0004d005 fde601 fde401
+  2033 200e fd00048005 fde601 fde501 2034 200e fd00049005 fde601 fde501 2035 200e fd0004a005 fde601 fde501 212a
+  202a 4300000000 fd13 fd44 211f              ; apart?
+  200e fd00048006 2220                        ; old impulse
+  200e fd0004f005 430000803f fd13 2030 201f fd52 fde601 ; mass, softened when touching
+  2017 200f fde501 2023 fde601 2018 2010 fde501 2024 fde601 fde401 2019 2011 fde501 2025 fde601 fde401 ; approach speed
+  201b 200e fd0004b005 fde601 fde401 201c 200e fd0004c005 fde601 fde401 201d 200e fd0004d005 fde601 fde401
+  2013 200e fd00048005 fde601 fde501 2014 200e fd00049005 fde601 fde501 2015 200e fd0004a005 fde601 fde501
+  202a 202c fde601                            ; apart: may close the gap; touching: push out
+  202a 202d fde401 4300000000 fd13 fde801 202f fde601 202e fde901
+  201f fd52 fde401
+  fde601 fde501
+  2031 201f fd4f 2020 fde601 fde501
+  4300000000 fd13 fde901 2121                 ; contacts push, never pull
+  200e 2021 fd0b048006 2021 2020 fde501 2129
+  2023 2029 fde601 2121 200f 2021 2012 fde601 fde501 210f 2017 2021 201a fde601 fde401 2117
+  2024 2029 fde601 2121 2010 2021 2012 fde601 fde501 2110 2018 2021 201a fde601 fde401 2118
+  2025 2029 fde601 2121 2011 2021 2012 fde601 fde501 2111 2019 2021 201a fde601 fde401 2119
+  2013 200e fd00048005 2029 fde601 fde501 2113 2014 200e fd00049005 2029 fde601 fde501 2114 2015 200e fd0004a005 2029 fde601 fde501 2115
+  201b 200e fd0004b005 2029 fde601 fde401 211b 201c 200e fd0004c005 2029 fde601 fde401 211c 201d 200e fd0004d005 2029 fde601 fde401 211d
+  200d 4101 6a 210d 0c00
+0b 0b
+200f 2010 fd0d 00010203101112130405060714151617 211f 2011 2012 fd0d 00010203101112130405060714151617 2120 ; put the velocities back
+200f 2010 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2011 2012 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2005 201f 2020 fd0d 00010203040506071011121314151617 fd0b0400 2006 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+2007 2021 2022 fd0d 00010203040506071011121314151617 fd0b0400 2008 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+2013 2014 fd0d 00010203101112130405060714151617 211f 2015 2016 fd0d 00010203101112130405060714151617 2120
+2013 2014 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2015 2016 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2005 201f 2020 fd0d 00010203040506071011121314151617 fd0b0410 2006 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2007 2021 2022 fd0d 00010203040506071011121314151617 fd0b0410 2008 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2017 2018 fd0d 00010203101112130405060714151617 211f 2019 201a fd0d 00010203101112130405060714151617 2120
+2017 2018 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2019 201a fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2009 201f 2020 fd0d 00010203040506071011121314151617 fd0b0400 200a 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+200b 2021 2022 fd0d 00010203040506071011121314151617 fd0b0400 200c 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+201b 201c fd0d 00010203101112130405060714151617 211f 201d 201e fd0d 00010203101112130405060714151617 2120
+201b 201c fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 201d 201e fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2009 201f 2020 fd0d 00010203040506071011121314151617 fd0b0410 200a 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+200b 2021 2022 fd0d 00010203040506071011121314151617 fd0b0410 200c 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2001 4101 6a 2101 0c00
+0b 0b
+0f
+61ea: 0b
+
+; ---------------------------------------------------------------------------
+; 15 bounce: once per step, contacts that hit fast enough leave at their
+; bounce speed. Most batches have none and are skipped.
+61eb: 8098808000
+06 017e 017f 087e 017f 017e 1a7b                ; _ b to | o most a0-3 b0-3 k q | vA mA w~A _ vB mB w~B _ t0-3 n target on j
+0240 0340                                     ; for each batch
+2001 2002 4f 0d01
+2001 41ffff01 71 41800a 6c 4180808014 6a ad 2103
+2003 280230 2104
+2003 fd0004f004 2226 4300000000 fd13 fd44 fd53 0440
+2003 280200 41c0ffff00 71 4180808002 6a ad 2105 2003 280204 41c0ffff00 71 4180808002 6a ad 2106 ; the eight bodies
+2003 280208 41c0ffff00 71 4180808002 6a ad 2107 2003 28020c 41c0ffff00 71 4180808002 6a ad 2108
+2003 280210 41c0ffff00 71 4180808002 6a ad 2109 2003 280214 41c0ffff00 71 4180808002 6a ad 210a
+2003 280218 41c0ffff00 71 4180808002 6a ad 210b 2003 28021c 41c0ffff00 71 4180808002 6a ad 210c
+2005 fd000400 211f 2006 fd000400 2120 2007 fd000400 2121 2008 fd000400 2122 ; vA, 1/mA
+201f 2020 fd0d 00010203101112130405060714151617 210f 2021 2022 fd0d 00010203101112130405060714151617 2110
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2111 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2112
+200f 2010 fd0d 00010203040506071011121314151617 211f 200f 2010 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2110 201f 210f
+2011 2012 fd0d 00010203040506071011121314151617 211f 2011 2012 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2112 201f 2111
+2005 fd000410 211f 2006 fd000410 2120 2007 fd000410 2121 2008 fd000410 2122 ; w~A
+201f 2020 fd0d 00010203101112130405060714151617 2113 2021 2022 fd0d 00010203101112130405060714151617 2114
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2115 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2116
+2013 2014 fd0d 00010203040506071011121314151617 211f 2013 2014 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2114 201f 2113
+2015 2016 fd0d 00010203040506071011121314151617 211f 2015 2016 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2116 201f 2115
+2009 fd000400 211f 200a fd000400 2120 200b fd000400 2121 200c fd000400 2122 ; vB, 1/mB
+201f 2020 fd0d 00010203101112130405060714151617 2117 2021 2022 fd0d 00010203101112130405060714151617 2118
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2119 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211a
+2017 2018 fd0d 00010203040506071011121314151617 211f 2017 2018 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 2118 201f 2117
+2019 201a fd0d 00010203040506071011121314151617 211f 2019 201a fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211a 201f 2119
+2009 fd000410 211f 200a fd000410 2120 200b fd000410 2121 200c fd000410 2122 ; w~B
+201f 2020 fd0d 00010203101112130405060714151617 211b 2021 2022 fd0d 00010203101112130405060714151617 211c
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211d 2021 2022 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 211e
+201b 201c fd0d 00010203040506071011121314151617 211f 201b 201c fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211c 201f 211b
+201d 201e fd0d 00010203040506071011121314151617 211f 201d 201e fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f 211e 201f 211d
+2003 fd000440 2123 2003 fd000450 2124 2003 fd000460 2125 ; n
+4100 210d
+0240 0340                                     ; contact points
+  200d 2004 4f 0d01 200d 4104 4f 0d01
+  2003 200d 41a001 6c ad 7c 210e
+  2026 4300000000 fd13 fd44 200e fd00048006 4300000000 fd13 fd44 fd4e 2127 ; on = bouncy, and carrying load
+  200e fd0004f005 2026                        ; j = mass (target - vn), never a pull
+  2017 200f fde501 2023 fde601 2018 2010 fde501 2024 fde601 fde401 2019 2011 fde501 2025 fde601 fde401
+  201b 200e fd0004b005 fde601 fde401 201c 200e fd0004c005 fde601 fde401 201d 200e fd0004d005 fde601 fde401
+  2013 200e fd00048005 fde601 fde501 2014 200e fd00049005 fde601 fde501 2015 200e fd0004a005 fde601 fde501
+  fde501 fde601 4300000000 fd13 fde901 2027 fd4e 2128
+  2023 2028 fde601 2121 200f 2021 2012 fde601 fde501 210f 2017 2021 201a fde601 fde401 2117
+  2024 2028 fde601 2121 2010 2021 2012 fde601 fde501 2110 2018 2021 201a fde601 fde401 2118
+  2025 2028 fde601 2121 2011 2021 2012 fde601 fde501 2111 2019 2021 201a fde601 fde401 2119
+  2013 200e fd00048005 2028 fde601 fde501 2113 2014 200e fd00049005 2028 fde601 fde501 2114 2015 200e fd0004a005 2028 fde601 fde501 2115
+  201b 200e fd0004b005 2028 fde601 fde401 211b 201c 200e fd0004c005 2028 fde601 fde401 211c 201d 200e fd0004d005 2028 fde601 fde401 211d
+  200d 4101 6a 210d 0c00
+0b 0b
+200f 2010 fd0d 00010203101112130405060714151617 211f 2011 2012 fd0d 00010203101112130405060714151617 2120 ; put the velocities back
+200f 2010 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2011 2012 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2005 201f 2020 fd0d 00010203040506071011121314151617 fd0b0400 2006 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+2007 2021 2022 fd0d 00010203040506071011121314151617 fd0b0400 2008 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+2013 2014 fd0d 00010203101112130405060714151617 211f 2015 2016 fd0d 00010203101112130405060714151617 2120
+2013 2014 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2015 2016 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2005 201f 2020 fd0d 00010203040506071011121314151617 fd0b0410 2006 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2007 2021 2022 fd0d 00010203040506071011121314151617 fd0b0410 2008 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+2017 2018 fd0d 00010203101112130405060714151617 211f 2019 201a fd0d 00010203101112130405060714151617 2120
+2017 2018 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 2019 201a fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2009 201f 2020 fd0d 00010203040506071011121314151617 fd0b0400 200a 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+200b 2021 2022 fd0d 00010203040506071011121314151617 fd0b0400 200c 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0400
+201b 201c fd0d 00010203101112130405060714151617 211f 201d 201e fd0d 00010203101112130405060714151617 2120
+201b 201c fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2121 201d 201e fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f 2122
+2009 201f 2020 fd0d 00010203040506071011121314151617 fd0b0410 200a 201f 2020 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+200b 2021 2022 fd0d 00010203040506071011121314151617 fd0b0410 200c 2021 2022 fd0d 08090a0b0c0d0e0f18191a1b1c1d1e1f fd0b0410
+0b
+2001 4101 6a 2101 0c00
+0b 0b
+0f
+6def: 0b
+
+; ---------------------------------------------------------------------------
+; 16 integrateV: gravity and drag on awake bodies from .. to.
+6df0: 8084808000
+03 017f 017e 037b                             ; i to | j | p | g drag spin
+4200 fd000440 2104
+4200 2a0238 fd13 430000803f fd2003 2105       ; lane 3 is the inverse mass: leave it alone
+4200 2a023c fd13 2106
+0240 0340
+2000 2001 4f 0d01
+2000 41ffff01 71 2202 4102 74 ad 2802808030 45 0440 ; if awake
+  2002 4106 74 4180808002 6a ad 2103
+  2003 2003 fd000400 2004 fde401 2005 fde601 fd0b0400
+  2003 2003 fd000410 2006 fde601 fd0b0410
+0b
+2000 4101 6a 2100 0c00
+0b 0b
+0f
+6ff4: 0b
+
+; ---------------------------------------------------------------------------
+; 17 integrateP: add this substep's motion to the step's running total.
+6ff5: 8084808000
+02 017e 017b                                  ; i to | p | h
+4200 2a0224 fd13 4300000000 fd2003 2103       ; (h, h, h, 0): lane 3 stays zero
+0240 0340
+2000 2001 4f 0d01
+2000 41ffff01 71 4106 74 4180808002 6a ad 2102
+2002 2002 fd000420 2002 fd000400 2003 fde601 fde401 fd0b0420
+2002 2002 fd000430 2002 fd000410 2003 fde601 fde401 fd0b0430
+2000 4101 6a 2100 0c00
+0b 0b
+0f
+71f9: 0b
+
+; ---------------------------------------------------------------------------
+; 18 finalize: move and turn bodies by the step's total, w = S w~. Bodies that did
+; not move at all are skipped, so sleepers cost one test.
+71fa: 8088808000
+04 017f 027e 067b 037d                        ; i to | j | p s | S0 S1 S2 d q e | h2 k qw
+0240 0340
+2000 2001 4f 0d01
+2000 41ffff01 71 2202 4106 74 4180808002 6a ad 2204
+fd000420 2004 fd000430 fd50 fd53 0440
+  2002 4108 74 4180808004 6a ad 2103
+  2003 2003 fd000400 2208 2004 fd000420 fde401 2008 fd1f03 fd2003 fd0b0400 ; position
+  2003 fd00048001 2105 2003 fd00049001 2106 2003 fd0004a001 2107
+  2003
+  2005 2004 fd090210 fde601 2006 2004 fd090214 fde601 fde401 2007 2004 fd090218 fde601 fde401
+  fd0b0470                                    ; angular velocity
+  2005 2004 fd090230 fde601 2006 2004 fd090234 fde601 fde401 2007 2004 fd090238 fde601 fde401
+  430000003f fd13 fde601 2208                 ; d = half the rotation vector
+  2008 fde601 220a fd1f00 200a fd1f01 92 200a fd1f02 92 210b
+  2008 430000803f 200b 43abaa2a3e 200b 438988083c 94 93 94 93 fd13 fde601 210a ; e = d sin|d| / |d|
+  2003 fd000410 2209 fd1f03 210d
+  2009 430000803f 200b 430000003f 200b 43abaa2a3d 94 93 94 93 fd13 fde601 ; q' = (e, cos|d|) q
+  200a 200d fd13 fde601
+  200a 2009 fde601 2208 fd1f00 2008 fd1f01 92 2008 fd1f02 92 8c fd2003 fde401
+  200a 2009 2009 fd0d 0405060708090a0b000102030c0d0e0f fde601 ; plus e x q
+  200a 200a fd0d 0405060708090a0b000102030c0d0e0f 2009 fde601 fde501 2108
+  2008 2008 fd0d 0405060708090a0b000102030c0d0e0f fde401 2208
+  2008 fde601 210a
+  2003
+  2008 200a fd1f00 200a fd1f01 92 200a fd1f02 92 200a fd1f03 92 91 fd13 fde701
+  fd0b0410
+0b
+2000 4101 6a 2100 0c00
+0b 0b
+0f
+75fe: 0b
+
+; ---------------------------------------------------------------------------
+; 19 store: keep the impulses of one chunk's contacts for the next step, and index
+; them by pair.
+75ff: 8088808000
+02 077f 037e                                  ; chunk | first n k start key batch at | o e c
+2000 41ff03 71 4104 74 ad 2208 28028020 2101
+2008 28028420 41ffff0f 71 2102
+2008 28028c20 2104
+4100 2103
+0240 0340
+2003 2002 4f 0d01
+2001 2003 6a 41ffff3f 71 41a001 6c 4180808028 6a ad 220a
+28029401 2206 41808002 49 2004 2003 6a 2207 41808008 49 71 0440
+  2006 41ffff01 71 41800a 6c 200a 28029801 4103 71 4102 74 6a 4180808014 6a ad 2108 ; o = its lane
+  2007 41ffff07 71 4106 74 4180808008 6a ad 2109 ; e = its entry
+  2009 2008 280220 2205 360200                ; pair
+  2009 2008 28029006 360210 2009 2008 2802b007 360214 ; features
+  2009 2008 2802d008 360218 2009 2008 2802f009 36021c
+  2009 2008 2a028006 380220 2009 2008 2a02a007 380224 ; normal impulses
+  2009 2008 2a02c008 380228 2009 2008 2a02e009 38022c
+  2009 2008 2a0270 2008 2a02d002 94 2008 2a02a001 2008 2a02d003 94 92 380230 ; friction in world space
+  2009 2008 2a028001 2008 2a02d002 94 2008 2a02b001 2008 2a02d003 94 92 380234
+  2009 2008 2a029001 2008 2a02d002 94 2008 2a02c001 2008 2a02d003 94 92 380238
+  2009 2008 2a02d004 38023c                   ; twist
+  4100 2005 2007 1014                         ; insert
+0b
+2003 4101 6a 2103 0c00
+0b 0b
+0f
+7a03: 0b
+
+; ---------------------------------------------------------------------------
+; 20 insert: index entry i under its pair. Several threads insert at once, so a slot
+; is claimed with one atomic compare-exchange. Where an entry lands may depend on
+; timing; what a lookup returns does not.
+7a04: 8084808000
+01 027f                                       ; which key i | k at
+2001 41b1f3ddf179 6c 410e 76 2104
+0240 0340
+2003 41c000 4f 0d01
+2003 4101 6a 2103
+2000 4101 71 4114 74 2004 41ffff0f 71 4102 74 6a ad 4100 2002 4101 6a fe480280808001 45 0440 0f 0b
+2004 4101 6a 2104 0c00
+0b 0b
+0f
+7c08: 0b
+
+; ---------------------------------------------------------------------------
+; 21 islands: a pile sleeps when nothing in it moves fast and at most one body in 64
+; is still restless, since a few trapped coals would otherwise keep a whole castle
+; awake. It wakes as one when something that moves hits it. Only awake bodies are
+; looked at, unless a sleeper was touched.
+7c09: 808a808000
+05 067f 017d 027b 017e 027d                   ; i n all b r resting | t | v w | s | rest q
+4200 280218 41ffff03 71 2101
+4200 280200 41ffff03 71 2102
+4200 2a025c 210a
+0240 0340                                     ; count each awake island afresh
+2000 2001 4f 0d01
+2000 41ffff01 71 4103 74 ad 2802848050 1019 41ffff01 71 4102 74 2204 ad 43caf24971 3802808028
+2004 ad 4100 3602808010
+2000 4101 6a 2100 0c00
+0b 0b
+4100 2100
+0240 0340
+2000 2001 4f 0d01
+2000 41ffff01 71 4103 74 ad 2802848050 41ffff01 71 2203
+4106 74 ad fd000480808002 2207 2007 fde601 2107
+2003 4108 74 ad fd0004f0808004 2208 2008 fde601 2108
+2007 fd1f00 2007 fd1f01 92 2007 fd1f02 92
+2008 fd1f00 2008 fd1f01 92 2008 fd1f02 92 43cdcccc3d 94 92 210b ; q = speed^2, turning included
+2003 4102 74 ad                               ; time how long it has been slow
+2003 4102 74 ad 2a02808020 4300000000 97 4200 2a0220 92 4300000000 200b 4200 2a0258 5d 1b 2206 3802808020
+2003 1019 41ffff01 71 4102 74 ad 2209 2009 2802808010 2006 200a 5d 4110 74 6a 4101 6a 3602808010 ; bodies, and restless ones << 16
+2009 2009 2a02808028 43000080bf 4300000000 200b 4300001040 5e 1b 96 3802808028 ; -1 if anything is fast
+2000 4101 6a 2100 0c00
+0b 0b
+4100 2100
+0240 0340                                     ; how many can sleep now?
+2000 2001 4f 0d01
+2000 41ffff01 71 4103 74 ad 2802848050 1019 41ffff01 71 4102 74 ad 2209
+2a02808028 4300000000 60 0440                 ; not fast: 1 if it is still enough, else -1
+  2009 43000080bf 430000803f 2009 2802808010 2204 4110 76 4106 74 2004 41ffff03 71 4b 1b 3802808028
+0b
+2005 2009 2a02808028 200a 60 6a 2105
+2000 4101 6a 2100 0c00
+0b 0b
+2005 0440 4100 1016 0b                        ; drop what woke since last time, while old sleepers can still be told apart
+4200 280278 0440
+  2001 2100
+  0240 0340                                   ; a touched pile wakes whole, or stops again
+  2000 2002 4f 0d01
+  2000 41ffff01 71 4103 74 ad 2802848050 41ffff01 71 2203
+  4106 74 ad 2a028c808002 4300000000 5c 0440
+    2003 1019 41ffff01 71 4102 74 ad 2a02808028 2206 43caf24971 5d 0440
+      2006 200a 60 0440 2003 1017
+      05
+        2003 4102 74 ad 4100 3602808030
+        2003 4102 74 ad 43000080bf 3802808020 ; a negative time marks it as just woken
+      0b
+    0b
+  0b
+  2000 4101 6a 2100 0c00
+  0b 0b
+0b
+2005 45 0440 0f 0b
+4100 2100
+0240 0340                                     ; put the still ones to sleep
+2000 2001 4f 0d01
+2000 41ffff01 71 4103 74 ad 2802848050 41ffff01 71 2203
+1019 41ffff01 71 4102 74 ad 2a02808028 200a 60 0440
+  2003 1017                                   ; halt
+  2003 4102 74 ad 4101 3602808030
+0b
+2000 4101 6a 2100 0c00
+0b 0b
+4100 2100
+0240 0340                                     ; no island of sleepers has a time, until something touches it
+2000 2001 4f 0d01
+2000 41ffff01 71 4103 74 ad 2802848050 41ffff01 71 2203
+4102 74 ad 2802808030 0440
+  2003 1019 41ffff01 71 4102 74 ad 43caf24971 3802808028
+0b
+2000 4101 6a 2100 0c00
+0b 0b
+4101 1016                                     ; keep their contacts
+0f
+810d: 0b
+
+; ---------------------------------------------------------------------------
+; 22 keep: rebuild the sleepers' table. 0 starts it again from its own entries,
+; dropping pairs that woke; 1 adds this step's contacts between bodies now asleep.
+810e: 8086808000
+02 047f 027e                                  ; more | i n count key | from to
+2000 45 0440 428080c001 4100 428080c000 fc0b00 0b
+410c 41fc00 2000 1b ad 280200 41ffff0f 71 2102
+41fc00 ad 280200 41ffff0f 71 4100 2000 1b 2103
+0240 0340
+2001 2002 4f 0d01
+2001 41ffff07 71 4106 74 4180808008 418080800c 2000 1b 6a ad 2205 280200 2204
+4100 47 2003 41808008 49 71 0440
+  2004 41ffff01 71 4102 74 ad 2802808030
+  2004 410f 76 41ffff01 71 4102 74 ad 2802808030 71 0440
+    2003 41ffff07 71 4106 74 418080800c 6a ad 2106
+    2006 2005 fd000400 fd0b0400 2006 2005 fd000410 fd0b0410
+    2006 2005 fd000420 fd0b0420 2006 2005 fd000430 fd0b0430
+    4101 2004 2003 1014                       ; insert
+    2000 0440 2004 41ffff01 71 2004 410f 76 101a 0b ; what sleeps on a pile belongs to it from now on
+    2003 4101 6a 2103
+  0b
+0b
+2001 4101 6a 2101 0c00
+0b 0b
+4200 2003 36027c
+0f
+8412: 0b
+
+; ---------------------------------------------------------------------------
+; 23 halt: stop a body dead, but keep its mass.
+8413: 8084808000
+01 017e
+2000 41ffff01 71 4106 74 4180808002 6a ad 2101
+2001 4300000000 fd13 2001 2a020c fd2003 fd0b0400
+2001 4300000000 fd13 fd0b0410
+2001 4300000000 fd13 fd0b0420
+2001 4300000000 fd13 fd0b0430
+2000 41ffff01 71 4108 74 ad 4300000000 fd13 fd0b04f0808004
+0f
+8617: 0b
+
+; ---------------------------------------------------------------------------
+; 24 publish: copy poses and tree order of bodies from .. to into a seat that the
+; renderer uploads from.
+8618: 8084808000
+02 027f 027e                                  ; seat i to | j base | body seat
+2000 4103 71 4115 74 4180808010 6a 2104
+0240 0340
+2001 2002 4f 0d01
+2001 41ffff01 71 2203 4108 74 4180808004 6a ad 2105
+2004 2003 4105 74 6a ad 2206
+2005 fd000400 fd0b0400
+2006 2005 fd000410 fd0b0410
+2004 2003 4103 74 6a ad 2003 4103 74 ad 2903808050 3703808040
+2001 4101 6a 2101 0c00
+0b 0b
+0f
+881c: 0b
+
+; ---------------------------------------------------------------------------
+; 25 find: root of a body's island, halving the path on the way.
+881d: 8082808000
+01 027f                                       ; parent fuel
+0240 0340
+2002 41808002 4f 0d01
+2002 4101 6a 2102
+2000 41ffff01 71 4102 74 ad 2802808018 2201 2000 46 0d01 ; a root is its own parent
+2000 41ffff01 71 4102 74 ad
+2001 41ffff01 71 4102 74 ad 2802808018 2200 3602808018 ; i = parent[i] = parent[parent[i]]
+0c00
+0b 0b
+2000 0f
+8921: 0b
+
+; ---------------------------------------------------------------------------
+; 26 union: put two touching bodies in one island. Static bodies join none.
+8922: 8084808000
+00
+2000 41ffff01 71 4106 74 ad 2a028c808002 4300000000 5b 0440 0f 0b
+2001 41ffff01 71 4106 74 ad 2a028c808002 4300000000 5b 0440 0f 0b
+2000 1019 2100 2001 1019 2101
+2000 2001 2000 2001 4b 1b 41ffff01 71 4102 74 ad ; the smaller root wins
+2000 2001 2000 2001 49 1b 3602808018
+0f
+8b26: 0b
+
+; ---------------------------------------------------------------------------
+; 27 lookup: find a pair's kept impulses. Table 0 is the last step, 1 the sleepers.
+; Returns the entry's address, or 0.
+8b27: 8084808000
+01 037f                                       ; which key | k at e
+2001 41b1f3ddf179 6c 410e 76 2103
+0240 0340
+2002 41c000 4f 0d01
+2002 4101 6a 2102
+2000 4101 71 4114 74 2003 41ffff0f 71 4102 74 6a ad 280280808001 2204 45 0d01 ; an empty slot: not here
+2004 4101 6b 41ffff07 71 4106 74 2000 4101 71 4117 74 6a 4180808008 6a 2204
+ad 280200 2001 46 0440 2004 0f 0b
+2003 4101 6a 2103 0c00
+0b 0b
+4100 0f
+8d2b: 0b
+
+; ---------------------------------------------------------------------------
+; 28 edges: one contact, midway between the closest points of two edges.
+8d2c: 808a808000
+03 087b 067d 037e                                  ; u v n d t pA pB w | k wu wv inv x y | pa pb scratch
+2000 41ffff01 71 4108 74 4180808004 6a ad 2113
+2001 41ffff01 71 4108 74 4180808004 6a ad 2114
+2300 41808007 71 41808004 6a ad 2115
+2013 2002 4103 71 4104 74 ad 7c fd000440 2105    ; u = A's axis i
+2014 2003 4103 71 4104 74 ad 7c fd000440 2106    ; v = B's axis j
+2005 2006 2006 fd0d 0405060708090a0b000102030c0d0e0f fde601 ; n = u x v
+2005 2005 fd0d 0405060708090a0b000102030c0d0e0f 2006 fde601 fde501 2107
+2007 2007 fd0d 0405060708090a0b000102030c0d0e0f 2107
+2014 fd000400 2013 fd000400 fde501 2007 fde601 2108 ; point it from A to B
+2007 2007 fde601 2109
+2007
+43000080bf 430000803f 2008 fd1f00 2008 fd1f01 92 2008 fd1f02 92 4300000000 5d 1b
+2009 fd1f00 2009 fd1f01 92 2009 fd1f02 92 91 95 fd13 fde601 2107
+2013 fd0004d001 2007 fd1f00 fd13 fde601       ; pA = A's corner furthest along n, at the edge's middle
+2013 fd0004e001 2007 fd1f01 fd13 fde601 fde401
+2013 fd0004f001 2007 fd1f02 fd13 fde601 fde401
+4300000080 fd13 fd4e 2013 fd000420 fd51
+2002 fd11 fd0c 00000000010000000200000003000000 fd38 fd4e 2109
+2013 fd000400
+2013 fd000440 2009 fd1f00 fd13 fde601 fde401
+2013 fd000450 2009 fd1f01 fd13 fde601 fde401
+2013 fd000460 2009 fd1f02 fd13 fde601 fde401 210a
+2014 fd0004d001 2007 fd1f00 fd13 fde601       ; pB = B's corner furthest against n
+2014 fd0004e001 2007 fd1f01 fd13 fde601 fde401
+2014 fd0004f001 2007 fd1f02 fd13 fde601 fde401
+4300000080 fd13 fd4e 2014 fd000420 fd51
+2003 fd11 fd0c 00000000010000000200000003000000 fd38 fd4e 2109
+2014 fd000400
+2014 fd000440 2009 fd1f00 fd13 fde601 fde501
+2014 fd000450 2009 fd1f01 fd13 fde601 fde501
+2014 fd000460 2009 fd1f02 fd13 fde601 fde501 210b
+200b 200a fde501 210c                         ; w = pB - pA
+2005 2006 fde601 2209 fd1f00 2009 fd1f01 92 2009 fd1f02 92 210d ; k = u . v
+200c 2005 fde601 2209 fd1f00 2009 fd1f01 92 2009 fd1f02 92 210e ; wu = w . u
+200c 2006 fde601 2209 fd1f00 2009 fd1f01 92 2009 fd1f02 92 210f ; wv = w . v
+430000803f 430000803f 200d 200d 94 93 95 2110 ; inv = 1 / (1 - k k)
+200e 200d 200f 94 93 2010 94 2111             ; x = (wu - k wv) inv
+200d 200e 94 200f 93 2010 94 2112             ; y = (k wu - wv) inv
+2015 2007 fd0b048008                          ; normal
+2015 200a 2005 2011 fd13 fde601 fde401 200b fde401 2006 2012 fd13 fde601 fde401
+430000003f fd13 fde601 2004 fd2003 fd0b049008 ; midpoint, separation
+4101 0f
+9230: 0b
+
+; ---------------------------------------------------------------------------
+; 29 face: clip the incident face of Y to the reference face i of X.
+; The polygon lives in (u, v, separation). After each clip it turns a quarter,
+; so one test, x <= h, serves all four sides and leaves it upright again.
+9231: 8092808000
+04 0e7f 0a7d 0c7b 037e                             ; i1 i2 j j1 j2 pass m k out src dst used best q | hN hU hV h dp dc ny top sx sy | N U V Mx My Mz c e1 e2 prev cur t | px py scratch
+2000 41ffff01 71 4108 74 4180808004 6a ad 212a
+2001 41ffff01 71 4108 74 4180808004 6a ad 212b
+2300 41808007 71 41808004 6a ad 212c
+2002 4103 71 2102
+4100 2002 4101 6a 2002 4102 46 1b 2106        ; i1 = i + 1 mod 3
+4102 2002 4101 6b 2002 45 1b 2107             ; i2 = i + 2 mod 3
+202a 2002 4104 74 ad 7c fd000440 2003 fd13 fde601 211e ; N = axis i, outward
+202a 2006 4103 71 4104 74 ad 7c fd000440 211f    ; U
+202a 2007 4103 71 4104 74 ad 7c fd000440 2120    ; V
+202a 2002 4102 74 ad 7c 2a0220 2114              ; hN, hU, hV
+202a 2006 4103 71 4102 74 ad 7c 2a0220 2115
+202a 2007 4103 71 4102 74 ad 7c 2a0220 2116
+202c                                          ; N on Y's axes
+202b fd0004d001 201e fd1f00 fd13 fde601 202b fd0004e001 201e fd1f01 fd13 fde601 fde401 202b fd0004f001 201e fd1f02 fd13 fde601 fde401
+2229 fd0b04800f
+2029 fde001 2229 fd1f00 2117 2029 fd1f01 2118 2029 fd1f02 2119
+4102 2018 2017 5e 2019 2017 2018 97 5e 1b 2108 ; j = Y's most opposed axis
+4100 2008 4101 6a 2008 4102 46 1b 2109        ; j1, j2
+4102 2008 4101 6b 2008 45 1b 210a
+202c 2008 4103 71 4102 74 ad 7c 2a02800f 211a            ; ny
+202b fd000400 202a fd000400 fde501            ; c = centre of the incident face, from X
+202b 2008 4103 71 4104 74 ad 7c fd000440
+202b 2008 4103 71 4102 74 ad 7c 2a0220 2217 8c 2017 201a 4300000000 5e 1b fd13 fde601 fde401 2124
+202b 2009 4103 71 4104 74 ad 7c fd000440 202b 2009 4103 71 4102 74 ad 7c 2a0220 fd13 fde601 2125 ; e1, e2 = half edges
+202b 200a 4103 71 4104 74 ad 7c fd000440 202b 200a 4103 71 4102 74 ad 7c 2a0220 fd13 fde601 2126
+201f 2020 fd0d 00010203101112130405060714151617 2229 ; M = rows (U, V, N) transposed
+201e fd0d 0001020304050607101112131c1d1e1f 2121
+2029 201e fd0d 08090a0b0c0d0e0f141516171c1d1e1f 2122
+201f 2020 fd0d 08090a0b18191a1b0c0d0e0f1c1d1e1f
+201e fd0d 0001020304050607 18191a1b 1c1d1e1f 2123
+2021 2024 fd1f00 fd13 fde601 2022 2024 fd1f01 fd13 fde601 fde401 2023 2024 fd1f02 fd13 fde601 fde401 2124 ; c, e1, e2 into (u, v, n)
+2021 2025 fd1f00 fd13 fde601 2022 2025 fd1f01 fd13 fde601 fde401 2023 2025 fd1f02 fd13 fde601 fde401 2125
+2021 2026 fd1f00 fd13 fde601 2022 2026 fd1f01 fd13 fde601 fde401 2023 2026 fd1f02 fd13 fde601 fde401 2126
+2024 2024 fd1f02 2014 93 fd2002 2124          ; height becomes separation
+202c 2024 2025 fde401 2026 fde401 fd0b04800a  ; four corners, in order
+202c 2024 2025 fde501 2026 fde401 fd0b04900a
+202c 2024 2025 fde501 2026 fde501 fd0b04a00a
+202c 2024 2025 fde401 2026 fde501 fd0b04b00a
+4104 210c 4100 210b
+0340                                          ; four clips
+  200c 45 0440 4100 0f 0b
+  200b 4101 71 4108 74 41800a 6a 210f         ; src, dst swap each pass
+  41800c 200b 4101 71 4108 74 6b 2110
+  2016 2015 200b 4101 71 1b 2117              ; h = hU or hV
+  202c 200f 200c 4101 6b 410f 71 4104 74 6a ad 7c fd000400 2227 fd1f00 2017 93 2118 ; prev, its distance outside
+  4100 210d 4100 210e
+  0240 0340
+    200d 200c 4f 0d01
+    202c 200f 200d 410f 71 4104 74 6a ad 7c fd000400 2228 fd1f00 2017 93 2119 ; cur, its distance outside
+    2018 4300000000 5e 2019 4300000000 5e 47 0440 ; the edge crosses: keep the crossing
+      202c 2010 200e 410f 71 4104 74 6a ad 7c
+      2027 2028 2027 fde501 2018 2018 2019 93 95 fd13 fde601 fde401 2229
+      2029 fd0d 0405060700010203 08090a0b0c0d0e0f fd0c 00000000000000800000000000000000 fd51 fd0b0400
+      200e 4101 6a 210e
+    0b
+    2019 4300000000 5f 0440                   ; inside: keep the corner
+      202c 2010 200e 410f 71 4104 74 6a ad 7c
+      2028 2028 fd0d 0405060700010203 08090a0b0c0d0e0f fd0c 00000000000000800000000000000000 fd51 fd0b0400
+      200e 4101 6a 210e
+    0b
+    2028 2127 2019 2118
+    200d 4101 6a 210d 0c00
+  0b 0b
+  200e 210c
+  200b 4101 6a 220b 4104 49 0d00
+0b
+4100 210d 4100 210e
+0240 0340                                     ; keep points within the margin, in POLY_B
+  200d 200c 4f 0d01
+  202c 200d 410f 71 4104 74 ad 7c fd0004800a 2228 fd1f02 2005 5f 0440
+    202c 200e 410f 71 4104 74 ad 7c 2028 fd0b04800c
+    200e 4101 6a 210e
+  0b
+  200d 4101 6a 210d 0c00
+0b 0b
+200e 45 0440 4100 0f 0b
+41800c 210f
+200e 4104 4b 0440                             ; more than four: take the best toward each corner
+  4100 2111 4100 2113
+  0340
+    430000803f 43000080bf 2013 4101 71 45 1b 211c
+    430000803f 43000080bf 2013 4102 71 45 1b 211d
+    43caf249f1 211b 4100 210d
+    0240 0340
+      200d 200e 4f 0d01
+      202c 200d 410f 71 4104 74 ad 7c fd0004800c 2128
+      2028 fd1f00 201c 94 2028 fd1f01 201d 94 92 2028 fd1f02 4300002041 94 93 2217 ; reach, plus ten times depth
+      201b 5e 2011 200d 76 4101 71 45 71 0440
+        2017 211b 200d 2112
+      0b
+      200d 4101 6a 210d 0c00
+    0b 0b
+    2011 4101 2012 74 72 2111
+    202c 2013 4104 74 ad 7c 202c 2012 410f 71 4104 74 ad 7c fd0004800c fd0b04800a
+    2013 4101 6a 2213 4104 49 0d00
+  0b
+  4104 210e 41800a 210f
+0b
+4100 210d
+0240 0340                                     ; back to world space, midway into the overlap
+  200d 200e 4f 0d01 200d 4104 4f 0d01
+  202c 200f 200d 4104 74 6a ad 7c fd000400 2128
+  202c 200d 4104 74 ad 7c
+  202a fd000400
+  201f 2028 fd1f00 fd13 fde601 fde401
+  2020 2028 fd1f01 fd13 fde601 fde401
+  201e 2014 2028 fd1f02 430000003f 94 92 fd13 fde601 fde401
+  2028 fd1f02 fd2003 fd0b049008
+  200d 4101 6a 210d 0c00
+0b 0b
+202c 201e fde101 201e 2004 1b fd0b048008      ; the normal points from A to B
+200e 0f
+9b35: 0b
+
+; ---------------------------------------------------------------------------
+; 30 edge9: gaps along (each A axis) x (one B axis j), three at a time.
+; (Cj, A[j+1], A[j+2], hB[j+1], hB[j+2], tA.yzx, tA.zxy, hA.yzx, hA.zxy)
+9b36: 8084808000
+01 037b                                       ; Cj.yzx Cj.zxy l2
+2000 2000 fd0d 0405060708090a0b000102030c0d0e0f 2109
+2000 2000 fd0d 08090a0b00010203040506070c0d0e0f 210a
+430000803f fd13 2000 2000 fde601 fde501 210b  ; l2 = |a x b|^2 = 1 - Cj^2
+43caf249f1 fd13                               ; nearly parallel axes never win
+2006 2009 fde601 2005 200a fde601 fde501 fde001 ; |d . (a x b)|
+2007 200a fde001 fde601 fde501 2008 2009 fde001 fde601 fde501 ; minus A's reach
+2002 2003 fde601 fde501 2001 2004 fde601 fde501 ; minus B's reach
+200b fde301 fde701
+200b 430ad7233c fd13 fd43 fd52 0f
+9d3a: 0b
+
+; ---------------------------------------------------------------------------
+; 31 barrier: wait until every thread is here. The last one in opens the gate by
+; moving the epoch on. The others watch it for a moment, since most waits are
+; shorter than a trip through the operating system, and only then go to sleep.
+9d3b: 8084808000
+01 027f                                       ; threads | epoch turns
+4200 fe10028011 2101
+4200 4101 fe1e028010 4101 6a 2000 46 0440
+  4200 4100 fe17028010                        ; arrived = 0
+  4200 4101 fe1e028011 1a                     ; epoch++
+  4200 fe10028411 0440 4200 417f fe00028011 1a 0b ; wake whoever gave up watching
+  0f
+0b
+0340
+  4200 fe10028011 2001 47 0440 0f 0b
+  2002 4101 6a 2202 41a09c01 49 0d00
+0b
+4200 4101 fe1e028411 1a
+4100 2102
+0240 0340
+  2002 41808004 4f 0d01
+  2002 4101 6a 2102
+  4200 2001 428094ebdc03 fe01028011 1a          ; for a second at most, then look again
+  4200 fe10028011 2001 47 0d01
+  0c00
+0b 0b
+4200 4101 fe25028411 1a
+0f
+9f3f: 0b
+
+; ---------------------------------------------------------------------------
+; 32 stage: one part of a step, run by every thread at once. It ends with everyone
+; at a barrier. 0 update, 1 tree, 2 collide, 3 colour, 4 prepare, 5 solve,
+; 6 finish, 7 sleep, 8 publish.
+9f40: 808a808000
+01 067f                                       ; t threads k | n from to c s all
+4200 280200 41ffff03 71 2203
+2000 6c 2001 6e 2104                          ; this thread's share of the bodies
+2003 2000 4101 6a 6c 2001 6e 2105
+2002 45 0440
+  2300 41808007 71 41808004 6a ad 4200 370300 ; empty list, nothing dropped
+  4200 2004 2005 1000 fe1e028012 1a 2001 101f ; tally += update
+  2000 45 0440
+    4200 4200 fe10028012 360218               ; awake = tally
+    4200 4100 fe17028012 4200 4100 fe1702c012 ; tally, next = 0
+    4200 4200 370308 4200 4200 370310 4200 4100 36021c ; batches, kept, contacts, points, dropped = 0
+  0b
+0b
+2002 4101 46 0440 2000 45 0440 1001 1002 0b 0b
+2002 4102 46 0440
+  4100 2106
+  0240 0340                                   ; take chunks until there are none
+    2006 418004 4f 0d01
+    4200 4101 fe1e02c012 2207 4106 74 4200 280218 4f 0d01
+    2007 1007                                 ; narrow
+    2006 4101 6a 2106 0c00
+  0b 0b
+0b
+2002 4103 46 0440 2000 45 0440 1008 4200 4100 fe1702c012 0b 0b
+2002 4104 46 0440
+  4100 2106
+  0240 0340
+    2006 418004 4f 0d01
+    4200 4101 fe1e02c012 2207 4106 74 4200 280218 4f 0d01
+    2007 1009                                 ; place
+    2006 4101 6a 2106 0c00
+  0b 0b
+  2000 41808010 6c 2001 6e 4102 74 41fcff3f 71 2207 4180808001 6a ad 4100 ; clear this thread's share of last step's table
+  2000 4101 6a 41808010 6c 2001 6e 4102 74 2007 6b 41fcffff00 71 ad fc0b00
+  2001 101f
+  4200 280208 2208 2000 6c 2001 6e 2008 2000 4101 6a 6c 2001 6e 100b ; prepare
+0b
+2002 4105 46 0440
+  4100 2106
+  0240 0340                                   ; substeps
+    2006 4120 4f 0d01
+    2006 4200 280268 4f 0d01
+    2004 2005 1010 2001 101f                  ; gravity
+    4100 2000 2001 1024                       ; start from the impulses that held last time
+    4101 2000 2001 1024                       ; solve, softly
+    2004 2005 1011 2001 101f                  ; move
+    4102 2000 2001 1024                       ; relax
+    2006 4101 6a 2106 0c00
+  0b 0b
+0b
+2002 4106 46 0440
+  4103 2000 2001 1024                         ; bounce
+  2004 2005 1012                              ; finalize
+  2000 45 0440 4200 4100 fe1702c012 0b
+  2001 101f
+  4100 2106
+  0240 0340
+    2006 418004 4f 0d01
+    4200 4101 fe1e02c012 2207 4106 74 4200 280218 4f 0d01
+    2007 1013                                 ; store
+    2006 4101 6a 2106 0c00
+  0b 0b
+0b
+2002 4107 46 0440 2000 45 0440 1015 0b 0b
+2002 4108 46 0440 4200 28026c 2004 2005 1018 0b
+2001 101f
+0f
+a444: 0b
+
+; ---------------------------------------------------------------------------
+; 33 help: what threads 1 and up do. Sleep until a step is posted and run it, if the
+; step wants this many threads. Then return, and the caller calls again.
+a445: 8084808000
+01 037f                                       ; t threads | turns job k
+0240 0340
+  2002 4180c000 4f 0d01
+  2002 4101 6a 2102
+  4200 2301 428094ebdc03 fe01028013 1a        ; wait, a second at a time, while the job number is the one already done
+  4200 fe10028013 2203 2301 47 0d01
+  0c00
+0b 0b
+2003 2401
+4200 fe10028413 2201                          ; how many threads run this one
+2000 2001 4f 0440 0f 0b
+0340
+  2000 2001 2004 1020                         ; stage
+  4200 280218 45 0440 0f 0b                   ; everything sleeps: nothing more to do
+  2004 4101 6a 2204 4109 49 0d00
+0b
+0f
+a649: 0b
+
+; ---------------------------------------------------------------------------
+; 34 post: start a step on every thread. The caller then runs the same stages.
+a64a: 8082808000
+00
+4200 4101 fe1e028013 1a
+4200 417f fe00028013 1a
+0f
+a74e: 0b
+
+; ---------------------------------------------------------------------------
+; 35 enter: tell this instance which thread it is.
+a74f: 8082808000
+00
+2000 4107 71 410e 74 2400
+4200 2802 8013 2401
+0f
+a853: 0b
+
+; ---------------------------------------------------------------------------
+; 36 sweep: run one solver pass over every colour: 0 warm start, 1 soft solve,
+; 2 relax, 3 bounce. Large colours are split between the threads; the small ones
+; at the end are left to thread 0. Everyone meets after each colour.
+a854: 8086808000
+01 077f                                       ; kind t threads | c wide from to first all size
+4200 280270 411f 71 2104
+4200 280208 2108
+0240 0340
+  2003 4120 4f 0d01
+  2003 2004 4b 0d01
+  2003 2004 49 0440
+    2003 4102 74 ad 28028015 2207 2008 2007 2008 49 1b 2107
+    2003 4102 74 ad 28028415 2209 2008 2009 2008 49 1b 2007 6b 2109 ; batches in this colour
+    2007 2009 2001 6c 2002 6e 6a 2105 ; this thread's share
+    2007 2009 2001 4101 6a 6c 2002 6e 6a 2106
+  05
+    4100 2105 4100 2106
+    2001 45 0440 4200 280274 2105 2008 2106 0b
+  0b
+  2000 45 0440 4100 2005 2006 100d            ; warm
+  05
+    2000 4103 46 0440 4100 2005 2006 100f     ; bounce
+    05 2000 4101 71 2005 2006 100e 0b         ; solve
+  0b
+  2002 101f                                   ; barrier
+  2003 4101 6a 2103 0c00
+0b 0b
+0f
+ab58: 0b

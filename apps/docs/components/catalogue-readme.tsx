@@ -34,17 +34,33 @@ async function HighlightedPre({ children }: { children?: ReactNode }) {
   );
 }
 
-export function CatalogueReadme({ markdown }: { markdown: string }) {
+/**
+ * `files` turns the names of those files into links that open them in the Source tab. `table` names the
+ * columns: `options` puts a name and its default on one line with the meaning below, since three columns
+ * do not fit the reading column; `controls` keeps two columns.
+ */
+export function CatalogueReadme({
+  markdown,
+  files,
+  table = "controls",
+  lead = false,
+}: {
+  markdown: string;
+  files?: readonly string[];
+  table?: "options" | "controls";
+  /** The sentences under the title, a size above the rest. */
+  lead?: boolean;
+}) {
   return (
-    <div className={`prose max-w-none ${styles.readme}`}>
+    <div className={`prose max-w-none ${styles.readme} ${lead ? styles.lead : ""}`} data-table={table}>
       <Markdown
         components={{
           pre: HighlightedPre,
-          table: ({ children }) => (
-            <div className="overflow-x-auto">
-              <table>{children}</table>
-            </div>
-          ),
+          code: ({ children, className }) => {
+            const name = textOf(children);
+            const code = <code className={className}>{children}</code>;
+            return files?.includes(name) ? <a href={`#source/${name}`}>{code}</a> : code;
+          },
         }}
       >
         {markdown}
