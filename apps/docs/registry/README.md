@@ -226,9 +226,9 @@ existing URLs stable even when a primitive and a downloadable example share a sl
   thumbnails, pointed at this folder.
 - The committed files come from the CI container, not from your GPU. The `registry-previews` lane of CI
   compares changed items and their importers on registry PRs, and every preview on pushes to
-  `canary` and `main`. Its `registry-thumb-comparison` artifact
-  holds `<item>.<size>.actual.png` for each checked preview and a `.diff.png` for each one that differs. To
-  add or update a preview without Docker: push, download the artifact
+  `canary` and `main` unless the merged PR already compared them all. Its
+  `registry-thumb-comparison` artifact holds `<item>.<size>.actual.png` for each checked preview and
+  a `.diff.png` for each one that differs. To add or update a preview without Docker: push, download the artifact
   (`gh run download <run-id> -n registry-thumb-comparison -D <dir>`), copy each `.actual.png` over
   `apps/docs/public/registry/<item>.<size>.png`, commit, and push again until the check passes.
   A native render is only for looking, and so is `pnpm registry:thumbs:docker`: its image is not the
