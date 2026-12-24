@@ -78,14 +78,18 @@ describe('the sampler draws what the densities say', () => {
       const cosBins = 10;
       const phiBins = 16;
       const counts = new Float64Array(cosBins * phiBins);
+      let lowest = Infinity;
+      let mostTurnedAway = Infinity;
       for (let i = 0; i < samples; i++) {
         const n = ggxSampleVisibleNormalCpu(view, alpha, [next(), next()]);
-        expect(n[2]).toBeGreaterThanOrEqual(0);
-        expect(n[0] * view[0] + n[1] * view[1] + n[2] * view[2]).toBeGreaterThanOrEqual(-1e-12);
+        lowest = Math.min(lowest, n[2]);
+        mostTurnedAway = Math.min(mostTurnedAway, n[0] * view[0] + n[1] * view[1] + n[2] * view[2]);
         const c = Math.min(cosBins - 1, Math.floor(n[2] * cosBins));
         const p = Math.min(phiBins - 1, Math.floor(((Math.atan2(n[1], n[0]) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * phiBins));
         counts[c * phiBins + p]!++;
       }
+      expect(lowest).toBeGreaterThanOrEqual(0);
+      expect(mostTurnedAway).toBeGreaterThanOrEqual(-1e-12);
       // Expected share of each bin: the pdf integrated over it (16 x 16 midpoints per bin).
       let chi2 = 0;
       let dof = 0;

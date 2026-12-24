@@ -277,14 +277,17 @@ describe('the field as a function of time and options', () => {
   });
 
   mathTest('waves travel with the wind: for wind (1, 0) the height pattern moves towards +x between t = 2.0 s and t = 2.5 s', async (g) => {
-    /** The shift of the pattern, in texels, that best aligns `before` with `after` (circular cross-correlation of the heights). */
+    /**
+     * The shift of the pattern, in texels, that best aligns `before` with `after` (circular cross-correlation of the
+     * heights). One row in eight is enough: the waves are much longer than eight texels.
+     */
     const travel = (before: Float32Array, after: Float32Array): [number, number] => {
       let best: [number, number] = [0, 0];
       let bestValue = -Infinity;
       for (let sz = -12; sz <= 12; sz++) {
         for (let sx = -48; sx <= 48; sx++) {
           let sum = 0;
-          for (let z = 0; z < N; z++) {
+          for (let z = 0; z < N; z += 8) {
             const zFrom = (z - sz + N) % N;
             for (let x = 0; x < N; x++) {
               sum += before[(zFrom * N + ((x - sx + N) % N)) * 4 + 1]! * after[(z * N + x) * 4 + 1]!;
@@ -313,7 +316,7 @@ describe('the field as a function of time and options', () => {
       ocean.dispose();
       rotated.dispose();
     }
-  }, 180_000); // about 3e8 operations of cross-correlation on the CPU: it passed 50 s once on a loaded machine
+  });
 });
 
 // --- fftOceanSample through the probe shader ---

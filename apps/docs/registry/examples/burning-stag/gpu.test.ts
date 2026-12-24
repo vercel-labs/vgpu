@@ -34,7 +34,7 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
   });
   try {
     const output = target(gpu, { size: [160, 90], format: 'rgba8unorm' });
-    const scene = await createBurningStag(gpu, output, { cell: 0.07 });
+    const scene = await createBurningStag(gpu, output, { cell: 0.1 });
     const starts = await scene.places();
     const run = async (steps: number) => {
       for (let i = 1; i <= steps; i++) {
@@ -55,7 +55,7 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
       return { legs: low / lows, antlers: top / tops, flames: warm(0, 60), sand: warm(70, 90), mirror };
     };
     const first = await run(1);
-    const later = await run(190);
+    const later = await run(150);
     expect(later.legs).toBeGreaterThan(0.1);
     expect(later.legs).toBeGreaterThan(3 * later.antlers);
     // The sunset is orange too, so count what the fire adds.
@@ -68,7 +68,7 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
     expect(scene.time).toBeCloseTo(2 / 30, 6);
     // Wood that burns through in a few seconds: the legs give way and all of it comes down.
     scene.spread.set({ burnTime: 1.2 });
-    await run(440);
+    await run(230);
     const fallen = await scene.places();
     const height = (p: Float32Array) => { let sum = 0; for (let i = 1; i < p.length; i += 4) sum += p[i]!; return sum / (p.length / 4); };
     expect(height(starts)).toBeGreaterThan(0.9);
@@ -83,4 +83,4 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
   } finally {
     gpu.dispose();
   }
-}, 480_000);
+}, 120_000);

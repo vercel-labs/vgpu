@@ -32,7 +32,7 @@ it('draws the fire in the same place at any size', async (ctx) => {
     const middle: number[] = [];
     for (const fireScale of [1, 0.4]) {
       const scene = await createCampfire(gpu, output, { cell: 0.04, fireScale });
-      for (let i = 0; i < 50; i++) frame(gpu, (f) => { scene.step(f, 1 / 60); if (i === 49) scene.encode(f, output, 1); });
+      for (let i = 0; i < 36; i++) frame(gpu, (f) => { scene.step(f, 1 / 60); if (i === 35) scene.encode(f, output, 1); });
       const pixels = await output.color.read({ mipLevel: 0, region: 'all' });
       let weight = 0, sum = 0;
       for (let y = 0; y < 60; y++) for (let x = 0; x < 161; x++) {

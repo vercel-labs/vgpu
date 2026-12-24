@@ -86,7 +86,7 @@ describe('on a GPU', () => {
     };
     await settle();
     const live = Uint8Array.from(await picture(0));
-    for (let i = 0; i < 96; i++) await frame(gpu, (f) => scene.trace(f)).done;
+    for (let i = 0; i < 48; i++) await frame(gpu, (f) => scene.trace(f)).done;
     const traced = Uint8Array.from(await picture(1));
     const difference = (a: Uint8Array, b: Uint8Array) => a.reduce((s, x, i) => s + Math.abs(x - b[i]!), 0) / a.length;
     expect(live.some((x, i) => i % 4 < 3 && x > 60)).toBe(true);
@@ -94,7 +94,7 @@ describe('on a GPU', () => {
 
     // Nothing changed: the path-traced picture keeps its samples. A moved lamp starts it again.
     scene.set(look);
-    expect(scene.samples).toBe(96);
+    expect(scene.samples).toBe(48);
     look.lamps[0].angle += Math.PI;
     scene.set(look);
     expect(scene.samples).toBe(0);

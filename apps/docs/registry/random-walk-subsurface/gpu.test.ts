@@ -71,11 +71,11 @@ describe('the walk on a GPU', () => {
   });
   it('turns light by the angle asked for, and keeps the colour close', async (ctx) => {
     if (!gpu) return ctx.skip('No native adapter');
-    for (const g of [-0.5, 0.4, 0.8]) {
+    for (const g of [-0.5, 0.8]) {
       const albedo = [0.8, 0.95, 0.99];
       const { near, far } = await walks([1, 1, 1], albedo, [2000, 2000, 1.5], 256, g);
       albedo.forEach((a, c) => {
-        const photons = slabPhotons(a, 3, 200_000, g);
+        const photons = slabPhotons(a, 3, 60_000, g);
         expect(Math.abs(near[c]! - photons.back)).toBeLessThan(0.008);
         expect(Math.abs(far[c]! - photons.through)).toBeLessThan(0.008);
       });

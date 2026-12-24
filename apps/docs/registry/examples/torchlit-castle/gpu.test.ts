@@ -93,7 +93,7 @@ it('shows what the physics does', async (ctx) => {
     await still.run(4, { physics: true });
     const after = (await pixels()) as Uint8Array;
     expect(changed(before, after), 'the keep has come down').toBeGreaterThan(0.02);
-    for (let i = 3; i < after.length; i += 4) expect(after[i]).toBe(255);
+    expect(after.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true);
   } finally {
     still.dispose();
   }

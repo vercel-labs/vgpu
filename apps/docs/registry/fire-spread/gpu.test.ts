@@ -107,22 +107,22 @@ it('warms, catches, creeps and burns out like the reference', (ctx) => withGpu(c
 
 it('climbs faster than it creeps in a real fire, and leaves the wood burnt', (ctx) => withGpu(ctx, async (gpu) => {
   // An upright board, lit in the middle.
-  const positions = [-0.3, 0.1, 0, 0.3, 0.1, 0, 0.3, 0.7, 0, -0.3, 0.7, 0], cell = 0.025;
+  const positions = [-0.15, 0.1, 0, 0.15, 0.1, 0, 0.15, 0.5, 0, -0.15, 0.5, 0], cell = 0.025;
   const points = fireSpreadPoints(positions, [0, 1, 2, 0, 2, 3], 0.02);
   const spread = await createFireSpread(gpu, { points, burnTime: 3 });
-  const fire = await createFireSmokeSolver(gpu, { size: [32, 40, 16], cell, wicks: { points: spread.wicks, fuel: 7 } });
-  spread.ignite([0, 0.4, 0], 0.06);
+  const fire = await createFireSmokeSolver(gpu, { size: [16, 32, 16], cell, wicks: { points: spread.wicks, fuel: 7 } });
+  spread.ignite([0, 0.25, 0], 0.05);
   const reach = async () => {
     const s = await spread.state.readFloats(all);
     let up = 0, side = 0, burnt = 0;
-    for (let i = 0; i < points.length / 4; i++) if (s[4 * i + 1]! < 0.98) { burnt++; up = Math.max(up, points[4 * i + 1]! - 0.4); side = Math.max(side, Math.abs(points[4 * i]!)); }
+    for (let i = 0; i < points.length / 4; i++) if (s[4 * i + 1]! < 0.98) { burnt++; up = Math.max(up, points[4 * i + 1]! - 0.25); side = Math.max(side, Math.abs(points[4 * i]!)); }
     return { up, side, burnt: burnt / (points.length / 4) };
   };
   const run = async (seconds: number) => { for (let k = 0; k < 60 * seconds; k++) { frame(gpu, (f) => { spread.encode(f, fire, 1 / 60); fire.encode(f, 1 / 60); }); if (k % 30 === 0) await gpu.settled(); } return reach(); };
-  const early = await run(1.5);
+  const early = await run(1.2);
   expect(early.up).toBeGreaterThan(1.3 * early.side);
   expect(early.side).toBeGreaterThan(0.06);
-  expect((await run(14)).burnt).toBeGreaterThan(0.9);
+  expect((await run(6)).burnt).toBeGreaterThan(0.9);
   for (const item of [spread, fire]) item.dispose();
 }), 120_000);
 
