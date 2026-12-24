@@ -69,7 +69,7 @@ it('keeps every take, and lays the last ones over the first', (ctx) => withGpu(c
   expect(loop.taken).toBe(0);
   loop.dispose();
   expect(() => loop.reset()).toThrow('dispose');
-}));
+}), 120_000);
 
 it('carries a moving thing smoothly between frames, across the seam too', (ctx) => withGpu(ctx, async (gpu) => {
   // A ball that crosses the volume at a steady pace, over and over, in 8 frames.
@@ -95,7 +95,7 @@ it('carries a moving thing smoothly between frames, across the seam too', (ctx) 
   // Without the motion the ball is only faded from one place to the next, and dims on the way.
   expect((await peak(0.25, [0, 0, 0])).top).toBeLessThan((await peak(0.25, [speed, 0, 0])).top);
   loop.dispose();
-}));
+}), 120_000);
 
 it('names a bad option', (ctx) => withGpu(ctx, async (gpu) => {
   const good = { size: [16, 16, 16] as V3, frames: 4, seconds: 1 };

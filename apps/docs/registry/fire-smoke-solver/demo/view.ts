@@ -1,5 +1,6 @@
 import { compute, effect, texture, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import ballShader from '../ball.wgsl';
+import { NO_ORBIT, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import { createFireSmokeSolver } from '../fire-smoke-solver';
 import shader from './view.wgsl';
 
@@ -21,13 +22,14 @@ export async function createView(gpu: Gpu) {
     solver.encode(frame, STEP);
   }
   return {
+    orbit: { pitch: [-0.35, 1], zoom: [0.5, 1.6] } satisfies PageOrbitOptions,
     step,
     /** Fixed steps, so the flame burns at the same pace on any screen. */
-    encode(frame: Frame, output: Target | Surface, _time: number, delta = 0) {
+    encode(frame: Frame, output: Target | Surface, _time: number, delta = 0, orbit: PageOrbitView = NO_ORBIT) {
       owed = Math.min(owed + delta, 3 * STEP);
       for (; owed >= 0.999 * STEP; owed -= STEP) step(frame);
       const [width, height] = output.size;
-      draw.set({ view: { size: [width, height], pad: [0, 0], ball: BALL, radius: RADIUS } });
+      draw.set({ view: { size: [width, height], pad: [0, 0], ball: BALL, radius: RADIUS, orbit: [orbit.yaw, orbit.pitch, orbit.zoom], pad1: 0 } });
       frame.pass(output, draw);
     },
     dispose() {

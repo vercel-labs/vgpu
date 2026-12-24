@@ -1,5 +1,6 @@
 import { compute, effect, texture, type Frame, type Gpu, type Surface, type Target } from 'vgpu';
 import { createFireSmokeSolver } from '../../fire-smoke-solver/fire-smoke-solver';
+import { NO_ORBIT, type PageOrbitOptions, type PageOrbitView } from '../../page-support/orbit';
 import { createVolumeLoop } from '../volume-loop';
 import packShader from './pack.wgsl';
 import shader from './view.wgsl';
@@ -29,14 +30,15 @@ export async function createView(gpu: Gpu) {
     loop.record(frame, packed);
   }
   return {
+    orbit: { pitch: [-0.35, 1], zoom: [0.5, 1.6] } satisfies PageOrbitOptions,
     loop, bake,
-    encode(frame: Frame, output: Target | Surface, _time: number, delta = 0) {
+    encode(frame: Frame, output: Target | Surface, _time: number, delta = 0, orbit: PageOrbitView = NO_ORBIT) {
       if (loop.ready) time += delta;
       else for (let i = 0; i < 6; i++) bake(frame);
       const [width, height] = output.size;
       // While baking, show the newest take.
       const shown = loop.ready ? time : (Math.max(loop.taken - 1, 0) % loop.value.frames) * loop.interval;
-      draw.set({ view: { size: [width, height], time: shown, done: loop.ready ? 1 : Math.min(done / total, 0.999), overlap: (loop.takes - loop.value.frames) / loop.value.frames, pad0: 0, pad1: 0, pad2: 0 } });
+      draw.set({ view: { size: [width, height], time: shown, done: loop.ready ? 1 : Math.min(done / total, 0.999), overlap: (loop.takes - loop.value.frames) / loop.value.frames, orbit: [orbit.yaw, orbit.pitch, orbit.zoom] } });
       frame.pass(output, draw);
     },
     dispose() {
