@@ -1,156 +1,162 @@
-import { execFile, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { findProof, mergedHead, proofStep } from "../.github/workflows/ci-reuse.mjs";
+import { findProof, proofSubject, proofType } from "../.github/workflows/ci-reuse.mjs";
 
-const head = "a".repeat(40), tree = "b".repeat(40), repository = "vercel-labs/vgpu";
-const run = {
-  id: 1, run_attempt: 2, event: "pull_request", conclusion: "success", head_sha: head,
-  head_repository: { full_name: repository }, html_url: "https://github.com/run/1",
-};
-const recorded = { name: proofStep(tree), conclusion: "success" };
-const gateFor = (tested: string) => ({
-  name: "docker-gpu", conclusion: "success",
-  steps: [{ name: "Require", conclusion: "success" }, { name: proofStep(tested), conclusion: "success" }],
-});
-const gate = gateFor(tree);
-const lane = { name: "gpu-checks (validation)", conclusion: "success", steps: [] };
-const find = (runs: object[], jobs: Record<string, unknown[]> = { 2: [lane, gate] }) => findProof({
-  repository, head, tree,
-  api: async (path: string) => {
-    if (path.startsWith("actions/workflows/ci.yml/runs?")) return { workflow_runs: runs };
-    const attempt = /^actions\/runs\/1\/attempts\/(\d+)\/jobs\?/.exec(path)?.[1];
-    if (attempt) return { jobs: jobs[attempt] ?? [] };
-    throw new Error(`Unexpected request ${path}`);
-  },
-});
+const tree = "a".repeat(40), otherTree = "b".repeat(40), merge = "1".repeat(40), otherMerge = "2".repeat(40);
+const link = "https://github.com/vercel-labs/vgpu/actions/runs/1/attempts/2";
+const certificate = { sourceRepositoryDigest: merge, buildSignerDigest: merge, runInvocationURI: link };
+const trees: Record<string, string> = { [merge]: tree, [otherMerge]: otherTree };
+const treeOf = async (commit: string) => trees[commit];
+const read = (path: string) => readFileSync(path, "utf8");
+
+function inTemporaryDirectory<T>(use: (directory: string) => T): T {
+  const directory = mkdtempSync(join(tmpdir(), "ci-reuse-"));
+  const clean = () => rmSync(directory, { recursive: true, force: true });
+  try {
+    const result = use(directory);
+    if (result instanceof Promise) return result.finally(clean) as T;
+    clean();
+    return result;
+  } catch (error) {
+    clean();
+    throw error;
+  }
+}
 
 describe("reusing the GPU checks of a merged pull request", () => {
-  it("links the run that passed them in full on the same tree", async () => {
-    expect(await find([run])).toBe(run.html_url);
-    expect(await find([{ ...run, conclusion: "failure" }, run])).toBe(run.html_url);
-  });
+  // The same head can be tested against another base, whose ci.yml signs whatever it wants.
+  const forged = { ...certificate, sourceRepositoryDigest: otherMerge, buildSignerDigest: otherMerge };
 
-  it("runs everything when the pull request has no successful run", async () => {
-    expect(await find([])).toBeUndefined();
+  it("links the run that tested and signed this exact tree", async () => {
+    expect(await findProof({ tree, treeOf, certificates: [certificate] })).toBe(link);
+    expect(await findProof({ tree, treeOf, certificates: [forged, certificate] })).toBe(link);
   });
 
   it.each([
-    { event: "push" }, { event: "workflow_dispatch" }, { conclusion: null }, { conclusion: "failure" }, { conclusion: "cancelled" },
-    { head_sha: tree }, { head_repository: { full_name: "someone/vgpu" } }, { head_repository: null },
-  ])("runs everything when the run has %j", async (change) => {
-    expect(await find([{ ...run, ...change }])).toBeUndefined();
-  });
-
-  it.each<[string, Record<string, unknown[]>]>([
-    ["no docker-gpu job", { 2: [lane] }],
-    ["a failed docker-gpu", { 2: [{ ...gate, conclusion: "failure" }] }],
-    ["a skipped docker-gpu", { 2: [{ ...gate, conclusion: "skipped", steps: [] }] }],
-    ["two docker-gpu jobs", { 2: [gate, gate] }],
-    ["scoped checks, which skip the record", { 2: [{ ...gate, steps: [gate.steps[0], { ...recorded, conclusion: "skipped" }] }] }],
-    ["a record of another tree", { 2: [gateFor("c".repeat(40))] }],
-    ["a record uploaded by another job", { 2: [{ ...gate, steps: [] }, { ...lane, steps: [recorded] }] }],
-    ["a record only an earlier attempt made", { 1: [gate], 2: [{ ...gate, steps: [{ ...recorded, conclusion: "skipped" }] }] }],
-  ])("runs everything for %s", async (_, jobs) => {
-    expect(await find([run], jobs)).toBeUndefined();
-  });
-
-  it("only takes the head of a two-parent merge", () => {
-    expect(mergedHead("merge base head\n")).toBe("head");
-    for (const revision of ["root", "squash base", "octopus base head extra"]) expect(mergedHead(revision)).toBeUndefined();
+    ["no certificate", []],
+    ["a workflow that ran from another tree", [forged]],
+    ["a signing workflow from another commit", [{ ...certificate, buildSignerDigest: otherMerge }]],
+    ["a source commit that did not sign", [{ ...certificate, sourceRepositoryDigest: otherMerge }]],
+    ["a certificate without commits", [{ runInvocationURI: link }]],
+    ["an unknown commit", [{ ...certificate, sourceRepositoryDigest: "3", buildSignerDigest: "3" }]],
+  ])("runs everything for %s", async (_, certificates) => {
+    expect(await findProof({ tree, treeOf, certificates })).toBeUndefined();
   });
 });
 
 describe("the lookup in CI", () => {
   const script = resolve(".github/workflows/ci-reuse.mjs");
 
-  async function plan(event: string, respond: (path: string, merged: { head: string; tree: string }) => [number, object]) {
-    const directory = mkdtempSync(join(tmpdir(), "ci-reuse-"));
-    const git = (...args: string[]) => {
-      const result = spawnSync("git", ["-c", "user.name=ci", "-c", "user.email=ci@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: directory, encoding: "utf8" });
-      if (result.status !== 0) throw new Error(result.stderr);
-      return result.stdout.trim();
-    };
-    git("init", "-q", "-b", "canary");
-    git("commit", "-q", "--allow-empty", "-m", "base");
-    git("checkout", "-q", "-b", "change");
-    git("commit", "-q", "--allow-empty", "-m", "change");
-    const merged = { head: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}") };
-    git("checkout", "-q", "canary");
-    git("merge", "-q", "--no-ff", "-m", "merge", "change");
-    const requests: string[] = [];
-    const server = createServer((request, response) => {
-      requests.push(request.url!);
-      const [status, body] = respond(request.url!, merged);
-      response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
-    });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    try {
-      const { stdout, stderr } = await promisify(execFile)(process.execPath, [script], {
-        cwd: directory,
-        env: {
-          ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REPOSITORY: repository,
-          GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, GITHUB_TOKEN: "token",
-        },
+  function plan(event: string, options: { gh?: string; status?: number; tested?: string } = {}) {
+    return inTemporaryDirectory(async (directory) => {
+      const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=ci", "-c", "user.email=ci@example.com",
+        "-c", "commit.gpgsign=false", ...args], { cwd: directory, encoding: "utf8" }).trim();
+      git("init", "-q");
+      writeFileSync(join(directory, "file"), "pushed");
+      git("add", "file");
+      git("commit", "-q", "-m", "merge");
+      const pushed = git("rev-parse", "HEAD^{tree}");
+
+      // Stand in for `gh attestation verify`, and keep what it was asked to verify.
+      const bin = join(directory, "bin"), calls = join(directory, "calls.json");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "gh"), `#!${process.execPath}
+        const fs = require("node:fs"), args = process.argv.slice(2);
+        fs.writeFileSync(${JSON.stringify(calls)}, JSON.stringify({ args, subject: fs.readFileSync(args[2], "utf8") }));
+        ${options.gh ?? `console.log(${JSON.stringify(JSON.stringify([{ verificationResult: { signature: { certificate } } }]))});`}`);
+      chmodSync(join(bin, "gh"), 0o755);
+
+      const requests: string[] = [];
+      const server = createServer((request, response) => {
+        requests.push(request.url!);
+        response.writeHead(options.status ?? 200, { "content-type": "application/json" })
+          .end(JSON.stringify({ tree: { sha: options.tested ?? pushed } }));
       });
-      return { output: stdout.trim().split("\n"), stderr, requests, tree: merged.tree };
-    } finally {
-      server.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+      await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+      try {
+        const { stdout, stderr } = await promisify(execFile)(process.execPath, [script], {
+          cwd: directory,
+          env: {
+            ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, GITHUB_EVENT_NAME: event, GH_TOKEN: "token",
+            GITHUB_REPOSITORY: "vercel-labs/vgpu", GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+          },
+        });
+        const call = requests.length || options.gh ? JSON.parse(read(calls)) as { args: string[]; subject: string } : undefined;
+        return { output: stdout.trim().split("\n"), stderr, requests, call, pushed };
+      } finally {
+        server.close();
+      }
+    });
   }
-  const passed = (path: string, merged: { head: string; tree: string }): [number, object] => {
-    if (path.includes("/attempts/2/jobs?")) return [200, { jobs: [lane, gateFor(merged.tree)] }];
-    return [200, { workflow_runs: [{ ...run, head_sha: merged.head }] }];
-  };
 
-  it("reports the proof for a push", async () => {
-    const { output, tree } = await plan("push", passed);
-    expect(output).toEqual([`tree=${tree}`, `gpu-proof=${run.html_url}`]);
+  it("reports a verified run of the pushed tree", async () => {
+    const { output, requests, call, pushed } = await plan("push");
+    expect(output).toEqual([`tree=${pushed}`, `gpu-proof=${link}`]);
+    expect(requests).toEqual([`/repos/vercel-labs/vgpu/git/commits/${merge}`]);
+    expect(call!.subject).toBe(proofSubject(pushed));
+    expect(call!.args.slice(0, 2)).toEqual(["attestation", "verify"]);
+    expect(call!.args.join(" ")).toContain(`--repo vercel-labs/vgpu --signer-workflow vercel-labs/vgpu/.github/workflows/ci.yml --predicate-type ${proofType} --deny-self-hosted-runners`);
   });
 
-  it("never looks for one on a pull request", async () => {
-    const { output, requests, tree } = await plan("pull_request", passed);
-    expect(output).toEqual([`tree=${tree}`]);
+  it("does not look on a pull request", async () => {
+    const { output, requests, call, pushed } = await plan("pull_request");
+    expect(output).toEqual([`tree=${pushed}`]);
     expect(requests).toEqual([]);
+    expect(call).toBeUndefined();
   });
 
-  it("runs everything, without failing, when GitHub does not answer", async () => {
-    const { output, stderr, tree } = await plan("push", () => [503, {}]);
-    expect(output).toEqual([`tree=${tree}`]);
-    expect(stderr).toContain("::warning::");
+  it.each([
+    ["nothing was signed", { gh: `console.error("no attestations found"); process.exit(1);` }, "no attestations found"],
+    ["the answer is unreadable", { gh: `console.log("not json");` }, "JSON"],
+    ["another tree was tested", { tested: otherTree }, "comes from other code"],
+    ["GitHub does not answer", { status: 503 }, "HTTP 503"],
+  ])("runs everything, without failing, when %s", async (_, options, reason) => {
+    const { output, stderr, pushed } = await plan("push", options);
+    expect(output).toEqual([`tree=${pushed}`]);
+    expect(stderr).toContain("Running every GPU check: ");
+    expect(stderr).toContain(reason);
   });
 });
 
 describe("the docker-gpu gate", () => {
-  const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
-  const job = /\n  docker-gpu:\n([\s\S]*?)\n  [a-z-]+:\n/.exec(workflow)![1]!;
+  const job = /\n  docker-gpu:\n([\s\S]*?)\n  [a-z-]+:\n/.exec(read(".github/workflows/ci.yml"))![1]!;
   const body = /\n        run: \|\n((?: {10}.*\n)+)/.exec(job)![1]!.replace(/^ {10}/gm, "");
+  // GitHub runs `run` steps with `bash -e`.
+  const gate = (directory: string, result: string, proof: string) => spawnSync("bash", ["-e", "-c", body], {
+    cwd: directory,
+    env: { PATH: process.env.PATH, RESULT: result, GPU_PROOF: proof, TREE: tree, GITHUB_STEP_SUMMARY: join(directory, "summary") },
+  }).status;
 
   it.each([
-    ["success", "", 0], ["success", "url", 0], ["skipped", "url", 0],
-    ["skipped", "", 1], ["failure", "", 1], ["failure", "url", 1], ["cancelled", "url", 1], ["", "url", 1],
+    ["success", "", 0], ["success", link, 0], ["skipped", link, 0],
+    ["skipped", "", 1], ["failure", "", 1], ["failure", link, 1], ["cancelled", link, 1], ["", link, 1],
   ])("result %j with proof %j exits %i", (result, proof, status) => {
-    const directory = mkdtempSync(join(tmpdir(), "docker-gpu-"));
-    try {
-      // GitHub runs `run` steps with `bash -e`.
-      expect(spawnSync("bash", ["-e", "-c", body], {
-        cwd: directory,
-        env: { PATH: process.env.PATH, RESULT: result, GPU_PROOF: proof, GITHUB_STEP_SUMMARY: join(directory, "summary"), GITHUB_RUN_ID: "1" },
-      }).status).toBe(status);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    inTemporaryDirectory((directory) => expect(gate(directory, result, proof)).toBe(status));
   });
 
-  it("records coverage only for a pull request that selected everything", () => {
-    expect(job).toContain(`- name: ${proofStep("${{ needs.release-migrations.outputs.tree }}")}\n`);
-    expect(job).toContain("needs: [release-migrations, gpu-checks]");
-    expect(job).toContain("if: github.event_name == 'pull_request' && needs.release-migrations.outputs.previews == 'all'");
+  it("signs what the lookup verifies", () => {
+    inTemporaryDirectory((directory) => {
+      expect(gate(directory, "success", "")).toBe(0);
+      expect(read(join(directory, "docker-gpu-full.txt"))).toBe(proofSubject(tree));
+    });
+    expect(job).toContain("subject-path: docker-gpu-full.txt\n");
+    expect(job).toContain(`predicate-type: ${proofType}\n`);
+  });
+
+  it("signs only a pull request that selected everything, and runs no repository code", () => {
+    expect(job).toContain("if: github.event_name == 'pull_request' && needs.release-migrations.outputs.previews == 'all'\n");
+    expect(job).toContain("needs: [release-migrations, gpu-checks]\n");
+    expect(job.match(/uses: .+/g)).toEqual([expect.stringMatching(/^uses: actions\/attest@[0-9a-f]{40} # v/)]);
+    expect(job.match(/\n        run: /g)).toHaveLength(1);
+  });
+
+  it("is the only CI job that can sign", () => {
+    expect(read(".github/workflows/ci.yml").match(/(id-token|attestations): write/g)).toEqual(["id-token: write", "attestations: write"]);
   });
 });

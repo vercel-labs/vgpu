@@ -20,7 +20,7 @@ jobs:
   release-migrations:
     permissions:
       contents: read
-      actions: read # Look up the pull request's CI run after a merge.
+      attestations: read # Look up the pull request's signed GPU coverage after a merge.
     outputs:
       scope: ${{ steps.plan.outputs.scope || 'full' }}
       previews: ${{ steps.plan.outputs.previews || 'all' }}
@@ -43,7 +43,7 @@ jobs:
       - name: Find the GPU checks this code already passed
         id: reuse
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: node .github/workflows/ci-reuse.mjs >> "$GITHUB_OUTPUT"
 
   visual-snapshots:
@@ -267,6 +267,11 @@ jobs:
   # A matrix skipped for an earlier run passes only with the link to that run.
   docker-gpu:
     needs: [release-migrations, gpu-checks]
+    permissions:
+      contents: read
+      # Sign the coverage record. Never run repository code in this job.
+      id-token: write
+      attestations: write
     if: ${{ !cancelled() && (needs.release-migrations.outputs.scope == 'full' || needs.release-migrations.outputs.scope == 'render') }}
     runs-on: ubuntu-latest
     steps:
@@ -274,16 +279,23 @@ jobs:
         env:
           RESULT: ${{ needs.gpu-checks.result }}
           GPU_PROOF: ${{ needs.release-migrations.outputs.gpu-proof }}
+          TREE: ${{ needs.release-migrations.outputs.tree }}
         run: |
           if [ "$RESULT" = skipped ] && [ -n "$GPU_PROOF" ]; then
             echo "The merged pull request passed every GPU check on this exact code: $GPU_PROOF" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             test "$RESULT" = success
           fi
-      # The name of this step is the record: ci-reuse.mjs looks for it after the merge.
-      - name: Record full GPU coverage of tree ${{ needs.release-migrations.outputs.tree }}
+          echo "docker-gpu-full $TREE" > docker-gpu-full.txt
+      # ci-reuse.mjs verifies this after the merge. Without it, the push runs every GPU check.
+      - name: Sign full GPU coverage of this code
         if: github.event_name == 'pull_request' && needs.release-migrations.outputs.previews == 'all'
-        run: echo 'A push that merges this exact tree does not repeat these GPU checks.'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: docker-gpu-full.txt
+          predicate-type: https://vgpu.sh/attestations/docker-gpu-full/v1
+          predicate: '{}'
 
   wgsl-cachekey-determinism:
     needs: release-migrations
