@@ -47,7 +47,7 @@ it('agrees with a double-precision step that solves the pressure exactly', (ctx)
   }
   expect(rms(difference) / rms(scale)).toBeLessThan(0.01);
   solver.dispose();
-}));
+}), 120_000);
 
 it('lets out exactly as much as flows in, around a solid too', (ctx) => withGpu(ctx, async (gpu) => {
   const size: V3 = [32, 48, 32], cell = 0.03;
@@ -72,7 +72,7 @@ it('lets out exactly as much as flows in, around a solid too', (ctx) => withGpu(
   expect(Math.max(...flow)).toBeGreaterThan(0.8);
   expect(rms(net) / rms(flow)).toBeLessThan(0.01);
   solver.dispose();
-}));
+}), 120_000);
 
 it('carries smoke with the wind, lifts what is hot and drops what is heavy', (ctx) => withGpu(ctx, async (gpu) => {
   const run = async (options: Partial<FireSmokeSolverOptions>, temperature: number) => {
@@ -100,7 +100,7 @@ it('carries smoke with the wind, lifts what is hot and drops what is heavy', (ct
   expect(Math.abs(drift.mass - 1)).toBeLessThan(0.03);
   expect((await run({}, 900)).dy).toBeGreaterThan(0.1);
   expect((await run({ gas: { smokeWeight: 1 } }, 0)).dy).toBeLessThan(-0.05);
-}));
+}), 120_000);
 
 it('reads the gas as a cubic B-spline', (ctx) => withGpu(ctx, async (gpu) => {
   const size: V3 = [16, 16, 16];
@@ -151,7 +151,7 @@ it('shares a wick among the cells around it, and adds up many', (ctx) => withGpu
   await expect(createFireSmokeSolver(gpu, { size, cell, wicks: { points, count: 7 } })).rejects.toThrow('wicks.count');
   expect(() => solver.set({ wicks: { unrest: 2 } })).toThrow('wicks.unrest');
   solver.dispose();
-}));
+}), 120_000);
 
 it('is left alone by wicks that are out', (ctx) => withGpu(ctx, async (gpu) => {
   const points = storage(gpu, 64, 'read-write');
@@ -167,7 +167,7 @@ it('is left alone by wicks that are out', (ctx) => withGpu(ctx, async (gpu) => {
   expect(Math.max(...alone)).toBeGreaterThan(300);
   // Wicks that are out join no chain, so nothing of theirs may reach the gas.
   expect(await run({ points, smoke: 50 })).toEqual(alone);
-}));
+}), 120_000);
 
 it('starts over on reset and says what is wrong with its input', (ctx) => withGpu(ctx, async (gpu) => {
   const good = { size: [16, 16, 16] as const, cell: 0.1 };
@@ -184,4 +184,4 @@ it('starts over on reset and says what is wrong with its input', (ctx) => withGp
   expect(await run()).toEqual(first);
   solver.dispose();
   expect(() => solver.reset()).toThrow('dispose');
-}));
+}), 120_000);

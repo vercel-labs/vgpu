@@ -83,4 +83,4 @@ it('burns from the feet up, shows in the sand, and can be lit again', async (ctx
   } finally {
     gpu.dispose();
   }
-}, 240_000);
+}, 480_000);

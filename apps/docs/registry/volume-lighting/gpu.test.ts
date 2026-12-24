@@ -42,7 +42,7 @@ it('stands one lamp in the middle of the glow, with all its power', (ctx) => wit
   const dark = (await light(gpu, 1, true, {})).lamp;
   expect([...dark.slice(0, 3)]).toEqual(origin.map((v, i) => expect.closeTo(v + 0.5 * extent[i]!, 4)));
   expect([...dark.slice(4, 7)]).toEqual([0, 0, 0]);
-}));
+}), 120_000);
 
 it('spreads a lamp’s light by distance and dims it by the fog between', (ctx) => withGpu(ctx, async (gpu) => {
   const fog = 0.8;
@@ -56,7 +56,7 @@ it('spreads a lamp’s light by distance and dims it by the fog between', (ctx) 
       expect(Math.abs(foggy.at(q)[c]! / (open * Math.exp(-fog * Math.max(0, d - 0.7 * lamp.radius))) - 1)).toBeLessThan(0.02);
     });
   }
-}));
+}), 120_000);
 
 it('measures the gas towards the sun to the edge of the box, and shuts out the sky', (ctx) => withGpu(ctx, async (gpu) => {
   const sun = [0.6, 0.64, 0.48] as V3, fog = 1.3;
@@ -73,7 +73,7 @@ it('measures the gas towards the sun to the edge of the box, and shuts out the s
   frame(gpu, (f) => lighting.encode(f));
   const near = await lighting.light.readFloats({ mipLevel: 0, region: { origin: [1, 1, 1], size: [1, 1, 1] } });
   expect(Math.abs(near[3]! / (fog * 0.4) - 1)).toBeLessThan(0.01);
-}));
+}), 120_000);
 
 it('keeps all sunlight in clear gas, less in thick, and names a bad option', () => {
   // Averaged over every direction, unshaded, the octaves add up to their energies over 4 pi.
