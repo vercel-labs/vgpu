@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, resolve, sep } from 'node:path';
 import type { ExampleByteGraph } from './byte-graph';
 import {
   EXAMPLES_BLOB_PREFIX,
@@ -117,7 +117,7 @@ export function generateExampleArtifacts(
 export async function writeArtifactTree(set: GeneratedArtifactSet, outputDirectory: string): Promise<void> {
   for (const artifact of set.artifacts) {
     const destination = resolve(outputDirectory, artifact.key);
-    if (!destination.startsWith(`${resolve(outputDirectory)}/`)) throw new Error(`Artifact escaped output tree: ${artifact.key}`);
+    if (!destination.startsWith(`${resolve(outputDirectory)}${sep}`)) throw new Error(`Artifact escaped output tree: ${artifact.key}`);
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, artifact.bytes);
   }

@@ -118,12 +118,83 @@ export fn belt(value: f32, center: f32, width: f32) -> f32 {
   return 1.0 - smoothstep(0.0, width, abs(value - center));
 }
 
-const SEA_LEVEL: f32 = 0.13;
+export fn degrees(value: f32) -> f32 {
+  return value * PI / 180.0;
+}
+
+// Returns (longitude east-positive, latitude) in radians; longitude 0 faces +X and east is toward -Z.
+export fn geographic(direction: vec3f) -> vec2f {
+  return vec2f(-atan2(direction.z, direction.x), asin(clamp(direction.y, -1.0, 1.0)));
+}
+
+fn plate(longitude: f32, latitude: f32, centerLon: f32, centerLat: f32, radiusLon: f32, radiusLat: f32, rotation: f32) -> f32 {
+  let deltaLon = atan2(sin(longitude - centerLon), cos(longitude - centerLon));
+  let deltaLat = latitude - centerLat;
+  let cosine = cos(rotation);
+  let sine = sin(rotation);
+  let x = (cosine * deltaLon + sine * deltaLat) / radiusLon;
+  let y = (-sine * deltaLon + cosine * deltaLat) / radiusLat;
+  return 1.0 - smoothstep(0.86, 1.0, sqrt(x * x + y * y));
+}
+
+// Continent silhouettes from longitude/latitude plates; noise only roughens the shoreline.
+fn continents(longitude: f32, latitude: f32) -> f32 {
+  var land = 0.0;
+  land = max(land, plate(longitude, latitude, degrees(18.0), degrees(6.0), degrees(22.0), degrees(26.0), degrees(-8.0)));
+  land = max(land, plate(longitude, latitude, degrees(-4.0), degrees(10.0), degrees(16.0), degrees(12.0), degrees(18.0)));
+  land = max(land, plate(longitude, latitude, degrees(26.0), degrees(-22.0), degrees(11.0), degrees(16.0), degrees(10.0)));
+  land = max(land, plate(longitude, latitude, degrees(42.0), degrees(8.0), degrees(8.0), degrees(7.0), degrees(-24.0)));
+  land = max(land, plate(longitude, latitude, degrees(10.0), degrees(50.0), degrees(18.0), degrees(11.0), degrees(-8.0)));
+  land = max(land, plate(longitude, latitude, degrees(16.0), degrees(64.0), degrees(10.0), degrees(8.0), degrees(12.0)));
+  land = max(land, plate(longitude, latitude, degrees(90.0), degrees(52.0), degrees(46.0), degrees(16.0), degrees(-4.0)));
+  land = max(land, plate(longitude, latitude, degrees(110.0), degrees(32.0), degrees(28.0), degrees(12.0), degrees(8.0)));
+  land = max(land, plate(longitude, latitude, degrees(152.0), degrees(62.0), degrees(18.0), degrees(9.0), degrees(8.0)));
+  land = max(land, plate(longitude, latitude, degrees(44.0), degrees(25.0), degrees(10.0), degrees(9.0), degrees(-8.0)));
+  land = max(land, plate(longitude, latitude, degrees(78.0), degrees(18.0), degrees(8.0), degrees(14.0), degrees(-14.0)));
+  land = max(land, plate(longitude, latitude, degrees(104.0), degrees(16.0), degrees(8.0), degrees(11.0), degrees(22.0)));
+  land = max(land, plate(longitude, latitude, degrees(118.0), degrees(-3.0), degrees(14.0), degrees(4.0), degrees(-10.0)));
+  land = max(land, plate(longitude, latitude, degrees(138.0), degrees(37.0), degrees(4.0), degrees(11.0), degrees(18.0)));
+  land = max(land, plate(longitude, latitude, degrees(-112.0), degrees(50.0), degrees(22.0), degrees(18.0), degrees(-16.0)));
+  land = max(land, plate(longitude, latitude, degrees(-84.0), degrees(40.0), degrees(14.0), degrees(16.0), degrees(8.0)));
+  land = max(land, plate(longitude, latitude, degrees(-100.0), degrees(66.0), degrees(22.0), degrees(7.0), degrees(0.0)));
+  land = max(land, plate(longitude, latitude, degrees(-152.0), degrees(64.0), degrees(14.0), degrees(7.0), degrees(-28.0)));
+  land = max(land, plate(longitude, latitude, degrees(-42.0), degrees(73.0), degrees(11.0), degrees(13.0), degrees(18.0)));
+  land = max(land, plate(longitude, latitude, degrees(-102.0), degrees(23.0), degrees(10.0), degrees(7.0), degrees(-18.0)));
+  land = max(land, plate(longitude, latitude, degrees(-86.0), degrees(12.0), degrees(11.0), degrees(4.0), degrees(30.0)));
+  land = max(land, plate(longitude, latitude, degrees(-64.0), degrees(-4.0), degrees(16.0), degrees(14.0), degrees(-10.0)));
+  land = max(land, plate(longitude, latitude, degrees(-64.0), degrees(-30.0), degrees(9.0), degrees(16.0), degrees(-12.0)));
+  land = max(land, plate(longitude, latitude, degrees(134.0), degrees(-25.0), degrees(16.0), degrees(11.0), degrees(-8.0)));
+  land = max(land, plate(longitude, latitude, degrees(46.0), degrees(-19.0), degrees(3.5), degrees(7.0), degrees(16.0)));
+  land = max(land, saturate((degrees(-68.0) - latitude) / degrees(10.0)));
+
+  var sea = 0.0;
+  sea = max(sea, plate(longitude, latitude, degrees(15.0), degrees(36.0), degrees(16.0), degrees(4.5), degrees(-10.0)));
+  sea = max(sea, plate(longitude, latitude, degrees(-84.0), degrees(60.0), degrees(8.0), degrees(6.0), degrees(10.0)));
+  sea = max(sea, plate(longitude, latitude, degrees(-90.0), degrees(25.0), degrees(7.0), degrees(5.0), degrees(0.0)));
+  sea = max(sea, plate(longitude, latitude, degrees(20.0), degrees(58.0), degrees(5.0), degrees(3.5), degrees(12.0)));
+  sea = max(sea, plate(longitude, latitude, degrees(39.0), degrees(18.0), degrees(2.2), degrees(6.5), degrees(14.0)));
+  return saturate(land - sea);
+}
+
+const SEA_LEVEL: f32 = 0.33;
 
 export fn elevation(direction: vec3f) -> f32 {
-  let warp = fbmVector(direction * 1.05 + vec3f(4.7, -2.3, 8.1), 3) * 0.60;
-  let continents = fbm3(direction * 1.25 + warp, 6);
-  let ranges = fbm3(direction * 3.6 + vec3f(19.0), 4) * 0.26;
-  let coastline = fbm3(direction * 13.0 + vec3f(-7.0), 3) * 0.055;
-  return continents + ranges + coastline - SEA_LEVEL;
+  let warp = fbmVector(direction * 1.35 + vec3f(4.7, -2.3, 8.1), 2) * 0.05;
+  let shaped = normalize(direction + warp);
+  let geo = geographic(shaped);
+  let longitude = geo.x + fbm3(shaped * 1.7 + vec3f(12.0, -3.0, 4.0), 3) * degrees(12.0);
+  let latitude = geo.y + fbm3(shaped * 1.7 + vec3f(-6.0, 9.0, 2.0), 3) * degrees(8.0);
+  var mass = continents(longitude, latitude);
+  let shore = saturate(1.0 - abs(mass - 0.5) * 2.6);
+  let coast = fbm3(shaped * 11.0 + vec3f(-7.0, 3.4, 11.0), 4);
+  mass = saturate(mass + coast * 0.62 * shore);
+
+  let inland = saturate(valueRemap(mass, 0.62, 0.92, 0.0, 1.0));
+  let andes = plate(longitude, latitude, degrees(-70.0), degrees(-18.0), degrees(4.5), degrees(30.0), degrees(-16.0));
+  let rockies = plate(longitude, latitude, degrees(-116.0), degrees(46.0), degrees(6.0), degrees(22.0), degrees(-12.0));
+  let himalayas = plate(longitude, latitude, degrees(82.0), degrees(32.0), degrees(18.0), degrees(4.0), degrees(-8.0));
+  let atlas = plate(longitude, latitude, degrees(3.0), degrees(32.0), degrees(12.0), degrees(3.0), degrees(-6.0));
+  let ranges = max(max(andes, rockies), max(himalayas, atlas));
+  let grain = ridged3(shaped * 6.0 + vec3f(8.0, -3.0, 14.0), 4);
+  return mass * 0.72 + inland * (ranges * 0.38 + grain * 0.10) - SEA_LEVEL;
 }
