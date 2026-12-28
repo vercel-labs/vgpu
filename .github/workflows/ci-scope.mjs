@@ -57,16 +57,27 @@ export function previewScope(event, paths) {
   return changed.size ? JSON.stringify([...changed].sort()) : "all";
 }
 
+// GitHub can rebuild the merge ref on a newer base than the event reports.
+// Only narrow coverage for the exact merge of the expected PR head.
+export function testedBase(revision, mergeSha, prHead) {
+  const [commit, base, head, extra] = revision.trim().split(" ");
+  return commit === mergeSha && head && head === prHead && !extra ? base : undefined;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { GITHUB_EVENT_NAME: event, BASE_SHA: base } = process.env;
+  const { GITHUB_EVENT_NAME: event, GITHUB_SHA: mergeSha, PR_HEAD_SHA: prHead } = process.env;
   let paths = [];
   if (event === "pull_request") {
-    // Compare the tested merge tree to its base, not the last PR commit. Disable
-    // rename detection so moving a package file into docs still selects full CI.
-    if (!/^[a-f0-9]{40}$/.test(base)) throw new Error("Missing PR base SHA");
-    paths = execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"], {
-      encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
-    }).split("\0").filter(Boolean);
+    const revision = execFileSync("git", ["rev-list", "--parents", "-1", "HEAD"], { encoding: "utf8" });
+    const base = testedBase(revision, mergeSha, prHead);
+    if (base) {
+      // A move from a package into docs still needs full CI.
+      paths = execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"], {
+        encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+      }).split("\0").filter(Boolean);
+    } else {
+      console.warn("Cannot verify the tested PR merge; running full CI.");
+    }
   }
   console.log(`previews=${previewScope(event, paths)}`);
   console.log(`scope=${ciScope(event, paths)}`);
