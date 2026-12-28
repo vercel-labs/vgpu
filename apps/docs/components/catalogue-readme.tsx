@@ -1,5 +1,6 @@
 import { Markdown } from "fumadocs-core/content";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { CodePanel } from "@/components/code-panel";
 import styles from "./catalogue-readme.module.css";
 import { highlightCode } from "@/lib/shiki";
 
@@ -28,9 +29,14 @@ async function HighlightedPre({ children }: { children?: ReactNode }) {
     ? (children as ReactElement<{ className?: string; children?: ReactNode }>)
     : null;
   const fence = /language-(\S+)/u.exec(code?.props.className ?? "")?.[1] ?? "";
-  const html = await highlightCode(textOf(children), LANGUAGES[fence] ?? "text");
+  const source = textOf(children);
+  const html = await highlightCode(source, LANGUAGES[fence] ?? "text");
   return (
-    <div className={`not-prose ${styles.code}`} tabIndex={0} dangerouslySetInnerHTML={{ __html: html }} />
+    <div className={styles.block}>
+      <CodePanel code={source} language={fence}>
+        <div className={styles.code} tabIndex={0} dangerouslySetInnerHTML={{ __html: html }} />
+      </CodePanel>
+    </div>
   );
 }
 
