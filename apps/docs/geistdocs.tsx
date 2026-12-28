@@ -130,10 +130,11 @@ export const agent = {
 export const translations = {
   en: {
     displayName: "English",
+    search: "Search docs and registry",
   },
   cn: {
     displayName: "Chinese",
-    search: "搜尋文檔",
+    search: "搜尋文檔與 Registry",
   },
 };
 

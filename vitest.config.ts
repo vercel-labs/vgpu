@@ -8,6 +8,8 @@ if (process.env.VGPU_SNAPSHOT_MODE || process.env.VGPU_WRITE_SNAPSHOTS) assertSn
 export default defineConfig({
   plugins: [wgslVitePlugin()],
   test: {
+    // Geistdocs ships extensionless ESM imports that need Vite resolution.
+    server: { deps: { inline: ["@vercel/geistdocs"] } },
     include: [
       "packages/**/*.test.ts",
       "examples/**/*.test.ts",
