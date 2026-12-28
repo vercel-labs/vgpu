@@ -1,3 +1,5 @@
+"use client";
+
 import { SiTypescript, SiWebgpu } from "@icons-pack/react-simple-icons";
 import { FileText, Terminal } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
@@ -17,7 +19,10 @@ const LANGUAGES: Record<string, { label: string; icon: Icon }> = {
   wgsl: { label: "WGSL", icon: SiWebgpu },
 };
 
-/** A block of code under its language and a button that copies `code`, in the box of the Source tab. */
+/**
+ * A block of code under its language and a button that copies `code`, in the box of the Source tab. A
+ * client component for its size: every card loads the item's page ahead, and the icons would be in each.
+ */
 export function CodePanel({ language, code, children }: { language: string; code: string; children: ReactNode }) {
   const { label, icon: Icon } = LANGUAGES[language] ?? { label: "Text", icon: FileText };
   return (
