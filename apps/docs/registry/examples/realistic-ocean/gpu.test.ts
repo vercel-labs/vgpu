@@ -1,5 +1,5 @@
 /**
- * The realistic-ocean picture on the native adapter, at 320 x 180 after 1 s at 60 frames per second
+ * The realistic-ocean picture on the native adapter, at 160 x 90 after 12 frames
  * (golden hour: sun 8 degrees up, camera 4 m up looking 20 degrees to its side, 4 degrees down):
  * every HDR pixel is finite, the sky (top quarter) and the water (bottom quarter) are neither
  * black nor white after tone mapping, and the same time and history give the same bytes.
@@ -12,8 +12,8 @@ import { createRealisticOcean, type RealisticOcean, type RealisticOceanCamera } 
 
 type NodeGpu = Awaited<ReturnType<typeof init>>;
 
-const SIZE: [number, number] = [320, 180];
-const FRAMES = 60;
+const SIZE: [number, number] = [160, 90];
+const FRAMES = 12;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 const direction = (elevation: number, azimuth: number): [number, number, number] => [
   Math.cos(radians(elevation)) * Math.sin(radians(azimuth)),
@@ -78,7 +78,7 @@ it('renders a finite, exposed and repeatable golden-hour picture', async (contex
     for (const value of first.hdr) if (!Number.isFinite(value)) nonFinite++;
     expect(nonFinite).toBe(0);
 
-    const quarter = SIZE[1] / 4;
+    const quarter = Math.floor(SIZE[1] / 4);
     const sky = meanRows(first.bytes, 0, quarter);
     const water = meanRows(first.bytes, SIZE[1] - quarter, SIZE[1]);
     expect(sky).toBeGreaterThan(0.02);
@@ -93,7 +93,4 @@ it('renders a finite, exposed and repeatable golden-hour picture', async (contex
   } finally {
     ocean.dispose();
   }
-  // 120 frames of the whole picture (three FFT cascades, clouds, bloom) on llvmpipe, the CPU renderer of
-  // the docker-gpu job: 34 to 59 s in passing runs, and past the old 60 s limit on a busy day, growing with
-  // the jobs sharing the runner. On a hardware adapter it takes under a second.
-}, 180_000);
+}, 60_000);

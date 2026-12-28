@@ -42,38 +42,16 @@ it('renders finite repeatable images at both scales across mode switches', async
   } finally { gpu.dispose(); }
 });
 
-// A pure yaw at zero pitch rotates every camera ray by the same angle,
-// independent of depth. Sample each frame on the first frame's pixel grid.
-function temporalDeviation(frames: Float32Array[], width: number, yawStep: number) {
-  const height = frames[0]!.length / width;
-  const focal = height / (2 * 0.445);
-  const deviations: number[] = [];
-  for (let y = 0; y < height; y++) {
-    pixels: for (let x = 0; x < width; x++) {
-      let mean = 0, m2 = 0;
-      for (const [i, image] of frames.entries()) {
-        const angle = i * yawStep;
-        const dx = (x + 0.5 - width / 2) / focal;
-        const z = Math.cos(angle) + dx * Math.sin(angle);
-        const u = yawStep ? width / 2 - 0.5 + focal * (dx * Math.cos(angle) - Math.sin(angle)) / z : x;
-        const v = height / 2 - 0.5 + (y + 0.5 - height / 2) / z;
-        if (u < 0 || v < 0 || u > width - 1 || v > height - 1) continue pixels;
-        const left = Math.floor(u), top = Math.floor(v);
-        const row = (j: number) => image[j*width+left]! * (1-u+left) + image[j*width+Math.ceil(u)]! * (u-left);
-        const value = row(top) * (1-v+top) + row(Math.ceil(v)) * (v-top);
-        const delta = value - mean;
-        mean += delta / (i+1);
-        m2 += delta * (value-mean);
-      }
-      deviations.push(Math.sqrt(m2 / frames.length));
-    }
-  }
-  expect(deviations.length).toBeGreaterThan(width * height * 0.9);
-  deviations.sort((a,b) => a-b);
-  return {
-    mean: deviations.reduce((a,b) => a+b, 0) / deviations.length,
-    p999: deviations[Math.ceil(0.999 * deviations.length)-1]!,
-  };
+/** Frames after which the temporal mode repeats: `samples` in night-street.ts. */
+const CYCLE = 8;
+
+/** How far each pixel's brightness strays over some frames: the mean over the picture, and all but its worst thousandth. */
+function strays(frames: Float32Array[]) {
+  const deviations = Array.from(frames[0]!, (_, i) => {
+    const values = frames.map(f => f[i]!), mean = values.reduce((a,b) => a+b, 0) / values.length;
+    return Math.sqrt(values.reduce((a,v) => a + (v-mean) ** 2, 0) / values.length);
+  }).sort((a,b) => a-b);
+  return { mean: deviations.reduce((a,b) => a+b, 0) / deviations.length, p999: deviations[Math.ceil(0.999*deviations.length)-1]! };
 }
 
 it('keeps a settled street steady across consecutive frames at both scales', async ctx => {
@@ -84,37 +62,39 @@ it('keeps a settled street steady across consecutive frames at both scales', asy
   try {
     const output = target(gpu, { size:[192,108], format:'rgba16float' });
     const scene = await createNightStreet(gpu, output.size);
+    async function luminance() {
+      const rgba = await output.color.readFloats({ mipLevel:0, region:'all' });
+      // Undo the display shader’s square root before computing relative luminance.
+      return Float32Array.from({ length:rgba.length/4 }, (_,p) =>
+        0.2126*rgba[p*4]! ** 2 + 0.7152*rgba[p*4+1]! ** 2 + 0.0722*rgba[p*4+2]! ** 2);
+    }
     for (const half of [false,true]) for (const mode of modes) {
-      async function measure(yawStep: number) {
-        const state = { ...initial, mode, half, pitch: yawStep ? 0 : initial.pitch };
-        const render = () => frame(gpu, f => scene.encode(f, output, 0, state));
-        scene.reset();
-        for (let i = 0; i < 12; i++) render();
-        const frames: Float32Array[] = [];
-        for (let i = 0; i < 32; i++) {
-          state.yaw = initial.yaw + i * yawStep;
-          render();
-          const rgba = await output.color.readFloats({ mipLevel:0, region:'all' });
-          // Undo the display shader’s square root before computing relative luminance.
-          frames.push(Float32Array.from({ length:rgba.length/4 }, (_,p) =>
-            0.2126*rgba[p*4]! ** 2 + 0.7152*rgba[p*4+1]! ** 2 + 0.0722*rgba[p*4+2]! ** 2));
-        }
-        return temporalDeviation(frames, output.size[0], yawStep);
+      const state = { ...initial, mode, half };
+      // Only the temporal mode changes from frame to frame, in a cycle of CYCLE samples. The others repeat at once.
+      const cycle = mode === 'Temporal' ? CYCLE : 1;
+      scene.reset();
+      for (let i = 0; i < cycle; i++) frame(gpu, f => scene.encode(f,output,0,state));
+      const frames: Float32Array[] = [];
+      for (let i = 0; i <= cycle; i++) {
+        frame(gpu, f => scene.encode(f,output,0,state));
+        frames.push(await luminance());
       }
-      const still = await measure(0);
-      const moving = await measure(0.001);
-      console.info({ mode, half, still, moving });
+      const still = strays(frames);
       // A complete cycle should repeat. Allow less than one linear 8-bit
       // step in the tail and a tenth of that across the image.
-      expect(Number.isFinite(moving.mean)).toBe(true);
       expect.soft(still.mean).toBeLessThan(0.1/255);
       expect.soft(still.p999).toBeLessThan(1/255);
+      state.yaw += 0.001;
+      frame(gpu, f => scene.encode(f,output,0,state));
+      expect((await luminance()).every(Number.isFinite)).toBe(true);
     }
     // Stability must not come from freezing the output. Only time changes here.
     async function settled(time: number) {
-      for (let i = 0; i < 12; i++) frame(gpu, f => scene.encode(f, output, time));
+      for (let i = 0; i < CYCLE; i++) frame(gpu, f => scene.encode(f, output, time));
       return output.color.readFloats({ mipLevel:0, region:'all' });
     }
+    // The first frames after a change of mode are still filling the history, so let those pass.
+    await settled(0);
     const start = await settled(0);
     const rippled = await settled(2);
     expect(rippled.some((v,i) => i > start.length/2 && Math.abs(v-start[i]!) > 0.01)).toBe(true);

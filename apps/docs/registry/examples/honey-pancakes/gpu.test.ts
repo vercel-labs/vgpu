@@ -53,14 +53,20 @@ it('emits only at the nozzle, keeps old drops through a sweep and drains onto th
     expect(moving[0]![1]).toBeLessThan(first[0]![1]!);
     expect(moving[0]![0]).toBeCloseTo(unsteered[0]![0]!, 0);
     expect(moving.at(-1)![0]).toBeLessThan(unsteered.at(-1)![0]! - 2);
-    advance(283);
+    // Over the middle of the stack, honey needs nine seconds to creep to the rim. Pour at the rim, so
+    // it only has to run down the side.
+    advance(120, 3);
     const landed = await particles();
-    expect(landed.length).toBeGreaterThan(768);
+    // 137 frames at 84 drops a second: none got lost.
+    expect(landed.length).toBe(383);
     expect(landed.some((p) => p[1]! < 0.6)).toBe(true);
+    // The first ones fell on the middle, so the stack still carries them.
+    expect(landed.slice(0, 20).every((p) => p[1]! > 5)).toBe(true);
+    // The melting butter alone changes about 600 of these.
     const wet = await render();
-    expect(wet.filter((v, i) => Math.abs(v - clean[i]!) > 0.08).length).toBeGreaterThan(500);
+    expect(wet.filter((v, i) => Math.abs(v - clean[i]!) > 0.08).length).toBeGreaterThan(5000);
     expect((await render()).every((v, i) => v === wet[i])).toBe(true);
-    advance(45, 0, 0);
+    advance(25, 0, 0);
     const stopped = await particles();
     expect(stopped.length).toBe(landed.length);
     expect(stopped.every((p) => p[1]! < 13)).toBe(true);
