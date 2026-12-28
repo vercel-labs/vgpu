@@ -130,14 +130,20 @@
   grid-column: 1 / -1;
 }
 
+.block {
+  margin: 1rem 0;
+}
+
 .code {
-  margin: 0.75rem 0;
   overflow-x: auto;
-  border-radius: 0.5rem;
-  background: var(--color-gray-100);
   font-size: 0.8125rem;
   line-height: 1.6875;
   scrollbar-width: thin;
+}
+
+/* The panel clips what is outside it, so the ring goes inside. */
+.code:focus-visible {
+  outline-offset: -2px;
 }
 
 .code pre {

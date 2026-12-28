@@ -4,7 +4,7 @@ import { CatalogueCards } from "@/components/catalogue-cards";
 import { CatalogueKindIcon, catalogueKindLabel } from "@/components/catalogue-kind-icon";
 import { CatalogueSection, CatalogueSources } from "@/components/catalogue-item-sections";
 import { CatalogueReadme } from "@/components/catalogue-readme";
-import { CopyButton } from "@/components/copy-button";
+import { CodePanel } from "@/components/code-panel";
 import { ExampleActions } from "@/components/example-actions";
 import { ExamplePreview } from "@/components/example-preview";
 import { ItemApi } from "@/components/item-api";
@@ -29,12 +29,11 @@ const MORE_CARDS = 18;
 
 function PullCommand({ command }: { command: string }) {
   return (
-    <div className="flex items-start justify-between gap-2 rounded-lg bg-gray-100 py-3 pr-2 pl-5">
-      <pre className="min-w-0 overflow-x-auto py-1 font-mono text-[0.8125rem] leading-[1.6875] text-gray-1000 [scrollbar-width:none]">
+    <CodePanel code={command.replace(/ \\\n\s*/gu, " ")} language="sh">
+      <pre className="overflow-x-auto px-5 py-4 font-mono text-[0.8125rem] leading-[1.6875] text-gray-1000 [scrollbar-width:none]">
         {command}
       </pre>
-      <CopyButton code={command.replace(/ \\\n\s*/gu, " ")} />
-    </div>
+    </CodePanel>
   );
 }
 
