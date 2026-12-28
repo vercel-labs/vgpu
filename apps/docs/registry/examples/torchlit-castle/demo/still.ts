@@ -25,13 +25,23 @@ export async function createStill(gpu: Gpu, output: Target, options: CastleScene
   return {
     castle, engine, scene,
     throwBall(from: Vec3, velocity: Vec3) { engine.launch(castle.bodies.length + (thrown++ % BALLS.length), from, velocity); },
-    /** Draw `count` frames, a sixtieth of a second apart. The physics only moves if asked to. */
-    async run(count: number, moment: Partial<CastleMoment> & { readonly physics?: boolean } = {}) {
-      const { physics = false, ...rest } = moment;
+    /** Let the physics move without drawing it, for the time in which there is nothing to see. */
+    skip(steps: number) {
+      for (let i = 0; i < steps; i++) engine.step();
+      publish(true);
+      publish(false);
+    },
+    /**
+     * Draw `count` frames. The physics only moves if asked to: one step of a sixtieth of a second a frame,
+     * or as many as `physics` says, and then each frame lasts that much longer.
+     */
+    async run(count: number, moment: Partial<CastleMoment> & { readonly physics?: boolean | number } = {}) {
+      const { physics = false, ...rest } = moment, steps = Number(physics), delta = STEP * Math.max(1, steps);
       for (let i = 0; i < count; i++) {
-        if (physics) { engine.step(); publish(frames % 15 === 0); }
-        time += STEP;
-        frame(gpu, (current) => scene.encode(current, { time, delta: STEP, ...rest }));
+        for (let k = 0; k < steps; k++) engine.step();
+        if (steps) publish(frames % 15 === 0);
+        time += delta;
+        frame(gpu, (current) => scene.encode(current, { time, delta, ...rest }));
         if (++frames % 10 === 0) await gpu.settled();
       }
       await gpu.settled();

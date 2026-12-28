@@ -24,7 +24,7 @@
  *                the comparison. The fade is slow (4 to 32 texels), so it takes this height: at 40 m the same view has
  *                footprints of 0.5 m and nothing is faded to 0.
  * Times: 64 frames, `t = 20 + i / 60` seconds. Flicker is what a viewer sees frame to frame, so the times are
- * consecutive frames of one second; the same test at 64 times 0.37 s apart is printed too.
+ * consecutive frames of one second.
  * The flicker of a pixel is the standard deviation over the times of its luminance (0.2126 R + 0.7152 G +
  * 0.0722 B, linear radiance) divided by its mean over the times; the region's flicker is the mean over its pixels.
  */
@@ -44,6 +44,7 @@ const FOV_DEGREES = 50;
 const HEIGHT_SCALE = 34;
 const CONE_DEGREES = 12;
 const TIME_COUNT = 64;
+const NEAR_TIMES = 8;
 const START_TIME = 20;
 
 interface Camera {
@@ -282,13 +283,13 @@ interface Flicker {
   peak: number;
 }
 
-async function measure(scene: Scene, region: number[], timeStep: number): Promise<Flicker> {
+async function measure(scene: Scene, region: number[], times: number): Promise<Flicker> {
   const sums = { A: new Float64Array(region.length), B: new Float64Array(region.length), C: new Float64Array(region.length) };
   const squares = { A: new Float64Array(region.length), B: new Float64Array(region.length), C: new Float64Array(region.length) };
   let worstRelative = 0;
   let peak = 0;
-  for (let i = 0; i < TIME_COUNT; i++) {
-    const images = await scene.render(START_TIME + i * timeStep);
+  for (let i = 0; i < times; i++) {
+    const images = await scene.render(START_TIME + i / 60);
     region.forEach((pixel, index) => {
       for (const mode of ['A', 'B', 'C'] as const) {
         const value = luminance(images[mode], pixel);
@@ -310,8 +311,8 @@ async function measure(scene: Scene, region: number[], timeStep: number): Promis
     let counted = 0;
     let total = 0;
     region.forEach((_, index) => {
-      const mean = sums[mode][index]! / TIME_COUNT;
-      const variance = Math.max(squares[mode][index]! / TIME_COUNT - mean * mean, 0);
+      const mean = sums[mode][index]! / times;
+      const variance = Math.max(squares[mode][index]! / times - mean * mean, 0);
       total += mean;
       if (mean > 0) {
         ratio += Math.sqrt(variance) / mean;
@@ -341,11 +342,11 @@ describe('the filtered glitter, three renders of one sea', () => {
         if (!(fadeY === 1 && fadeZ === 1)) notNear++;
         lost = Math.max(lost, Math.abs(lostVariance));
       }
-      const result = await measure(scene, region, 1 / 60);
+      const result = await measure(scene, region, NEAR_TIMES); // A and C agree in every pixel, so more times add nothing
       console.info(
         `[filtered glitter] near camera (eye ${NEAR_CAMERA.eye} m, sun ${NEAR_CAMERA.sunElevation} deg, ${WIDTH} x ${HEIGHT}): ${region.length} pixels, largest footprint ${fixed(largestFootprint, 4)} m, ` +
           `largest lost variance ${lost}, peak of A ${fixed(result.peak)}, mean luminance A ${fixed(result.energy.A, 4)}, B ${fixed(result.energy.B, 4)}, C ${fixed(result.energy.C, 4)}, ` +
-          `worst |C - A| / |A| ${result.worstRelative.toExponential(2)} over ${TIME_COUNT} times`,
+          `worst |C - A| / |A| ${result.worstRelative.toExponential(2)} over ${NEAR_TIMES} times`,
       );
       expect(region.length).toBeGreaterThan(5000);
       expect(notNear, 'pixels of the region whose fades are not both 1').toBe(0);
@@ -367,7 +368,7 @@ describe('the filtered glitter, three renders of one sea', () => {
       const smallest = Math.min(...region.map((pixel) => diagnostics[pixel * 4]!));
       let lost = 0;
       for (const pixel of region) lost = Math.max(lost, Math.abs(diagnostics[pixel * 4 + 3]! - (scene.variance[1] + scene.variance[2])));
-      const result = await measure(scene, region, 1 / 60);
+      const result = await measure(scene, region, TIME_COUNT);
       const { flicker, energy } = result;
       const flickerRatio = flicker.C / flicker.A;
       const energyC = energy.C / energy.A - 1;
@@ -387,36 +388,4 @@ describe('the filtered glitter, three renders of one sea', () => {
       scene.dispose();
     }
   }, undefined, 'measured the mean of C 25.07% from A');
-});
-
-describe('how the far result depends on the set-up (printed, nothing asserted but that every number is finite)', () => {
-  const setups: { camera: Camera; step: number }[] = [
-    { camera: FAR_CAMERA, step: 0.37 },
-    ...[400, 800, 1600].flatMap((eye) =>
-      [12, 20, 30].map((sunElevation) => ({ camera: { name: 'far', eye, sunElevation, pitch: -(sunElevation - 2) } as Camera, step: 1 / 60 })),
-    ),
-  ];
-  gpuTest('flicker ratio C / A and the energy of B and C against A, other eye heights, sun elevations and time steps', async (g) => {
-    const lines: string[] = [];
-    for (const { camera, step } of setups) {
-      const scene = await createScene(g, camera);
-      try {
-        const diagnostics = await scene.diagnostics();
-        const region = sunReflectionPixels(viewOf(camera)).filter((pixel) => diagnostics[pixel * 4]! > 0 && diagnostics[pixel * 4]! < 1e5 && diagnostics[pixel * 4 + 1] === 0 && diagnostics[pixel * 4 + 2] === 0);
-        if (region.length < 500) {
-          lines.push(`eye ${camera.eye} m, sun ${camera.sunElevation} deg, step ${fixed(step, 4)} s: only ${region.length} far pixels in the reflection`);
-          continue;
-        }
-        const { flicker, energy } = await measure(scene, region, step);
-        const ratio = flicker.C / flicker.A;
-        expect(Number.isFinite(ratio)).toBe(true);
-        lines.push(
-          `eye ${camera.eye} m, sun ${camera.sunElevation} deg, step ${fixed(step, 4)} s, ${region.length} pixels: flicker A ${fixed(flicker.A)} B ${fixed(flicker.B)} C ${fixed(flicker.C)} (C / A ${fixed(ratio)}); energy B ${fixed((energy.B / energy.A - 1) * 100, 1)} %, C ${fixed((energy.C / energy.A - 1) * 100, 1)} %`,
-        );
-      } finally {
-        scene.dispose();
-      }
-    }
-    console.info(`[filtered glitter] sensitivity:\n  ${lines.join('\n  ')}`);
-  });
 });

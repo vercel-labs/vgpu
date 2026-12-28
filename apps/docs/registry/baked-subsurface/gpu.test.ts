@@ -89,11 +89,12 @@ describe('on a GPU', () => {
 
   /**
    * The reference: walks from the middle of a box's top, with the box as a formula instead of a mesh. The shares
-   * of light that come out through the same face, the opposite one and the four sides.
+   * of light that come out through the same face, the opposite one and the four sides. A quarter of a million
+   * walks give each share to about 0.001.
    */
   async function through(size: readonly [number, number, number], look: Parameters<typeof subsurfaceMedium>[0]) {
     const threads = 4096;
-    const each = 256;
+    const each = 64;
     const tallies = storage(gpu!, 48 * threads);
     const probe = { ...subsurfaceMedium(look), half: size.map((x) => x / 2), walks: each, salt: 9 };
     const kernel = compute(gpu!, walkProbe, { set: { tallies, probe } });

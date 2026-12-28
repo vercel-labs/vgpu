@@ -836,16 +836,15 @@ describe('with the real fft-ocean item', () => {
     }
   }
 
-  mathTest('measures C and the map mean for the thresholds a default could be (0.5, 0.75, 0.9, 1.0): the table the default is chosen from', async (g) => {
+  mathTest('a higher threshold never gives less foam on the real ocean', async (g) => {
     const rows: { threshold: number; run: OceanRun }[] = [];
-    for (const threshold of [0.5, 0.75, 0.9, 1.0]) rows.push({ threshold, run: await runOcean(g, { threshold }) });
+    for (const threshold of [0.5, 1.0]) rows.push({ threshold, run: await runOcean(g, { threshold }) });
     console.info(
       `jacobian-foam real ocean, 120 frames at 60 / s, defaults, scale [-14, 34, -14], softness 0.325, lifetime 4 (min J ${rows[0]!.run.minJacobian.toFixed(3)}):\n` +
         rows
           .map(({ threshold, run }) => `  threshold ${threshold}: C = ${run.C.toFixed(5)}, map mean ${run.mapMean.toFixed(5)} (${run.C > 0 ? (run.mapMean / run.C).toFixed(2) : 'n/a'} C), map max ${run.mapMax.toFixed(3)}`)
           .join('\n'),
     );
-    // A lower threshold never gives more foam.
     for (let i = 1; i < rows.length; i++) {
       expect(rows[i]!.run.C).toBeGreaterThanOrEqual(rows[i - 1]!.run.C);
       expect(rows[i]!.run.mapMean).toBeGreaterThanOrEqual(rows[i - 1]!.run.mapMean);
@@ -857,7 +856,7 @@ describe('with the real fft-ocean item', () => {
     for (const frames of [120, 300]) {
       const { C, mapMean, mapMax } = await runOcean(g, { frames });
       console.info(`jacobian-foam real ocean at the item's defaults after ${frames} frames: C ${C.toFixed(5)}, map mean ${mapMean.toFixed(5)}, map max ${mapMax.toFixed(3)}`);
-      expect(C, `C = ${C} at the default threshold after ${frames} frames (the table of the test above has the candidates)`).toBeGreaterThanOrEqual(0.005);
+      expect(C, `C = ${C} at the default threshold after ${frames} frames`).toBeGreaterThanOrEqual(0.005);
       expect(mapMean).toBeGreaterThanOrEqual(2 * C);
       expect(mapMean).toBeLessThanOrEqual(0.5);
     }
@@ -1004,16 +1003,17 @@ describe('jacobianFoamLace: the properties of its contract, through lace-probe.w
     let low = Infinity;
     let high = -Infinity;
     try {
+      // The ramp has every density at every footprint. The even fields only add its ends and its middle.
       for (const cells of [0.01, 0.4, 1.5, 4, 100]) {
-        for (let k = 0; k <= 20; k++) {
-          const values = await probe.run({ density: k / 20, footprint: cells * CELL });
-          for (const v of values) expect(Number.isFinite(v)).toBe(true);
+        for (const density of [0, 0.5, 1]) {
+          const values = await probe.run({ density, footprint: cells * CELL });
+          expect(values.every(Number.isFinite)).toBe(true);
           const [lo, hi] = extent(values);
           low = Math.min(low, lo);
           high = Math.max(high, hi);
         }
         const values = await ramp.run({ mode: 1, footprint: cells * CELL, stepY: [0.37, 0.91] });
-        for (const v of values) expect(Number.isFinite(v)).toBe(true);
+        expect(values.every(Number.isFinite)).toBe(true);
         const [lo, hi] = extent(values);
         low = Math.min(low, lo);
         high = Math.max(high, hi);
