@@ -89,7 +89,7 @@ export class StructuredUniform<S extends Record<string, WgslUniformType>> {
       }
       writeUniformField(this.#view, field, value, { exactLength: true, where: "StructuredUniform.write" });
     }
-    this.device.gpu.queue.writeBuffer(this.gpu, 0, this.#scratch);
+    this.buffer.write(this.#scratch);
   }
 
   wgsl(structName = "Uniforms"): string {

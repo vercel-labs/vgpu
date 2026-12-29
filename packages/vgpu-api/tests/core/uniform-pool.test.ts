@@ -145,3 +145,24 @@ function makePool(capacityBytes = 512, limits: Partial<Record<keyof GPUSupported
   const device = new Device(gpu, null);
   return { device, pool: new UniformPool(device, { capacityBytes }) };
 }
+
+test("endFrame() throws VGPU-DEVICE-LOST after device loss instead of silently discarding", async () => {
+  let resolveLost!: (info: GPUDeviceLostInfo) => void;
+  const base = createMockGPUDevice();
+  const gpu = Object.assign(base, {
+    lost: new Promise<GPUDeviceLostInfo>((resolve) => { resolveLost = resolve; }),
+  });
+  const device = new Device(gpu, null);
+  const pool = new UniformPool(device);
+  const slot = pool.alloc(floatLayout());
+  const rawWriteBuffer = vi.spyOn(gpu.queue, "writeBuffer");
+
+  pool.beginFrame(0);
+  pool.push(slot, 1.5);
+
+  resolveLost({ reason: "unknown", message: "adapter reset" } as GPUDeviceLostInfo);
+  await device.lost;
+
+  expect(() => pool.endFrame()).toThrowError(expect.objectContaining({ code: "VGPU-DEVICE-LOST" }));
+  expect(rawWriteBuffer).not.toHaveBeenCalled();
+});
