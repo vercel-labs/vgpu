@@ -29,6 +29,8 @@ export { frame, frameLoop } from "./frame.ts";
 export type { FrameLoopCallback } from "./frame.ts";
 export { pingPong, pingPongStorage } from "./ping-pong.ts";
 export { sampler } from "./sampler.ts";
+export { scaledByDpr } from "./scaled-by-dpr.ts";
+export type { ScaledByDprOptions } from "./scaled-by-dpr.ts";
 export { storage } from "./storage.ts";
 export { surface } from "./surface.ts";
 export type { SurfaceCanvas } from "./surface.ts";
